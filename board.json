@@ -159,6 +159,11 @@
      "at": "2026-11-28T22:42:00Z",
      "by": "u4-go-live",
      "text": "u4-go-live here: I added one line to rust-client/src/view.rs's module list ('#[cfg(target_os = \"linux\")] mod go_live;' after 'mod gallery;'), nothing else in view.rs so far. If I need the stage header later it'll be in the call-stage block only, not polls."
+    },
+    {
+     "at": "2026-11-28T22:49:08Z",
+     "by": "packs-m11",
+     "text": "packs-m11: done in rust-client/src/engine/mod.rs: one Event variant 'SpaceState(space_settings::Synced)' right after 'Packs(packs::Packs)', and one line 'space_settings::watch(&client, self.events.clone());' right after the packs::run spawn in go_live. Nothing else in mod.rs."
     }
    ],
    "owner": "polls-m9",
