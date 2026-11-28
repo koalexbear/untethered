@@ -302,9 +302,11 @@
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/desktop_call.rs",
     "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/desktop_call/connection.rs",
     "rust-client/src/desktop_call/link.rs",
     "rust-client/src/main.rs",
     "rust-client/src/qa_layout.rs",
+    "rust-client/src/view/icons.rs",
     "rust-client/src/view/voice_panel.rs",
     "scripts/qa_desktop_dm.py",
     "scripts/qa_layout.py",
@@ -313,7 +315,7 @@
    ],
    "status": "working",
    "title": "Call connection info",
-   "updated": "2026-11-28T23:35:18Z",
+   "updated": "2026-11-28T23:40:05Z",
    "worktree": ".claude/worktrees/calls-c4-connection-e7783a"
   },
   "known-gaps": {
