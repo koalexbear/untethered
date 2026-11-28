@@ -61,6 +61,7 @@
     "README.md",
     "ROADMAP.md",
     "experiments/rtc-audio/README.md",
+    "experiments/rtc-audio/evidence/u4-*.png",
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/call_devices.rs",
     "rust-client/src/desktop_call.rs",
@@ -85,7 +86,7 @@
    ],
    "status": "review",
    "title": "Go Live sheet and Watch Stream",
-   "updated": "2026-11-28T23:03:54Z",
+   "updated": "2026-11-28T23:04:00Z",
    "worktree": ".claude/worktrees/u4-go-live-5fc653"
   },
   "calls-c3": {
