@@ -92,13 +92,14 @@
     "rust-client/src/view/sounds.rs",
     "rust-client/src/view/typing.rs",
     "rust-client/src/view/user_settings.rs",
+    "scripts/qa_layout.py",
     "scripts/qa_settings.py",
     "scripts/qa_sounds.py",
     "scripts/qa_typing.py"
    ],
    "status": "working",
    "title": "Settings pages",
-   "updated": "2026-11-28T17:16:32Z",
+   "updated": "2026-11-28T17:29:23Z",
    "worktree": ".claude/worktrees/s1-settings-909073"
   },
   "U3": {
