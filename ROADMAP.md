@@ -203,9 +203,6 @@ source's resolution, with no tier to pay for.
 
 ### Known gaps
 
-- Dragging the timeline's scrollbar thumb can snap back to the newest
-  message; the wheel and Page Up/Down keep their position. Not yet
-  investigated (seen with `anchor_bottom` in Iced 0.14).
 - With the tiny-skia renderer, switching images in the viewer can leave a
   one-pixel line from the previous image (partial redraw); wgpu redraws fully.
 - Video plays on Linux, where it depends on the system's GStreamer codecs,
@@ -575,6 +572,18 @@ source's resolution, with no tier to pay for.
   load 200–380, so their timings weren't judged; the warm-up launch at load
   19–22 showed the room list after 3.7 s with 3.7 s of CPU, against budgets
   of 1.0 s and 0.7 s.
+- **Timeline scrollbar drag:** [`scripts/qa_scrollbar_drag.py`](scripts/qa_scrollbar_drag.py)
+  on main 0a09e1c's release build: in a 300-message room, the thumb dragged a
+  third of the way up the track (the pointer wandering onto the messages)
+  stays on entries 204–230 through three new messages; dragged back past the
+  end it follows new messages again; Page Up/Down are unchanged. The known gap
+  "the thumb snaps back to the newest message" (2026-11-26) came from the test
+  harness, not the client. That check moved the pointer with an absolute
+  `pointerMove` while the button was down, and inputsynth's last step of such
+  a move lands outside the window: the client received (2099, 971) in a
+  1180×900 window, below the track. Iced put the thumb under the pointer at the
+  end of the track, which a bottom-anchored timeline shows as the newest
+  message. `--absolute-drag` replays that drag and fails the same way.
 
 ## What parity means
 
