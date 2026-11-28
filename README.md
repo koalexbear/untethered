@@ -130,10 +130,16 @@ present, or scrolling down to the newest messages, makes it open at the newest
 again. Each server opens the channel you last had open there, and Untethered
 starts in the room it closed on. This is remembered on each device.
 
-**Selecting text:** Drag across a message to select its text, double-click
-for a word or triple-click for the whole paragraph, then press **Ctrl+C** to
-copy it. A selection stays within one paragraph or code block; clicking
-anywhere else clears it, and links still open with a click.
+**Selecting text:** Drag across messages to select their text, as on
+Discord: the selection runs on from one paragraph, quote, code block or
+message into the next, as many as you pass, and dragging near the top or
+bottom of the timeline scrolls it. Double-click for a word (a drag then goes
+on by words) or triple-click for the whole paragraph, then press **Ctrl+C**
+to copy it: each paragraph's text in order, a line each, with a custom emoji
+as its `:shortcode:`, a mention as `@name`, a hidden spoiler as its text and
+no "(edited)". Clicking anywhere else clears it, links still open with a
+click, and a selection ends cleanly when the message it starts or ends in is
+edited or leaves the shown timeline (120 messages).
 
 **Invites:** An invite to a room appears under **Invites** at the top of All
 Rooms, a DM invite at the top of Direct Messages, and a space invite in the

@@ -1,21 +1,23 @@
 //! Message text you can select and copy, as on Discord: iced's rich text
-//! (`iced_widget` 0.14 `text::Rich`, MIT) with a mouse selection drawn under
-//! the glyphs, a word on double click and the whole paragraph on triple
-//! click, and Ctrl+C (Cmd+C on macOS) to copy it. A selection stays within
-//! one paragraph, and clicking anywhere else clears it; links still open on
-//! a click.
-use iced::advanced::graphics::text::cosmic_text::{Buffer, Cursor};
+//! (`iced_widget` 0.14 `text::Rich`, MIT) with its share of a selection
+//! drawn under the glyphs, and links that open on a click. The selection
+//! itself belongs to the timeline (`view/selection.rs`), which finds each
+//! paragraph's [`Part`] by walking the tree, so it can run from one
+//! paragraph or message into the next.
+use crate::selection::{Swap, Text};
+use iced::advanced::graphics::text::cosmic_text::{BidiParagraphs, Buffer, Cursor};
 use iced::advanced::layout;
-use iced::advanced::mouse::{self, click};
+use iced::advanced::mouse;
 use iced::advanced::renderer::{self, Renderer as _};
 use iced::advanced::text::{Paragraph as _, Renderer as _, Span};
+use iced::advanced::widget::Operation;
 use iced::advanced::widget::text::{self as text_widget, LineHeight, Shaping, Wrapping};
 use iced::advanced::widget::tree::{self, Tree};
-use iced::advanced::{Clipboard, Layout, Shell, Widget, clipboard};
+use iced::advanced::{Clipboard, Layout, Shell, Widget};
 use iced::{
     Color, Element, Event, Font, Length, Pixels, Point, Rectangle, Size, Theme, Vector, alignment,
-    keyboard,
 };
+use std::hash::{Hash, Hasher};
 
 type Renderer = iced::Renderer;
 type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
@@ -36,6 +38,7 @@ pub fn rich<'a, Link: Clone + 'static, Message>(
         hovered_link: None,
         on_link_click: None,
         images: Vec::new(),
+        swaps: Vec::new(),
     }
 }
 
@@ -50,6 +53,8 @@ pub struct Selectable<'a, Link: Clone + 'static, Message> {
     on_link_click: Option<Box<dyn Fn(Link) -> Message + 'a>>,
     /// Pictures drawn over spans that make room for them: custom emoji.
     images: Vec<(usize, iced::widget::image::Handle)>,
+    /// What spans copy as instead of their text, by span.
+    swaps: Vec<(usize, Swap)>,
 }
 
 impl<'a, Link: Clone + 'static, Message> Selectable<'a, Link, Message> {
@@ -82,50 +87,50 @@ impl<'a, Link: Clone + 'static, Message> Selectable<'a, Link, Message> {
         self.images = images;
         self
     }
+    /// Copy span `index` as `swap` says instead of as its text.
+    pub fn swaps(mut self, swaps: Vec<(usize, Swap)>) -> Self {
+        self.swaps = swaps;
+        self
+    }
     fn spans(&self) -> &[Span<'a, Link, Font>] {
         self.spans.as_ref().as_ref()
     }
 }
 
-/// What a drag extends by: characters after a single click, words after a
-/// double click.
-#[derive(Clone, Copy, PartialEq)]
-enum Unit {
-    Char,
-    Word,
-}
-
 struct State<Link> {
     spans: Vec<Span<'static, Link, Font>>,
     span_pressed: Option<usize>,
-    paragraph: Paragraph,
-    /// Where the selection started and where it ends now; for a word drag,
-    /// the start word's two ends.
-    selection: Option<(Cursor, Cursor)>,
-    origin: Option<(Cursor, Cursor)>,
-    dragging: Option<Unit>,
-    last_click: Option<mouse::Click>,
+    swaps: Vec<(usize, Swap)>,
+    part: Part,
 }
 
-impl<Link> State<Link> {
+/// A paragraph as the timeline's selection sees it (`view/selection.rs`):
+/// its layout, its text for copying, and its share of the selection.
+#[derive(Default)]
+pub(super) struct Part {
+    paragraph: Paragraph,
+    text: Text,
+    /// Changes with the text: a selection that started here ends when it does.
+    pub fingerprint: u64,
+    /// The selected stretch, in order and not empty.
+    pub slice: Option<(Cursor, Cursor)>,
+}
+
+impl Part {
     fn buffer(&self) -> &Buffer {
         self.paragraph.buffer()
     }
-    fn ordered(&self) -> Option<(Cursor, Cursor)> {
-        let (a, b) = self.selection?;
-        (a != b).then(|| if a <= b { (a, b) } else { (b, a) })
-    }
-    fn start(&self) -> Cursor {
+    pub fn start(&self) -> Cursor {
         Cursor::new(0, 0)
     }
-    fn end(&self) -> Cursor {
+    pub fn end(&self) -> Cursor {
         let lines = &self.buffer().lines;
         let last = lines.len().saturating_sub(1);
         Cursor::new(last, lines.get(last).map_or(0, |l| l.text().len()))
     }
     /// The text position under `point` (relative to the paragraph), held
     /// to the paragraph's start or end once the pointer leaves it.
-    fn hit(&self, point: Point, bounds: Size) -> Cursor {
+    pub fn hit(&self, point: Point, bounds: Size) -> Cursor {
         if point.y < 0. {
             return self.start();
         }
@@ -134,11 +139,11 @@ impl<Link> State<Link> {
         }
         self.buffer()
             .hit(point.x.clamp(0., bounds.width), point.y)
-            .unwrap_or_else(|| self.end())
+            .map_or_else(|| self.end(), |c| Cursor::new(c.line, c.index))
     }
     /// The word around `at`: letters, digits and underscores, or else the
     /// single character there.
-    fn word(&self, at: Cursor) -> (Cursor, Cursor) {
+    pub fn word(&self, at: Cursor) -> (Cursor, Cursor) {
         let Some(line) = self.buffer().lines.get(at.line) else {
             return (at, at);
         };
@@ -170,20 +175,39 @@ impl<Link> State<Link> {
         }
         (Cursor::new(at.line, start), Cursor::new(at.line, end))
     }
-    fn selected_text(&self) -> Option<String> {
-        let (a, b) = self.ordered()?;
-        let lines = &self.buffer().lines;
-        let mut out = String::new();
-        for line in a.line..=b.line {
-            let text = lines.get(line)?.text();
-            let from = if line == a.line { a.index } else { 0 }.min(text.len());
-            let to = if line == b.line { b.index } else { text.len() }.min(text.len());
-            if line > a.line {
-                out.push('\n');
-            }
-            out.push_str(text.get(from..to.max(from)).unwrap_or_default());
+    /// The text from `from` to `to` as copying gives it.
+    pub fn copy(&self, from: Cursor, to: Cursor) -> String {
+        let at = |c: Cursor| self.text.offset(c.line, c.index);
+        self.text.copy(at(from), at(to))
+    }
+    /// The text of `spans` and how it copies, split into lines as the
+    /// layout splits it.
+    fn set_text<Link>(&mut self, spans: &[Span<'_, Link, Font>], swaps: &[(usize, Swap)]) {
+        let mut text = String::new();
+        let mut ranges = Vec::with_capacity(spans.len());
+        for span in spans {
+            let start = text.len();
+            text.push_str(&span.text);
+            ranges.push(start..text.len());
         }
-        (!out.is_empty()).then_some(out)
+        let base = text.as_ptr() as usize;
+        let lines = BidiParagraphs::new(&text)
+            .map(|line| {
+                let start = line.as_ptr() as usize - base;
+                start..start + line.len()
+            })
+            .collect();
+        let mut swaps: Vec<_> = swaps
+            .iter()
+            .filter_map(|(i, swap)| Some((ranges.get(*i)?.clone(), swap.clone())))
+            .collect();
+        swaps.sort_by_key(|(r, _)| r.start);
+        let mut hasher = std::hash::DefaultHasher::new();
+        text.hash(&mut hasher);
+        swaps.hash(&mut hasher);
+        self.fingerprint = hasher.finish();
+        self.text = Text::new(text, lines, swaps);
+        self.slice = None;
     }
 }
 
@@ -198,11 +222,8 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
         tree::State::new(State::<Link> {
             spans: Vec::new(),
             span_pressed: None,
-            paragraph: Paragraph::default(),
-            selection: None,
-            origin: None,
-            dragging: None,
-            last_click: None,
+            swaps: Vec::new(),
+            part: Part::default(),
         })
     }
 
@@ -224,14 +245,15 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
             let font = self.font.unwrap_or_else(|| renderer.default_font());
             let (line_height, wrapping) = (self.line_height, self.wrapping);
             let text = |content| text(content, bounds, size, line_height, font, wrapping);
-            if state.spans != spans {
-                state.paragraph = Paragraph::with_spans(text(spans));
+            if state.spans != spans || state.swaps != self.swaps {
+                state.part.paragraph = Paragraph::with_spans(text(spans));
                 state.spans = spans.iter().cloned().map(Span::to_static).collect();
-                // The text changed: an old selection no longer fits it.
-                state.selection = None;
-                state.dragging = None;
+                state.swaps.clone_from(&self.swaps);
+                // The text changed: a share of an old selection no longer
+                // fits it (the timeline gives it a new one if it still has one).
+                state.part.set_text(spans, &self.swaps);
             } else {
-                match state.paragraph.compare(self::text(
+                match state.part.paragraph.compare(self::text(
                     (),
                     bounds,
                     size,
@@ -240,13 +262,13 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
                     wrapping,
                 )) {
                     iced::advanced::text::Difference::None => {}
-                    iced::advanced::text::Difference::Bounds => state.paragraph.resize(bounds),
+                    iced::advanced::text::Difference::Bounds => state.part.paragraph.resize(bounds),
                     iced::advanced::text::Difference::Shape => {
-                        state.paragraph = Paragraph::with_spans(text(spans));
+                        state.part.paragraph = Paragraph::with_spans(text(spans));
                     }
                 }
             }
-            state.paragraph.min_bounds()
+            state.part.paragraph.min_bounds()
         })
     }
 
@@ -265,8 +287,8 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
         }
         let state = tree.state.downcast_ref::<State<Link>>();
         let translation = layout.position() - Point::ORIGIN;
-        if let Some((start, end)) = state.ordered() {
-            for run in state.buffer().layout_runs() {
+        if let Some((start, end)) = state.part.slice {
+            for run in state.part.buffer().layout_runs() {
                 if let Some((x, width)) = run.highlight(start, end) {
                     // An empty line inside the selection still shows a sliver.
                     let width = if width < 1. && run.line_i > start.line && run.line_i < end.line {
@@ -293,7 +315,7 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
             if span.highlight.is_none() && !span.underline && !span.strikethrough && !hovered {
                 continue;
             }
-            let regions = state.paragraph.span_bounds(index);
+            let regions = state.part.paragraph.span_bounds(index);
             if let Some(highlight) = span.highlight {
                 for bounds in &regions {
                     let bounds = Rectangle::new(
@@ -345,13 +367,13 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
             renderer,
             defaults,
             layout.bounds(),
-            &state.paragraph,
+            &state.part.paragraph,
             style,
             viewport,
         );
         // Each picture fills the square its span makes, centred on the line.
         for (index, handle) in &self.images {
-            for bounds in state.paragraph.span_bounds(*index) {
+            for bounds in state.part.paragraph.span_bounds(*index) {
                 let side = bounds.width.min(bounds.height);
                 if side < 1. {
                     continue;
@@ -380,7 +402,7 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         _renderer: &Renderer,
-        clipboard: &mut dyn Clipboard,
+        _clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
         _viewport: &Rectangle,
     ) {
@@ -388,7 +410,7 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
         let state = tree.state.downcast_mut::<State<Link>>();
         let was_hovered = self.hovered_link.is_some();
         self.hovered_link = cursor.position_in(bounds).and_then(|at| {
-            let span = state.paragraph.hit_span(at)?;
+            let span = state.part.paragraph.hit_span(at)?;
             self.spans.as_ref().as_ref().get(span)?.link.as_ref()?;
             self.on_link_click.as_ref().map(|_| span)
         });
@@ -396,72 +418,15 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
             shell.request_redraw();
         }
         match event {
-            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
-                if self.hovered_link.is_some() {
-                    state.span_pressed = self.hovered_link;
-                    shell.capture_event();
-                    return;
-                }
-                let Some(at) = cursor.position_over(bounds) else {
-                    // A click anywhere else ends this paragraph's selection.
-                    if state.selection.take().is_some() {
-                        shell.request_redraw();
-                    }
-                    state.last_click = None;
-                    return;
-                };
-                let local = at - (bounds.position() - Point::ORIGIN);
-                let clicked = mouse::Click::new(at, mouse::Button::Left, state.last_click);
-                state.last_click = Some(clicked);
-                let here = state.hit(local, bounds.size());
-                match clicked.kind() {
-                    click::Kind::Single => {
-                        state.selection = Some((here, here));
-                        state.origin = None;
-                        state.dragging = Some(Unit::Char);
-                    }
-                    click::Kind::Double => {
-                        let word = state.word(here);
-                        state.selection = Some(word);
-                        state.origin = Some(word);
-                        state.dragging = Some(Unit::Word);
-                    }
-                    click::Kind::Triple => {
-                        state.selection = Some((state.start(), state.end()));
-                        state.dragging = None;
-                    }
-                }
+            // A press on a link is the link's; the timeline's selection
+            // takes any other (`view/selection.rs`).
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
+                if self.hovered_link.is_some() =>
+            {
+                state.span_pressed = self.hovered_link;
                 shell.capture_event();
-                shell.request_redraw();
-            }
-            Event::Mouse(mouse::Event::CursorMoved { .. }) => {
-                let Some(unit) = state.dragging else {
-                    return;
-                };
-                // The event's position is the window's; a scrollable shifts
-                // the cursor it passes on, also while the pointer is outside
-                // it (levitating), to the paragraph's own coordinates.
-                let Some(position) = cursor.land().position() else {
-                    return;
-                };
-                let local = position - (bounds.position() - Point::ORIGIN);
-                let here = state.hit(local, bounds.size());
-                state.selection = match (unit, state.origin, state.selection) {
-                    (Unit::Word, Some((first, last)), _) => {
-                        let (start, end) = state.word(here);
-                        Some(if start < first {
-                            (last, start)
-                        } else {
-                            (first, end.max(last))
-                        })
-                    }
-                    (_, _, Some((anchor, _))) => Some((anchor, here)),
-                    _ => None,
-                };
-                shell.request_redraw();
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
-                state.dragging = None;
                 if let (Some(span), Some(on_click)) =
                     (state.span_pressed.take(), &self.on_link_click)
                     && Some(span) == self.hovered_link
@@ -475,30 +440,32 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
                     shell.publish(on_click(link));
                 }
             }
-            Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. })
-                if modifiers.command() && key.as_ref() == keyboard::Key::Character("c") =>
-            {
-                if let Some(text) = state.selected_text() {
-                    clipboard.write(clipboard::Kind::Standard, text);
-                    shell.capture_event();
-                }
-            }
             _ => {}
         }
     }
 
+    fn operate(
+        &mut self,
+        tree: &mut Tree,
+        layout: Layout<'_>,
+        _renderer: &Renderer,
+        operation: &mut dyn Operation,
+    ) {
+        let state = tree.state.downcast_mut::<State<Link>>();
+        operation.custom(None, layout.bounds(), &mut state.part);
+    }
+
     fn mouse_interaction(
         &self,
-        tree: &Tree,
+        _tree: &Tree,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         _viewport: &Rectangle,
         _renderer: &Renderer,
     ) -> mouse::Interaction {
-        let state = tree.state.downcast_ref::<State<Link>>();
         if self.hovered_link.is_some() {
             mouse::Interaction::Pointer
-        } else if state.dragging.is_some() || cursor.is_over(layout.bounds()) {
+        } else if cursor.is_over(layout.bounds()) {
             mouse::Interaction::Text
         } else {
             mouse::Interaction::None
@@ -539,29 +506,25 @@ impl<'a, Link: Clone + 'static, Message: 'a> From<Selectable<'a, Link, Message>>
 mod tests {
     use super::*;
 
-    fn state(content: &str) -> State<()> {
-        let spans = [Span::<(), Font>::new(content)];
-        State {
-            spans: Vec::new(),
-            span_pressed: None,
+    fn part(spans: &[Span<'_, (), Font>], swaps: &[(usize, Swap)]) -> Part {
+        let mut part = Part {
             paragraph: Paragraph::with_spans(text(
-                &spans[..],
+                spans,
                 Size::new(400., 400.),
                 Pixels(16.),
                 LineHeight::default(),
                 Font::DEFAULT,
                 Wrapping::Word,
             )),
-            selection: None,
-            origin: None,
-            dragging: None,
-            last_click: None,
-        }
+            ..Part::default()
+        };
+        part.set_text(spans, swaps);
+        part
     }
 
     #[test]
     fn a_double_click_takes_the_word_and_a_drag_copies_across_lines() {
-        let mut s = state("hello brave_new world, ok?\nsecond line");
+        let s = part(&[Span::new("hello brave_new world, ok?\nsecond line")], &[]);
         let (a, b) = s.word(Cursor::new(0, 9));
         assert_eq!((a.index, b.index), (6, 15), "brave_new");
         // Just after a word: that word; off one: the character there.
@@ -569,24 +532,45 @@ mod tests {
         assert_eq!((a.index, b.index), (16, 21), "world");
         let (a, b) = s.word(Cursor::new(0, 22));
         assert_eq!((a.index, b.index), (22, 23), "the space");
-        assert_eq!(s.selected_text(), None);
-        s.selection = Some((Cursor::new(1, 6), Cursor::new(0, 6)));
         assert_eq!(
-            s.selected_text().as_deref(),
-            Some("brave_new world, ok?\nsecond")
+            s.copy(Cursor::new(0, 6), Cursor::new(1, 6)),
+            "brave_new world, ok?\nsecond"
         );
-        s.selection = Some((s.start(), s.end()));
         assert_eq!(
-            s.selected_text().as_deref(),
-            Some("hello brave_new world, ok?\nsecond line")
+            s.copy(s.start(), s.end()),
+            "hello brave_new world, ok?\nsecond line"
         );
     }
 
     #[test]
     fn a_drag_past_the_paragraph_stops_at_its_ends() {
-        let s = state("one line");
+        let s = part(&[Span::new("one line")], &[]);
         let size = Size::new(400., 22.);
         assert_eq!(s.hit(Point::new(50., -30.), size), Cursor::new(0, 0));
         assert_eq!(s.hit(Point::new(5., 90.), size), Cursor::new(0, 8));
+    }
+
+    #[test]
+    fn spans_copy_as_their_swaps_say_across_the_layouts_lines() {
+        // A line break inside a span, a custom emoji and "(edited)".
+        let s = part(
+            &[
+                Span::new("hi\nthere "),
+                Span::new(crate::rich::EMOTE),
+                Span::new(" (edited)"),
+            ],
+            &[
+                (1, Swap::Whole(":blob:".into())),
+                (2, Swap::Whole(String::new())),
+            ],
+        );
+        assert_eq!(s.end(), Cursor::new(1, "there ".len() + 3 + 9));
+        assert_eq!(s.copy(s.start(), s.end()), "hi\nthere :blob:");
+        assert_eq!(s.copy(Cursor::new(1, 2), Cursor::new(1, 7)), "ere :blob:");
+        let other = part(
+            &[Span::new("hi\nthere "), Span::new(crate::rich::EMOTE)],
+            &[],
+        );
+        assert_ne!(s.fingerprint, other.fingerprint);
     }
 }

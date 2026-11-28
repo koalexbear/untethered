@@ -6,6 +6,7 @@ use crate::{
     highlight::Painted,
     rich::{Block, Link, Run},
     rooms::{Post, Room},
+    selection::Swap,
 };
 use iced::{
     Border, Color, Fill, Font, Length, Padding, color, font,
@@ -65,13 +66,16 @@ impl App {
         }
         let mut spans = lead.unwrap_or_default();
         spans.push(span(p.text()).font(italic(c.italic)).color(BODY));
+        let mut swaps = Vec::new();
         if edited {
+            swaps.push((spans.len(), Swap::Whole(String::new())));
             spans.push(span(" (edited)").size(11).color(CHANNEL));
         }
         super::selectable::rich(spans)
             .size(c.size)
             .line_height(1.375)
             .on_link_click(|m: Msg| m)
+            .swaps(swaps)
             .into()
     }
 }
@@ -180,19 +184,30 @@ fn paragraph<'a>(
     // Custom emoji (ROADMAP M11): their span is an invisible em dash a bit
     // larger than the text, and the picture is drawn over it once it's here.
     let mut images = Vec::new();
+    // What copying gives (ROADMAP M14): a custom emoji's `:shortcode:`, a
+    // mention's `@name`, what a hidden spoiler hides, and no "(edited)".
+    let mut swaps = Vec::new();
     for (i, r) in runs.iter().enumerate() {
         let i = i + skip;
+        let hidden = r.style.spoiler.is_some_and(|id| !c.revealed(id));
         if let Some(url) = &r.style.emote {
             spans[i] = std::mem::replace(&mut spans[i], span(""))
                 .size(size * 1.375)
                 .color(Color::TRANSPARENT);
-            let hidden = r.style.spoiler.is_some_and(|id| !c.revealed(id));
             if !hidden && let Some(picture) = c.app.emotes.get(url) {
                 images.push((i, picture.clone()));
             }
+            if let Some(name) = &r.style.emote_name {
+                swaps.push((i, Swap::Whole(name.clone())));
+            }
+        } else if matches!(r.style.link, Some(Link::User(_))) && !r.text.starts_with('@') {
+            swaps.push((i, Swap::Whole(format!("@{}", r.text))));
+        } else if hidden {
+            swaps.push((i, Swap::Chars(r.text.clone())));
         }
     }
     if edited {
+        swaps.push((spans.len(), Swap::Whole(String::new())));
         spans.push(span(" (edited)").size(11).color(CHANNEL));
     }
     super::selectable::rich(spans)
@@ -200,6 +215,7 @@ fn paragraph<'a>(
         .line_height(1.375)
         .on_link_click(|m: Msg| m)
         .images(images)
+        .swaps(swaps)
         .into()
 }
 

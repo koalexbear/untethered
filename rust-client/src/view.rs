@@ -39,6 +39,7 @@ mod room_people;
 mod room_search;
 mod sdk_account;
 mod selectable;
+mod selection;
 mod server_rail;
 mod server_settings;
 mod shortcuts;
@@ -2786,6 +2787,14 @@ impl App {
         if original.is_none() && has_newer {
             feed = feed.push(edge("Newer messages", Some(Msg::TimelineEdge(false))));
         }
+        // Selection across messages (view/selection.rs). Bottom-anchored,
+        // a positive offset moves toward older messages, up the content.
+        let up = if original.is_some() { 1. } else { -1. };
+        let feed = selection::area(
+            feed,
+            |text| Msg::ContextMenu(crate::context_menu::Event::Copy(text)),
+            move |by| Msg::ScrollTimeline(by * up),
+        );
         let feed = scrollable(feed)
             .height(Fill)
             .id(self.timeline_id())

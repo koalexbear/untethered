@@ -79,6 +79,7 @@ mod rooms;
 #[cfg(not(target_arch = "wasm32"))]
 mod runtime;
 mod search;
+mod selection;
 mod server_settings;
 mod shortcuts;
 #[cfg(target_os = "linux")]
@@ -308,6 +309,8 @@ enum Msg {
     /// Scrolled near the top of what's loaded: fetch older messages.
     /// Page Up (true) or Page Down: scroll the timeline by most of a screen.
     PageScroll(bool),
+    /// Scroll the timeline by this many pixels (a selection dragged at its edge).
+    ScrollTimeline(f32),
     ShareReads(bool),
     ReadVisible(String, String, String, bool),
     MarkRoom(String, Option<String>),
@@ -1867,6 +1870,12 @@ impl App {
                         x: 0.,
                         y: if up { step } else { -step },
                     },
+                );
+            }
+            Msg::ScrollTimeline(by) => {
+                return iced::widget::operation::scroll_by(
+                    self.timeline_id(),
+                    iced::widget::operation::AbsoluteOffset { x: 0., y: by },
                 );
             }
             Msg::ShareReads(value) => self.set_read_sharing(value),
