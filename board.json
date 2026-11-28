@@ -1,5 +1,27 @@
 {
  "claims": {
+  "C3": {
+   "branch": "claude/c3-moderation-7f18cf",
+   "claimed": "2026-11-28T16:59:28Z",
+   "notes": [],
+   "owner": "c3-moderation",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/src/audit.rs",
+    "rust-client/src/engine/space_settings.rs",
+    "rust-client/src/engine/space_settings/audit.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/server_settings.rs",
+    "rust-client/src/view/server_settings.rs",
+    "rust-client/src/view/server_settings/audit.rs",
+    "scripts/qa_moderation_log.py"
+   ],
+   "status": "working",
+   "title": "Moderation history and join links",
+   "updated": "2026-11-28T16:59:28Z",
+   "worktree": ".claude/worktrees/c3-moderation-7f18cf"
+  },
   "J5": {
    "branch": "main",
    "claimed": "2026-11-27T22:26:13Z",
@@ -39,6 +61,11 @@
      "at": "2026-11-28T16:59:24Z",
      "by": "claude/c3-moderation-7f18cf",
      "text": "c3-moderation: I'll touch main.rs only to add 'mod audit;' (one line in the mod list), and in README/ROADMAP only C3's row and lines."
+    },
+    {
+     "at": "2026-11-28T16:59:28Z",
+     "by": "c3-moderation",
+     "text": "[C3] shares README.md, ROADMAP.md, rust-client/src/main.rs: main.rs: one 'mod audit;' line; README/ROADMAP: only C3's row and lines"
     }
    ],
    "owner": "u3-call-roster",
@@ -78,6 +105,11 @@
      "at": "2026-11-28T16:59:26Z",
      "by": "claude/c3-moderation-7f18cf",
      "text": "c3-moderation: in ROADMAP.md I change only C3's row."
+    },
+    {
+     "at": "2026-11-28T16:59:28Z",
+     "by": "c3-moderation",
+     "text": "[C3] shares ROADMAP.md: main.rs: one 'mod audit;' line; README/ROADMAP: only C3's row and lines"
     }
    ],
    "owner": "fix-scrollbar-drag",
