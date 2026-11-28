@@ -545,6 +545,26 @@ source's resolution, with no tier to pay for.
   Clearing the space preference preserved the independent channel override
   and unrelated custom rules.
 
+- **Performance budgets (S6):** [`scripts/qa_performance.py`](scripts/qa_performance.py)
+  on a 300-room account (six spaces with 164 channels, 78 group rooms, 50
+  DMs of which 18 encrypted, an encrypted group room; 8,628 messages, 2,202
+  reactions), release build on wgpu (NVIDIA) in a private KWin, medians of
+  three samples at load 5–15 on 32 CPUs, main 1c45a60. Cold start, the
+  account's first sync: the room list in 0.51 s, the first timeline in
+  0.52 s (0.44 s CPU), all 300 rooms in 4.2 s (2.6 s CPU, four-fifths of it
+  on the engine's workers). Warm start: 0.26 s and 0.30 s (0.55 s CPU).
+  Memory after the room list 302 MB RSS, of which 86 MB heap; the rest is
+  81 MB of the binary, about 140 MB of the NVIDIA driver (66 MB its shader
+  compiler) and 30 MB of other libraries. After scrolling 1,000 messages
+  with images back 333 MB (114 MB heap); after opening 20 rooms in a row,
+  18 ms each and 51 ms at most, 337 MB (118 MB heap); warm 280 MB (72 MB
+  heap). Main 4532e28, before C2, M10, M15 and U2, measured within 1–2%
+  (297 MB cold). The first launch with an empty GPU shader cache settles
+  65 MB higher. `--regress` (200 MB of
+  ballast and 3 s of CPU at startup, from perf.rs's hooks) failed all 11
+  memory budgets (heap 288 MB after the room list); it ran at load 300–380,
+  so its timings weren't judged.
+
 ## What parity means
 
 A small community should be able to move its everyday conversations here: find a server and its channels, talk in DMs, drop a screenshot, join friends in voice, share a screen, catch up on mentions, and moderate its space. Test those workflows side by side with Discord. A button that looks right but doesn't work with another Matrix client isn't parity.
