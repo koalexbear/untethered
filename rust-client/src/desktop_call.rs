@@ -295,6 +295,13 @@ pub struct Controls {
     audio: watch::Receiver<AudioMode>,
     views: GroupViews,
 }
+#[cfg(test)]
+impl Controls {
+    /// What the call says about its participants, for tests of the views.
+    pub(crate) fn roster(&self) -> &watch::Sender<Roster> {
+        &self.views.roster
+    }
+}
 impl crate::App {
     /// Build the window's view, noting which call video it draws: video
     /// nobody can see pauses, and each tile gets the layer its size needs.

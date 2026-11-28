@@ -317,6 +317,13 @@ fn cards(
             users.insert(&f.user);
         }
     }
+    // Whoever shares, even before their membership shows here.
+    users.extend(
+        roster
+            .iter()
+            .filter(|(_, p)| p.screen.is_some())
+            .map(|(u, _)| u.as_str()),
+    );
     for u in users {
         let local = u == me;
         let name = if local { "You" } else { room.display(u) };
@@ -619,6 +626,69 @@ pub(super) fn popover(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_share_shows_watch_stream_until_watched() {
+        use crate::desktop_call::{Participant, Roster};
+        let (commands, backend) = async_channel::bounded(8);
+        let mut app = crate::App::new(commands);
+        app.logged_in = true;
+        app.verified = true;
+        app.connected = true;
+        app.matrix_id = "@me:x".into();
+        let lounge = || Room {
+            name: "lounge".into(),
+            has_metadata: true,
+            voice: true,
+            encrypted: true,
+            ..Default::default()
+        };
+        let room = lounge();
+        app.live.list.insert("!lounge".into(), lounge());
+        let _ = app.update(Msg::OpenVoice("!lounge".into()));
+        let Ok(crate::backend::Command::Voice { controls, .. }) = backend.try_recv() else {
+            panic!("the call didn't start");
+        };
+        controls.roster().send_replace(Roster::from([(
+            "@bo:x".to_owned(),
+            Participant {
+                screen: Some("TR_s".into()),
+                ..Participant::default()
+            },
+        )]));
+        let avatars = Avatars::default();
+        let pictures = Pictures {
+            avatars: &avatars,
+            own: None,
+        };
+        let share = |app: &crate::App| {
+            let call = app.call.as_ref().unwrap();
+            let (_, cards) = cards(call, &room, "@me:x", &pictures);
+            cards
+                .into_iter()
+                .find(|c| c.live)
+                .map(|c| (c.user, c.share, c.feed.is_some(), c.person))
+        };
+        // A voice room's share: their picture with Watch Stream, first.
+        let (user, offer, feed, person) = share(&app).expect("a share tile");
+        assert_eq!(user, "@bo:x");
+        assert_eq!(offer, Some(("TR_s".to_owned(), false)));
+        assert!(!feed);
+        assert_ne!(person, "");
+        // Watched, it waits for the first frame.
+        let id = app.call.as_ref().unwrap().id;
+        let _ = app.update(Msg::Participant(
+            id,
+            "@bo:x".into(),
+            crate::desktop_call::Peer::Watch("TR_s".into()),
+        ));
+        assert_eq!(share(&app).unwrap().1, Some(("TR_s".to_owned(), true)));
+        // Their share ended: no tile.
+        controls
+            .roster()
+            .send_replace(Roster::from([("@bo:x".to_owned(), Participant::default())]));
+        assert!(share(&app).is_none());
+    }
 
     #[test]
     fn scrolled_away_tiles_are_not_in_view() {

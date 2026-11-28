@@ -39,7 +39,7 @@ const IDLE: Color = color!(0x383a40);
 const STARTING: Color = color!(0x515468);
 const LIVE: Color = color!(0x23764e);
 /// A menu item under the pointer.
-pub(super) const PICK: Color = color!(0x4752c4);
+const PICK: Color = color!(0x4752c4);
 const SETTINGS_WIDTH: f32 = 300.;
 
 /// The call is running: not ending or ended.
