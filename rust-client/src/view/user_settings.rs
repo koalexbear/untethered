@@ -601,9 +601,9 @@ mod voice {
             let voice = self.voice.voice;
             let running = self.call.as_ref().is_some_and(|c| !c.cancel.is_closed());
             let level = self.input_level().unwrap_or_default();
-            // The incoming call and the call's panel keep their slots, empty
-            // without a call, so the rows below keep their widgets' state.
-            // Each part brings its own space above it.
+            // The call's panel keeps its slot, empty without a call, so the
+            // rows below keep their widgets' state. It brings its own space
+            // above it. An incoming call's card covers the window (U5).
             let part = |el: Option<El<'a>>| -> El<'a> {
                 match el {
                     Some(el) => container(el)
@@ -617,7 +617,6 @@ mod voice {
             };
             let page = column![
                 text("Voice & Video").size(20).font(BOLD).color(TEXT),
-                part(self.incoming_banner()),
                 part(self.call_dock_compact()),
             ];
             let devices = row![

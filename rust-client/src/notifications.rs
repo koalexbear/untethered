@@ -147,6 +147,34 @@ impl Alerts {
         }
     }
 }
+/// An incoming call's desktop notification (calls plan U5): the caller and
+/// the kind of call, with Decline and Accept (and Accept with video) as its
+/// actions.
+#[cfg(target_os = "linux")]
+pub struct CallNotice {
+    pub caller: String,
+    pub video: bool,
+}
+/// What became of a call notification.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CallAction {
+    Answer(crate::incoming::Answer),
+    /// Its body was clicked: show the window.
+    Open,
+    /// Dismissed, or closed because the ring ended.
+    Closed,
+    /// No notification service took it.
+    Failed,
+}
+/// Show `notice` until the user acts on it or `close` closes (the ring
+/// ended), then take it down.
+#[cfg(target_os = "linux")]
+pub async fn call_notice(notice: CallNotice, close: async_channel::Receiver<()>) -> CallAction {
+    desktop::call(notice, close)
+        .await
+        .unwrap_or(CallAction::Failed)
+}
 fn single_line(s: &str, limit: usize) -> String {
     s.chars()
         .take(limit)

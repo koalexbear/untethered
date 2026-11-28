@@ -355,7 +355,8 @@ changes to space membership. [Linux and browser tests](scripts/room-alerts.md#ve
 **Do Not Disturb:** Open **User Settings** from the bottom of the sidebar and
 choose **Pause alerts**. It silences message notifications across your Matrix account,
 including direct mentions. Messages still arrive, and the mentions inbox still
-updates. On Linux you can answer or decline an incoming call without a ringtone.
+updates. On Linux you can answer or decline an incoming call without a
+ringtone or a desktop notification.
 Choose **Resume alerts** on either Linux or web to restore the existing room
 settings. [Cross-device and call tests](scripts/room-alerts.md#verify-account-wide-do-not-disturb).
 
@@ -629,16 +630,23 @@ needs a verified Matrix device and a homeserver advertising a LiveKit
 the LiveKit SDK. **User Settings → Check call server support** queries the homeserver's
 MSC4143 RTC transports; legacy deployments can also advertise in `.well-known`.
 
-With Untethered open, an incoming Element DM voice call plays a ringtone and
-shows the caller, **Accept**, and **Decline**. Declining notifies Element
-without opening your microphone. Accepting joins the existing encrypted call.
-Either participant can hang up.
+With Untethered open, an incoming DM call (from Element or another
+Untethered) plays a ringtone and shows a card in the middle of the window,
+whatever you have open: the caller's picture in a pulsing ring, their display
+name, **Incoming voice call** or **Incoming video call**, and **Decline**,
+**Accept** and, for a video call, **Accept with video**. The DM's header says
+**Calling…** while it rings. When the window isn't focused (or is closed to
+the tray), a desktop notification offers the same answers; it never shows
+under Do Not Disturb and closes when the ring ends. Declining notifies the
+caller without opening your microphone. Accepting joins the existing
+encrypted call. Either participant can hang up.
 
 **Linux DM video (experimental):** Click the camera icon (**Start Video Call**)
 in an encrypted DM.
 The other person sees an incoming video invitation. Your camera is requested
-through the Camera portal after they accept; accepting leaves **their**
-camera off until they choose the camera button. The same camera control is
+through the Camera portal after they accept; **Accept** leaves **their**
+camera off until they choose the camera button, and **Accept with video**
+turns it on as they answer. The same camera control is
 available during a voice call. As on Discord, a call shows in the **Voice
 Connected** panel above your profile: its status with a signal icon, the
 call's room (click it, or **Open call view**, to expand the call to the

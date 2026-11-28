@@ -174,8 +174,12 @@ key and release delay, input sensitivity, the processing switches, and the
 camera with a preview that publishes nothing. Every choice applies to the
 call at once and to every later call, and is saved on this computer across
 restarts. The panel's Voice Settings popup keeps only shared audio and each
-participant's volume. Next come U3–U6: participant menus, Go Live and Watch
-Stream, the incoming call card, and stage polish. Stream quality is a choice, up to 60 fps at the
+participant's volume. U5 is done: an incoming DM call shows a card over the
+whole window (the caller's avatar in a pulsing ring, their display name,
+Decline, Accept and Accept with video), the DM's header says Calling… while
+it rings, and an unfocused window gets a desktop notification with the same
+answers, never under Do Not Disturb. Next come U3, U4 and U6: participant
+menus, Go Live and Watch Stream, and stage polish. Stream quality is a choice, up to 60 fps at the
 source's resolution, with no tier to pay for.
 
 ### Phase 6 — community management

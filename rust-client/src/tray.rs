@@ -319,7 +319,12 @@ impl App {
                 let accept = matches!(event, Event::Answer);
                 if let Some((offer, _)) = &self.inbox.ringing {
                     let id = offer.event.clone();
-                    let decided = self.update(Msg::DecideRing(id, accept));
+                    let answer = if accept {
+                        crate::incoming::Answer::Accept
+                    } else {
+                        crate::incoming::Answer::Decline
+                    };
+                    let decided = self.update(Msg::DecideRing(id, answer));
                     // The call opens in the window, as answering on Discord does.
                     return if accept {
                         Task::batch([decided, self.open_window()])
@@ -472,12 +477,11 @@ impl App {
                     deafened: mode.deafened,
                 }
             });
-            let ringing = self.inbox.ringing.as_ref().map(|(offer, _)| {
-                self.live
-                    .list
-                    .get(&offer.room)
-                    .map_or_else(|| offer.peer.clone(), |r| r.display(&offer.peer).to_owned())
-            });
+            let ringing = self
+                .inbox
+                .ringing
+                .as_ref()
+                .map(|(offer, _)| offer.name.clone());
             let dnd = self
                 .alerts
                 .dnd

@@ -30,6 +30,10 @@ invite. A PulseAudio event subscription checks that no microphone stream
 was created, even transiently. On the second, Iced **Accept** must open one
 microphone; both distinct tones and both GCM publications are checked again.
 Hanging up from Element must empty its roster and release both desktop streams.
+Before the first call Element sets its display name to *Marlow Quill*: each
+ring's card (`incoming-card` in the control map) must name the caller by it,
+not by MXID, and OCR of the card must read it too, while the DM's header strip
+says **Calling…** (`call-strip`, state `ringing`).
 
 Before the desktop answers the second call, the fixture waits for Element's
 microphone at LiveKit. Element Call (Element Web 1.12.35) sometimes joins
@@ -75,6 +79,21 @@ the first answered the next. Silence, closed playback and the outcome on
 the non-answering device were verified 1.5 s after the click, with 87.3 s
 remaining on the invite. No second decline appeared when that call ended.
 
+### Verify the call notification
+
+`sh experiments/rtc-audio/run_element.sh --ring-notification` (plus
+`DUNST`, the QA Dunst executable) runs `--incoming-dm` with a private Dunst
+owning `org.freedesktop.Notifications` on the desktop's session bus, and
+gives focus to another window before each ring. Each ring must show one
+notification reading *Marlow Quill* and *Incoming voice call*. The first is
+declined from Dunst's context menu (its `decline` action): Element must
+receive the encrypted decline for that invite with no microphone stream
+created, and the notification must close. The second is accepted from it,
+which opens the window anew (as the tray's Answer does) and the call
+connects as above. Add `--dnd-ring`: turning Do Not Disturb on during the
+first ring takes its notification down, and the second ring, under DND,
+sends none (no `Notify` call) while its card still answers.
+
 ### Verify DM video
 
 With the Linux portal camera test prerequisites below, run
@@ -118,6 +137,10 @@ In both directions, two source patterns appeared at 982 pixels wide in
 Element and 498 pixels wide in Untethered. LiveKit reported GCM on both
 cameras and both microphones. Element measured the native 410 Hz mic on its
 inbound audio track and Linux measured the 670 Hz return tone at its speaker.
+
+With `--incoming-dm` the desktop answers Element's video call with the
+card's **Accept with video**, which publishes its camera with the answer;
+only the Camera portal's grant follows.
 
 Turning off the Element camera must remove its stale picture in Untethered
 and show **No incoming video** while the native camera stays on. Turning it

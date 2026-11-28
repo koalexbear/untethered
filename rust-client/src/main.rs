@@ -241,7 +241,10 @@ enum Msg {
     #[cfg(target_os = "linux")]
     SelectDevice(call_devices::Port, call_devices::Choice),
     #[cfg(target_os = "linux")]
-    DecideRing(String, bool),
+    DecideRing(String, incoming::Answer),
+    /// What became of a ring's desktop notification (calls plan U5).
+    #[cfg(target_os = "linux")]
+    RingNotice(String, notifications::CallAction),
     #[cfg(target_os = "linux")]
     DismissCallNotice,
     #[cfg(target_os = "linux")]
@@ -1355,7 +1358,9 @@ impl App {
             #[cfg(not(target_arch = "wasm32"))]
             Msg::Tray(event) => return self.tray_event(event),
             #[cfg(target_os = "linux")]
-            Msg::DecideRing(id, accept) => self.decide_ring(&id, accept),
+            Msg::DecideRing(id, answer) => self.decide_ring(&id, answer),
+            #[cfg(target_os = "linux")]
+            Msg::RingNotice(id, action) => return self.ring_notice_action(&id, action),
             #[cfg(target_os = "linux")]
             Msg::DismissCallNotice => self.inbox.handled = None,
             #[cfg(target_os = "linux")]
@@ -2318,7 +2323,7 @@ impl App {
             self.schedule_banners(),
         ]);
         #[cfg(target_os = "linux")]
-        let task = Task::batch([task, self.start_ringtone(), self.play_sounds()]);
+        let task = Task::batch([task, self.ring_tasks(), self.play_sounds()]);
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         let task = Task::batch([task, self.send_alerts()]);
         #[cfg(not(target_arch = "wasm32"))]

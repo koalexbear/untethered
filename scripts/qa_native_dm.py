@@ -64,7 +64,7 @@ def check_native_dm(stack,tmp,hs,name,jwt,root,backend,room,users,headers,secret
     def ready_ui():
         for d in desks:
             # Idle: no call panel or ring, and the header's phone icon is back.
-            wait_for("idle DM controls",lambda:not words(d)&{"hang","accept","decline"}
+            wait_for("idle DM controls",lambda:not words(d)&{"hang"} and not d.layout.get("incoming-card")
                      and d.ui.header("start voice call"),20)
     def audio(kind):
         return [v for v in json.loads(a.cmd("pactl","-f","json","list",kind))
@@ -98,7 +98,9 @@ def check_native_dm(stack,tmp,hs,name,jwt,root,backend,room,users,headers,secret
         caller=1-callee
         previous=set(messages(callee,RING));n=starts()
         desks[caller].click("voice")
-        wait_for("callee's rendered incoming invite",lambda:{"accept","decline"}<=words(desks[callee]),12)
+        # The incoming call card (calls plan U5), through the control map.
+        wait_for("callee's rendered incoming invite",lambda:desks[callee].layout.find("incoming-accept")
+                 and desks[callee].layout.find("incoming-decline"),12)
         r=roster();assert set(r)=={ids[caller]}
         rings=messages(callee,RING)
         [eid]=set(rings)-previous

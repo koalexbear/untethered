@@ -1,7 +1,13 @@
 //! Foreground encrypted DM invitations. An incoming notification never starts capture.
+//!
+//! A ring shows the incoming call card (view/incoming.rs) and, while the
+//! window is unfocused, a desktop notification with the same answers
+//! (calls plan U5). Both close when the ring ends: answered or declined here
+//! or on another device, cancelled by the caller, or expired.
 use crate::{
     App, Msg, Request,
     desktop_call::{active_member, check_dm, now},
+    notifications::{CallAction, CallNotice},
     rooms::items,
 };
 use async_channel::{Receiver, Sender};
@@ -13,11 +19,23 @@ use untethered_iced::rtc_membership::EVENT_TYPE;
 
 const RING: &str = "org.matrix.msc4075.rtc.notification";
 const DECLINE: &str = "org.matrix.msc4310.rtc.decline";
+/// How a ring is answered: from the card, the desktop notification or the tray.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answer {
+    Decline,
+    /// Join with the camera off, as every answer did before U5.
+    Accept,
+    /// Join with the camera on (video invites).
+    AcceptVideo,
+}
 #[derive(Clone)]
 pub struct Offer {
     pub video: bool,
     pub room: String,
     pub peer: String,
+    /// The caller's display name in the DM's state when the ring was
+    /// checked, or their name in the room list.
+    pub name: String,
     pub event: String,
     member: String,
     // Bind prompt to the device and original join, including across lease renewal.
@@ -67,6 +85,7 @@ impl Offer {
             video: c["m.call.intent"] == "video",
             room: room.into(),
             peer: peer.into(),
+            name: String::new(),
             event: event_id(&e["event_id"])?,
             member: event_id(&c["m.relates_to"]["event_id"])?,
             caller_session: None,
@@ -126,13 +145,33 @@ pub struct Inbox {
     mute: Option<Sender<()>>,
     seen: BTreeMap<(String, String), u64>,
     checking: Option<Offer>,
+    /// The ring a desktop notification went out for (one per ring), and
+    /// what closes it while it's up.
+    noticed: Option<String>,
+    notice: Option<Sender<()>>,
 }
 impl Inbox {
+    /// Quiet the ring for Do Not Disturb, or because it ended: its chime and
+    /// its desktop notification. The card stays until the ring ends.
     pub(super) fn silence_chime(&mut self) {
         if let Some(mute) = self.mute.take() {
             mute.close();
         }
+        self.close_notice();
     }
+    fn close_notice(&mut self) {
+        if let Some(notice) = self.notice.take() {
+            notice.close();
+        }
+    }
+}
+/// The caller's display name in the room's state events, if it has one.
+fn state_name<'a>(state: &'a Value, peer: &str) -> Option<&'a str> {
+    items(state)
+        .find(|e| e["type"] == "m.room.member" && e["state_key"] == peer)
+        .and_then(|e| e["content"]["displayname"].as_str())
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
 }
 impl App {
     pub(super) fn clear_ring(&mut self) {
@@ -143,6 +182,7 @@ impl App {
         self.inbox.silence_chime();
         self.inbox.checking = None;
         self.inbox.handled = None;
+        self.inbox.noticed = None;
     }
     /// Check a new ring against the room's current call state before
     /// presenting it.
@@ -265,6 +305,15 @@ impl App {
         {
             return;
         }
+        let listed = self.live.list.get(&i.room).map(|r| r.display(&i.peer));
+        let name = state_name(state, &i.peer).or(listed).unwrap_or(&i.peer);
+        i.name = name
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(64)
+            .collect::<String>()
+            .trim()
+            .into();
         if let Some(e) = items(state).find(|e| i.matches_member(e)) {
             i.caller_session = e["state_key"]
                 .as_str()
@@ -279,6 +328,61 @@ impl App {
         self.inbox.playback = Some(recv);
         self.inbox.handled = None;
         self.inbox.ringing = Some((i, stop));
+    }
+    /// What a ring needs after any update: its ringtone once it's
+    /// presented, and its desktop notification once the window is unfocused.
+    pub(super) fn ring_tasks(&mut self) -> Task<Msg> {
+        Task::batch([self.start_ringtone(), self.ring_notice()])
+    }
+    /// One desktop notification per ring, sent when the window is
+    /// unfocused (or closed to the tray), never under Do Not Disturb.
+    fn ring_notice(&mut self) -> Task<Msg> {
+        let Some((i, _)) = &self.inbox.ringing else {
+            return Task::none();
+        };
+        if self.focused
+            || self.quiet_alerts()
+            || self.closing
+            || self.inbox.noticed.as_ref() == Some(&i.event)
+        {
+            return Task::none();
+        }
+        let (id, notice) = (
+            i.event.clone(),
+            CallNotice {
+                caller: i.name.clone(),
+                video: i.video,
+            },
+        );
+        let (close, closed) = async_channel::bounded(1);
+        self.inbox.close_notice();
+        self.inbox.noticed = Some(id.clone());
+        self.inbox.notice = Some(close);
+        Task::perform(
+            crate::notifications::call_notice(notice, closed),
+            move |a| Msg::RingNotice(id.clone(), a),
+        )
+    }
+    /// What happened to a ring's desktop notification.
+    pub(super) fn ring_notice_action(&mut self, id: &str, action: CallAction) -> Task<Msg> {
+        match action {
+            CallAction::Answer(answer) => {
+                let live = self
+                    .inbox
+                    .ringing
+                    .as_ref()
+                    .is_some_and(|(i, _)| i.event == id);
+                self.decide_ring(id, answer);
+                // The call opens in the window, as answering from the tray does.
+                if live && answer != Answer::Decline {
+                    return self.open_window();
+                }
+            }
+            CallAction::Open => return self.open_window(),
+            CallAction::Failed => self.alerts.delivery_failed = true,
+            CallAction::Closed => {}
+        }
+        Task::none()
     }
     pub(super) fn start_ringtone(&mut self) -> Task<Msg> {
         let quiet = self.quiet_alerts();
@@ -297,7 +401,7 @@ impl App {
             Msg::RingExpired(id.clone())
         })
     }
-    pub(super) fn decide_ring(&mut self, id: &str, accept: bool) {
+    pub(super) fn decide_ring(&mut self, id: &str, answer: Answer) {
         if !self
             .inbox
             .ringing
@@ -308,10 +412,11 @@ impl App {
         }
         let (i, stop) = self.inbox.ringing.take().unwrap();
         stop.close();
+        self.inbox.close_notice();
         if i.expires <= now() || self.call.is_some() || !self.verified || self.closing {
             return;
         }
-        if accept {
+        if answer != Answer::Decline {
             self.start_voice(
                 i.room.clone(),
                 crate::desktop_call::Target::Dm {
@@ -320,6 +425,9 @@ impl App {
                     incoming: Some(i),
                 },
             );
+            if answer == Answer::AcceptVideo {
+                self.accept_video();
+            }
         } else {
             let (room, ring) = (i.room.clone(), i.event.clone());
             self.command(
@@ -327,6 +435,20 @@ impl App {
                 Request::DeclineSent,
             );
         }
+    }
+}
+impl App {
+    /// Accept with video: the answered call publishes the camera from the
+    /// start, as the call panel's Camera button would.
+    fn accept_video(&mut self) {
+        use crate::desktop_call::VideoInput::Camera;
+        let Some(call) = self.call.as_mut().filter(|c| !c.cancel.is_closed()) else {
+            return;
+        };
+        let slot = Camera as usize;
+        call.audio
+            .send_modify(|m| m.video[slot] = Some(uuid::Uuid::new_v4()));
+        call.video_status[slot].label = Camera.starting().into();
     }
 }
 async fn ringtone(duration: Duration, stop: Receiver<()>, muted: Receiver<()>) {
@@ -498,8 +620,122 @@ mod tests {
         assert!(a.inbox.ringing.is_some() && !sound.is_closed());
         a.call_activity(ROOM, &leave("caller_session"));
         assert!(a.inbox.ringing.is_none() && sound.is_closed());
-        a.decide_ring(&invite.event, true);
+        a.decide_ring(&invite.event, Answer::Accept);
         a.call_activity(ROOM, &e);
         assert!(a.inbox.ringing.is_none() && a.inbox.checking.is_none() && commands.is_empty());
+    }
+    /// A presented ring for `invite` (direct), with the caller's member
+    /// event changed by `member`.
+    fn presented(a: &mut App, member: impl FnOnce(&mut Value)) -> Offer {
+        let t = now();
+        let mut e = ring(t);
+        e["content"]["m.mentions"] = json!({"user_ids":[ME]});
+        a.call_activity(ROOM, &e);
+        let invite = a.inbox.checking.clone().unwrap();
+        let mut state = members(t);
+        member(&mut state[2]);
+        a.present_ring(invite.clone(), &json!(state));
+        a.inbox.ringing.as_ref().unwrap().0.clone()
+    }
+    #[test]
+    fn the_card_names_the_caller_from_room_state() {
+        let (mut a, _commands) = app(&[ROOM]);
+        let shown = presented(&mut a, |m| {
+            m["content"]["displayname"] = json!(" Ada\nLovelace ");
+        });
+        assert_eq!(shown.name, "Ada Lovelace");
+        a.clear_ring();
+        a.inbox.seen.clear();
+        // Without one in the state, the room list's name for them (here
+        // their MXID's localpart, as the list has no members).
+        let shown = presented(&mut a, |_| {});
+        assert_eq!(shown.name, "caller");
+    }
+    #[test]
+    fn one_notification_per_ring_only_unfocused_and_outside_dnd_closed_with_the_ring() {
+        let (mut a, _commands) = app(&[ROOM]);
+        // A notification's receiver lives in its task: keep them all.
+        let mut tasks = vec![];
+        a.focused = true;
+        let shown = presented(&mut a, |_| {});
+        tasks.push(a.ring_tasks());
+        assert!(a.inbox.notice.is_none(), "the card is enough while focused");
+        a.focused = false;
+        tasks.push(a.ring_tasks());
+        let notice = a.inbox.notice.clone().expect("unfocused: a notification");
+        tasks.push(a.ring_tasks());
+        assert!(!notice.is_closed() && a.inbox.notice.as_ref().unwrap().same_channel(&notice));
+        // Do Not Disturb from another device takes it down; the card stays,
+        // and the ring gets no second notification once DND is off again.
+        a.engine_push_rules(&json!({"global":{"override":[{"rule_id":".m.rule.master",
+            "default":true,"conditions":[],"actions":[],"enabled":true}]}}));
+        assert!(notice.is_closed() && a.inbox.ringing.is_some());
+        a.engine_push_rules(&json!({"global":{"override":[{"rule_id":".m.rule.master",
+            "default":true,"conditions":[],"actions":[],"enabled":false}]}}));
+        tasks.push(a.ring_tasks());
+        assert!(a.inbox.notice.is_none());
+        // Answered on another device: the ring, card and notification close.
+        a.clear_ring();
+        a.inbox.seen.clear();
+        presented(&mut a, |_| {});
+        tasks.push(a.ring_tasks());
+        let notice = a.inbox.notice.clone().unwrap();
+        let mut answered = members(now())[3].clone();
+        answered["sender"] = ME.into();
+        answered["state_key"] = "my_device".into();
+        answered["event_id"] = "$mine".into();
+        a.call_activity(ROOM, &answered);
+        assert!(notice.is_closed() && a.inbox.ringing.is_none());
+        assert_eq!(
+            a.inbox.handled,
+            Some((ROOM.into(), "Call answered on another device."))
+        );
+        let _ = shown;
+    }
+    #[test]
+    fn decline_from_the_notification_sends_the_decline_and_accept_with_video_starts_the_camera() {
+        use crate::desktop_call::{Target, VideoInput::Camera};
+        let (mut a, commands) = app(&[ROOM]);
+        let shown = presented(&mut a, |_| {});
+        let _ = commands.try_recv();
+        let _task = a.ring_tasks();
+        let notice = a.inbox.notice.clone().unwrap();
+        let _ = a.ring_notice_action(&shown.event, CallAction::Answer(Answer::Decline));
+        assert!(matches!(
+            commands.try_recv(),
+            Ok(crate::engine::Command::DeclineRing { ring, .. }) if ring == shown.event
+        ));
+        assert!(notice.is_closed() && a.inbox.ringing.is_none() && a.call.is_none());
+
+        // A video invite, accepted with video: the call starts publishing
+        // the camera; Accept alone leaves it off.
+        for (answer, camera) in [(Answer::AcceptVideo, true), (Answer::Accept, false)] {
+            let (backend, calls) = async_channel::bounded(2);
+            a.commands = backend;
+            a.call = None;
+            a.inbox.seen.clear();
+            let t = now();
+            let mut e = ring(t);
+            e["content"]["m.mentions"] = json!({"user_ids":[ME]});
+            e["content"]["m.call.intent"] = "video".into();
+            a.call_activity(ROOM, &e);
+            let invite = a.inbox.checking.clone().unwrap();
+            let _ = commands.try_recv();
+            a.present_ring(invite.clone(), &json!(members(t)));
+            a.decide_ring(&invite.event, answer);
+            assert!(matches!(
+                calls.try_recv(),
+                Ok(crate::backend::Command::Voice {
+                    target: Target::Dm {
+                        video: true,
+                        incoming: Some(_),
+                        ..
+                    },
+                    ..
+                })
+            ));
+            let call = a.call.as_ref().unwrap();
+            assert_eq!(call.audio.borrow().video[Camera as usize].is_some(), camera);
+        }
     }
 }
