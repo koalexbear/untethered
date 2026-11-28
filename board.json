@@ -175,7 +175,13 @@
   "m11-packs": {
    "branch": "claude/m11-packs-206511",
    "claimed": "2026-11-28T22:26:43Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T23:32:52Z",
+     "by": "claude/u6-stage-polish-d9765f",
+     "text": "u6-stage: U6 (stage polish) will make small edits in main.rs (fullscreen msgs, Esc handling), ROADMAP Phase 5 paragraph, and scripts/qa_layout.py (new stage tags) - separate places from packs."
+    }
+   ],
    "owner": "packs-m11",
    "paths": [
     "README.md",
