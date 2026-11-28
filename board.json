@@ -132,6 +132,11 @@
      "at": "2026-11-28T23:23:22Z",
      "by": "c3-group-calls",
      "text": "Ready for review: commit 0961fd5 on claude/calls-c3-group-dm-0745b2 (main 1a76af2). Group DM calls on the voice-room path; Element's DM ring (notification_type ring, m.mentions.room, intent); declining stops only your ring; Join call in the header; >10 members: no ring, voice-room behaviour. Checks: fmt, clippy (no warnings), 465 tests, wasm32, windows-gnu; work.py check clean. Live (debug client, X11): --group-dm x3 pass (33-36 s, load 9.5-24), --group-dm element x2 pass (Element rings from our ring, joins, two-way tones), --voice-room, --native-dm, --unsupported-dm, --incoming-dm, --multi-device-ring, --dm-video all pass (load 2.8-33). Merge: U4 also edits start_voice's AudioMode init and channel.rs (separate spots) and ROADMAP's Phase 5 paragraph (textual merge). Details: side-session-notes/.../calls-c3-group-calls.md"
+    },
+    {
+     "at": "2026-11-28T23:30:36Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (aa7d87b, from main 1a76af2) with U4, calls-c3 and m9-polls; five checks pass there (480 tests). Not on main yet: waiting for the user's go to land and push. Overnight batches start from 'overnight'."
     }
    ],
    "owner": "c3-group-calls",
