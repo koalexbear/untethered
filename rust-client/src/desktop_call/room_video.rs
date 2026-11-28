@@ -311,6 +311,11 @@ impl Previews {
             wall.focus = sid;
         }
     }
+    /// Focus `sid` now, or once its first frame arrives: a LIVE pill
+    /// clicked before the share's video has (calls plan U3).
+    pub(crate) fn focus_soon(&self, sid: String) {
+        self.wall.lock().unwrap().focus = Some(sid);
+    }
     /// Newest frames to upload for the feeds on screen, each feed's next
     /// once its last upload has answered.
     pub(crate) fn uploads(&self) -> Vec<(String, Handle)> {

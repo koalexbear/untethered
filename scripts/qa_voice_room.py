@@ -10,7 +10,6 @@ import threading
 import time
 from collections import deque
 from contextlib import ExitStack
-from difflib import SequenceMatcher
 from pathlib import Path
 from urllib.parse import quote
 
@@ -18,7 +17,7 @@ from PIL import Image
 from qa_desktop_dm import sfu_participants
 from qa_layout import WORDS, Layout, resolve
 from qa_native_paste import child, isolated_env, start_display, wait_for
-from qa_ui import CHAT_X, USER_PANEL, Ui, clean, read
+from qa_ui import CHAT_X, GREEN, Ui, clean, near, read
 
 MEMBER = "org.matrix.msc3401.call.member"
 TONES = (410, 670, 1030, 530, 830)
@@ -181,6 +180,32 @@ class Desktop:
         if self.kde:self.kde.actions("pointer",[{"type":"pointerMove","x":x,"y":y}])
         else:self.cmd("xdotool","mousemove","--window",self.win,str(x),str(y))
 
+    def right_press(self,x,y):
+        if self.kde:
+            self.kde.actions("pointer",[{"type":"pointerMove","x":x,"y":y},{"type":"pause","duration":380},
+                {"type":"pointerDown","button":2},{"type":"pause","duration":170},{"type":"pointerUp","button":2}])
+        else:self.cmd("xdotool","mousemove","--window",self.win,str(x),str(y),"click","3")
+
+    def user_menu(self,user,place="voice-user"):
+        """Open `user`'s right-click menu (calls plan U3) from their row under
+        the voice channel, or from `place`, such as "stage-tile"."""
+        if self.layout.get("context-menu"):self.close_menu()
+        name=f"{place}:{user}"
+        self.close_popups(name)
+        # inputsynth sometimes drops an event: try the right click again.
+        for attempt in range(3):
+            self.right_press(*self.layout.wait(name))
+            try:return wait_for(f"{user}'s menu",lambda:self.layout.get("menu-user-volume"),6)
+            except RuntimeError:
+                if attempt==2:
+                    print(f"Desktop {self.i+1}",self.layout.missing(),flush=True)
+                    raise
+
+    def close_menu(self):
+        if self.kde:self.kde.keys(("Down","\ue00c"),("Up","\ue00c"))
+        else:self.cmd("xdotool","windowfocus",self.win,"key","Escape")
+        wait_for("menu closed",lambda:not self.layout.get("context-menu"),6)
+
     def scroll(self,x,y,dy):
         """Turn the mouse wheel over (x, y); a positive dy scrolls down."""
         if self.kde:
@@ -208,7 +233,7 @@ class Desktop:
         `name` isn't in before clicking it. The control that opened one
         closes it anyway."""
         if name in ("voice-settings-open","mute-menu","deafen-menu","settings-input","settings-output"):return
-        for popup in ("voice-settings","input-menu","output-menu","settings-input-menu","settings-output-menu"):
+        for popup in ("voice-settings","input-menu","output-menu","settings-input-menu","settings-output-menu","context-menu"):
             if self.layout.get(popup) and not self.layout.inside(name,popup):
                 self.press(*self.layout.find(name))
                 wait_for(popup+" closed",lambda:not self.layout.get(popup),6)
@@ -336,29 +361,60 @@ def muted_from_start(secret,user,seconds=3):
     return len(seen)
 
 
-def highlights(peer,names):
-    """Who `peer`'s voice roster shows speaking (indices into `names`), or
-    None until every name is read."""
-    # A speaking participant's avatar gets a green ring in the voice roster.
-    # Skip your own name in the user panel: its Online dot is green too.
-    # Above that, take each name's topmost row.
+def ring(peer,im,user):
+    """Whether `user`'s avatar in `peer`'s voice roster has the green
+    speaking ring (calls plan U3): the 2 px band at the edge of its
+    `voice-avatar:` box, outside the picture, mostly green. None while the
+    avatar isn't shown."""
+    c=peer.layout.get(f"voice-avatar:{user}")
+    if not c:return None
+    left,top,right,bottom=map(int,peer.layout.box(c))
+    cx,cy,outer=(left+right)/2,(top+bottom)/2,(right-left)/2
+    # The map's bounds are rounded and the ring's edges blend, so a third
+    # of the band is enough; a picture never reaches it, nor does a ring
+    # that isn't drawn.
+    band=[(x,y) for y in range(top,bottom) for x in range(left,right)
+          if outer-2<=math.hypot(x+.5-cx,y+.5-cy)<=outer]
+    return sum(near(im.getpixel(p),GREEN,40) for p in band)>=len(band)//3
+
+
+def highlights(peer,users):
+    """Who `peer`'s voice roster shows speaking (indices into `users`), from
+    the pixels around each avatar, or None until every avatar is shown."""
     im=peer.image()
-    panel=peer.ui.oy+peer.ui.height-USER_PANEL
-    rows={}
-    for word,x,y in peer.words():
-        for i,name in enumerate(names):
-            if word==name.lower() and 70<x<CHAT_X and y<min(panel,rows.get(i,panel)):rows[i]=y
-    active={i for i,y in rows.items() if peer.ui.speaking(im,y)}
-    return active if len(rows)==len(names) else None
+    rings=[ring(peer,im,u) for u in users]
+    return None if None in rings else {i for i,r in enumerate(rings) if r}
 
 
-def check_speaking(desks,names):
+def red_mark(peer,name):
+    """Whether the control `name` (a red MicOff, say) is on screen, red."""
+    c=peer.layout.get(name)
+    if not c:return False
+    left,top,right,bottom=map(int,peer.layout.box(c))
+    im=peer.image()
+    return sum(near(im.getpixel((x,y)),(0xF2,0x3F,0x43),40) for y in range(top,bottom) for x in range(left,right))>=12
+
+
+def mutes_within(desks,user,muted,limit=1.0):
+    """Wait until every client's roster shows `user`'s MicOff (or none), and
+    say how long it took; fail past `limit` seconds."""
+    start=time.monotonic()
+    while time.monotonic()-start<limit+4:
+        if all(bool(d.layout.get(f"voice-muted:{user}"))==muted for d in desks):
+            took=time.monotonic()-start
+            assert took<=limit,f"MicOff {'appeared' if muted else 'cleared'} on all rosters after {took:.2f} s, over {limit} s"
+            return took
+        time.sleep(.03)
+    raise RuntimeError(f"MicOff for {user} never {'appeared' if muted else 'cleared'} on all rosters")
+
+
+def check_speaking(desks,names,users):
     def verify(active):
         wait_for("decoded sound matches selected inputs",lambda:all(
             d.hears({TONES[j] for j in active if j!=i}) for i,d in enumerate(desks)),12)
         expected=", ".join(names[i] for i in sorted(active)) or "silence"
-        wait_for(f"all three speaking rosters: {expected}",lambda:all(highlights(d,names)==active for d in desks),12)
-        print(f"Speaking indicators: {expected}; all 3 rendered rosters matched, with decoded audio checked at each client.",flush=True)
+        wait_for(f"all three speaking rings: {expected}",lambda:all(highlights(d,users)==active for d in desks),12)
+        print(f"Speaking rings: {expected}; the pixels around each avatar matched on all 3 rosters, with decoded audio checked at each client.",flush=True)
     def stage(active):
         for i,d in enumerate(desks):d.tone=i if i in active else SILENCE
         verify(active)
@@ -369,13 +425,33 @@ def check_speaking(desks,names):
     stage({0,2})
     stage({2})
     # Clara's input stays loud during mute. An open input or a recent
-    # speaker flag alone must not keep a muted name lit.
+    # speaker flag alone must not keep a muted name lit. Her MicOff shows on
+    # every roster within a second (calls plan U3).
+    clara=users[2]
+    assert not any(d.layout.get(f"voice-muted:{clara}") for d in desks)
     desks[2].click("mute")
+    took=mutes_within(desks,clara,True)
+    wait_for("Clara's MicOff drawn red on all 3 rosters",lambda:all(red_mark(d,f"voice-muted:{clara}") for d in desks),4)
     verify(set())
     desks[2].click("unmute")
+    cleared=mutes_within(desks,clara,False)
     verify({2})
-    print("Mute cleared Clara on all 3 rosters with her input still active; unmute restored her label.",flush=True)
+    print(f"Mute: Clara's MicOff showed on all 3 rosters {took:.2f} s after her click (cleared {cleared:.2f} s after "
+          "unmute), and her ring went out with her input still active; unmute restored it.",flush=True)
     stage(set())
+    # Deafen isn't in MatrixRTC: Untethered peers tell one another in a
+    # LiveKit data packet (io.untethered.call.state), so every roster here
+    # shows Bruno's HeadphonesOff, and his MicOff with it.
+    bruno=users[1]
+    def deafened(on):
+        return all(bool(d.layout.get(f"voice-deafened:{bruno}"))==on and bool(d.layout.get(f"voice-muted:{bruno}"))==on
+                   for d in desks)
+    desks[1].click("deafen")
+    wait_for("Bruno's HeadphonesOff and MicOff on all 3 rosters",lambda:deafened(True),6)
+    wait_for("Bruno's HeadphonesOff drawn red on all 3 rosters",lambda:all(red_mark(d,f"voice-deafened:{bruno}") for d in desks),4)
+    desks[1].click("undeafen")
+    wait_for("Bruno's HeadphonesOff gone from all 3 rosters",lambda:deafened(False),6)
+    print("Deafen: Bruno's red HeadphonesOff and MicOff showed on all 3 rosters and cleared when he undeafened.",flush=True)
 
 
 def check_theater(desks):
@@ -507,11 +583,10 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
                 inputs,outputs=streams("source-outputs","source"),streams("sink-inputs","sink")
                 return [(inputs.count(sources[f"Mic{i}.monitor"]),outputs.count(sinks[f"Out{i}"])) for i in range(3)]
             def sidebar(peer,n):
-                words={w for w,x,y in peer.words() if x<CHAT_X and y<500}
-                # OCR reads the grey roster names loosely ("aiice" for Alice).
-                def seen(name):
-                    return any(SequenceMatcher(None,name.lower(),w).ratio()>=.8 for w in words)
-                return all(seen(name)==(i<n) for i,name in enumerate(names))
+                # Each participant's row under the voice channel, with their
+                # name (calls plan U3).
+                return all((names[i].lower() in peer.layout.text(f"voice-user:{u}").lower())==(i<n)
+                           for i,u in enumerate(users))
             original={}
             if ptt:
                 desks[0].click("push-to-talk")
@@ -545,9 +620,12 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
                 wait_for("Alice and Bruno hear only each other",lambda:desks[0].hears({670}) and desks[1].hears({410})
                          and desks[2].hears({410,670}),20)
                 assert audio_counts()==[(1,1),(1,1),(0,1)]
+                wait_for("Clara's MicOff on all three rosters",lambda:all(d.layout.get(f"voice-muted:{users[2]}") for d in desks),8)
                 print(f"Clara joined muted: the SFU reported her microphone muted in all {samples} samples from its "
-                      "first appearance; Alice and Bruno heard no 1030 Hz; her client opened no capture stream.",flush=True)
+                      "first appearance; Alice and Bruno heard no 1030 Hz; her client opened no capture stream; "
+                      "all three rosters showed her MicOff.",flush=True)
                 desks[2].click("unmute")
+                wait_for("Clara's MicOff gone",lambda:not any(d.layout.get(f"voice-muted:{users[2]}") for d in desks),8)
             expected=[set(TONES[:3])-{hz} for hz in TONES[:3]]
             if ptt:
                 for tones in expected:tones.discard(410)
@@ -577,9 +655,9 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
                 original={u:tracks[u] for u in users[:2]}
             elif not share and not camera:
                 from qa_room_volume import check_volume
-                check_volume(desks)
+                check_volume(desks,users)
                 assert publications(3)==tracks and audio_counts()==[(1,1)]*3
-                check_speaking(desks,names)
+                check_speaking(desks,names,users)
                 assert publications(3)==tracks
                 check_theater(desks)
                 assert publications(3)==tracks

@@ -242,21 +242,28 @@ the room history (no non-state timeline messages, including encrypted rings).
 Clara mutes in her user panel before she joins: the SFU must report her
 microphone muted in every sample from the first one that shows it, Alice and
 Bruno must hear only each other, and her client must open no capture stream
-until she unmutes. With all three mics active, the test opens Alice’s **Voice
-Settings → User volume** and drives the rendered sliders. It measures each sender’s frequency at every receiver’s
+until she unmutes, while all three rosters show her red MicOff. With all
+three mics active, the test right-clicks Bruno and Clara in Alice’s roster
+and drives **User Volume** in their menus. It measures each sender’s frequency at every receiver’s
 speaker monitor for twelve fresh 100 ms windows per setting. At 25%, only
 Bruno’s tone at Alice should drop to one quarter of baseline. Boosting Clara
 to 150% on Alice must leave Bruno there at 25% and both other listeners
-unchanged. Setting Bruno to zero must silence only him for Alice; **Reset**
-must restore the baseline mix. The three GCM microphone track IDs must survive.
+unchanged. **Mute** in Bruno's menu must silence only him for Alice, and
+unticking it must give back his 25%. Setting Bruno to zero must silence only
+him for Alice; ctrl-click on the slider must restore the baseline mix. The
+three GCM microphone track IDs must survive.
 
 It then feeds one microphone at a time, with silence between speakers. On
 each of the three rendered sidebars, the green speaking ring must surround the
-correct person’s avatar in the voice roster and disappear during silence,
+correct person’s avatar in the voice roster and disappear during silence (the
+test samples the pixels around each avatar, found through the control map),
 while the participants and microphone track IDs stay the same. An overlapping
 pair must show two rings; when only one falls silent the other ring must
 remain. Muting the remaining speaker while her test input is still loud must
-clear the last ring, and unmuting must restore it. Each step checks the tones
+show her red MicOff on all three rosters within a second and clear the last
+ring, and unmuting must restore it. When Bruno deafens, all three rosters must show his red
+HeadphonesOff (told between Untethered clients in a LiveKit data packet) and
+MicOff, both gone when he undeafens. Each step checks the tones
 received by all three clients.
 After one leaves, the remaining two must exchange newly injected tones on
 their original participant and track IDs. Final leave must clear call
@@ -502,10 +509,10 @@ ends: a through-tone or silence (Element FFT peak below −65 dB; desktop peak
 below 32 in signed 16-bit PCM). It also checks the actual capture-stream
 count and the SFU mute flags. Throughout the test the browser receiver, track,
 SSRC and signaling sockets stay the same, and both participants keep their
-original GCM publications on the SFU. Last, it opens **Voice Settings → User
-volume** and sets Element to 25%: Element's 960 Hz at the desktop speaker must drop to a
+original GCM publications on the SFU. Last, it opens the stage, right-clicks
+Element's tile and sets **User Volume** to 25%: Element's 960 Hz at the desktop speaker must drop to a
 quarter of a steady reference for 12 fresh 100 ms windows, still in one
-playback stream, and **Reset** must restore it.
+playback stream, and ctrl-click on the slider must restore it.
 
 ### Verify microphone and speaker selection
 

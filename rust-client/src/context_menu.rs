@@ -160,6 +160,14 @@ pub enum Entry {
     EditServerProfile,
     Mention,
     Message,
+    /// A call participant's entries (calls plan U3): their volume as a
+    /// slider, mute for yourself only, and not receiving their camera.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    UserVolume,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    LocalMute,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    DisableVideo,
     Kick,
     Ban,
     Block,
@@ -196,6 +204,9 @@ impl Entry {
             Self::EditServerProfile => "Edit Server Profile",
             Self::Mention => "Mention",
             Self::Message => "Message",
+            Self::UserVolume => "User Volume",
+            Self::LocalMute => "Mute",
+            Self::DisableVideo => "Disable Video",
             // Both open the member card, where a reason goes with the action.
             Self::Kick => "Kick…",
             Self::Ban => "Ban…",
@@ -248,6 +259,7 @@ impl Entry {
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Self::Notifications => 1,
             Self::ShowLinkPreviews | Self::HideLinkPreviews => 1,
+            Self::UserVolume | Self::LocalMute | Self::DisableVideo => 4,
             Self::Block | Self::Unblock => 2,
             Self::Report | Self::CopyUserId | Self::CopyLink => 2,
             Self::Delete | Self::LeaveChannel | Self::LeaveConversation => 3,
@@ -273,9 +285,27 @@ pub struct Item {
     pub entry: Entry,
     /// None shows the entry disabled.
     pub msg: Option<Msg>,
+    /// A box after the label, ticked or not (Mute, Disable Video).
+    pub check: Option<bool>,
+    /// A slider in place of the button (User Volume).
+    pub slider: Option<Slider>,
 }
 fn item(entry: Entry, msg: Option<Msg>) -> Item {
-    Item { entry, msg }
+    Item {
+        entry,
+        msg,
+        check: None,
+        slider: None,
+    }
+}
+
+/// A menu row's slider: its value in `0..=max`, and what moving it sends.
+/// It doesn't close the menu.
+#[derive(Clone)]
+pub struct Slider {
+    pub value: u8,
+    pub max: u8,
+    pub change: std::rc::Rc<dyn Fn(u8) -> Msg>,
 }
 fn act(e: Event) -> Msg {
     Msg::ContextMenu(e)
@@ -519,6 +549,10 @@ impl App {
         if !me && let Some(dm) = self.direct_with(user) {
             items.push(item(Entry::Message, Some(act(Event::Direct(dm.clone())))));
         }
+        #[cfg(target_os = "linux")]
+        if !me {
+            items.extend(self.call_items(user));
+        }
         if !me && ready {
             // The member list knows their membership once it has loaded.
             let membership = (self.people && room == self.selected)
@@ -557,6 +591,55 @@ impl App {
             Some(act(Event::Copy(user.to_owned()))),
         ));
         items
+    }
+
+    /// A call participant's entries, wherever their menu opens: their
+    /// voice row, a stage tile, their messages or the member list. None
+    /// unless they're in your running call.
+    #[cfg(target_os = "linux")]
+    fn call_items(&self, user: &str) -> Vec<Item> {
+        use crate::desktop_call::Peer;
+        let Some(call) = self.call.as_ref().filter(|c| !c.cancel.is_closed()) else {
+            return Vec::new();
+        };
+        let joined = if call.group {
+            call.roster.borrow().contains_key(user)
+                || self
+                    .live
+                    .list
+                    .get(&call.room)
+                    .is_some_and(|r| r.voice_users().contains(user))
+        } else {
+            call.peer.as_deref() == Some(user)
+        };
+        if !joined {
+            return Vec::new();
+        }
+        let id = call.id;
+        let (volume, camera_off) = {
+            let mode = call.audio.borrow();
+            (mode.volume(user), mode.camera_off(user))
+        };
+        let who = user.to_owned();
+        let peer = |action| Some(Msg::Participant(id, user.to_owned(), action));
+        vec![
+            Item {
+                slider: Some(Slider {
+                    value: volume,
+                    max: 200,
+                    change: std::rc::Rc::new(move |v| Msg::PeerVolume(id, who.clone(), v)),
+                }),
+                ..item(Entry::UserVolume, None)
+            },
+            Item {
+                check: Some(volume == 0),
+                ..item(Entry::LocalMute, peer(Peer::Mute(volume > 0)))
+            },
+            Item {
+                check: Some(camera_off),
+                ..item(Entry::DisableVideo, peer(Peer::Video(camera_off)))
+            },
+        ]
     }
 
     /// What a channel's (or DM's) menu in the sidebar offers.

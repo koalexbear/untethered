@@ -34,6 +34,7 @@ mod channel;
 mod device_test;
 mod recovery;
 mod room_video;
+mod roster;
 mod share_audio;
 mod voice;
 use audio::{AudioIo, Kind, Mixer};
@@ -42,6 +43,7 @@ pub(crate) use device_test::mic_test;
 use recovery::{LeaseWatch, Lost, Rejoin, Step, close, encrypted_tracks, select_key, select_one};
 pub(super) use room_video::{Feed, Layer, Previews, VideoInput};
 pub(crate) use room_video::{Preview, preview};
+pub(crate) use roster::{Participant, Peer, Roster};
 pub(crate) use voice::InputLevel;
 use voice::Voice;
 
@@ -98,6 +100,8 @@ pub struct AudioMode {
     // Receiver-local gain, keyed by Matrix user rather than a device/track
     // SID. Replacement microphones inherit the same setting for this call.
     volumes: std::collections::BTreeMap<String, u8>,
+    /// The users whose camera we don't receive (Disable Video, calls plan U3).
+    cameras_off: std::collections::BTreeSet<String>,
     pub video: [Option<uuid::Uuid>; 2],
     /// Microphone processing and the voice-activity gate (call_settings.rs).
     pub voice: crate::call_settings::Voice,
@@ -117,6 +121,20 @@ impl AudioMode {
             self.volumes.insert(user, percent);
         }
         true
+    }
+    pub(super) fn cameras_off(&self) -> &std::collections::BTreeSet<String> {
+        &self.cameras_off
+    }
+    pub(super) fn camera_off(&self, user: &str) -> bool {
+        self.cameras_off.contains(user)
+    }
+    /// Receive `user`'s camera, or stop receiving it.
+    pub(super) fn set_camera(&mut self, user: String, on: bool) -> bool {
+        if on {
+            self.cameras_off.remove(&user)
+        } else {
+            self.cameras_off.insert(user)
+        }
     }
     fn mic_off(&self) -> bool {
         self.muted || self.deafened || self.talk == TalkGate::Waiting
@@ -194,8 +212,8 @@ pub enum VoiceMenu {
     Input,
     /// Deafen's chevron: output devices.
     Output,
-    /// The call's settings that have no other home yet: shared audio (U4)
-    /// and each participant's volume (U3), with a link to the page.
+    /// The call's settings that have no other home yet: shared audio (U4),
+    /// with a link to the page. Each participant's volume is in their menu.
     Settings,
     /// The page's input and output device lists.
     PageInput,
@@ -219,7 +237,12 @@ pub struct ActiveCall {
     pub app_note: String,
     pub stage_open: bool,
     pub theater: bool,
-    pub speaking: watch::Receiver<std::collections::BTreeSet<String>>,
+    /// Each participant of a voice room's call: speaking, muted, deafened,
+    /// camera and screen (roster.rs).
+    pub roster: watch::Receiver<Roster>,
+    /// The volume each participant had before you muted them in their menu,
+    /// which unmuting gives back.
+    pub unmute_to: std::collections::BTreeMap<String, u8>,
     /// The microphone's processed level and the gate's verdict, for the
     /// input sensitivity meter.
     pub input: watch::Receiver<InputLevel>,
@@ -249,7 +272,7 @@ pub enum Scrolled {
 }
 struct GroupViews {
     previews: Previews,
-    speakers: watch::Sender<std::collections::BTreeSet<String>>,
+    roster: watch::Sender<Roster>,
     level: watch::Sender<InputLevel>,
 }
 pub struct Controls {
@@ -387,14 +410,14 @@ impl crate::App {
             ..AudioMode::default()
         });
         let previews = Previews::default();
-        let (speakers, speaking) = watch::channel(Default::default());
+        let (people, roster) = watch::channel(Roster::new());
         let (level, input) = watch::channel(InputLevel::default());
         let controls = Controls {
             cancel: rx,
             audio: mode,
             views: GroupViews {
                 previews: previews.clone(),
-                speakers,
+                roster: people,
                 level,
             },
         };
@@ -427,7 +450,8 @@ impl crate::App {
                 app_note: String::new(),
                 stage_open: false,
                 theater: false,
-                speaking,
+                roster,
+                unmute_to: Default::default(),
                 input,
                 stage_scroll: Default::default(),
             });
@@ -1287,7 +1311,7 @@ async fn talk<S: CallSignal>(
             connected = true;
             status(events, w.room, "Connected").await;
         }
-        let (requested, route) = {
+        let (requested, route, hide_camera) = {
             let state = mode.borrow_and_update();
             (
                 if recovering.is_some() {
@@ -1296,6 +1320,7 @@ async fn talk<S: CallSignal>(
                     state.video
                 },
                 state.camera.clone(),
+                state.camera_off(dm_peer),
             )
         };
         camera
@@ -1324,7 +1349,14 @@ async fn talk<S: CallSignal>(
             && let Some(p) = lk.remote_participants().get(&peer_id.clone().into())
         {
             for pubn in p.track_publications().into_values() {
-                if pubn.encryption_type() != EncryptionType::Gcm || pubn.is_muted() {
+                // Disable Video in their menu unsubscribes from their camera.
+                if pubn.source() == TrackSource::Camera && pubn.is_desired() == hide_camera {
+                    pubn.set_subscribed(!hide_camera);
+                }
+                if pubn.encryption_type() != EncryptionType::Gcm
+                    || pubn.is_muted()
+                    || pubn.source() == TrackSource::Camera && hide_camera
+                {
                     continue;
                 }
                 let sid = pubn.sid().to_string();

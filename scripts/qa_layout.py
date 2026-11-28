@@ -7,7 +7,7 @@ a state ("on", "off", "live", "selected"…), its tooltip and the text inside
 it. The call fixtures click through it instead of hovering icons and reading
 their tooltips with OCR.
 
-The call's controls (calls plan U1, U2):
+The call's controls (calls plan U1, U2, U3):
   user panel        mute (off/on/deafened), mute-menu, deafen (off/on), deafen-menu,
                     user-settings (the gear: User Settings)
   device menus      input-menu, input-device-N (text: the device, state
@@ -19,8 +19,19 @@ The call's controls (calls plan U1, U2):
                     (Play shared audio, while someone shares)
   Voice Settings    voice-settings, voice-settings-page (opens the page),
                     app-audio-N (text: the app; state "selected"),
-                    app-audio-stop, devices-refresh, share-sound, volume-N
-                    (text: name and percent), volume-slider-N, volume-reset-N
+                    app-audio-stop, devices-refresh, share-sound
+  voice roster      voice-user:<user ID> (a row under the voice channel;
+   (U3)             state "speaking"; text: the name), voice-avatar:<user ID>
+                    (the avatar and its 2 px ring; state "speaking"), and
+                    while shown voice-muted:, voice-deafened:, voice-video:
+                    and voice-live: (the LIVE pill) with the same ID
+  stage tiles       stage-tile:<user ID> (camera or picture; state
+                    "speaking"), stage-screen:<user ID>
+  right-click menu  context-menu (the open menu), each entry as menu-<label>
+   (M4, U3)         ("menu-copy-user-id"; ticked ones state on/off); in a
+                    call, menu-user-volume (text: "User Volume" and the
+                    percent) with menu-user-volume-slider, menu-mute and
+                    menu-disable-video (on/off)
   voice header      ptt-header (Push-to-talk beside Join voice)
   User Settings     settings-account and settings-voice (the sidebar; state
                     "selected"), settings-page (the scrolling page),
