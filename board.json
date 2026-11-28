@@ -348,6 +348,7 @@
    "paths": [
     "ROADMAP.md",
     "experiments/rtc-audio/README.md",
+    "experiments/rtc-audio/evidence/c4-*.png",
     "experiments/rtc-audio/run_element.sh",
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/desktop_call.rs",
@@ -358,14 +359,16 @@
     "rust-client/src/qa_layout.rs",
     "rust-client/src/view/icons.rs",
     "rust-client/src/view/voice_panel.rs",
+    "scripts/qa_call_quality.py",
     "scripts/qa_desktop_dm.py",
     "scripts/qa_layout.py",
+    "scripts/qa_rtc_audio.py",
     "scripts/qa_rtc_link.py",
     "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Call connection info",
-   "updated": "2026-11-28T23:54:46Z",
+   "updated": "2026-11-28T23:54:52Z",
    "worktree": ".claude/worktrees/calls-c4-connection-e7783a"
   },
   "known-gaps": {
