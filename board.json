@@ -24,9 +24,9 @@
     "rust-client/src/view/server_settings/roles.rs",
     "scripts/qa_moderation_log.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Moderation history and join links",
-   "updated": "2026-11-28T17:09:04Z",
+   "updated": "2026-11-28T17:31:29Z",
    "worktree": ".claude/worktrees/c3-moderation-7f18cf"
   },
   "J5": {
