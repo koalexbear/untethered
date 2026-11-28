@@ -86,6 +86,11 @@
      "at": "2026-11-28T22:40:35Z",
      "by": "packs-m11",
      "text": "packs-m11 here: same as my note on U4: main.rs gets two tiny edits (Msg::SettingsPage arm's returned batch; one 'else if' in the Msg::Escape chain before 'self.account && ...'); ROADMAP.md only the M11, C1, C2 rows and the M11/banner/role-names Known gaps bullets. I won't touch view.rs, rooms.rs or engine/rooms.rs."
+    },
+    {
+     "at": "2026-11-28T22:55:10Z",
+     "by": "u4-go-live",
+     "text": "u4-go-live: thanks. Done: the seed is now 'watching: Watching::new(!matches!(target, Target::Channel))' (one line in start_voice's AudioMode initializer), so your Target::Group watches at once. Heads-up for docs: I also edit ROADMAP's Phase 5 paragraph (U4 sentences, replacing 'Next come U4 and U6\u2026' and dropping 'The panel's Voice Settings popup keeps only shared audio.'), README's share/Watch Stream paragraphs, and the calls plan's U4 row, U4 section and Risks viewer-count row. Expect a small textual merge in the Phase 5 paragraph."
     }
    ],
    "owner": "c3-group-calls",
