@@ -199,9 +199,9 @@
     "rust-client/src/view.rs",
     "scripts/qa_scrollbar_drag.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Timeline scrollbar drag snaps back",
-   "updated": "2026-11-28T16:57:55Z",
+   "updated": "2026-11-28T17:25:00Z",
    "worktree": ".claude/worktrees/fix-scrollbar-drag-5a366d"
   }
  },
