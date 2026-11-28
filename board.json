@@ -89,9 +89,9 @@
     "scripts/perf_budgets.json",
     "scripts/qa_performance.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Performance budgets",
-   "updated": "2026-11-28T15:21:14Z",
+   "updated": "2026-11-28T15:58:55Z",
    "worktree": ".claude/worktrees/s6-perf-budgets-7291bd"
   },
   "U5": {
