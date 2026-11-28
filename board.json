@@ -104,6 +104,11 @@
      "at": "2026-11-28T23:46:30Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): one README edit, the Server rail paragraph's folder sentence (open state per device, spring-open)."
+    },
+    {
+     "at": "2026-11-28T23:56:15Z",
+     "by": "c4-connection",
+     "text": "c4-connection: added 5 lines to scripts/qa_voice_room.py after the 'Three joined devices\u2026' print: waits for every panel's C4 connection signal (control map tag 'connection') to read good with a ping tooltip. Separate spot, no other change."
     }
    ],
    "owner": "u4-go-live",
