@@ -135,6 +135,7 @@
    "paths": [
     "README.md",
     "ROADMAP.md",
+    "experiments/rtc-audio/README.md",
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/context_menu.rs",
     "rust-client/src/desktop_call.rs",
@@ -159,7 +160,7 @@
    ],
    "status": "working",
    "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T17:14:14Z",
+   "updated": "2026-11-28T17:16:36Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-scrollbar-drag": {
