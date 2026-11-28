@@ -60,7 +60,10 @@ def check_video(stack,tmp,root,backend,room,users,secret,sidechat,share=False):
                                    {"type":"pointerDown","button":0},{"type":"pause","duration":150},{"type":"pointerUp","button":0}])
     def audio():return a.hears({670}) and b.hears({410})
     a.click("video")
-    try:wait_for("incoming video call accepts camera-off",lambda:{"incoming","video","accept","off"}<={w for w,_,_ in b.words()},15)
+    # The incoming call card (calls plan U5): Accept joins with the camera
+    # off; Accept with video is beside it.
+    try:wait_for("incoming video call card",lambda:b.layout.state("incoming-card")=="video"
+                 and b.layout.find("incoming-accept") and b.layout.find("incoming-video"),15)
     except RuntimeError:print("Caller labels:",a.words(),"callee labels:",b.words(),flush=True);raise
     # The callee's device decrypted exactly one ring, a video one.
     def rings():

@@ -39,6 +39,13 @@ The call's controls (calls plan U1, U2):
                     (on/off); camera-item-N (text: the camera; state
                     "selected"), cameras-refresh, camera-preview
                     (off/starting/live), camera-test (on/off)
+  incoming call     incoming-card (state "voice" or "video"; text: the
+   (U5)             caller's display name and the kind of call), over the
+                    whole window; incoming-decline, incoming-accept and,
+                    for video invites, incoming-video (Accept with video);
+                    call-strip under a DM's header (state "ringing" or
+                    "calling" while it rings, "handled" for "Call answered
+                    on another device."; text), call-strip-dismiss
 """
 import json
 import time
@@ -57,6 +64,9 @@ WORDS = {
     "settings": ("voice-settings-open", None), "mixer": ("voice-settings-open", None),
     "devices": ("voice-settings-open", None),
     "play": ("share-sound-panel", None),
+    # The incoming call card (calls plan U5).
+    "accept": ("incoming-accept", None), "decline": ("incoming-decline", None),
+    "accept-video": ("incoming-video", None),
 }
 
 

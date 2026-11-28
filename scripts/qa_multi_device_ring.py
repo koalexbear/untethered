@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import qa_events
+from qa_layout import Layout
 from qa_native_paste import child, isolated_env, start_display, wait_for
 from qa_replies import screen_words
 from qa_web_login import caption_field
@@ -67,6 +68,8 @@ class Sibling:
         self.type(account["key"]);self.cmd("xdotool","key","Return")
         self.label("media-proof")
         self.profile=directory/"seed"
+        # Its incoming call card and DM strip, through its control map (calls plan U5).
+        self.layout=Layout(env["UNTETHERED_QA_LAYOUT"])
         def identity(profile):
             session=json.loads((profile/"matrix-sdk/session.json").read_text())["session"]
             assert session["user_id"]==user
@@ -86,14 +89,17 @@ class Sibling:
     def label(self,word):
         return wait_for("second desktop "+word,lambda:next(((x,y) for w,x,y in self.words() if w==word),None),25)
     def click(self,x,y):self.cmd("xdotool","mousemove","--window",self.win,str(x),str(y),"click","1")
-    def tap(self,word):self.click(*self.label(word))
+    def tap(self,word):
+        # Accept and Decline on the incoming call card.
+        self.click(*self.layout.wait("incoming-"+word,timeout=10))
     def type(self,value):
         sp.run(["xdotool","type","--clearmodifiers","--file","-"],env=self.env,input=value,text=True,check=True)
     def playback(self):
         return [s["properties"]["media.name"] for s in json.loads(self.cmd("pactl","-f","json","list","sink-inputs").stdout)
                 if s["properties"].get("application.name")=="Untethered"]
     def ringing(self,ring,room,peer,baseline):
-        self.label("accept");self.label("decline")
+        self.layout.wait("incoming-accept",timeout=25);self.layout.wait("incoming-decline")
+        assert "Marlow Quill" in self.layout.text("incoming-card"),self.layout.text("incoming-card")
         wait_for("second speaker chime (440 + 620 Hz)",lambda:self.ring_frames>baseline,5)
         assert self.playback()==["Incoming call"] and self.capture_starts==0
         e=wait_for("second device decrypted the ring",lambda:qa_events.event(self.profile,room,ring),5)
@@ -102,9 +108,11 @@ class Sibling:
     def quiet(self):
         wait_for("second speaker silent and ringtone stream removed",lambda:self.silent>=6 and not self.playback(),6)
         assert self.capture_starts==0
-        assert not {w for w,_,_ in self.words()} & {"accept","decline"}
+        assert not self.layout.get("incoming-card")
     def answered(self,started,peer,room,ring):
-        self.label("answered");self.label("another");self.quiet()
+        wait_for("second desktop: answered on another device",
+                 lambda:"answered on another device" in self.layout.text("call-strip"),25)
+        self.quiet()
         elapsed=time.monotonic()-started
         # The still-live invite is well inside its actual Matrix expiry.
         remaining=peer.evaluate("""([r,id])=>{const e=window.mxMatrixClientPeg.get().getRoom(r).findEventById(id),

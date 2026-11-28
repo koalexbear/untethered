@@ -58,9 +58,15 @@ def sfu_audio(secret):
     return result
 
 
-def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=False,controls=False,devices=False,network_ports=None,outage_seconds=None,relay_links=None,sibling=None,set_dnd=None,muted_peer=False):
+def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=False,controls=False,devices=False,network_ports=None,outage_seconds=None,relay_links=None,sibling=None,set_dnd=None,muted_peer=False,notify=False):
     env=isolated_env(tmp,backend,"x11")
     start_display(stack,tmp,env,"x11",1280,900)
+    if notify:
+        # A private notification server on the client's session bus, and a
+        # window to give focus to (calls plan U5). Both before the client,
+        # whose window then maps above the focus target.
+        from qa_room_alerts import NotificationDesktop
+        notify=NotificationDesktop(stack,tmp,env)
     sock=Path(env["XDG_RUNTIME_DIR"])/"qa-pulse"
     env.update(PULSE_SERVER="unix:"+str(sock),PULSE_SOURCE="QAMic.monitor",PULSE_SINK="QASpeaker")
     def cmd(*args,**kw):
@@ -148,6 +154,14 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
         cmd("xdotool","windowmove",win,"0","0",check=True)
         cmd("xdotool","windowsize",win,"1180","760",check=True)
     start_client()
+    def reopened():
+        # Answering from the tray or a notification while unfocused opens
+        # the window anew (tray.rs open_window).
+        nonlocal win
+        old=win
+        win=wait_for("window opened by the answer",lambda:next((w for w in window().splitlines() if w!=old),None),15)
+        cmd("xdotool","windowmove",win,"0","0",check=True)
+        cmd("xdotool","windowsize",win,"1180","760",check=True)
     def shot():
         return Image.open(io.BytesIO(cmd("import","-window",win,"png:-",check=True).stdout)).convert("RGB")
     def words():
@@ -157,6 +171,14 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
         data=sp.run(["tesseract","stdin","stdout","--psm","11","tsv"],input=buf.getvalue(),capture_output=True,check=True).stdout.decode()
         return [(s[11],(int(s[6])+int(s[8])//2)//2,(int(s[7])+int(s[9])//2)//2) for line in data.splitlines()
                 if len(s:=line.split("\t"))==12 and s[0]=="5" and s[11].strip()]
+    def card_words():
+        # The incoming call card, OCR'd on its own (calls plan U5).
+        c=layout.get("incoming-card")
+        if not c:return set()
+        im=shot().crop(layout.box(c))
+        buf=io.BytesIO();im.resize((2*im.width,2*im.height)).save(buf,"PNG")
+        out=sp.run(["tesseract","stdin","stdout","--psm","6"],input=buf.getvalue(),capture_output=True,check=True).stdout.decode()
+        return {clean(w) for w in out.split()}
     def dock_words():
         # The sidebar column, whose foot holds the Voice Connected panel. Its
         # grey labels need the shared reader's sidebar pass.
@@ -228,7 +250,8 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
     live=True
     try:
         if incoming:
-            reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chime,received,env,cmd,check_relay,sibling,set_dnd,lambda:speakers[0],muted_peer)
+            card=Card(layout,card_words,notify,reopened)
+            reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chime,received,env,cmd,check_relay,sibling,set_dnd,lambda:speakers[0],muted_peer,card)
             return
         ring_started=threading.Event()
         page.on("console",lambda m:ring_started.set() if "LegacyCallHandler.play(ringAudio): playing audio successfully" in m.text else None)
@@ -713,7 +736,55 @@ def dm_volume(click,peer_volume,levels,streams,evidence=lambda name:None):
           "(median amplitude of 12 consecutive 100 ms windows) in the one playback stream; Reset restored it.",flush=True)
 
 
-def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chime,received,env,cmd,check_relay,sibling,set_dnd,speaker,muted_peer=False):
+class Card:
+    """The desktop's incoming call card and, with `notify` (a private Dunst,
+    qa_room_alerts.NotificationDesktop), its desktop notification (calls plan U5)."""
+    # The caller's display name in the DM, which the card shows instead of the MXID.
+    NAME="Marlow Quill"
+
+    def __init__(self,layout,words,notify,reopened):
+        self.layout,self.words,self.notify,self.reopened=layout,words,notify,reopened
+
+    def name_caller(self,page,room,bob):
+        page.evaluate("n=>window.mxMatrixClientPeg.get().setDisplayName(n)",self.NAME)
+        page.wait_for_function("([r,u,n])=>window.mxMatrixClientPeg.get().getRoom(r)?.getMember(u)?.rawDisplayName===n",
+                               arg=[room,bob,self.NAME],timeout=15000)
+
+    def unfocus(self):
+        if self.notify:self.notify.focus(self.notify.other)
+
+    def check(self,bob,quiet=False,before=0):
+        """The card names the caller by display name, by map and by OCR; the
+        DM's header says Calling…; the notification (if any) shows too."""
+        layout=self.layout
+        text=layout.text("incoming-card")
+        assert self.NAME in text and "Incoming voice call" in text and bob not in text,text
+        assert layout.state("incoming-card")=="voice" and not layout.get("incoming-video")
+        words=wait_for("caller's display name on the card (OCR)",lambda:(w:=self.words())>={"marlow","quill"} and w,8)
+        strip=layout.text("call-strip")
+        assert layout.state("call-strip")=="ringing" and "Calling" in strip and self.NAME in strip,strip
+        line=f"Card: {self.NAME!r} (OCR: {' '.join(sorted(words & {'marlow','quill','incoming','voice','call','accept','decline'}))}); header strip {strip!r}"
+        if self.notify:
+            if quiet:
+                time.sleep(1.5)
+                assert self.notify.count()==before and self.notify.displayed()==0,"Do Not Disturb sent a call notification"
+                line+="; no notification under DND"
+            else:
+                wait_for("call notification",lambda:self.notify.shown(self.NAME,"incoming voice call"),12)
+                assert self.notify.count()==before+1
+                line+="; desktop notification shown while unfocused"
+        print(line+".",flush=True)
+
+    def answer(self,key,click):
+        """Answer from the notification when there is one, else on the card."""
+        if self.notify and self.notify.displayed():
+            self.notify.choose(key,self.NAME,"incoming voice call")
+            if key=="accept":self.reopened()
+            print(f"Answered {key!r} from the desktop notification (Dunst context menu).",flush=True)
+        else:click(key.capitalize())
+
+
+def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chime,received,env,cmd,check_relay,sibling,set_dnd,speaker,muted_peer=False,card=None):
     from playwright.sync_api import Error as BrowserError
     # Count stream creations too: polling an empty list after Decline alone
     # would miss a microphone that briefly opened and was then closed.
@@ -737,10 +808,13 @@ def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chim
         wait_for("silent speaker and no remaining playback stream",lambda:min(speaker()[0]-first,speaker()[2])>=8
                  and not streams("sink-inputs"),8)
     def playback_starts():return sum("'new' on sink-input" in line for line in events)
+    card.name_caller(page,room,bob)
     def dial(quiet=False):
         before=set(ring_ids());chime.clear()
         played=playback_starts()
         if sibling:ring_frames=sibling.ring_frames
+        notices=card.notify.count() if card.notify else 0
+        card.unfocus()
         page.get_by_role("button",name="Voice call",exact=True).click(timeout=15000)
         def ringing():
             for f in page.frames:
@@ -759,6 +833,7 @@ def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chim
             assert not chime.is_set() and playback_starts()==played,"DND started ringtone playback"
         else:assert chime.wait(4),"no 440/620 Hz ringtone on the desktop speaker"
         assert not streams("source-outputs") and capture_starts()==0
+        card.check(bob,quiet,notices)
         ring=ids.pop()
         if sibling:sibling.ringing(ring,room,bob,ring_frames)
         return ring
@@ -766,9 +841,13 @@ def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chim
     if set_dnd:
         set_dnd(True);silent()
         assert find("Accept") and find("Decline") and roster()==[bob] and not capture_starts()
-        print("Enabling DND from another session stopped an audible 440/620 Hz ring; controls remained active with 800 ms silence.",flush=True)
+        if card.notify:
+            wait_for("DND took the call notification down",lambda:card.notify.displayed()==0,6)
+        print("Enabling DND from another session stopped an audible 440/620 Hz ring"+
+              (" and took its desktop notification down" if card.notify else "")+
+              "; controls remained active with 800 ms silence.",flush=True)
     if sibling:sibling.tap("decline")
-    else:click("Decline")
+    else:card.answer("decline",click)
     def declined():
         return page.evaluate("""([room,id,sender])=>window.mxMatrixClientPeg.get().getRoom(room).getLiveTimeline().getEvents()
             .filter(e=>e.getType()==="org.matrix.msc4310.rtc.decline"&&e.getSender()===sender&&e.getRelation()?.event_id===id)
@@ -776,8 +855,10 @@ def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chim
     wait_for("Element received correlated encrypted decline",lambda:declined()==["m.room.encrypted"],12)
     wait_for("caller stopped after decline",lambda:roster()==[],15)
     assert not find("Accept") and not streams("source-outputs") and not streams("sink-inputs") and capture_starts()==0
+    assert not card.layout.get("incoming-card") and (not card.notify or card.notify.displayed()==0)
     if sibling:
-        wait_for("first desktop saw sibling's decline",lambda:find("declined") and find("another"))
+        wait_for("first desktop saw sibling's decline",lambda:"declined on another device" in card.layout.text("call-strip")
+                 and card.layout.state("call-strip")=="handled")
         sibling.quiet()
         print(f"{sibling.other_id} declined {ring}; {sibling.main_id} showed 'declined on another device'.",flush=True)
     print("First Element call: audible 440/620 Hz desktop ring; Decline received for that invite; 0 microphone streams created.",flush=True)
@@ -791,7 +872,7 @@ def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chim
               " switching it off and on published the track.",flush=True)
     received.clear()
     started=time.monotonic()
-    click("Accept")
+    card.answer("accept",click)
     wait_for("Element and Untethered joined the answered call",lambda:set(roster())=={alice,bob},20)
     if sibling:sibling.answered(started,peer=page,room=room,ring=second)
     widget=next(f for f in page.frames if urlsplit(f.url).path.startswith("/widgets/element-call/"))

@@ -29,9 +29,15 @@ class NotificationDesktop:
         assert dunst,"Set DUNST to the QA dunst executable"
         self.ctl=str(Path(dunst).with_name("dunstctl"))
         conf=tmp/"dunstrc"
+        # Dunst's context menu lists each action as "#Label (summary) [id,key]"
+        # for dmenu; this one picks the action whose key `choose` wrote.
+        self.choice=tmp/"dunst-choice"
+        menu=tmp/"dunst-menu.sh"
+        menu.write_text('#!/bin/sh\ngrep -m1 -F ",$(cat \''+str(self.choice)+'\')]"\n')
+        menu.chmod(0o755)
         conf.write_text('[global]\norigin=top-right\nwidth=520\nfont=Liberation Sans 16\n'
                         'format="<b>%s</b>\\n%b"\nicon_position=off\nstack_duplicates=false\n'
-                        '[urgency_normal]\ntimeout=0\n')
+                        f'dmenu={menu}\n[urgency_normal]\ntimeout=0\n')
         service=stack.enter_context(child([dunst,"-conf",str(conf)],env))
         def owner():
             r=sp.run(["busctl","--address="+address,"call","org.freedesktop.DBus","/org/freedesktop/DBus","org.freedesktop.DBus",
@@ -52,19 +58,32 @@ class NotificationDesktop:
     def count(self):
         return self.log.read_text().count("member=Notify")
 
+    def displayed(self):
+        return int(self.run(self.ctl,"count","displayed"))
+
+    def shown(self,*texts):
+        """Whether the one popup on screen reads all of `texts` (OCR)."""
+        if self.displayed()!=1:return False
+        win=self.run("xdotool","search","--onlyvisible","--name","^Dunst$")
+        if not win:return False
+        geom=dict(line.split("=",1) for line in self.run("xdotool","getwindowgeometry","--shell",win).splitlines())
+        x,y,w,h=(int(geom[k]) for k in ("X","Y","WIDTH","HEIGHT"))
+        raw=sp.check_output(["import","-window","root","png:-"],env=self.env,timeout=5)
+        im=Image.open(io.BytesIO(raw)).crop((x,y,x+w,y+h))
+        buf=io.BytesIO();im.resize((2*w,2*h)).save(buf,"PNG")
+        ocr=" ".join(sp.check_output(["tesseract","stdin","stdout","--psm","6"],input=buf.getvalue(),stderr=sp.DEVNULL).decode().lower().split())
+        return all(t.lower() in ocr for t in texts)
+
+    def choose(self,key,*texts):
+        """Invoke the action `key` of the popup reading `texts`, as a user
+        would from Dunst's context menu; the app then takes it down."""
+        wait_for("visible Dunst popup: "+" · ".join(texts),lambda:self.shown(*texts),15)
+        self.choice.write_text(key)
+        self.run(self.ctl,"context")
+        wait_for(f"notification closed after its {key!r} action",lambda:self.displayed()==0,10)
+
     def popup(self,text,appname="Untethered",activate=False,on_visible=None):
-        def visible():
-            if self.run(self.ctl,"count","displayed")!="1":return False
-            win=self.run("xdotool","search","--onlyvisible","--name","^Dunst$")
-            if not win:return False
-            geom=dict(line.split("=",1) for line in self.run("xdotool","getwindowgeometry","--shell",win).splitlines())
-            x,y,w,h=(int(geom[k]) for k in ("X","Y","WIDTH","HEIGHT"))
-            raw=sp.check_output(["import","-window","root","png:-"],env=self.env,timeout=5)
-            im=Image.open(io.BytesIO(raw)).crop((x,y,x+w,y+h))
-            buf=io.BytesIO();im.resize((2*w,2*h)).save(buf,"PNG")
-            ocr=sp.check_output(["tesseract","stdin","stdout","--psm","6"],input=buf.getvalue(),stderr=sp.DEVNULL).decode()
-            return text.lower() in " ".join(ocr.lower().split())
-        wait_for("visible Dunst popup: "+text,visible,15)
+        wait_for("visible Dunst popup: "+text,lambda:self.shown(text),15)
         if on_visible:on_visible()
         self.run(self.ctl,"action" if activate else "close-all")
         wait_for("archived desktop notification",lambda:self.run(self.ctl,"count","displayed")=="0")

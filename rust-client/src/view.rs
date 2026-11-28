@@ -15,6 +15,8 @@ mod forward;
 mod gallery;
 mod hover;
 mod icons;
+#[cfg(target_os = "linux")]
+mod incoming;
 mod invites;
 mod joining;
 mod link_preview;
@@ -867,63 +869,6 @@ impl App {
                 .into(),
         )
     }
-    #[cfg(target_os = "linux")]
-    fn incoming_banner(&self) -> Option<El<'_>> {
-        if let Some((room, note)) = &self.inbox.handled
-            && *room == self.selected
-            && self.mentions.is_none()
-            && self.inbox.ringing.is_none()
-        {
-            return Some(
-                container(
-                    row![
-                        text(*note).width(Fill).size(14),
-                        button(text("Dismiss").size(13))
-                            .style(nav(false))
-                            .on_press(Msg::DismissCallNotice)
-                    ]
-                    .align_y(Center),
-                )
-                .width(Fill)
-                .padding([6, 12])
-                .style(|_| surface(TRAY, 4.))
-                .into(),
-            );
-        }
-        let (i, _) = self.inbox.ringing.as_ref()?;
-        Some(
-            container(
-                row![
-                    text(format!(
-                        "Incoming {} call · {}",
-                        if i.video { "video" } else { "voice" },
-                        i.peer
-                    ))
-                    .width(Fill)
-                    .size(15),
-                    button(text("Decline").size(16).font(BOLD))
-                        .padding([5, 14])
-                        .style(nav(false))
-                        .on_press(Msg::DecideRing(i.event.clone(), false)),
-                ]
-                .extend(
-                    i.video
-                        .then(|| text("Your camera is off").size(13).color(MUTED).into()),
-                )
-                .push(
-                    button(text("Accept").size(16).font(BOLD))
-                        .padding([5, 14])
-                        .style(nav(true))
-                        .on_press(Msg::DecideRing(i.event.clone(), true)),
-                )
-                .align_y(Center)
-                .spacing(9),
-            )
-            .padding([7, 12])
-            .style(|_| surface(TRAY, 4.))
-            .into(),
-        )
-    }
     pub(super) fn view(&self) -> El<'_> {
         if let Some(screen) = self.sdk_screen() {
             return screen;
@@ -999,6 +944,11 @@ impl App {
             }
             _ => none(),
         };
+        // An incoming call's card goes over everything (calls plan U5).
+        #[cfg(target_os = "linux")]
+        let incoming = self.incoming_card().unwrap_or_else(none);
+        #[cfg(not(target_os = "linux"))]
+        let incoming = none();
         stack![
             self.screen(),
             setup,
@@ -1006,7 +956,8 @@ impl App {
             dialog,
             viewer,
             menu,
-            profile.unwrap_or_else(none)
+            profile.unwrap_or_else(none),
+            incoming
         ]
         .into()
     }
@@ -1851,8 +1802,6 @@ impl App {
             .style(|_| surface(SIDE, 0.));
         if let Some(inbox) = &self.mentions {
             let panel = Column::new();
-            #[cfg(target_os = "linux")]
-            let panel = panel.extend(self.incoming_banner());
             let content = mentions::view(self, inbox);
             return row![
                 rail,
@@ -1914,9 +1863,8 @@ impl App {
             ]
             .align_y(Center)
             .spacing(10);
-            let panel = column![container(header).padding([10, 16]).width(Fill)]
-                .extend(self.incoming_banner())
-                .push(call_stage::view(
+            let panel =
+                column![container(header).padding([10, 16]).width(Fill)].push(call_stage::view(
                     c,
                     r,
                     &self.matrix_id,
@@ -2147,9 +2095,15 @@ impl App {
         } else {
             None
         };
+        // The DM's "Calling…" strip, in a slot of its own (calls plan U5).
+        #[cfg(target_os = "linux")]
+        let strip = self.call_strip(room);
+        #[cfg(not(target_os = "linux"))]
+        let strip: El = Space::new().width(Fill).height(0).into();
         let mut chat = column![
             container(header).padding([0, 16]).center_y(48).width(Fill),
-            line_rule(color!(0x1f2023))
+            line_rule(color!(0x1f2023)),
+            strip
         ];
         if let Some(banner) = banner {
             chat = chat.push(banner)
@@ -2337,10 +2291,6 @@ impl App {
                     settings.push(text("Desktop notification service unavailable.").size(13));
             }
             chat = chat.push(card(settings));
-        }
-        #[cfg(target_os = "linux")]
-        if let Some(b) = self.incoming_banner() {
-            chat = chat.push(b);
         }
         if !self.status.is_empty() && !self.status.starts_with("Starting") {
             chat = chat.push(
@@ -3393,10 +3343,6 @@ impl App {
         let caption = |s: &'static str| text(s).size(12).font(BOLD).color(MUTED);
         let mut form = column![].spacing(18).width(Fill);
         #[cfg(target_os = "linux")]
-        if let Some(b) = self.incoming_banner() {
-            form = form.push(b);
-        }
-        #[cfg(target_os = "linux")]
         if let Some(dock) = self.call_dock_compact() {
             form = form.push(dock);
         }
@@ -3583,10 +3529,6 @@ impl App {
             .into()
         };
         let mut page = column![text("My Account").size(20).font(BOLD).color(TEXT)].spacing(20);
-        #[cfg(target_os = "linux")]
-        if let Some(b) = self.incoming_banner() {
-            page = page.push(b);
-        }
         #[cfg(target_os = "linux")]
         if let Some(dock) = self.call_dock_compact() {
             page = page.push(dock);

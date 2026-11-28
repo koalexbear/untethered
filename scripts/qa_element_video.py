@@ -10,7 +10,7 @@ from PIL import Image
 from qa_desktop_dm import sfu_participants
 from qa_kwin import KWin
 from qa_native_paste import child,isolated_env,wait_for
-from qa_room_camera import camera_source,grant_camera,start_camera
+from qa_room_camera import camera_source,grant_camera
 from qa_room_layout import pattern_box
 from qa_voice_room import Desktop
 
@@ -90,9 +90,11 @@ def verify(stack,tmp,root,backend,page,room,alice,bob,secret,incoming,switch_cam
                     if w:=widget():
                         join=w.get_by_role("button",name=re.compile(r"^(Join|Join call|Start call|Enter call)$",re.I))
                         if join.count() and join.first.is_visible():join.first.click(timeout=2000)
-                    return {"incoming","video","accept"}<={v for v,_,_ in desk.words()}
-                wait_for("native incoming video controls",ringing,25)
-                assert not readers();desk.click("accept")
+                    # The incoming call card's Accept with video (calls plan U5).
+                    return desk.layout.state("incoming-card")=="video" and desk.layout.find("incoming-video")
+                wait_for("native incoming video card",ringing,25)
+                assert "Incoming video call" in desk.layout.text("incoming-card") and desk.layout.find("incoming-accept")
+                assert not readers();desk.click("accept-video")
             else:
                 desk.click("video")
                 toast=page.locator(".mx_IncomingCallToast_content")
@@ -105,12 +107,10 @@ def verify(stack,tmp,root,backend,page,room,alice,bob,secret,incoming,switch_cam
                 .map(e=>[e.getSender(),e.getWireType(),e.getContent()['m.call.intent'],e.getId()])""",room)
             assert len(signals)==1 and signals[0][:3]==[bob if incoming else alice,"m.room.encrypted","video"],signals
             w=wait_for("Element Call widget",widget)
-            # Depending on the incoming-call settings Element can answer with camera off.
-            if incoming:
-                wait_for("native connected before camera switch",lambda:"connected" in {s for s,_,_ in desk.words()},20)
-                assert not readers() and not cam(alice)
-                start_camera(desk,lambda:cam(alice))
-            else:grant_camera(kde,lambda:cam(alice))
+            # Accept with video publishes the camera with the answer, as
+            # placing a video call does; only the portal's grant remains.
+            grant_camera(kde,lambda:cam(alice))
+            if incoming:print("Accept with video: the answer published the desktop camera.",flush=True)
             camera_button(w).wait_for()
             def cameras_on():
                 if cam(alice) and cam(bob):return True
