@@ -112,6 +112,11 @@
      "at": "2026-11-28T22:55:51Z",
      "by": "packs-m11",
      "text": "packs-m11: README.md too, only the 'Custom emoji and stickers' paragraph and two sentences in the 'Server settings' paragraph (after 'Channels renames channels\u2026'). Not the DM call paragraph."
+    },
+    {
+     "at": "2026-11-28T23:09:16Z",
+     "by": "ringtone-egg",
+     "text": "ringtone-egg: changing only the audio sample selection within ringtone() in incoming.rs; no changes to invite handling or group call logic."
     }
    ],
    "owner": "c3-group-calls",
