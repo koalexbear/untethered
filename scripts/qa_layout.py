@@ -71,6 +71,10 @@ The call's controls (calls plan U1, U2, U3):
                     call-strip under a DM's header (state "ringing" or
                     "calling" while it rings, "handled" for "Call answered
                     on another device."; text), call-strip-dismiss
+  emoji packs       settings-emoji (User Settings' Emoji page: your own
+   (M11)            pack); channel-emoji:<room ID> (a channel's card on
+                    Server Settings' Channels tab; tip "Edit Emoji", or
+                    "View Emoji" without permission)
 """
 import json
 import time
