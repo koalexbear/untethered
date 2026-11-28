@@ -511,7 +511,10 @@ def look(tmp, shots, rooms, state, media, pictures):
         print("Matrix: lobby's card made its own m.room.image_pack and :gear: went into it", flush=True)
         # Escape goes back to the channel list first.
         chord(ESCAPE)
-        wait_for("back to the channel list", lambda: exact("crafts", PAGE) and not exact("gear", PAGE), 10)
+        try:
+            wait_for("back to the channel list", lambda: exact("crafts", PAGE) and not exact("gear", PAGE), 10)
+        finally:
+            shot("channel-list-again")
         to_lobby()
         tap(kde, *emoji_button)
         picker = (330, 200, 1180, 840)

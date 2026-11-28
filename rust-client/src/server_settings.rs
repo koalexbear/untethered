@@ -617,11 +617,13 @@ impl App {
             Input::Close | Input::Reorder => self.server_settings.page = None,
             Input::Escape => {
                 let page = self.page_mut();
-                if page.rename.take().is_none()
-                    && page.roles.form.take().is_none()
-                    && page.channel.take().is_none()
-                {
-                    self.server_settings.page = None;
+                if page.rename.take().is_none() && page.roles.form.take().is_none() {
+                    if page.channel.take().is_some() {
+                        // Back to the channel list: its note was the channel's.
+                        page.note = None;
+                    } else {
+                        self.server_settings.page = None;
+                    }
                 }
             }
             Input::Roles(input) => return self.roles_input(space, input),
@@ -1984,9 +1986,10 @@ mod tests {
             }) if at == general_pack()
         ));
         // Escape goes back to the channel list before closing the page.
+        app.page_mut().note = Some(problem_note(":gear: added."));
         let _ = app.server_settings(Input::Escape);
         let page = app.server_settings.page.as_ref().unwrap();
-        assert!(page.channel.is_none());
+        assert!(page.channel.is_none() && page.note.is_none());
     }
 
     #[test]
