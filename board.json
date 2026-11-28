@@ -106,6 +106,11 @@
      "at": "2026-11-28T16:59:28Z",
      "by": "c3-moderation",
      "text": "[C3] shares README.md, ROADMAP.md, rust-client/src/main.rs: main.rs: one 'mod audit;' line; README/ROADMAP: only C3's row and lines"
+    },
+    {
+     "at": "2026-11-28T17:00:28Z",
+     "by": "s1-settings",
+     "text": "[S1] shares view.rs, main.rs, engine/app.rs, engine/mod.rs, README.md, ROADMAP.md. view.rs: settings_view (My Account groups move to new pages), and in conversation() the message row's header/gutter/top padding for compact mode + font scale (I'll move that block into a helper in view/settings_pages or a new view file and call it, ~10 changed lines). main.rs: Msg variants + arms for the new settings, App fields + init, boot load. engine/mod.rs + engine/app.rs: a Command for synced appearance account data, push-rule actions/content rules, Event arms. README/ROADMAP: only S1's row and lines."
     }
    ],
    "owner": "u3-call-roster",
