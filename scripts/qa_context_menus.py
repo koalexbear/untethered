@@ -85,6 +85,25 @@ def test(tmp, hs, root, backend, seed, http):
         def sidebar(x, y):
             return 72 < x < CHAT_X
 
+        def steady(label):
+            """Where `label` is once two readings in a row agree: the menus
+            are opened where words were, so they mustn't still be moving."""
+            last = []
+
+            def same():
+                now = find(label)
+                hit = now if last and last[-1] == now else None
+                last.append(now)
+                return hit
+            return wait_for(label + " in one place", same, 20)
+
+        def marker(r):
+            try:
+                return http("GET", hs + f"/_matrix/client/v3/user/{quote(me)}/rooms/{quote(r, safe='')}"
+                            "/account_data/m.fully_read", headers=hdr).json().get("event_id")
+            except Exception:  # Not set yet: the fixture's http raises on 404.
+                return None
+
         def press(button, x, y):
             kde.actions("pointer", [{"type": "pointerMove", "x": x, "y": y}, {"type": "pause", "duration": 120},
                                     {"type": "pointerDown", "button": button}, {"type": "pause", "duration": 80},
@@ -142,8 +161,13 @@ def test(tmp, hs, root, backend, seed, http):
         if not kde.window("media-proof"):
             press(0, *find("media-proof", sidebar))
         wait_for("media-proof open", lambda: kde.window("media-proof"), 20)
-        orchid = find("orchid")
-        sunflower = find("sunflower")
+        # The peer's message is unread, under a "new messages" divider until
+        # the client marks the room read, which moves m.fully_read and takes
+        # the divider away: the message moves up then. Take the positions
+        # after that, once they hold still.
+        wait_for("media-proof marked read", lambda: marker(room) == theirs, 30)
+        orchid = steady("orchid")
+        sunflower = steady("sunflower")
         # Unread from here on: the client has the side room open neither now nor later.
         tulip = send(ph, side, "Tulip waiting")
 
@@ -199,12 +223,8 @@ def test(tmp, hs, root, backend, seed, http):
         shown = menu(channel, ("mark", "read", "copy", "link", "leave"), (), "menu on a channel")
         press(0, *shown["mark"])
 
-        def fully_read():
-            r = http("GET", hs + f"/_matrix/client/v3/user/{quote(me)}/rooms/{quote(side, safe='')}"
-                     "/account_data/m.fully_read", headers=hdr).json()
-            return r.get("event_id") == tulip
         try:
-            wait_for("side room marked read on the homeserver", fully_read, 15)
+            wait_for("side room marked read on the homeserver", lambda: marker(side) == tulip, 15)
         except RuntimeError:
             raise RuntimeError("Mark as Read did not move m.fully_read to the newest event")
         print("Mark as Read moved m.fully_read in an unopened room to", tulip, flush=True)
