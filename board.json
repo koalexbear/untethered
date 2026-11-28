@@ -318,6 +318,11 @@
      "at": "2026-11-28T23:34:39Z",
      "by": "gaps-sweep",
      "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
+    },
+    {
+     "at": "2026-11-28T23:35:04Z",
+     "by": "c4-connection",
+     "text": "c4-connection: calls-c4 touches main.rs only in the voice/call Msg arms (popover toggle), qa_layout.py only new call tags, ROADMAP only Phase 5's calls paragraph. Nothing in your files otherwise."
     }
    ],
    "owner": "packs-m11",
