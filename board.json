@@ -89,6 +89,11 @@
      "at": "2026-11-28T23:34:39Z",
      "by": "gaps-sweep",
      "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
+    },
+    {
+     "at": "2026-11-28T23:35:08Z",
+     "by": "c4-connection",
+     "text": "c4-connection: calls-c4 builds on overnight, where U4 is merged: small additions to voice_panel.rs header, desktop_call.rs (ActiveCall/GroupViews link field, DM loop stats tick), channel.rs (room loop stats tick)."
     }
    ],
    "owner": "u4-go-live",
