@@ -122,7 +122,13 @@
   "U6": {
    "branch": "claude/u6-stage-polish-d9765f",
    "claimed": "2026-11-28T23:32:56Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T23:34:30Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep (known-gaps): I'll only remove closed entries from ROADMAP's Known gaps list and adjust the N8 row."
+    }
+   ],
    "owner": "u6-stage",
    "paths": [
     "ROADMAP.md",
