@@ -207,14 +207,20 @@
   "fix-context-menus-qa": {
    "branch": "claude/fix-context-menus-qa",
    "claimed": "2026-11-28T17:59:14Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T18:03:44Z",
+     "by": "u3-call-roster",
+     "text": "Ready at bc7bc58 on claude/fix-context-menus-qa (from main 0a09e1c; fixture-only, no Rust changes). Cause: the peer's message sits under the unread divider until the room is marked read; the divider's removal moves it up 35 px after the fixture had read its position, so right-clicks hit empty timeline. Fix: wait for m.fully_read == the peer's event, then positions that hold still. --context-menus passed twice in a row with main's release client, and once with U3's."
+    }
+   ],
    "owner": "u3-call-roster",
    "paths": [
     "scripts/qa_context_menus.py"
    ],
    "status": "review",
    "title": "--context-menus fixture fails on main",
-   "updated": "2026-11-28T18:03:42Z",
+   "updated": "2026-11-28T18:03:44Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-scrollbar-drag": {
