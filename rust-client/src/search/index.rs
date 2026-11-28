@@ -112,6 +112,7 @@ impl Indexing {
             Status::Scrolling => "Paused while you scroll.",
             Status::Call => "Paused during the call.",
             Status::Slowed => "Slowed down: the homeserver asked it to wait.",
+            Status::Done if self.settings.days.is_none() => "Every encrypted room is indexed.",
             Status::Done => "Every encrypted room is indexed as far back as set.",
         }
     }
