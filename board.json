@@ -71,13 +71,24 @@
    ],
    "owner": "c3-group-calls",
    "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "experiments/rtc-audio/README.md",
+    "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/engine/rooms.rs",
     "rust-client/src/incoming.rs",
-    "rust-client/src/view/incoming.rs"
+    "rust-client/src/main.rs",
+    "rust-client/src/rooms.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/incoming.rs",
+    "scripts/qa_group_call.py",
+    "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Group DM calls",
-   "updated": "2026-11-28T22:26:44Z",
+   "updated": "2026-11-28T22:34:40Z",
    "worktree": ".claude/worktrees/calls-c3-group-dm-0745b2"
   },
   "m11-packs": {
