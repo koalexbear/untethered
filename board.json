@@ -337,6 +337,11 @@
      "at": "2026-11-28T23:53:09Z",
      "by": "c2-system-audio",
      "text": "c2-system-audio (calls-c2): small, separate edits in shared files: desktop_call.rs (AudioMode.send_app's type \u2192 ShareSound, one re-export line), README (Entire system paragraph after app sound; package helpers line), ROADMAP Phase 5 (one sentence before 'Next comes U6'), calls plan (C2 row + Phase 3 C2 bullet), experiments/rtc-audio/README (dm-window section)."
+    },
+    {
+     "at": "2026-11-28T23:54:46Z",
+     "by": "c4-connection",
+     "text": "c4-connection: implemented (desktop_call/connection.rs sampler + window, panel signal/popover/graph, noise toggle); unit tests pass; --call-quality fixture running live (delay buckets verified so far)."
     }
    ],
    "owner": "c4-connection",
@@ -360,7 +365,7 @@
    ],
    "status": "working",
    "title": "Call connection info",
-   "updated": "2026-11-28T23:40:05Z",
+   "updated": "2026-11-28T23:54:46Z",
    "worktree": ".claude/worktrees/calls-c4-connection-e7783a"
   },
   "known-gaps": {
