@@ -199,9 +199,9 @@
     "rust-client/src/view/polls.rs",
     "scripts/qa_polls.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Polls: stable names and editing",
-   "updated": "2026-11-28T22:52:59Z",
+   "updated": "2026-11-28T22:57:26Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
   }
  },
