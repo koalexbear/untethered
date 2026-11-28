@@ -74,6 +74,9 @@ pub struct Style {
     /// A custom emoji (`<img data-mx-emoticon>`, ROADMAP M11) by its mxc
     /// URI: the run's text is [`EMOTE`], which the view draws it over.
     pub emote: Option<String>,
+    /// A custom emoji's description (`alt`), such as `:blob:`: what copying
+    /// it gives (ROADMAP M14).
+    pub emote_name: Option<String>,
 }
 
 /// What makes room for a custom emoji in a line, drawn invisibly with its
@@ -386,7 +389,7 @@ fn walk(b: &mut Builder, node: &NodeRef, style: &Style) {
                     // as Element shows only emoticons inline.
                     let src = attr("src").filter(|s| s.starts_with("mxc://"));
                     if let (Some(src), Some(_)) = (src, attr("data-mx-emoticon")) {
-                        b.emote(src, style);
+                        b.emote(src, attr("alt").or_else(|| attr("title")), style);
                     } else if let Some(alt) = attr("alt").or_else(|| attr("title")) {
                         b.text(&alt, style, true);
                     }
@@ -689,11 +692,12 @@ impl Builder {
     }
 
     /// A custom emoji: a run of its own, never merged with its neighbours.
-    fn emote(&mut self, url: String, style: &Style) {
+    fn emote(&mut self, url: String, name: Option<String>, style: &Style) {
         self.line.push(Run {
             text: EMOTE.into(),
             style: Style {
                 emote: Some(url),
+                emote_name: name.filter(|n| !n.trim().is_empty()),
                 ..style.clone()
             },
         });
@@ -1230,6 +1234,7 @@ mod tests {
         };
         let emote = runs.iter().find(|r| r.style.emote.is_some()).unwrap();
         assert_eq!(emote.text, EMOTE);
+        assert_eq!(emote.style.emote_name.as_deref(), Some(":blob:"));
         assert!(runs.iter().any(|r| r.text.contains("a photo")));
         // Not an mxc URI: just its description.
         let web = Doc::html("<img data-mx-emoticon src=\"https://h/x.png\" alt=\":x:\">");
