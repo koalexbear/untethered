@@ -21,6 +21,21 @@
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
   },
+  "calls-c3": {
+   "branch": "claude/calls-c3-group-dm-0745b2",
+   "claimed": "2026-11-28T22:26:44Z",
+   "notes": [],
+   "owner": "c3-group-calls",
+   "paths": [
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/incoming.rs",
+    "rust-client/src/view/incoming.rs"
+   ],
+   "status": "working",
+   "title": "Group DM calls",
+   "updated": "2026-11-28T22:26:44Z",
+   "worktree": ".claude/worktrees/calls-c3-group-dm-0745b2"
+  },
   "m11-packs": {
    "branch": "claude/m11-packs-206511",
    "claimed": "2026-11-28T22:26:43Z",

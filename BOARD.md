@@ -5,6 +5,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | J5 | Sign-in everywhere | codex-j5 | `main` | working | 2026-11-27T22:26:13Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/worker.rs`, `rust-client/src/view/sdk_account.rs`, `rust-client/web/auth.js`, `rust-client/web/engine.js`, `rust-client/web/index.html`, `scripts/qa_matrix_sdk.py`, `scripts/qa_web_login.py` |
+| calls-c3 | Group DM calls | c3-group-calls | `claude/calls-c3-group-dm-0745b2` | working | 2026-11-28T22:26:44Z | `rust-client/src/desktop_call.rs`, `rust-client/src/incoming.rs`, `rust-client/src/view/incoming.rs` |
 | m11-packs | Emoji packs: channel and personal packs, animation | packs-m11 | `claude/m11-packs-206511` | working | 2026-11-28T22:26:43Z | `rust-client/src/emotes.rs`, `rust-client/src/engine/packs.rs`, `rust-client/src/engine/space_settings.rs`, `rust-client/src/server_settings.rs`, `rust-client/src/view/emoji_picker.rs`, `rust-client/src/view/emotes.rs`, `rust-client/src/view/server_settings.rs`, `rust-client/src/view/user_settings.rs`, `scripts/qa_emotes.py`, `scripts/qa_server_settings.py` |
 
 ## Done
