@@ -21,51 +21,6 @@
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
   },
-  "S6": {
-   "branch": "claude/s6-perf-budgets-7291bd",
-   "claimed": "2026-11-28T14:21:24Z",
-   "notes": [
-    {
-     "at": "2026-11-28T14:22:14Z",
-     "by": "n7-index",
-     "text": "[n7-index] shares README.md, ROADMAP.md, rust-client/src/engine/app.rs, rust-client/src/main.rs: engine/mod.rs: a SearchIndex command variant, an Event variant, and spawning the indexer task in go_live; engine/app.rs: one arm routing the index event; main.rs: a Msg variant for the switch and handing activity (scrolling/call) to the engine; README/ROADMAP: only N7's row, the N7 known-gap lines and a search paragraph"
-    },
-    {
-     "at": "2026-11-28T14:23:13Z",
-     "by": "u5-incoming-call",
-     "text": "[U5] shares README.md, ROADMAP.md, rust-client/src/main.rs: U5: view.rs replaces incoming_banner (the overlay slot in view()'s stack, a fixed strip slot under the chat header; removes the banner from mentions/stage/account/sign-in); main.rs: DecideRing takes an Answer enum, one tail call renamed (ring tasks); README call section paragraph; ROADMAP U5 row; calls plan U5 section/row; qa_desktop_dm reverse_call + qa_layout WORDS for the new card controls"
-    },
-    {
-     "at": "2026-11-28T14:28:22Z",
-     "by": "m14-selection",
-     "text": "[M14] shares README.md, ROADMAP.md, rust-client/src/main.rs: view.rs: wrap the timeline feed Column in selection::area inside its scrollable (one spot in conversation()) and add 'mod selection;'. main.rs: 'mod selection;' and one Msg::ScrollTimeline(f32) variant + arm next to Msg::PageScroll. README/ROADMAP: only M14's row, its known-gap line and a short paragraph near the selection notes."
-    },
-    {
-     "at": "2026-11-28T14:37:28Z",
-     "by": "main-session",
-     "text": "main-session: main moved to 1c45a60 (U2, C2, M10, M15 merged and pushed). Merge main into your branch before handing back. Notes: U2's User Settings sidebar and Voice & Video page are in; M10's recorder subscription is now App::recorder_subscription (U2 kept voice_subscription); C2 adds Posting::can_react and a Roles tab; M15 renamed SetNickname/FollowNickname to SetServerProfile/FollowServerProfile."
-    },
-    {
-     "at": "2026-11-28T15:58:57Z",
-     "by": "s6-perf-budgets",
-     "text": "[S6] Ready for review on claude/s6-perf-budgets-7291bd (d6ad88a feature, fbe115c merge of main 1c45a60, 8935a4a + c34b1bd baseline and log). scripts/qa_performance.py seeds a cached 300-room account (~4 min, once) and checks the release build against scripts/perf_budgets.json (~15 min for 3 samples). Memory is always judged; timings only at load <= 16, otherwise exit 3. On 1c45a60: cold list 0.51 s, all 300 rooms 4.2 s, warm 0.26 s; RSS 302 MB (86 MB heap), 333 after scrolling 1,000 messages, 337 after 20 rooms. --regress fails 11 memory budgets. Checks: fmt, clippy clean, 412 tests, wasm32, windows-gnu. Shared files: main.rs 3 lines, engine/app.rs 2 lines. Hand-over: side-session notes s6-perf-budgets.md."
-    }
-   ],
-   "owner": "s6-perf-budgets",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/perf.rs",
-    "scripts/perf_budgets.json",
-    "scripts/qa_performance.py"
-   ],
-   "status": "review",
-   "title": "Performance budgets",
-   "updated": "2026-11-28T15:58:57Z",
-   "worktree": ".claude/worktrees/s6-perf-budgets-7291bd"
-  },
   "n7-index": {
    "branch": "claude/n7-index-4c3db0",
    "claimed": "2026-11-28T14:22:14Z",
@@ -626,6 +581,15 @@
    "owner": "m14-selection",
    "result": "merged as ae5d0d3 (main e49f710)",
    "title": "Selection across messages"
+  },
+  {
+   "branch": "claude/s6-perf-budgets-7291bd",
+   "claimed": "2026-11-28T14:21:24Z",
+   "finished": "2026-11-28T16:11:18Z",
+   "id": "S6",
+   "owner": "s6-perf-budgets",
+   "result": "merged as 32f1656 (main e49f710)",
+   "title": "Performance budgets"
   }
  ]
 }
