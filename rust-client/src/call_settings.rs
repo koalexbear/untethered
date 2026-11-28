@@ -505,6 +505,15 @@ impl App {
             && self.verified
             && self.settings_page == crate::view::user_settings::Page::Voice
     }
+    /// A page that binds the push-to-talk key is on screen: Voice & Video
+    /// or Keybinds (S1).
+    pub(crate) fn key_binding_open(&self) -> bool {
+        use crate::view::user_settings::Page;
+        self.account
+            && self.logged_in
+            && self.verified
+            && matches!(self.settings_page, Page::Voice | Page::Keybinds)
+    }
     /// What the page needs while it's open: its meter redrawn, the camera
     /// preview's frames and the binding dialog's keys.
     pub(crate) fn voice_subscription(&self) -> Subscription<Msg> {
@@ -544,7 +553,7 @@ impl App {
             ),
             _ => Subscription::none(),
         };
-        let keys = if open && self.voice.recording {
+        let keys = if self.key_binding_open() && self.voice.recording {
             iced::event::listen_with(|event, _, _| match event {
                 iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
                     key,
@@ -675,6 +684,27 @@ mod tests {
     fn app() -> (App, async_channel::Receiver<crate::backend::Command>) {
         let (commands, backend) = async_channel::bounded(8);
         (App::new(commands), backend)
+    }
+
+    #[test]
+    fn the_keybinds_page_records_the_push_to_talk_key_too() {
+        use crate::view::user_settings::Page;
+        let (mut app, _backend) = app();
+        (app.account, app.logged_in, app.verified) = (true, true, true);
+        for (page, binds) in [
+            (Page::Voice, true),
+            (Page::Keybinds, true),
+            (Page::Appearance, false),
+        ] {
+            app.settings_page = page;
+            assert_eq!(app.key_binding_open(), binds, "{page:?}");
+        }
+        app.settings_page = Page::Keybinds;
+        let _ = app.voice_event(Event::RecordKey(true));
+        assert!(app.voice.recording);
+        // Escape closes the binding dialog, not User Settings.
+        let _ = app.update(crate::Msg::Escape);
+        assert!(!app.voice.recording && app.account);
     }
 
     #[test]

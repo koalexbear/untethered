@@ -2,7 +2,7 @@
 //! room's matrix-sdk-ui Timeline), reports, read receipts and the unread
 //! flag, events around a message outside the loaded timeline, and the
 //! account's read receipt and typing notice preferences.
-use super::{Delivery, Event, Failure, Kind, Message, Reply, media::Sources, typing};
+use super::{Delivery, Event, Failure, Kind, Message, Reply, media::Sources};
 use async_channel::Sender;
 use matrix_sdk::{
     Client, Room,
@@ -19,9 +19,6 @@ use matrix_sdk::{
     },
 };
 use serde_json::{Value, json};
-
-/// Shared with `reading.rs`, which reads it on the gomuks engine.
-const READ_SHARING: &str = "com.untethered.read_receipts.v1";
 
 pub fn room(client: &Client, room: &str) -> Result<Room, Failure> {
     let id = RoomId::parse(room).map_err(|_| Failure::Unavailable)?;
@@ -259,7 +256,12 @@ pub(super) fn message(
 }
 
 pub async fn share_reads(client: &Client, public: bool) -> Result<(), Failure> {
-    set_preference(client, READ_SHARING, json!({ "public": public })).await
+    set_preference(
+        client,
+        super::settings::READ_RECEIPTS,
+        json!({ "public": public }),
+    )
+    .await
 }
 
 /// Replace the account data of `kind` (one of our own preferences).
@@ -280,8 +282,8 @@ pub(super) async fn set_preference(
         .map_err(|e| http(&e))
 }
 
-/// Report the read-sharing and typing notice preferences, the push rules
-/// and who this account blocks, now and whenever they sync.
+/// Report the synced settings (engine/settings.rs), the push rules and who
+/// this account blocks, now and whenever they sync.
 pub async fn account_data(client: Client, events: Sender<Event>) {
     let current = |kind: GlobalAccountDataEventType| {
         let client = client.clone();
@@ -295,14 +297,11 @@ pub async fn account_data(client: Client, events: Sender<Event>) {
                 .and_then(|raw| raw.deserialize_as::<Value>().ok())
         }
     };
-    let public = current(GlobalAccountDataEventType::from(READ_SHARING))
-        .await
-        .is_some_and(|v| v["public"] == true);
-    let _ = events.send(Event::ReadSharing(public)).await;
-    let typing = current(GlobalAccountDataEventType::from(typing::SHARING))
-        .await
-        .is_none_or(|v| typing::sends(&v));
-    let _ = events.send(Event::TypingSharing(typing)).await;
+    // Read receipts, typing notices, appearance and the link preview
+    // default (engine/settings.rs).
+    for event in super::settings::all(&client).await {
+        let _ = events.send(event).await;
+    }
     if let Some(rules) = current(GlobalAccountDataEventType::PushRules).await {
         let _ = events.send(Event::PushRules(rules)).await;
     }
@@ -312,20 +311,24 @@ pub async fn account_data(client: Client, events: Sender<Event>) {
         .unwrap_or_default();
     let _ = events.send(Event::Blocked(blocked)).await;
     // The handler lives as long as the client, i.e. this session.
-    client.add_event_handler(move |raw: Raw<AnyGlobalAccountDataEvent>| {
+    client.add_event_handler(move |raw: Raw<AnyGlobalAccountDataEvent>, client: Client| {
         let events = events.clone();
         async move {
             let Ok(value) = raw.deserialize_as::<Value>() else {
                 return;
             };
             let event = match value["type"].as_str() {
-                Some(READ_SHARING) => Event::ReadSharing(value["content"]["public"] == true),
-                Some(typing::SHARING) => Event::TypingSharing(typing::sends(&value["content"])),
                 Some("m.push_rules") => Event::PushRules(value["content"].clone()),
                 Some("m.ignored_user_list") => {
                     Event::Blocked(super::dms::blocked(&value["content"]))
                 }
-                _ => return,
+                Some(kind) => {
+                    match super::settings::changed(&client, kind, &value["content"]).await {
+                        Some(event) => event,
+                        None => return,
+                    }
+                }
+                None => return,
             };
             let _ = events.send(event).await;
         }

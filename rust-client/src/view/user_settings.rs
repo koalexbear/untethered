@@ -1,8 +1,8 @@
 //! User Settings, as on Discord: a sidebar of pages on the left, the page on
 //! the right with a close control that returns to the conversation. My
 //! Account is `settings_view` in view.rs; Voice & Video (calls plan U2) is
-//! here. S1 adds Appearance, Notifications, Keybinds and Privacy as more
-//! pages.
+//! here; Appearance, Notifications, Keybinds and Privacy (S1) are
+//! view/settings_pages.rs.
 use super::{
     ACTIVE, BODY, CHAT, El, HOVER, ICON, Icon, Msg, SIDE, TEXT, icon, label, scroll_style, surface,
     thin_scrollbar, with_tip,
@@ -23,6 +23,20 @@ pub(crate) enum Page {
     /// only on Linux so far.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Voice,
+    /// Read receipts, typing, link previews, background indexing, blocked
+    /// people.
+    Privacy,
+    /// Compact message display and the chat font size.
+    Appearance,
+    /// Desktop notifications, the group room default, keywords, sounds and
+    /// a link to Do Not Disturb. Notifications exist on Linux and the web.
+    #[cfg_attr(
+        not(any(target_os = "linux", target_arch = "wasm32")),
+        allow(dead_code)
+    )]
+    Notifications,
+    /// Push to talk's key and the shortcuts.
+    Keybinds,
 }
 
 /// The page's scrolling area, scrolled back to its top when the page
@@ -64,12 +78,30 @@ impl App {
                     .on_press(Msg::SettingsPage(page)),
             )
         };
+        let heading = |title: &'static str, top: f32| {
+            container(label(title)).padding(Padding {
+                top,
+                right: 10.,
+                bottom: 6.,
+                left: 10.,
+            })
+        };
         let nav = column![
-            container(label("USER SETTINGS")).padding([6, 10]),
+            heading("USER SETTINGS", 6.),
             item("settings-account", "My Account", Page::Account),
+            item("settings-privacy", "Privacy", Page::Privacy),
+            heading("APP SETTINGS", 18.),
+            item("settings-appearance", "Appearance", Page::Appearance),
         ];
         #[cfg(target_os = "linux")]
         let nav = nav.push(item("settings-voice", "Voice & Video", Page::Voice));
+        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+        let nav = nav.push(item(
+            "settings-notifications",
+            "Notifications",
+            Page::Notifications,
+        ));
+        let nav = nav.push(item("settings-keybinds", "Keybinds", Page::Keybinds));
         nav.spacing(2).width(218).into()
     }
 
@@ -397,8 +429,8 @@ mod voice {
         }
 
         /// The push-to-talk key: its name, the binding dialog's button, the
-        /// default, and what the desktop bound.
-        fn talk_key_settings(&self) -> El<'_> {
+        /// default, and what the desktop bound. On Voice & Video and Keybinds.
+        pub(in crate::view) fn talk_key_settings(&self) -> El<'static> {
             let key = crate::hotkeys::window_key(self.voice.talk_key.as_deref());
             let name = crate::hotkeys::label(&key);
             let field = container(text(name.clone()).size(14).font(BOLD).color(TEXT))
@@ -446,7 +478,7 @@ mod voice {
 
         /// The binding dialog, over the page while it listens.
         pub(in crate::view) fn key_dialog(&self) -> El<'_> {
-            if !(self.voice.recording && self.voice_page_open()) {
+            if !(self.voice.recording && self.key_binding_open()) {
                 return Space::new().into();
             }
             let mut card = column![

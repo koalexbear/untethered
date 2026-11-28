@@ -83,6 +83,7 @@ mod runtime;
 mod search;
 mod selection;
 mod server_settings;
+mod settings;
 mod shortcuts;
 #[cfg(target_os = "linux")]
 mod sounds;
@@ -130,7 +131,8 @@ enum Msg {
     NotificationPanel,
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     NotifyMode(String, notifications::Mode),
-    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+    /// Do Not Disturb from the tray (the status menu calls change_dnd).
+    #[cfg(target_os = "linux")]
     SetDnd(bool),
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     SpaceAlerts,
@@ -452,6 +454,8 @@ enum Msg {
     Account,
     /// Open a page of User Settings (view/user_settings.rs).
     SettingsPage(view::user_settings::Page),
+    /// The settings of Appearance, Notifications and Privacy (settings.rs).
+    Settings(settings::Input),
     Back,
     Server(String),
     Username(String),
@@ -527,6 +531,8 @@ enum Request {
     ReadState(String, Option<String>),
     ShareReads(bool, u64),
     ShareTyping(bool, u64),
+    /// Saving a setting of User Settings' pages (settings.rs).
+    Setting(settings::Saving),
     /// Saving our status; what it was before, to put back on failure
     /// (presence.rs).
     SaveStatus(presence::Choice, String),
@@ -566,6 +572,8 @@ enum Request {
 struct App {
     setup: Option<community::Form>,
     read_sharing: reading::Sharing,
+    /// User Settings' Appearance, Notifications and Privacy (settings.rs).
+    settings: settings::Settings,
     scrolled_away: bool,
     /// A screen or more above the newest messages: show Jump to present.
     scrolled_far: bool,
@@ -774,6 +782,7 @@ impl App {
         Self {
             setup: None,
             read_sharing: Default::default(),
+            settings: settings::Settings::load(),
             scrolled_away: false,
             scrolled_far: false,
             auto_page_failed: None,
@@ -1201,7 +1210,7 @@ impl App {
             Msg::NotificationPanel => self.alerts.panel = !self.alerts.panel,
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Msg::NotifyMode(room, mode) => self.set_notifications(room, mode),
-            #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+            #[cfg(target_os = "linux")]
             Msg::SetDnd(on) => self.change_dnd(on),
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Msg::SpaceAlerts => self.alerts.spaces.panel = !self.alerts.spaces.panel,
@@ -1221,7 +1230,11 @@ impl App {
             Msg::DesktopDelivery(ok) => self.alerts.delivery_failed = !ok,
             #[cfg(target_arch = "wasm32")]
             Msg::AllowBrowserAlerts
-                if self.alerts.panel && self.verified && !self.alerts.asking =>
+                if (self.alerts.panel
+                    || self.account
+                        && self.settings_page == view::user_settings::Page::Notifications)
+                    && self.verified
+                    && !self.alerts.asking =>
             {
                 self.alerts.asking = true;
                 return notifications::browser::ask();
@@ -1912,7 +1925,7 @@ impl App {
             }
             Msg::ContextMenu(e) => return self.context_menu_event(e),
             #[cfg(target_os = "linux")]
-            Msg::Escape if self.voice.recording && self.voice_page_open() => {
+            Msg::Escape if self.voice.recording && self.key_binding_open() => {
                 return self.voice_event(call_settings::Event::RecordKey(false));
             }
             #[cfg(target_os = "linux")]
@@ -2009,6 +2022,7 @@ impl App {
                 }
                 return Task::batch([opened, top]);
             }
+            Msg::Settings(input) => return self.settings_input(input),
             Msg::Back => self.account = false,
             Msg::Server(s) => self.server = s,
             Msg::Username(s) => self.username = s,

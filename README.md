@@ -80,8 +80,8 @@ at the top of the channel list for **Server Settings**, **Invite People**,
 **Create Channel**, **Edit Server Profile** and **Notification Settings**, or use **+** beside a
 channel category. **+** at
 the bottom of the server rail creates a space. Click the gear at the bottom
-left for **User Settings**, or your name for your status (see Presence).
-Escape closes menus, dialogs and settings. Category headers collapse; a collapsed category still lists unread
+left for **User Settings** (see User Settings below), or your name for your
+status (see Presence). Escape closes menus, dialogs and settings. Category headers collapse; a collapsed category still lists unread
 and selected channels.
 
 **Channel order:** a space's channel list shows its own channels under **Text
@@ -122,7 +122,8 @@ it in the rail and around. Voice channels are skipped, since opening one joins
 its call. With **Ctrl** as well, only channels with mentions count (every
 unread direct message does). **Shift+Escape** marks every room of the open
 server read, as each room's **Mark as Read** does. **Ctrl+/** lists every
-shortcut. They all work while typing a message.
+shortcut, and so does **User Settings → Keybinds**, with push to talk on the key
+you chose. They all work while typing a message.
 
 **Where you were:** a room you leave scrolled up into its history opens at
 the same message when you come back, also after restarting Untethered; Jump to
@@ -360,12 +361,38 @@ member of the old room, the divider says older history isn't available. Until
 you join the new room, the old room stays in the list, read-only, with
 **Join the new room** above the composer.
 
+**User Settings:** the gear at the bottom left opens Discord's settings
+sidebar. **My Account** has your profile, the call server check and the
+system tray. **Privacy** has read receipts, typing indicators, the link
+preview default, background search indexing and blocked people.
+**Appearance** has **Cozy** or **Compact** message display (Compact puts each
+message on one line after its time and its author's name, without pictures)
+and the chat font size, 12 to 24 px. **Voice & Video** is below.
+**Notifications** has desktop notifications, the default for group rooms
+(**All messages** or **Only @mentions and keywords**), keywords, the sounds
+and a link to Do Not Disturb in your status. **Keybinds** has push to talk's
+key, which you can record there too, and lists every shortcut; the others
+can't be changed yet. Each setting is kept by who needs it: the font size,
+desktop notifications, sounds, push to talk and background indexing on this
+device (the profile directory, or the browser's storage on the web);
+Compact, read receipts and typing indicators in your account
+(`io.github.koalexbear.untethered.*` account data, where values an earlier
+Untethered saved as `com.untethered.*` move on first start); the group room
+default and keywords in your account's push rules (`.m.rule.message` and
+`.m.rule.encrypted`, content rules), and the link preview default where
+Element keeps it, so other Matrix apps and devices follow them. There's one
+theme, dark, for now: the colours aren't gathered in one place yet, so a light
+theme would be half done. [Live test on KWin, two devices](scripts/qa_settings.py).
+
 **Linux desktop notifications:** Click the bell (**Notification Settings**) in
 the room header. **All
 messages** enables ordinary message alerts; **Mute ordinary** quiets them
 while higher-priority Matrix rules, such as direct mentions, still apply.
-**Account default** removes the room override. The setting syncs with your
-Matrix account. While Untethered is running, alerts go to the desktop
+**Account default** removes the room override and follows **User Settings →
+Notifications**: all messages or only mentions and keywords in group rooms
+(direct messages always notify). A keyword there notifies you as a mention
+does, in any room. The settings sync with your Matrix account. **Enable
+desktop notifications** turns this device's popups off or on. While Untethered is running, alerts go to the desktop
 notification service; the room you’re currently viewing in a focused
 window doesn’t also show a popup.
 
@@ -380,12 +407,13 @@ mentions still follow your Matrix mention rule, and Do Not Disturb still
 wins. Untethered updates the underlying Matrix push rules as it syncs
 changes to space membership. [Linux and browser tests](scripts/room-alerts.md#verify-space-alerts).
 
-**Do Not Disturb:** Open **User Settings** from the bottom of the sidebar and
-choose **Pause alerts**. It silences message notifications across your Matrix account,
+**Do Not Disturb:** Click your name at the bottom left and choose **Do Not
+Disturb** (**User Settings → Notifications** links there too; the tray menu has
+it as well). It silences message notifications across your Matrix account,
 including direct mentions. Messages still arrive, and the mentions inbox still
 updates. On Linux you can answer or decline an incoming call without a
 ringtone or a desktop notification.
-Choose **Resume alerts** on either Linux or web to restore the existing room
+Choose **Online** on either Linux or web to restore the existing room
 settings. [Cross-device and call tests](scripts/room-alerts.md#verify-account-wide-do-not-disturb).
 
 **Presence:** where your homeserver shares presence, a dot on people's
@@ -435,7 +463,7 @@ a call. A message chimes when your notification settings give it a sound
 does for your own messages, for the room you're reading with the window
 focused, or under Do Not Disturb, and a burst of messages chimes once. Call
 sounds play under Do Not Disturb too, as on Discord; deafened, you don't hear
-people come and go. **User Settings → Sounds** has a switch for each (Message,
+people come and go. **User Settings → Notifications → Sounds** has a switch for each (Message,
 Mention, Voice join, Voice leave, Mute and unmute, Deafen and undeafen), all on
 by default and kept on this computer (`sounds.json` in the profile directory).
 Desktop notifications from Untethered no longer ask the desktop for a sound of
@@ -456,8 +484,8 @@ Use **Mark unread** below the composer to leave a reminder; it stays until
 you choose **Mark read**, even after restart.
 
 Read receipts are private by default. To let other room members see your
-future reads, select **User Settings → Share receipts with room members**. Choose
-**Keep receipts private** to stop sharing. Other people’s public receipts
+future reads, turn on **User Settings → Privacy → Send read receipts**; turn it
+off to stop sharing. Other people’s public receipts
 appear as **Seen by** beneath the message. [Linux, Chromium and Element
 test](scripts/read-state.md).
 
@@ -499,7 +527,8 @@ may have missed older ones.
 Encrypted rooms are searched on this device, with edits applied, as far back
 as their history is loaded (including the older rooms of an upgraded room).
 Untethered loads it in the background: **Index encrypted rooms in the
-background**, on by default in the search panel, slowly pages each encrypted
+background**, on by default in the search panel and **User Settings →
+Privacy**, slowly pages each encrypted
 room's history onto this device, the rooms you search first and then the most
 recently active, a few pages at a time with pauses. It waits while you scroll
 or a call runs, slows down when the homeserver pushes back (a 429), stops at
@@ -565,6 +594,8 @@ see you. Right-click a channel for **Show Link Previews** or **Hide Link
 Previews**: unencrypted rooms show them unless you turn them off, encrypted
 rooms only once you turn them on, because asking tells your homeserver the
 link. The switch is stored where Element keeps it, so both clients agree.
+**User Settings → Privacy → Show link previews** turns the default for
+unencrypted rooms off or on (Element's `org.matrix.preview_urls`).
 
 **Reactions:** Hover a message and click **Add Reaction** (or use the smile
 beside its reactions) to choose a quick reaction, search emoji by shortcode,

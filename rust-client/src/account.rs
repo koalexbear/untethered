@@ -44,7 +44,10 @@ impl App {
             self.pending.retain(|_, p| {
                 !matches!(
                     p,
-                    Request::ShareReads(..) | Request::ShareTyping(..) | Request::ReadState(..)
+                    Request::ShareReads(..)
+                        | Request::ShareTyping(..)
+                        | Request::ReadState(..)
+                        | Request::Setting(..)
                 )
             });
         }
@@ -54,6 +57,7 @@ impl App {
         if !self.logged_in || (!self.matrix_id.is_empty() && self.matrix_id != user) {
             self.read_sharing = Default::default();
             self.typing = Default::default();
+            self.settings.forget_account();
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             self.alerts.reset();
         }

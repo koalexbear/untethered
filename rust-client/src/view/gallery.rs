@@ -4,15 +4,14 @@
 //! grid under one header, as Discord shows a message's attachments. Each
 //! picture is still its own message: its own row ID (scroll positions, jumps
 //! and read markers find it), right-click menu and viewer entry.
-use super::{App, CHANNEL, El, FLOAT, Msg, profile, surface};
+use super::{App, El, FLOAT, Msg, surface};
 use crate::{
     media::{Kind, Media},
     rooms::{Post, Room},
 };
 use iced::{
-    Alignment::Center,
     Fill, Padding,
-    widget::{Column, Space, container, image, mouse_area, row, text},
+    widget::{Column, Space, container, image, mouse_area, row},
 };
 
 /// Pictures in one gallery at most; more start another.
@@ -87,58 +86,21 @@ impl App {
         stamp: String,
     ) -> El<'a> {
         let first = run[0];
-        let name = r.display(&first.sender);
         let grid = self.gallery_grid(run);
-        let place = first.event_id.clone().unwrap_or_default();
-        let block: El = if group {
-            let head = row![
-                self.user_area(
-                    &first.sender,
-                    format!("name {place}"),
-                    profile::link(
-                        self,
-                        &first.sender,
-                        super::names::author(name, r.role(&first.sender), 16.),
-                    )
-                ),
-                text(stamp).size(12).color(CHANNEL)
-            ]
-            .spacing(8)
-            .align_y(Center);
-            row![
-                container(self.user_area(
-                    &first.sender,
-                    format!("picture {place}"),
-                    profile::link(
-                        self,
-                        &first.sender,
-                        self.user_face(r, &first.sender, name, 40.)
-                    )
-                ))
-                .padding(Padding {
-                    top: 2.,
-                    ..Padding::ZERO
-                }),
-                Column::new().push(head).push(grid).spacing(2).width(Fill)
-            ]
-            .spacing(16)
-            .into()
-        } else {
-            row![Space::new().width(40), grid].spacing(16).into()
-        };
-        let gutter: El = if group {
-            Space::new().width(56).into()
-        } else {
-            container(text(&first.clock).size(11).color(CHANNEL))
-                .width(56)
-                .align_x(iced::alignment::Horizontal::Right)
-                .padding(Padding {
-                    top: 6.,
-                    right: 4.,
-                    ..Padding::ZERO
-                })
-                .into()
-        };
+        // Cozy or compact, at the chosen size (view/appearance.rs).
+        let layout = self.message_layout(
+            super::appearance::Row {
+                room: r,
+                sender: &first.sender,
+                place: first.event_id.clone().unwrap_or_default(),
+                group,
+                stamp,
+                clock: &first.clock,
+                clock_shown: true,
+            },
+            grid,
+        );
+        let (block, gutter) = (layout.block, layout.gutter);
         container(row![
             gutter,
             Space::new().width(2),
@@ -151,7 +113,7 @@ impl App {
         ])
         .width(Fill)
         .padding(Padding {
-            top: if group { 14. } else { 0. },
+            top: layout.top,
             ..Padding::ZERO
         })
         .into()

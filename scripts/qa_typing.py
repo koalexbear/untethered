@@ -13,7 +13,8 @@ from urllib.parse import quote
 from qa_native_paste import wait_for
 from qa_ui import CHAT_X, SIDE, line_words
 
-TYPING_DATA = "com.untethered.typing_notices.v1"
+# Our own name since S1 (engine/settings.rs moves the old one's value over).
+TYPING_DATA = "io.github.koalexbear.untethered.typing_notices"
 BLURPLE = (0x58, 0x65, 0xF2)  # A switch's track while on.
 
 
@@ -197,6 +198,10 @@ def check_typing(page, room, me, hs, hdr, http, *, click, type_text, keys, wheel
     account_data = hs + "/_matrix/client/v3/user/" + quote(me, safe="") + "/account_data/" + TYPING_DATA
     click(ui.settings())
     locate("User Settings", lambda ws: {"privacy", "receipts"} & {w for w, _, _ in ws} or None)
+    # The switch is on the Privacy page (S1), in User Settings' sidebar.
+    click(locate("Privacy in User Settings' sidebar",
+                 lambda ws: next(((x, y) for w, x, y in ws if w == "privacy" and x < ui.width // 3), None)))
+    locate("the Privacy page", lambda ws: "indicators" in {w for w, _, _ in ws} or None)
 
     def switch():
         """The Send typing indicators switch: its centre, and whether it's on.

@@ -40,6 +40,8 @@ pub struct Change {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum RuleKind {
     Override,
+    /// Keywords (settings.rs): a pattern matched against message bodies.
+    Content,
     Room,
     Underride,
 }
@@ -55,7 +57,18 @@ pub enum RuleChange {
         actions: Value,
         conditions: Option<Value>,
     },
+    /// Create or replace a content rule matching `pattern`.
+    Keyword {
+        pattern: String,
+        actions: Value,
+    },
+    /// Change only a rule's actions: the only change the server's own
+    /// rules (`.m.rule.*`) take besides enabling them.
+    Actions(Value),
 }
+/// The server's default rules for messages in group rooms, which the
+/// Notifications page's default changes (settings.rs).
+pub const GROUP_RULES: [&str; 2] = [".m.rule.message", ".m.rule.encrypted"];
 #[derive(Default)]
 pub struct Alerts {
     pub spaces: spaces::Spaces,
@@ -66,6 +79,11 @@ pub struct Alerts {
     // None if the homeserver hasn't supplied an unmodified suppress-all master rule.
     pub dnd: Option<bool>,
     dnd_revision: u64,
+    /// The group room default: whether `.m.rule.message` notifies. None
+    /// until the rules come, or when the homeserver has no such rule.
+    pub all_messages: Option<bool>,
+    /// The account's keywords: its own enabled content rules' patterns.
+    pub keywords: Vec<String>,
     rules: BTreeMap<String, (Mode, bool)>,
     recent: VecDeque<String>,
     waiting: VecDeque<(String, String, Instant)>,
@@ -108,6 +126,19 @@ impl Alerts {
                 })
                 .and_then(|r| r["enabled"].as_bool()),
         );
+        let underride = rules.get("underride").and_then(Value::as_array);
+        self.all_messages = underride
+            .and_then(|rs| rs.iter().find(|r| r["rule_id"] == GROUP_RULES[0]))
+            .map(|r| r["enabled"] != false && items(&r["actions"]).any(|a| a == "notify"));
+        self.keywords = rules
+            .get("content")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|r| r["enabled"] != false && r["default"] != true)
+            .filter_map(|r| r["pattern"].as_str())
+            .map(str::to_owned)
+            .collect();
         self.rules.clear();
         for r in rules
             .get("room")
@@ -207,6 +238,12 @@ impl App {
         if on && self.pending.contains_key(&self.seq) {
             self.apply_quiet();
         }
+    }
+    /// Notifications waiting to be shown go: this device stopped showing
+    /// them (settings.rs).
+    pub fn drop_alerts(&mut self) {
+        self.alerts.outgoing.clear();
+        self.alerts.waiting.clear();
     }
     fn apply_quiet(&mut self) {
         self.alerts.outgoing.clear();
@@ -403,7 +440,7 @@ impl App {
     }
     pub fn send_alerts(&mut self) -> Task<Msg> {
         let notices = std::mem::take(&mut self.alerts.outgoing);
-        if notices.is_empty() || self.quiet_alerts() {
+        if notices.is_empty() || self.quiet_alerts() || !self.desktop_notifications() {
             return Task::none();
         }
         #[cfg(target_arch = "wasm32")]

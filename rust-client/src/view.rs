@@ -1,5 +1,6 @@
 use super::{App, Msg, Request, Section, rooms::Room};
 mod animated;
+mod appearance;
 mod autocomplete;
 #[cfg(target_os = "linux")]
 mod call_stage;
@@ -42,6 +43,7 @@ mod selectable;
 mod selection;
 mod server_rail;
 mod server_settings;
+mod settings_pages;
 mod shortcuts;
 #[cfg(target_os = "linux")]
 mod sounds;
@@ -2530,7 +2532,6 @@ impl App {
                 shown_in_gallery = run.len() - 1;
                 continue;
             }
-            let name = r.display(&p.sender);
             let editing = self
                 .editing
                 .as_ref()
@@ -2655,35 +2656,21 @@ impl App {
             if let Some(quoted) = &p.reply {
                 block = block.push(self.reply_reference(r, history, quoted));
             }
-            block = block.push(if group {
-                // The author's picture and name are separate places to click.
-                let place = p.event_id.clone().unwrap_or_else(|| index.to_string());
-                let head = row![
-                    self.user_area(
-                        &p.sender,
-                        format!("name {place}"),
-                        profile::link(self, &p.sender, names::author(name, r.role(&p.sender), 16.))
-                    ),
-                    text(stamp(p)).size(12).color(CHANNEL)
-                ]
-                .spacing(8)
-                .align_y(Center);
-                row![
-                    container(self.user_area(
-                        &p.sender,
-                        format!("picture {place}"),
-                        profile::link(self, &p.sender, self.user_face(r, &p.sender, name, 40.))
-                    ))
-                    .padding(Padding {
-                        top: 2.,
-                        ..Padding::ZERO
-                    }),
-                    column![head, message].spacing(2).width(Fill)
-                ]
-                .spacing(16)
-            } else {
-                row![Space::new().width(40), message.width(Fill)].spacing(16)
-            });
+            // Cozy or compact, at the chosen size (view/appearance.rs). The
+            // author's picture and name are separate places to click.
+            let layout = self.message_layout(
+                appearance::Row {
+                    room: r,
+                    sender: &p.sender,
+                    place: p.event_id.clone().unwrap_or_else(|| index.to_string()),
+                    group,
+                    stamp: stamp(p),
+                    clock: &p.clock,
+                    clock_shown: editing.is_none(),
+                },
+                message.width(Fill).into(),
+            );
+            block = block.push(layout.block);
             let mentioned = crate::rooms::items(&p.mentions["user_ids"])
                 .any(|u| u.as_str() == Some(self.matrix_id.as_str()));
             let (tint, bar) = if target {
@@ -2713,19 +2700,7 @@ impl App {
                 background: tint.map(Into::into),
                 ..Default::default()
             });
-            let gutter: El = if group || editing.is_some() {
-                Space::new().width(56).into()
-            } else {
-                container(text(&p.clock).size(11).color(CHANNEL))
-                    .width(56)
-                    .align_x(iced::alignment::Horizontal::Right)
-                    .padding(Padding {
-                        top: 6.,
-                        right: 4.,
-                        ..Padding::ZERO
-                    })
-                    .into()
-            };
+            let gutter = layout.gutter;
             let tools = editing.is_none().then(|| self.message_tools(p)).flatten();
             prev = Some((p.sender.as_str(), p.time, p.day));
             let (_, row) = history.key_at(index).expect("timeline index is in range");
@@ -2740,7 +2715,7 @@ impl App {
                 ))
                 .width(Fill)
                 .padding(Padding {
-                    top: if group { 14. } else { 0. },
+                    top: layout.top,
                     ..Padding::ZERO
                 })
                 .id(id),
@@ -3468,9 +3443,9 @@ impl App {
     /// User Settings' My Account page, in the frame of user_settings.rs,
     /// which also has the other pages.
     fn settings_view(&self) -> El<'_> {
-        #[cfg(target_os = "linux")]
-        if self.settings_page == user_settings::Page::Voice {
-            return self.settings_frame(self.voice_video_page());
+        // Every page but My Account (view/settings_pages.rs).
+        if let Some(page) = self.settings_page_view() {
+            return self.settings_frame(page);
         }
         let secondary = |_: &Theme, s: button::Status| button::Style {
             background: Some(
@@ -3576,74 +3551,10 @@ impl App {
                 .into(),
         );
         page = page.push(group("VOICE & VIDEO", vec![calls]));
-        let public = self.read_sharing.public;
-        let receipts = setting(
-            "Read receipts",
-            if public {
-                "Room members can see what you’ve read.".into()
-            } else {
-                "Read receipts are private to your account.".into()
-            },
-            button(
-                text(if public {
-                    "Keep receipts private"
-                } else {
-                    "Share receipts with room members"
-                })
-                .size(14),
-            )
-            .padding([7, 14])
-            .style(secondary)
-            .on_press_maybe(
-                (self.connected && !self.changing_read_sharing())
-                    .then_some(Msg::ShareReads(!public)),
-            )
-            .into(),
-        );
-        let typing = self.typing_setting(&setting);
-        page = page.push(group(
-            "PRIVACY",
-            vec![receipts, typing, self.blocked_list()],
-        ));
-        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
-        {
-            let dnd = self.alerts.dnd;
-            let label = if self.changing_dnd() {
-                "Saving…"
-            } else {
-                match dnd {
-                    Some(false) => "Pause alerts",
-                    Some(true) => "Resume alerts",
-                    None => "Unavailable",
-                }
-            };
-            let control = button(text(label).size(14))
-                .padding([7, 14])
-                .style(if dnd == Some(true) {
-                    primary
-                } else {
-                    secondary
-                })
-                .on_press_maybe(
-                    dnd.filter(|_| self.connected && !self.changing_dnd())
-                        .map(|on| Msg::SetDnd(!on)),
-                );
-            page = page.push(group(
-                "NOTIFICATIONS",
-                vec![setting(
-                    "Do Not Disturb",
-                    "Pauses Matrix message notifications across your account and silences Untethered’s incoming ringtone. Calls can still be answered.".into(),
-                    control.into(),
-                )],
-            ));
-        }
+        // Privacy, notifications and sounds have their own pages (S1).
         #[cfg(not(target_arch = "wasm32"))]
         {
             page = page.push(group("SYSTEM TRAY", self.tray_settings(&setting)));
-        }
-        #[cfg(target_os = "linux")]
-        {
-            page = page.push(group("SOUNDS", self.sound_settings(&setting)));
         }
         page = page.push(self.sdk_account_settings());
         if !self.status.is_empty() {

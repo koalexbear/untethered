@@ -32,6 +32,9 @@ struct Context<'a> {
     event: Option<&'a str>,
     /// Paragraphs' text size.
     size: f32,
+    /// The chat font size over its default (Appearance, settings.rs), for
+    /// the sizes besides paragraphs'.
+    scale: f32,
     /// An action (`/me`): its text in italics, as Discord shows it.
     italic: bool,
 }
@@ -53,10 +56,16 @@ impl App {
     /// (ROADMAP M13). "(edited)" goes after the last paragraph.
     pub(super) fn message_body<'a>(&'a self, room: &'a Room, p: &'a Post) -> El<'a> {
         let jumbo = !p.emote && crate::jumbo::emoji_only(p.text(), p.rich.as_deref());
+        let scale = self.font_size() / f32::from(crate::settings::FONT_SIZE);
         let c = Context {
             app: self,
             event: p.event_id.as_deref(),
-            size: if jumbo { JUMBO } else { 16. },
+            size: if jumbo {
+                JUMBO * scale
+            } else {
+                self.font_size()
+            },
+            scale,
             italic: p.emote,
         };
         let lead = p.emote.then(|| lead(room.display(&p.sender)));
@@ -69,7 +78,7 @@ impl App {
         let mut swaps = Vec::new();
         if edited {
             swaps.push((spans.len(), Swap::Whole(String::new())));
-            spans.push(span(" (edited)").size(11).color(CHANNEL));
+            spans.push(span(" (edited)").size(11. * c.scale).color(CHANNEL));
         }
         super::selectable::rich(spans)
             .size(c.size)
@@ -130,7 +139,7 @@ fn blocks<'a>(
         });
     }
     if edited && !ends_in_text {
-        column = column.push(text("(edited)").size(11).color(CHANNEL));
+        column = column.push(text("(edited)").size(11. * c.scale).color(CHANNEL));
     }
     column
 }
@@ -139,12 +148,13 @@ fn block<'a>(c: &Context<'a>, b: &'a Block, depth: usize, edited: bool) -> El<'a
     match b {
         Block::Paragraph(runs) => paragraph(c, runs, c.size, false, edited, Vec::new()),
         Block::Heading(level, runs) => {
-            let size = match level {
-                1 => 24.,
-                2 => 20.,
-                3 => 18.,
-                _ => 16.,
-            };
+            let size = c.scale
+                * match level {
+                    1 => 24.,
+                    2 => 20.,
+                    3 => 18.,
+                    _ => 16.,
+                };
             paragraph(c, runs, size, true, edited, Vec::new())
         }
         Block::Code {
@@ -208,7 +218,7 @@ fn paragraph<'a>(
     }
     if edited {
         swaps.push((spans.len(), Swap::Whole(String::new())));
-        spans.push(span(" (edited)").size(11).color(CHANNEL));
+        spans.push(span(" (edited)").size(11. * c.scale).color(CHANNEL));
     }
     super::selectable::rich(spans)
         .size(size)
@@ -260,7 +270,7 @@ fn styled<'a>(c: &Context<'a>, r: &'a Run, heading: bool) -> Span<'a, Msg, Font>
     }
     if s.code {
         out = out
-            .size(14)
+            .size(14. * c.scale)
             .background(CODE)
             .border(Border::default().rounded(3))
             .padding([0, 2]);
@@ -322,7 +332,7 @@ fn code<'a>(
     let block = container(
         super::selectable::rich(colored(code, painted))
             .font(MONO)
-            .size(14)
+            .size(14. * c.scale)
             .line_height(1.375)
             .color(BODY)
             .wrapping(text::Wrapping::WordOrGlyph)
@@ -397,7 +407,7 @@ fn list<'a>(c: &Context<'a>, start: Option<u64>, items: &'a [Vec<Block>], depth:
         column = column.push(
             row![
                 text(marker)
-                    .size(16)
+                    .size(16. * c.scale)
                     .line_height(1.375)
                     .color(BODY)
                     .width(width)

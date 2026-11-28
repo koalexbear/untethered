@@ -50,6 +50,7 @@ pub mod threads;
 // The desktop's own settings live beside the profile (tray.rs).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use session::profile_root;
+mod settings;
 mod state;
 mod timeline;
 mod typing;
@@ -400,6 +401,11 @@ pub enum Command {
         id: i64,
         send: bool,
     },
+    /// Save a setting synced to every device (settings.rs).
+    SaveSetting {
+        id: i64,
+        setting: crate::settings::Synced,
+    },
     /// Publish our status (N4) and keep it published; no answer.
     PublishPresence {
         presence: crate::presence::Presence,
@@ -580,6 +586,9 @@ pub enum Event {
     },
     /// The account's "Send typing indicators" preference.
     TypingSharing(bool),
+    /// A setting synced to every device (settings.rs), at startup and
+    /// whenever it changes.
+    Setting(crate::settings::Synced),
     /// People's presence (N4), when it changed.
     Presence(Vec<(String, crate::presence::Presence)>),
     /// Every image pack this account can use (ROADMAP M11).
@@ -1881,6 +1890,12 @@ impl Engine {
             Command::ShareTyping { id, send } => {
                 self.job(id, move |client, _, _| async move {
                     typing::share(&client, send).await
+                })
+                .await
+            }
+            Command::SaveSetting { id, setting } => {
+                self.job(id, move |client, _, _| async move {
+                    settings::save(&client, setting).await
                 })
                 .await
             }

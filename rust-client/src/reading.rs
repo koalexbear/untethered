@@ -95,7 +95,6 @@ impl State {
             .map(String::as_str)
     }
 }
-const PREF: &str = "com.untethered.read_receipts.v1";
 #[derive(Default)]
 pub struct Sharing {
     pub public: bool,
@@ -131,9 +130,9 @@ impl App {
         {
             return;
         }
-        self.rpc(
-            "set_account_data",
-            json!({"type":PREF,"content":{"public":value}}),
+        // Account data, synced to every device (engine/settings.rs).
+        self.command(
+            |id| crate::engine::Command::ShareReads { id, public: value },
             Request::ShareReads(value, self.read_sharing.revision),
         );
     }

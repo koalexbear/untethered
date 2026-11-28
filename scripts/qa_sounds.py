@@ -460,12 +460,16 @@ def look(tmp, shots, world):
 
         press(RAIL + SIDEBAR - 25, HEIGHT - USER_PANEL // 2)
         wait_for("User Settings", lambda: "privacy" in {w for w, _, _ in words()}, 15)
+        # The switches are on the Notifications page (S1).
+        press(*wait_for("Notifications in User Settings' sidebar", lambda: next(
+            ((x, y) for w, x, y in words() if w == "notifications" and x < WIDTH // 3), None), 15))
+        wait_for("the Notifications page", lambda: "keywords" in {w for w, _, _ in words()}, 15)
 
         def scroll(dy):
             kde.actions("wheel", [{"type": "scroll", "x": 700, "y": 500, "deltaX": 0, "deltaY": dy}])
             kde.actions("pointer", [{"type": "pointerMove", "x": 702, "y": 502}])
 
-        def sounds_shown():
+        def sounds_shown():  # The page's last group: scroll to it.
             ws = words()
             found = {w for w, _, _ in ws}
             if "undeafen" in found and any(w == "undeafen" and y < HEIGHT - 80 for w, _, y in ws):
