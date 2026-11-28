@@ -127,6 +127,7 @@
     "rust-client/src/context_menu.rs",
     "rust-client/src/desktop_call.rs",
     "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/desktop_call/room_video.rs",
     "rust-client/src/desktop_call/roster.rs",
     "rust-client/src/main.rs",
     "rust-client/src/qa_layout.rs",
@@ -145,7 +146,7 @@
    ],
    "status": "working",
    "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T16:57:29Z",
+   "updated": "2026-11-28T17:04:47Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-scrollbar-drag": {
