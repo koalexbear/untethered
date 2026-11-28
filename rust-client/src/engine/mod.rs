@@ -43,6 +43,7 @@ mod rooms;
 pub mod rt;
 mod search;
 pub use search::{Has, Reach, RoomsFound, SearchQuery};
+pub mod search_index;
 mod session;
 pub mod space_settings;
 pub mod threads;
@@ -487,6 +488,9 @@ pub enum Command {
         id: i64,
         rooms: Vec<String>,
     },
+    /// Background indexing of encrypted rooms (search_index.rs): its
+    /// setting, and what the user is doing.
+    SearchIndex(search_index::Control),
     /// Stored messages mentioning us in these rooms, as [`Event::Mentions`].
     Mentions {
         id: i64,
@@ -670,6 +674,8 @@ pub enum Event {
         id: i64,
         result: Result<RoomsFound, Failure>,
     },
+    /// Background indexing's progress (search_index.rs).
+    SearchIndex(search_index::Report),
     Mentions {
         id: i64,
         result: Result<Vec<Found>, Failure>,
@@ -1220,6 +1226,8 @@ struct Live {
     /// reads.
     packs: Sender<String>,
     profile: tokio::sync::watch::Sender<profile::Changes>,
+    /// What the App tells `search_index::run`.
+    index: Sender<search_index::Control>,
     tasks: Tasks,
 }
 
@@ -1300,6 +1308,13 @@ impl Engine {
         tasks.spawn(presence::run(client.clone(), self.events.clone(), requests));
         let (packs, opened) = async_channel::unbounded();
         tasks.spawn(packs::run(client.clone(), self.events.clone(), opened));
+        let (index, controls) = async_channel::unbounded();
+        tasks.spawn(search_index::run(
+            client.clone(),
+            timelines.clone(),
+            self.events.clone(),
+            controls,
+        ));
         #[cfg(target_os = "linux")]
         calls::watch(&client, self.events.clone());
         alerts::register(&client, self.events.clone()).await;
@@ -1321,6 +1336,7 @@ impl Engine {
             presence,
             packs,
             profile,
+            index,
             tasks,
         });
     }
@@ -1969,6 +1985,11 @@ impl Engine {
                 .await
             }
             Command::SearchRooms { id, query } => {
+                // Index the searched rooms first.
+                if let Some(live) = &self.live {
+                    let rooms = query.rooms.clone();
+                    let _ = live.index.try_send(search_index::Control::Focus(rooms));
+                }
                 let unavailable = Event::RoomsFound {
                     id,
                     result: Err(Failure::Unavailable),
@@ -1984,6 +2005,11 @@ impl Engine {
                     search::index(&client, &rooms).await
                 })
                 .await
+            }
+            Command::SearchIndex(control) => {
+                if let Some(live) = &self.live {
+                    let _ = live.index.try_send(control);
+                }
             }
             Command::RtcTransports { id } => {
                 let unavailable = Event::RtcTransports {

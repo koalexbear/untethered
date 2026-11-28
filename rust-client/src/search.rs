@@ -3,8 +3,11 @@
 //! `video`, `sound`, `link`), `before:` and `after:` (a date, YYYY-MM-DD).
 //! The engine searches unencrypted rooms on the homeserver and encrypted ones
 //! on this device (engine/search.rs); results say which, and how far back.
+//! The engine indexes encrypted rooms in the background (index.rs), and an
+//! open search runs again as it reaches further back.
 //! Only explicit navigation from a hit fetches network context.
 pub(crate) mod bookmark;
+pub(crate) mod index;
 use crate::{
     App, Msg, Request, Section,
     engine::{Command, Found, Has, Reach, RoomsFound, SearchQuery},
@@ -115,6 +118,10 @@ pub struct Search {
     pub unknown: Vec<String>,
     /// More matched than shown.
     pub more: bool,
+    /// `before:` narrowed only the homeserver's newest results.
+    pub undated: bool,
+    /// When the last answer came, or a search ran again for the indexer.
+    searched: Option<crate::engine::rt::Instant>,
     /// `in:` matched no room in the scope.
     pub nowhere: bool,
     pub busy: bool,
@@ -141,6 +148,8 @@ impl Search {
             nobody: Vec::new(),
             unknown: Vec::new(),
             more: false,
+            undated: false,
+            searched: None,
             nowhere: false,
             busy: false,
             failed: false,
@@ -281,6 +290,27 @@ impl App {
 
     /// Search for `term` over the scope, from scratch.
     fn run_search(&mut self) {
+        self.search_with(false);
+    }
+
+    /// Search again for the same term, keeping what's shown until the answer
+    /// comes: the indexer reached further back in a room the search covers.
+    /// At most every `every`, unless `now` (a room got all its history).
+    pub(crate) fn refresh_search(&mut self, now: bool, every: std::time::Duration) {
+        let Some(s) = &self.search else { return };
+        if s.term.is_empty()
+            || s.busy
+            || s.indexing
+            || s.failed
+            || !now && s.searched.is_some_and(|at| at.elapsed() < every)
+        {
+            return;
+        }
+        self.search_with(true);
+    }
+
+    /// `keep`: what's shown stays until the answer replaces it.
+    fn search_with(&mut self, keep: bool) {
         let Some(s) = &self.search else { return };
         let query = parse(&s.term);
         let mut rooms = self.scope_rooms(s);
@@ -309,10 +339,15 @@ impl App {
         };
         self.pending.retain(|_, p| !matches!(p, Request::Search));
         let s = self.search.as_mut().unwrap();
-        s.hits.clear();
-        s.reach.clear();
-        s.nobody.clear();
-        s.more = false;
+        if keep {
+            s.searched = Some(crate::engine::rt::Instant::now());
+        } else {
+            s.hits.clear();
+            s.reach.clear();
+            s.nobody.clear();
+            s.more = false;
+            s.undated = false;
+        }
         s.failed = false;
         let empty = query.is_empty();
         s.unknown = query.unknown;
@@ -321,7 +356,7 @@ impl App {
             s.busy = false;
             return;
         }
-        s.busy = true;
+        s.busy = !keep;
         self.command(
             move |id| Command::SearchRooms { id, query: request },
             Request::Search,
@@ -338,6 +373,7 @@ impl App {
     pub fn search_found(&mut self, result: Result<RoomsFound, crate::engine::Failure>) {
         let Some(s) = &mut self.search else { return };
         s.busy = false;
+        s.searched = Some(crate::engine::rt::Instant::now());
         let found = match result {
             Ok(found) => found,
             Err(_) => {
@@ -360,6 +396,7 @@ impl App {
         s.reach = found.reach;
         s.nobody = found.nobody;
         s.more = found.more;
+        s.undated = found.undated;
     }
 
     /// Load older history of the scope's encrypted rooms onto this device,
@@ -546,6 +583,63 @@ mod tests {
     }
 
     #[test]
+    fn progress_in_a_searched_encrypted_room_searches_again() {
+        use crate::engine::search_index::{Coverage, Indexed, Report, Status};
+        let (mut app, rx) = app();
+        let _ = app.search_ready("!design:h".into(), Bookmark::default());
+        app.search.as_mut().unwrap().input = "plan".into();
+        app.submit_search();
+        let _ = searched(&rx);
+        let id = *app
+            .pending
+            .iter()
+            .find(|(_, r)| matches!(r, Request::Search))
+            .unwrap()
+            .0;
+        app.engine_event(Event::RoomsFound {
+            id,
+            result: Ok(RoomsFound {
+                reach: vec![Reach {
+                    room: "!design:h".into(),
+                    server: false,
+                    oldest: Some(5_000),
+                    complete: false,
+                }],
+                ..Default::default()
+            }),
+        });
+        let report = |back_to, complete| Report {
+            status: Status::Indexing,
+            rooms: vec![Indexed {
+                room: "!design:h".into(),
+                coverage: Coverage { back_to, complete },
+            }],
+        };
+        let again = |rx: &async_channel::Receiver<Command>| {
+            std::iter::from_fn(|| rx.try_recv().ok())
+                .any(|c| matches!(c, Command::SearchRooms { .. }))
+        };
+        // Not further back than searched: nothing to do.
+        app.engine_event(Event::SearchIndex(report(Some(6_000), false)));
+        assert!(!again(&rx));
+        // Further back, but just searched: wait.
+        app.engine_event(Event::SearchIndex(report(Some(1_000), false)));
+        assert!(!again(&rx));
+        app.search.as_mut().unwrap().searched = None;
+        app.engine_event(Event::SearchIndex(report(Some(900), false)));
+        assert!(again(&rx));
+        let s = app.search.as_ref().unwrap();
+        assert!(
+            !s.busy && s.reach.len() == 1,
+            "what's shown stays meanwhile"
+        );
+        // All of its history: right away.
+        app.engine_event(Event::SearchIndex(report(Some(100), true)));
+        assert!(again(&rx));
+        assert_eq!(app.search_index.rooms["!design:h"].back_to, Some(100));
+    }
+
+    #[test]
     fn a_hit_in_another_room_opens_that_room() {
         let (mut app, rx) = app();
         let _ = app.search_ready("!design:h".into(), Bookmark::default());
@@ -572,6 +666,7 @@ mod tests {
                     room: "!archive:h".into(),
                     server: true,
                     oldest: None,
+                    complete: true,
                 }],
                 ..Default::default()
             }),

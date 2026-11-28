@@ -470,12 +470,25 @@ filters narrow it down: `from:name` (part of a name or a Matrix ID),
 `in:channel`, `has:file` (or `image`, `video`, `sound`, `link`), and
 `before:` or `after:` a date like `2026-11-20`; `from:mira has:file` finds
 Mira's attachments without any words. Unencrypted rooms are searched on the
-homeserver, all of their history, also what this device never loaded.
+homeserver, all of their history, also what this device never loaded; it
+can't search by date, so `before:` and `after:` filter what it returns, and
+when it has more matches than Untethered reads, the results say `before:`
+may have missed older ones.
 Encrypted rooms are searched on this device, with edits applied, as far back
-as their history is loaded (including the older rooms of an upgraded room);
-below the query, Untethered says which rooms were searched where and how far
-back, and **Load older history** loads more of the encrypted ones onto this
-device and searches again. Open a result to see it in context, in its room.
+as their history is loaded (including the older rooms of an upgraded room).
+Untethered loads it in the background: **Index encrypted rooms in the
+background**, on by default in the search panel, slowly pages each encrypted
+room's history onto this device, the rooms you search first and then the most
+recently active, a few pages at a time with pauses. It waits while you scroll
+or a call runs, slows down when the homeserver pushes back (a 429), stops at
+the start of each room's history or at **back to** (all history, or a year,
+six months, three months or a month), and goes on where it stopped after a
+restart; switched off, it asks the homeserver nothing. Below the query,
+Untethered says which rooms were searched where and how far back (an
+encrypted room "from its start" once all of it is here), and an open search
+runs again as indexing reaches further. **Load older history** loads more of
+the encrypted ones at once and searches again. Open a result to see it in
+context, in its room.
 **Back to results** keeps your query; **Return to timeline** takes you back to
 where you were reading.
 

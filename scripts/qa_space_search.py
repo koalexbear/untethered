@@ -16,11 +16,14 @@ release client in a private KWin session (as qa_kwin.py needs) must:
   in old-archive;
 - in vault, find nothing for `from:enzo has:file` at first, say how far back
   this device searched, then find the file after Load older history.
+Background indexing (qa_search_index.py covers it) starts off here, so it
+doesn't load vault's history first.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
 client build.
 """
 import argparse
 import contextlib
+import json
 import os
 from pathlib import Path
 import secrets
@@ -96,6 +99,7 @@ def main():
             peer.find(body, lambda e, body=body: (e.get("decrypted") or {}).get("body") == body
                       and str(e.get("event_id", "")).startswith("$"))
         time.sleep(2)
+        (tmp / "seed" / "search_index.json").write_text(json.dumps({"on": False, "days": None}))
         print(f"Synapse at {hs}: {me}'s Workshop with {mira} and {enzo}", flush=True)
         look(tmp, args.shots)
         print("PASS: search across a space finds an old file through the homeserver in a channel never "

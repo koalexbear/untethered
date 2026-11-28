@@ -354,6 +354,8 @@ enum Msg {
     SearchScope(search::Scope),
     /// Load older encrypted history onto this device, then search again.
     IndexSearch,
+    /// Background indexing's switch and age limit (search/index.rs).
+    SearchIndex(search::index::Input),
     /// A hit: its room and event.
     SearchHit(String, String),
     SearchResults,
@@ -702,6 +704,8 @@ struct App {
     timeline_end: Option<(i64, i64)>,
     timeline_restoring: bool,
     search: Option<search::Search>,
+    /// Background indexing of encrypted rooms for search.
+    search_index: search::index::Indexing,
     mentions: Option<mentions::Inbox>,
     editing: Option<edits::Editing>,
     /// Spoilers clicked open: each message's spoiler numbers, by event.
@@ -861,6 +865,7 @@ impl App {
             timeline_end: None,
             timeline_restoring: false,
             search: None,
+            search_index: search::index::Indexing::load(),
             mentions: None,
             editing: None,
             spoilers: BTreeMap::new(),
@@ -2062,6 +2067,7 @@ impl App {
             Msg::RunSearch => self.submit_search(),
             Msg::SearchScope(scope) => self.search_scope(scope),
             Msg::IndexSearch => self.index_search(),
+            Msg::SearchIndex(input) => self.search_index_input(input),
             Msg::SearchHit(room, id) => return self.open_hit(room, id),
             Msg::SearchResults => self.close_original(),
             Msg::ReturnToReading => return self.return_to_reading(),
@@ -2325,6 +2331,7 @@ impl App {
         self.fill_history();
         self.sync_presence();
         self.sync_profile_fields();
+        self.sync_search_index();
         self.schedule_link_previews();
         let task = Task::batch([
             task,

@@ -719,6 +719,12 @@ impl Timelines {
             .await
             .map_err(|_| Failure::Failed)
     }
+
+    /// The rooms with a Timeline now: those open in the App and the older
+    /// rooms their chains reached. Background indexing leaves them alone.
+    pub async fn shown(&self) -> std::collections::HashSet<OwnedRoomId> {
+        self.segments.lock().await.keys().cloned().collect()
+    }
 }
 
 /// What the SDK guesses about an undecryptable message.
