@@ -74,6 +74,11 @@
      "at": "2026-11-28T23:33:00Z",
      "by": "claude/calls-c2-system-audio-a522f8",
      "text": "c2-system-audio: calls-c2 (whole-system stream audio) builds on overnight, where U4 is merged; I'll extend share_audio.rs, desktop_call/go_live.rs and view/go_live.rs to enable Entire system."
+    },
+    {
+     "at": "2026-11-28T23:33:02Z",
+     "by": "c2-system-audio",
+     "text": "[calls-c2] shares rust-client/src/desktop_call/go_live.rs, rust-client/src/desktop_call/share_audio.rs, rust-client/src/view/go_live.rs: builds on overnight, where that work is merged"
     }
    ],
    "owner": "u4-go-live",
@@ -127,6 +132,24 @@
    "title": "Call stage polish",
    "updated": "2026-11-28T23:32:56Z",
    "worktree": ".claude/worktrees/u6-stage-polish-d9765f"
+  },
+  "calls-c2": {
+   "branch": "claude/calls-c2-system-audio-a522f8",
+   "claimed": "2026-11-28T23:33:02Z",
+   "notes": [],
+   "owner": "c2-system-audio",
+   "paths": [
+    "PKGBUILD",
+    "rust-client/Cargo.toml",
+    "rust-client/src/bin/untethered-system-audio.rs",
+    "rust-client/src/desktop_call/go_live.rs",
+    "rust-client/src/desktop_call/share_audio.rs",
+    "rust-client/src/view/go_live.rs"
+   ],
+   "status": "working",
+   "title": "Whole-system stream audio",
+   "updated": "2026-11-28T23:33:02Z",
+   "worktree": ".claude/worktrees/calls-c2-system-audio-a522f8"
   },
   "calls-c3": {
    "branch": "claude/calls-c3-group-dm-0745b2",
