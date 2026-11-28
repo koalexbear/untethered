@@ -21,6 +21,23 @@
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
   },
+  "U4": {
+   "branch": "claude/u4-go-live-5fc653",
+   "claimed": "2026-11-28T22:26:53Z",
+   "notes": [],
+   "owner": "u4-go-live",
+   "paths": [
+    "rust-client/src/desktop_call/room_video.rs",
+    "rust-client/src/desktop_call/share_audio.rs",
+    "rust-client/src/view/call_stage.rs",
+    "rust-client/src/view/go_live.rs",
+    "rust-client/src/view/voice_panel.rs"
+   ],
+   "status": "working",
+   "title": "Go Live sheet and Watch Stream",
+   "updated": "2026-11-28T22:26:53Z",
+   "worktree": ".claude/worktrees/u4-go-live-5fc653"
+  },
   "calls-c3": {
    "branch": "claude/calls-c3-group-dm-0745b2",
    "claimed": "2026-11-28T22:26:44Z",
