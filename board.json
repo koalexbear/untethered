@@ -102,14 +102,19 @@
    "notes": [],
    "owner": "polls-m9",
    "paths": [
+    "rust-client/src/context_menu.rs",
+    "rust-client/src/engine/mod.rs",
     "rust-client/src/engine/polls.rs",
+    "rust-client/src/engine/timeline.rs",
     "rust-client/src/polls.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/context_menu.rs",
     "rust-client/src/view/polls.rs",
     "scripts/qa_polls.py"
    ],
    "status": "working",
    "title": "Polls: stable names and editing",
-   "updated": "2026-11-28T22:26:46Z",
+   "updated": "2026-11-28T22:34:05Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
   }
  },
