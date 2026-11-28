@@ -99,6 +99,11 @@
      "at": "2026-11-28T23:35:18Z",
      "by": "c4-connection",
      "text": "[calls-c4] shares ROADMAP.md, experiments/rtc-audio/README.md, rust-client/docs/calls-parity-plan.md, rust-client/src/desktop_call.rs, rust-client/src/desktop_call/channel.rs, rust-client/src/main.rs, rust-client/src/qa_layout.rs, rust-client/src/view/voice_panel.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. Voice panel header: signal button + popover, noise toggle; stats tick in the DM and room loops; ActiveCall/GroupViews field; main.rs voice Msg arms; new QA tags; C4 lines in docs; --call-quality fixture mode"
+    },
+    {
+     "at": "2026-11-28T23:46:30Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep (known-gaps): one README edit, the Server rail paragraph's folder sentence (open state per device, spring-open)."
     }
    ],
    "owner": "u4-go-live",
