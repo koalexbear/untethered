@@ -473,24 +473,34 @@ async fn ringtone(duration: Duration, stop: Receiver<()>, muted: Receiver<()>) {
             .spawn()
             .ok()?;
         let mut input = p.stdin.take()?;
-        // Soft two-tone chime, followed by silence. There is no capture process here.
-        let cycle: Vec<u8> = (0..32000)
-            .flat_map(|n| {
-                let i = n % 6400;
-                let t = i as f32 / 16000.;
-                let envelope = if n < 12800 && i < 4500 {
-                    (i.min(4500 - i) as f32 / 250.).min(1.)
-                } else {
-                    0.
-                };
-                (((t * std::f32::consts::TAU * 620.)
-                    .sin()
-                    .mul_add(2400., (t * std::f32::consts::TAU * 440.).sin() * 1600.)
-                    * envelope) as i16)
-                    .to_le_bytes()
-            })
-            .collect();
-        while input.write_all(&cycle).await.is_ok() {}
+        // Soft two-tone chime, followed by silence.
+        static CHIME: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| {
+            (0..32000)
+                .flat_map(|n| {
+                    let i = n % 6400;
+                    let t = i as f32 / 16000.;
+                    let envelope = if n < 12800 && i < 4500 {
+                        (i.min(4500 - i) as f32 / 250.).min(1.)
+                    } else {
+                        0.
+                    };
+                    (((t * std::f32::consts::TAU * 620.)
+                        .sin()
+                        .mul_add(2400., (t * std::f32::consts::TAU * 440.).sin() * 1600.)
+                        * envelope) as i16)
+                        .to_le_bytes()
+                })
+                .collect()
+        });
+        // Pick once per incoming call, then loop the same 16 kHz mono PCM.
+        let cycle: &[u8] = if std::env::var_os("UNTETHERED_QA_STANDARD_RINGTONE").is_none()
+            && getrandom::u64().is_ok_and(|roll| roll < u64::MAX / 10)
+        {
+            include_bytes!("../assets/german-ringtone.s16le")
+        } else {
+            &CHIME
+        };
+        while input.write_all(cycle).await.is_ok() {}
         Some(())
     };
     let timeout = time::sleep(duration);
