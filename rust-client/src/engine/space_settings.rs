@@ -12,6 +12,11 @@
 //! our own state event on the space ([`ROLES`]), and a power level change
 //! is patched onto each room's current `m.room.power_levels`, read from the
 //! homeserver just before it's written.
+//!
+//! Moderation history, bans and join links (ROADMAP C3) are read and
+//! changed in [`audit`].
+pub mod audit;
+
 use super::{
     Failure,
     messaging::{http, room},
@@ -98,6 +103,9 @@ pub enum Request {
     Power {
         changes: Vec<(String, Change)>,
     },
+    /// The Audit Log, Bans and Invites tabs' (ROADMAP C3), as
+    /// [`Reply::Audit`].
+    Audit(audit::Request),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,6 +230,7 @@ pub enum Reply {
     /// Each room's answer: the power levels written and their event ID, or
     /// None where there was nothing to change.
     Power(Vec<(String, PowerWritten)>),
+    Audit(audit::Reply),
 }
 
 /// A room's answer to a power levels change: the content written and its
@@ -386,6 +395,7 @@ pub async fn run(client: &Client, request: Request) -> Result<Reply, Failure> {
             }
             Ok(Reply::Power(out))
         }
+        Request::Audit(request) => audit::run(client, request).await.map(Reply::Audit),
     }
 }
 

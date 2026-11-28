@@ -4,6 +4,7 @@
 //!
 //! Every slot of a page is emitted whether or not it shows anything, so a
 //! note appearing never moves a text field (Iced keeps state by position).
+mod audit;
 mod roles;
 
 use super::{
@@ -137,7 +138,27 @@ impl App {
         ]
         .spacing(2)
         .width(218);
-        for tab in [Tab::Overview, Tab::Emoji, Tab::Channels, Tab::Roles] {
+        for tab in [
+            Tab::Overview,
+            Tab::Emoji,
+            Tab::Channels,
+            Tab::Roles,
+            Tab::Invites,
+            Tab::AuditLog,
+            Tab::Bans,
+        ] {
+            if tab == Tab::AuditLog {
+                nav = nav.push(
+                    container(text("MODERATION").size(12).font(BOLD).color(CHANNEL)).padding(
+                        Padding {
+                            top: 16.,
+                            right: 10.,
+                            bottom: 6.,
+                            left: 10.,
+                        },
+                    ),
+                );
+            }
             let active = page.tab == tab;
             nav = nav.push(
                 button(text(tab.label()).size(16))
@@ -178,6 +199,9 @@ impl App {
             Tab::Emoji => self.emoji_tab(page),
             Tab::Channels => self.channels_tab(page),
             Tab::Roles => self.roles_tab(page),
+            Tab::Invites => self.invites_tab(page),
+            Tab::AuditLog => self.audit_log_tab(page),
+            Tab::Bans => self.bans_tab(page),
         };
         // Fixed slots: the title, the read-only notice and the last note.
         let notice: El = if self.settings_read_only(page) {
@@ -296,6 +320,10 @@ impl App {
                 self.may_set(room, "m.room.name") || self.may_set(room, "m.room.topic")
             }),
             Tab::Roles => self.roles_read_only(space),
+            Tab::Invites => self.invites_read_only(space),
+            // Nothing there changes anything, for anyone.
+            Tab::AuditLog => false,
+            Tab::Bans => self.bans_read_only(space),
         }
     }
 

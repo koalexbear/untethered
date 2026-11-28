@@ -309,6 +309,28 @@ nothing above your own level, no one at or above it, and nothing where you
 can't change power levels, which reads as a page to look at
 ([live test](scripts/qa_roles.py)).
 
+**Audit Log, Bans and Invites:** three more tabs of Server Settings.
+**Audit Log** lists what moderators did across the space and its channels:
+kicks, bans and unbans with their reasons, invites and revoked invites, role
+and permission changes (named as the Roles tab names them), name, topic,
+icon and banner changes, channels added and removed, and address and join
+rule changes, each with who did it, to whom, where and when. Filter it by
+user and by action as on Discord; **Load Older Entries** reads further back.
+It's read from the rooms' history (their state events, which aren't
+encrypted), so actions taken in Element show too; Matrix shares that history
+with every member, so the tab is everyone's to read, as it says. **Bans**
+lists who is banned anywhere in the server, why and by whom; **Unban** lifts
+the ban in every room your role allows. **Invites** shows the space's
+addresses and its `matrix.to` link with **Copy**, and pending invites with
+who sent them. Matrix has no invite links that expire or run out, so none
+are offered: a moderator adds an address on their homeserver (it goes into
+the room directory and `m.room.canonical_alias`), makes one the main
+address, or removes it, which is how a link stops working. **Revoke**
+withdraws an invite by kicking the invited user, as Element does. Unban,
+Revoke and the address controls follow the rooms' power levels; without
+them the tabs read as pages to look at
+([live test](scripts/qa_moderation_log.py)).
+
 **Replies:** Hover a message, click **Reply**, type your response, and send.
 The bar above the composer shows who you’re replying to; its **×** (Cancel
 reply) keeps your text. Click the quoted line above a reply to jump to the

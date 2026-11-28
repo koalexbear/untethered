@@ -5,6 +5,7 @@
 mod account;
 #[cfg(target_os = "linux")]
 mod app_id;
+mod audit;
 mod autocomplete;
 mod avatars;
 mod backend;

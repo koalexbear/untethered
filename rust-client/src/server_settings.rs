@@ -11,6 +11,9 @@
 //!   in the sidebar (channel_order.rs).
 //! - **Roles:** roles on power levels and each channel's own permissions
 //!   (ROADMAP C2, roles.rs).
+//! - **Invites, Audit Log and Bans:** the space's addresses and pending
+//!   invites, its moderation history, and who is banned (ROADMAP C3,
+//!   audit.rs).
 //!
 //! Every control asks the room's power levels first. What this account
 //! can't change shows as a value, not as a control that fails (ROADMAP's
@@ -52,6 +55,9 @@ pub enum Tab {
     Emoji,
     Channels,
     Roles,
+    Invites,
+    AuditLog,
+    Bans,
 }
 
 impl Tab {
@@ -61,6 +67,9 @@ impl Tab {
             Self::Emoji => "Emoji",
             Self::Channels => "Channels",
             Self::Roles => "Roles",
+            Self::Invites => "Invites",
+            Self::AuditLog => "Audit Log",
+            Self::Bans => "Bans",
         }
     }
     pub fn label(self) -> &'static str {
@@ -69,6 +78,9 @@ impl Tab {
             Self::Emoji => "Emoji",
             Self::Channels => "Channels",
             Self::Roles => "Roles",
+            Self::Invites => "Invites",
+            Self::AuditLog => "Audit Log",
+            Self::Bans => "Bans",
         }
     }
 }
@@ -111,6 +123,8 @@ pub struct Page {
     pub note: Option<Note>,
     /// The Roles tab (roles.rs).
     pub roles: crate::roles::Draft,
+    /// The Invites, Audit Log and Bans tabs (audit.rs).
+    pub audit: crate::audit::Draft,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -166,6 +180,8 @@ pub enum Input {
     Fetched(String, Option<Picture>),
     /// The Roles tab's (roles.rs).
     Roles(crate::roles::Input),
+    /// The Invites, Audit Log and Bans tabs' (audit.rs).
+    Audit(crate::audit::Input),
 }
 
 /// A request in flight, for its answer.
@@ -183,6 +199,11 @@ pub enum Op {
     Roles {
         space: String,
         write: crate::roles::Write,
+    },
+    /// The Invites, Audit Log and Bans tabs' (audit.rs).
+    Audit {
+        space: String,
+        op: crate::audit::Op,
     },
 }
 
@@ -489,12 +510,14 @@ impl App {
                 }
             }
             Input::Roles(input) => return self.roles_input(space, input),
+            Input::Audit(input) => return self.audit_input(space, input),
             Input::Tab(tab) => {
                 let page = self.page_mut();
                 page.tab = tab;
                 page.rename = None;
                 page.roles.form = None;
                 page.note = None;
+                self.audit_opened(space, tab);
             }
             Input::Name(v) if !saving && self.may_set(&space, "m.room.name") => {
                 let page = self.page_mut();
@@ -684,6 +707,7 @@ impl App {
             picking: None,
             note: None,
             roles: Default::default(),
+            audit: Default::default(),
         });
         self.load_settings(space);
         Task::none()
@@ -903,6 +927,7 @@ impl App {
             }
             Op::Titles(space) => self.titles_answer(space, result),
             Op::Roles { space, write } => self.roles_answer(space, write, result),
+            Op::Audit { space, op } => self.audit_answer(space, op, result),
             Op::Load(space) => {
                 if let Ok(Reply::Loaded(snapshot)) = &result {
                     self.server_settings
@@ -1072,7 +1097,7 @@ impl App {
                 .flat_map(|doc| pack_images(&page.space, doc).images)
                 .map(|i| (i.url, Fit::Emote))
                 .collect(),
-            Tab::Channels | Tab::Roles => Vec::new(),
+            Tab::Channels | Tab::Roles | Tab::Invites | Tab::AuditLog | Tab::Bans => Vec::new(),
         });
         wanted
     }
