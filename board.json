@@ -112,10 +112,12 @@
    "notes": [],
    "owner": "packs-m11",
    "paths": [
+    "ROADMAP.md",
     "rust-client/src/emotes.rs",
     "rust-client/src/engine/app.rs",
     "rust-client/src/engine/packs.rs",
     "rust-client/src/engine/space_settings.rs",
+    "rust-client/src/main.rs",
     "rust-client/src/roles.rs",
     "rust-client/src/server_settings.rs",
     "rust-client/src/view/animated.rs",
@@ -133,7 +135,7 @@
    ],
    "status": "working",
    "title": "Emoji packs: channel and personal packs, animation",
-   "updated": "2026-11-28T22:40:18Z",
+   "updated": "2026-11-28T22:40:39Z",
    "worktree": ".claude/worktrees/m11-packs-206511"
   },
   "m9-polls": {
