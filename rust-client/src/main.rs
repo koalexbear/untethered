@@ -56,6 +56,7 @@ mod notifications;
 mod paging;
 #[cfg(not(target_arch = "wasm32"))]
 mod paste;
+mod perf;
 mod permissions;
 mod pills;
 mod places;
@@ -987,6 +988,7 @@ impl App {
         // Back to where it was scrolled to, and remembered as open here.
         self.start_return();
         self.note_open();
+        perf::opened(&self.selected);
     }
     /// Ask for the selected room's history and members, once per session,
     /// when this device can read them. A room selected before the device was
@@ -2407,6 +2409,8 @@ fn main() -> iced::Result {
     if web_sys::window().is_none() {
         return Ok(());
     }
+    // Timing marks and regression hooks for qa_performance.py (perf.rs).
+    perf::start();
     #[cfg(not(target_arch = "wasm32"))]
     runtime::limit_arenas();
     // Call fixtures (debug builds): prepare a matrix-sdk profile and exit.

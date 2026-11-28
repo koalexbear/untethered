@@ -188,7 +188,7 @@ source's resolution, with no tier to pay for.
 | **S3. Release** | Client | Accessibility names and keyboard paths, scaling, signed Windows builds with a runtime test, Flatpak, upgrade tests. | A new user installs, signs in, recovers history, shares a file, calls someone and upgrades without the terminal. |
 | **S4. macOS** | Client | A macOS build with its tray (menu bar), notifications, global shortcuts and calls. | A signed macOS build signs in, recovers history, shares a file and calls someone. |
 | **S5. Updates and push** | Spec (push gateways, e.g. Sygnal WebPush) | Windows builds that update themselves, and web push so a closed browser tab still notifies where the homeserver has a push gateway. | An update installs without the terminal; a mention reaches a closed tab. |
-| **S6. Performance budgets** | Client | A fixture account with a few hundred rooms, and memory and startup budgets the QA scripts check on every change, alongside the scrolling and media fixtures. | A change that pushes memory or startup past its budget fails the check. |
+| **S6. Performance budgets** · done | Client | A fixture account with a few hundred rooms, and memory and startup budgets the QA scripts check on every change, alongside the scrolling and media fixtures. `scripts/qa_performance.py` seeds a cached 300-room account (spaces, DMs, encrypted rooms, long histories with images and reactions, unread mentions) and measures the release build: cold and warm startup to the room list and the first timeline (wall clock and CPU time), memory after the room list, after scrolling 1,000 messages back and after opening 20 rooms, and each room's open time, against `scripts/perf_budgets.json`. Memory budgets are always judged, timings only while the load average stays at most half the CPU count. | A change that pushes memory or startup past its budget fails the check. |
 
 ### Known gaps
 
@@ -222,8 +222,6 @@ source's resolution, with no tier to pay for.
   history fetches more on request, but nothing indexes them in the
   background yet, and the homeserver's search has no `before:`/`after:`,
   so those filter what it returns (N7).
-- Memory on a large account hasn't been measured since the 2026-11-27
-  thread, arena and history changes (S6).
 
 ## Checkpoint log
 
