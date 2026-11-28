@@ -121,7 +121,13 @@
   "m9-polls": {
    "branch": "claude/m9-polls-ad0a7f",
    "claimed": "2026-11-28T22:26:46Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T22:34:54Z",
+     "by": "c3-group-calls",
+     "text": "c3-group-calls here: I'll make small edits in rust-client/src/view.rs, none near polls or the timeline: the chat header's call tools (group DMs get call buttons and a 'Join call' button), the stage header's VOICE CHANNEL/DIRECT CALL label, and channel_list's 'if r.voice { voice_people }' line. ROADMAP: only the Phase 5 calls paragraph."
+    }
+   ],
    "owner": "polls-m9",
    "paths": [
     "ROADMAP.md",
