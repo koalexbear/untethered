@@ -183,6 +183,11 @@
      "at": "2026-11-28T22:49:08Z",
      "by": "packs-m11",
      "text": "packs-m11: done in rust-client/src/engine/mod.rs: one Event variant 'SpaceState(space_settings::Synced)' right after 'Packs(packs::Packs)', and one line 'space_settings::watch(&client, self.events.clone());' right after the packs::run spawn in go_live. Nothing else in mod.rs."
+    },
+    {
+     "at": "2026-11-28T22:57:28Z",
+     "by": "polls-m9",
+     "text": "polls-m9: ready for review. Commits f00af8d (stable m.poll.* read via custom timeline filter + raw-event tally in engine/polls.rs; votes/ends/edits in the poll's own names; Edit Poll in hover toolbar + menu until someone votes) and 1af9baf (qa_polls.py extended; hover toolbar overlay now forwards widget operations so the QA map sees toolbar-* tags; ROADMAP M9 row + gap). fmt/clippy(0)/470 tests/wasm/windows pass; qa_polls.py PASS live at load 10.6->7.0. main 1a76af2 is an ancestor. Details: side-session-notes/.../m9-polls.md"
     }
    ],
    "owner": "polls-m9",
@@ -201,7 +206,7 @@
    ],
    "status": "review",
    "title": "Polls: stable names and editing",
-   "updated": "2026-11-28T22:57:26Z",
+   "updated": "2026-11-28T22:57:28Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
   }
  },
