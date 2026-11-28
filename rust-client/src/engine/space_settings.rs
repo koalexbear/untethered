@@ -471,9 +471,7 @@ pub async fn run(client: &Client, request: Request) -> Result<Reply, Failure> {
             };
             write_pack(client, &at, &edit).await
         }
-        Request::Packs { room } => Ok(Reply::Packs(
-            room_state(client, &room).await.map(snapshot)?.packs,
-        )),
+        Request::Packs { room } => room_packs(client, &room).await.map(Reply::Packs),
         Request::AccountPack => Ok(Reply::Packs(
             account_pack(client)
                 .await?
@@ -618,10 +616,50 @@ fn snapshot(events: impl Iterator<Item = Value>) -> Snapshot {
             _ => {}
         }
     }
-    // The spec's packs first, then by state key, the default ("") first.
-    out.packs
-        .sort_by(|a, b| (!a.pack.stable, &a.pack.key).cmp(&(!b.pack.stable, &b.pack.key)));
+    sort_packs(&mut out.packs);
     out
+}
+
+/// The spec's packs first, then by state key, the default ("") first.
+fn sort_packs(packs: &mut [PackDoc]) {
+    packs.sort_by(|a, b| (!a.pack.stable, &a.pack.key).cmp(&(!b.pack.stable, &b.pack.key)));
+}
+
+/// A room's packs as the homeserver has them, without its whole state (a
+/// channel's members can be many): the default pack under either name,
+/// and every other state key the store has seen.
+async fn room_packs(client: &Client, room: &str) -> Result<Vec<PackDoc>, Failure> {
+    let target = self::room(client, room)?;
+    let mut refs = std::collections::BTreeSet::new();
+    for stable in [true, false] {
+        let default = PackRef {
+            stable,
+            key: String::new(),
+        };
+        let kind = default.event_type();
+        refs.insert(default);
+        for raw in target
+            .get_state_events(StateEventType::from(kind))
+            .await
+            .unwrap_or_default()
+        {
+            if let matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Sync(raw) = raw
+                && let Ok(Some(key)) = raw.get_field::<String>("state_key")
+            {
+                refs.insert(PackRef { stable, key });
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for pack in refs {
+        if let Some(content) = state(client, &target, pack.event_type(), &pack.key).await?
+            && content.as_object().is_some_and(|o| !o.is_empty())
+        {
+            out.push(PackDoc { pack, content });
+        }
+    }
+    sort_packs(&mut out);
+    Ok(out)
 }
 
 /// Read the pack, apply `edit`, write it back.
