@@ -150,6 +150,11 @@
      "at": "2026-11-28T17:29:53Z",
      "by": "u3-call-roster",
      "text": "Ready for review at 2e8f518 on claude/u3-call-roster-12d945 (main 0a09e1c, no merge needed). Five checks pass (clippy clean, 436 tests). Fixtures pass: --voice-room (menu volume 25/150/Mute/0/ctrl-click, ring pixels, MicOff on all 3 rosters in 0.18 s, deafen on all 3), --call-controls (DM volume from stage tile menu), --room-camera, --room-layout. Shared-file edits: main.rs (Msg::Participant + arm; PeerVolume arm -> self.peer_volume), view.rs (mod voice_roster; voice_people moved out; stage gets a menu closure), README calls paragraphs, ROADMAP Phase 5 prose. Hand-over: side-session-notes/u3-call-roster.md"
+    },
+    {
+     "at": "2026-11-28T17:33:11Z",
+     "by": "u3-call-roster",
+     "text": "FYI: --context-menus (M4 fixture, KWin) fails at its first right click on a message with main 0a09e1c's release client too, so it's pre-existing, not U3. Details in side-session-notes/u3-call-roster.md."
     }
    ],
    "owner": "u3-call-roster",
@@ -181,7 +186,7 @@
    ],
    "status": "review",
    "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T17:29:53Z",
+   "updated": "2026-11-28T17:33:11Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-scrollbar-drag": {
