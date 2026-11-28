@@ -5,13 +5,13 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | J5 | Sign-in everywhere | codex-j5 | `main` | working | 2026-11-27T22:26:13Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/worker.rs`, `rust-client/src/view/sdk_account.rs`, `rust-client/web/auth.js`, `rust-client/web/engine.js`, `rust-client/web/index.html`, `scripts/qa_matrix_sdk.py`, `scripts/qa_web_login.py` |
-| S1 | Settings pages | s1-settings | `claude/s1-settings-909073` | review | 2026-11-28T17:31:09Z | `README.md`, `ROADMAP.md`, `rust-client/src/account.rs`, `rust-client/src/call_settings.rs`, `rust-client/src/engine/alerts.rs`, `rust-client/src/engine/app.rs`, `rust-client/src/engine/messaging.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/previews.rs`, `rust-client/src/engine/settings.rs`, `rust-client/src/engine/typing.rs`, `rust-client/src/incoming.rs`, `rust-client/src/link_previews.rs`, `rust-client/src/main.rs`, `rust-client/src/notifications.rs`, `rust-client/src/reading.rs`, `rust-client/src/settings.rs`, `rust-client/src/settings/*`, `rust-client/src/shortcuts.rs`, `rust-client/src/sounds.rs`, `rust-client/src/view.rs`, `rust-client/src/view/appearance.rs`, `rust-client/src/view/gallery.rs`, `rust-client/src/view/rich.rs`, `rust-client/src/view/settings_pages.rs`, `rust-client/src/view/settings_pages/*`, `rust-client/src/view/shortcuts.rs`, `rust-client/src/view/sounds.rs`, `rust-client/src/view/typing.rs`, `rust-client/src/view/user_settings.rs`, `scripts/qa_layout.py`, `scripts/qa_settings.py`, `scripts/qa_sounds.py`, `scripts/qa_typing.py` |
 | fix-context-menus-qa | --context-menus fixture fails on main | u3-call-roster | `claude/fix-context-menus-qa` | review | 2026-11-28T18:03:44Z | `scripts/qa_context_menus.py` |
 | fix-scrollbar-drag | Timeline scrollbar drag snaps back | fix-scrollbar-drag | `claude/fix-scrollbar-drag-5a366d` | review | 2026-11-28T17:25:00Z | `ROADMAP.md`, `rust-client/src/view.rs`, `scripts/qa_scrollbar_drag.py` |
 | timeline-drift | Scrolled-up timeline stays put as messages arrive | fix-scrollbar-drag | `claude/fix-scrollbar-drag-5a366d` | review | 2026-11-28T17:56:19Z | `README.md`, `ROADMAP.md`, `rust-client/src/view.rs`, `rust-client/src/view/anchored.rs`, `scripts/qa_scrollbar_drag.py` |
 
 ## Done
 
+- 2026-11-28 **S1** Settings pages (s1-settings): merged as d7765bf (main 1a76af2)
 - 2026-11-28 **C3** Moderation history and join links (c3-moderation): merged as c0e4a6e (main 1a76af2)
 - 2026-11-28 **U3** Call participant rows and user menu (u3-call-roster): merged as 19bc876 (main 1a76af2)
 - 2026-11-28 **fix-dm-video** --dm-video: clear error with a release client, longer expand wait (main-session): merged as 0a09e1c
@@ -41,4 +41,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-27 **J4** Explore public rooms and spaces (j4-explore): merged as 45a60c3
 - 2026-11-27 **M9** Polls (MSC3381): show, vote, end, create (main-session): merged as 76cfdc8
 - 2026-11-27 **fix-call-video** Fix call video: share corruption at odd widths, low-fps own preview (fix-call-video): merged as 86aa2c6
-- 2026-11-27 **inline-video-overlay** Inline video: controls over the video, auto-hiding (main-session): merged as d2c2530

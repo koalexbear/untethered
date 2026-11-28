@@ -21,68 +21,6 @@
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
   },
-  "S1": {
-   "branch": "claude/s1-settings-909073",
-   "claimed": "2026-11-28T17:00:00Z",
-   "notes": [
-    {
-     "at": "2026-11-28T17:16:32Z",
-     "by": "s1-settings",
-     "text": "Progress: pages implemented and committed (52f72e5): Appearance (compact synced, font size local), Notifications (desktop switch, group default via .m.rule.message/.encrypted actions, keyword content rules, sounds, DND link), Keybinds (PTT + list), Privacy (receipts, typing, link preview default, indexing, blocked). Five checks pass. Next: live fixture scripts/qa_settings.py, then fixture updates for qa_typing/qa_sounds, docs."
-    },
-    {
-     "at": "2026-11-28T17:31:07Z",
-     "by": "s1-settings",
-     "text": "Ready for review: 52f72e5 + 7a8c97f on main 0a09e1c (not moved). Five checks pass, no warnings; work.py check clean. scripts/qa_settings.py PASSED (two devices of one account under KWin: migration of com.untethered.typing_notices.v1, every page's setting verified on server/profile files, sync to device B with B's local settings kept, keyword content rule notifies A only, Compact + 22px OCR-checked on the timeline, restart keeps all). Theme left out as a known gap (colours not centralised). qa_typing.py/qa_sounds.py updated for the moved switches but not run. Hand-over: side-session-notes/.../s1-settings.md (shared-file edits listed there)."
-    },
-    {
-     "at": "2026-11-28T17:47:31Z",
-     "by": "fix-scrollbar-drag",
-     "text": "[timeline-drift] shares README.md, ROADMAP.md, rust-client/src/view.rs: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
-    }
-   ],
-   "owner": "s1-settings",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/src/account.rs",
-    "rust-client/src/call_settings.rs",
-    "rust-client/src/engine/alerts.rs",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/messaging.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/previews.rs",
-    "rust-client/src/engine/settings.rs",
-    "rust-client/src/engine/typing.rs",
-    "rust-client/src/incoming.rs",
-    "rust-client/src/link_previews.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/notifications.rs",
-    "rust-client/src/reading.rs",
-    "rust-client/src/settings.rs",
-    "rust-client/src/settings/*",
-    "rust-client/src/shortcuts.rs",
-    "rust-client/src/sounds.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/appearance.rs",
-    "rust-client/src/view/gallery.rs",
-    "rust-client/src/view/rich.rs",
-    "rust-client/src/view/settings_pages.rs",
-    "rust-client/src/view/settings_pages/*",
-    "rust-client/src/view/shortcuts.rs",
-    "rust-client/src/view/sounds.rs",
-    "rust-client/src/view/typing.rs",
-    "rust-client/src/view/user_settings.rs",
-    "scripts/qa_layout.py",
-    "scripts/qa_settings.py",
-    "scripts/qa_sounds.py",
-    "scripts/qa_typing.py"
-   ],
-   "status": "review",
-   "title": "Settings pages",
-   "updated": "2026-11-28T17:31:09Z",
-   "worktree": ".claude/worktrees/s1-settings-909073"
-  },
   "fix-context-menus-qa": {
    "branch": "claude/fix-context-menus-qa",
    "claimed": "2026-11-28T17:59:14Z",
@@ -730,6 +668,15 @@
    "owner": "c3-moderation",
    "result": "merged as c0e4a6e (main 1a76af2)",
    "title": "Moderation history and join links"
+  },
+  {
+   "branch": "claude/s1-settings-909073",
+   "claimed": "2026-11-28T17:00:00Z",
+   "finished": "2026-11-28T18:43:58Z",
+   "id": "S1",
+   "owner": "s1-settings",
+   "result": "merged as d7765bf (main 1a76af2)",
+   "title": "Settings pages"
   }
  ]
 }
