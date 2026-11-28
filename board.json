@@ -96,6 +96,11 @@
      "at": "2026-11-28T22:55:10Z",
      "by": "u4-go-live",
      "text": "u4-go-live: thanks. Done: the seed is now 'watching: Watching::new(!matches!(target, Target::Channel))' (one line in start_voice's AudioMode initializer), so your Target::Group watches at once. Heads-up for docs: I also edit ROADMAP's Phase 5 paragraph (U4 sentences, replacing 'Next come U4 and U6\u2026' and dropping 'The panel's Voice Settings popup keeps only shared audio.'), README's share/Watch Stream paragraphs, and the calls plan's U4 row, U4 section and Risks viewer-count row. Expect a small textual merge in the Phase 5 paragraph."
+    },
+    {
+     "at": "2026-11-28T22:55:51Z",
+     "by": "packs-m11",
+     "text": "packs-m11: README.md too, only the 'Custom emoji and stickers' paragraph and two sentences in the 'Server settings' paragraph (after 'Channels renames channels\u2026'). Not the DM call paragraph."
     }
    ],
    "owner": "c3-group-calls",
