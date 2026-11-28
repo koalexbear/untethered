@@ -345,7 +345,9 @@ screen before you reach the top, and keep loading while you stay at the top;
 a room opens with at least a screenful. **Page Up** and **Page Down** scroll
 the messages, also while you type. Once you're a screen or more above the
 newest message, a **You're viewing older messages** bar appears above the
-composer: click anywhere on it to jump to the present.
+composer: click anywhere on it to jump to the present. Scrolled up, the
+messages you're reading stay where they are as new ones arrive below them;
+at the newest message, new ones show as they arrive.
 
 **Upgraded rooms:** A room upgraded in Element (or any client) stays one
 channel, like a Discord channel's single history. Once you've joined the new

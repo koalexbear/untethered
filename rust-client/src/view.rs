@@ -27,6 +27,7 @@ mod polls;
 mod switcher;
 mod zoom;
 pub(crate) use link_preview::image_source as link_preview_image;
+mod anchored;
 pub(crate) mod discussions;
 mod mentions;
 mod names;
@@ -2758,6 +2759,10 @@ impl App {
                 )
             })
         };
+        // Scrolled up, the live timeline keeps its messages still as new
+        // ones arrive below (view/anchored.rs). Always wrapped, so the
+        // scrollable keeps its place in the tree.
+        let feed = anchored::keep(feed, self.timeline_id(), original.is_none());
         // The feed always sits in this stack: adding the layer only while
         // scrolled up would rebuild the scrollable and lose its position.
         let jump: El = if original.is_none() && self.scrolled_far {
