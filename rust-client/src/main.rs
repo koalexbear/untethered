@@ -191,8 +191,9 @@ enum Msg {
     ToggleDeafen,
     #[cfg(target_os = "linux")]
     SetShareSound(uuid::Uuid, bool),
+    /// The Go Live sheet (calls plan U4).
     #[cfg(target_os = "linux")]
-    ShareApp(uuid::Uuid, uuid::Uuid, Option<call_devices::AppStream>),
+    GoLive(desktop_call::GoLiveMsg),
     #[cfg(target_os = "linux")]
     RoomPtt(bool),
     #[cfg(target_os = "linux")]
@@ -1133,6 +1134,10 @@ impl App {
                     && call.audio.borrow().video[slot]
                         .is_some_and(|id| data["request"] == id.to_string())
                 {
+                    // Go Live's "Share last selection" (calls plan U4).
+                    if let Some(token) = data["restore"].as_str() {
+                        self.local_audio.go_live.token = Some(token.into());
+                    }
                     call.video_status[slot].label = rooms::string(&data["label"]);
                     call.video_status[slot].live = data["live"] == true;
                     if !call.video_status[slot].live {
@@ -1148,6 +1153,9 @@ impl App {
                     }
                 }
             }
+            // A call's participants changed (desktop_call/roster.rs).
+            #[cfg(target_os = "linux")]
+            "voice_redraw" => self.roster_changed(),
             #[cfg(target_os = "linux")]
             "call_device_status" => {
                 if let Some(call) = &mut self.call
@@ -1528,26 +1536,7 @@ impl App {
                 }
             }
             #[cfg(target_os = "linux")]
-            Msg::ShareApp(id, window, choice) => {
-                let slot = desktop_call::VideoInput::Window as usize;
-                if let Some(c) = &mut self.call
-                    && c.id == id
-                    && !c.cancel.is_closed()
-                    && c.video_status[slot].live
-                    && c.audio.borrow().video[slot] == Some(window)
-                    && choice
-                        .as_ref()
-                        .is_none_or(|s| self.local_audio.devices.streams.contains(s))
-                {
-                    c.app_note = if choice.is_some() {
-                        "Starting application audio…".into()
-                    } else {
-                        String::new()
-                    };
-                    c.audio
-                        .send_modify(|m| m.send_app = choice.map(|s| (uuid::Uuid::new_v4(), s)));
-                }
-            }
+            Msg::GoLive(msg) => return self.go_live(msg),
             #[cfg(target_os = "linux")]
             Msg::ToggleVideo(input) => {
                 if let Some(call) = &mut self.call

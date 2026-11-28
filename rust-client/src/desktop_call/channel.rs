@@ -230,7 +230,8 @@ impl Subscriptions {
     }
     /// Subscribe to what each admitted device publishes, and say what each
     /// participant is doing. `hidden` are the users whose camera we turned
-    /// off (Disable Video in their menu).
+    /// off (Disable Video in their menu); a screen share and its sound come
+    /// only from those we watch (Watch Stream).
     #[allow(clippy::too_many_arguments)]
     fn sync(
         &mut self,
@@ -241,6 +242,7 @@ impl Subscriptions {
         previews: &Previews,
         sight: &room_video::Sight,
         hidden: &BTreeSet<String>,
+        watching: &Watching,
         deafened: &Deafened,
     ) -> Result<Roster> {
         let mut live = BTreeSet::new();
@@ -252,8 +254,13 @@ impl Subscriptions {
             let member = keys.members.get(&id.0);
             let mut speaking = false;
             for (sid, publication) in p.track_publications() {
-                let shown = publication.source() != TrackSource::Camera
-                    || member.is_none_or(|m| !hidden.contains(&m.user));
+                let shown = match publication.source() {
+                    TrackSource::Camera => member.is_none_or(|m| !hidden.contains(&m.user)),
+                    TrackSource::Screenshare | TrackSource::ScreenshareAudio => {
+                        member.is_some_and(|m| watching.watches(&m.user))
+                    }
+                    _ => true,
+                };
                 let wanted = shown
                     && keys.ready.contains(&id.0)
                     && matches!(
@@ -485,7 +492,10 @@ async fn live<S: CallSignal>(
         let mut people = Roster::new();
         if online {
             let shown = sight.borrow_and_update().clone();
-            let hidden = mode.borrow().cameras_off().clone();
+            let (hidden, watching) = {
+                let m = mode.borrow();
+                (m.cameras_off().clone(), m.watching.clone())
+            };
             let present = lk.remote_participants();
             deafened.retain(|id| present.contains_key(&id.to_owned().into()));
             people = subscriptions.sync(
@@ -496,6 +506,7 @@ async fn live<S: CallSignal>(
                 &views.previews,
                 &shown,
                 &hidden,
+                &watching,
                 &deafened,
             )?;
             if *talking.borrow_and_update() && !mic.is_muted() && !mode.borrow().mic_off() {
@@ -523,19 +534,15 @@ async fn live<S: CallSignal>(
         }
         if online {
             // Publishing waits for the SDK's reconnect; do it once it is back.
-            let (requests, route) = {
+            let (requests, source) = {
                 let m = mode.borrow_and_update();
-                (m.video, m.camera.clone())
+                (m.video, room_video::Source::of(&m))
             };
             share
-                .select(
-                    requests[VideoInput::Window as usize],
-                    lk,
-                    CameraChoice::default(),
-                )
+                .select(requests[VideoInput::Window as usize], lk, source.clone())
                 .await?;
             camera
-                .select(requests[VideoInput::Camera as usize], lk, route)
+                .select(requests[VideoInput::Camera as usize], lk, source)
                 .await?;
             sound
                 .sync(

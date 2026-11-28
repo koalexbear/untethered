@@ -197,6 +197,17 @@ fn app_streams(inputs: &[Value], sinks: &[Value]) -> Vec<AppStream> {
     streams
 }
 impl AppStream {
+    #[cfg(test)]
+    pub fn for_test(index: u32, label: &str) -> Self {
+        Self {
+            index,
+            monitor: "AppMix.monitor".into(),
+            sink: 1,
+            client: index,
+            serial: None,
+            label: label.into(),
+        }
+    }
     pub async fn present(&self) -> bool {
         let Ok(inputs) = rows("sink-inputs").await else {
             return false;

@@ -1,6 +1,15 @@
-use super::{ACTIVE, BOLD, El, HOVER, MUTED, Msg, RAIL, Room, TEXT, TRAY, face, nav, surface};
+//! The call's stage: a grid of tiles, or one focused with the rest in a
+//! strip below. Screen shares (calls plan U4): your own tile has Stream
+//! settings and Stop streaming; someone else's shows their picture and
+//! Watch Stream until you watch it (voice rooms; DMs watch at once), then
+//! the stream with Stop watching.
+use super::{
+    ACTIVE, BOLD, El, HOVER, MUTED, Msg, RAIL, RED, Room, TEXT, TRAY, face, nav, primary, surface,
+};
 use crate::avatars::Avatars;
-use crate::desktop_call::{ActiveCall, Feed, Layer, Scroll, Scrolled, StageScroll, VideoInput};
+use crate::desktop_call::{
+    ActiveCall, Feed, GoLiveMsg, Layer, Peer, Scroll, Scrolled, StageScroll, VideoInput,
+};
 use iced::widget::image::Handle;
 use iced::{
     Alignment::Center,
@@ -68,9 +77,24 @@ struct Card {
     speaking: bool,
     feed: Option<Feed>,
     local: bool,
+    /// Someone else's screen share: its track, and whether we watch it.
+    /// Without a feed yet, its tile offers Watch Stream, or waits for the
+    /// first frame of a stream we watch.
+    share: Option<(String, bool)>,
+}
+impl Card {
+    /// The track this tile shows: its feed's, or the share's it offers.
+    fn sid(&self) -> Option<&String> {
+        self.feed
+            .as_ref()
+            .map(|f| &f.sid)
+            .or(self.share.as_ref().map(|(sid, _)| sid))
+    }
 }
 /// A tile, tagged for the QA control map: `stage-tile:<user ID>` for their
-/// camera or picture, `stage-screen:<user ID>` for their screen.
+/// camera or picture, `stage-screen:<user ID>` for their screen, and its
+/// buttons `watch-stream:`, `stop-watching:` (with the same ID),
+/// `stream-settings` and `stream-stop` (your own share).
 fn card(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> {
     let kind = if c.live { "screen" } else { "tile" };
     crate::qa_layout::tag(
@@ -80,7 +104,56 @@ fn card(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
         tile(c, id, small, selectable),
     )
 }
+/// A share's button on its tile: Watch Stream (blurple), Stream settings,
+/// Stop watching and Stop streaming (red).
+fn tile_button(
+    name: String,
+    caption: &'static str,
+    style: fn(&iced::Theme, button::Status) -> button::Style,
+    action: Msg,
+) -> El<'static> {
+    crate::qa_layout::tag(
+        name,
+        "",
+        caption,
+        button(text(caption).size(13).font(BOLD))
+            .padding([6, 12])
+            .style(style)
+            .on_press(action),
+    )
+}
+fn on_tile(_: &iced::Theme, s: button::Status) -> button::Style {
+    button::Style {
+        background: Some(
+            if matches!(s, button::Status::Hovered | button::Status::Pressed) {
+                color!(0x4e5058)
+            } else {
+                color!(0x202125, 0.92)
+            }
+            .into(),
+        ),
+        text_color: TEXT,
+        border: Border::default().rounded(5),
+        ..Default::default()
+    }
+}
+fn stop_on_tile(_: &iced::Theme, s: button::Status) -> button::Style {
+    button::Style {
+        background: Some(
+            if matches!(s, button::Status::Hovered | button::Status::Pressed) {
+                color!(0xa12828)
+            } else {
+                RED
+            }
+            .into(),
+        ),
+        text_color: iced::Color::WHITE,
+        border: Border::default().rounded(5),
+        ..Default::default()
+    }
+}
 fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> {
+    let watch = c.share.as_ref().filter(|_| c.feed.is_none());
     let body: El = if let Some(frame) = c.feed.as_ref().and_then(Feed::picture) {
         image(frame.clone())
             .content_fit(iced::ContentFit::Contain)
@@ -88,13 +161,30 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
             .height(Fill)
             .into()
     } else {
-        container(face(
+        let mut middle = column![face(
             &c.name,
             c.picture.as_ref(),
             if small { 40. } else { 76. },
-        ))
-        .center(Fill)
-        .into()
+        )]
+        .spacing(12)
+        .align_x(Center);
+        // Someone's stream nobody here watches yet: Watch Stream under
+        // their picture, as Discord's tile has it.
+        match watch {
+            Some((sid, false)) if !small => {
+                middle = middle.push(tile_button(
+                    format!("watch-stream:{}", c.user),
+                    "Watch Stream",
+                    primary,
+                    Msg::Participant(id, c.user.clone(), Peer::Watch(sid.clone())),
+                ));
+            }
+            Some((_, true)) if !small => {
+                middle = middle.push(text("Joining stream…").size(13).color(MUTED));
+            }
+            _ => (),
+        }
+        container(middle).center(Fill).into()
     };
     let mut badge = row![
         text(c.name.clone())
@@ -111,15 +201,43 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
                 .style(|_| surface(color!(0xb62941), 4.)),
         );
     }
-    let caption = container(
+    let mut foot = row![
         container(badge)
             .padding([3, 7])
             .style(|_| surface(color!(0x202125), 5.)),
-    )
-    .padding(7)
-    .width(Fill)
-    .height(Fill)
-    .align_y(iced::alignment::Vertical::Bottom);
+        Space::new().width(Fill),
+    ]
+    .spacing(6)
+    .align_y(Center);
+    if !small && c.live {
+        if c.local {
+            foot = foot
+                .push(tile_button(
+                    "stream-settings".into(),
+                    "Stream settings",
+                    on_tile,
+                    Msg::GoLive(GoLiveMsg::Open),
+                ))
+                .push(tile_button(
+                    "stream-stop".into(),
+                    "Stop streaming",
+                    stop_on_tile,
+                    Msg::GoLive(GoLiveMsg::Stop),
+                ));
+        } else if c.feed.is_some() {
+            foot = foot.push(tile_button(
+                format!("stop-watching:{}", c.user),
+                "Stop watching",
+                on_tile,
+                Msg::Participant(id, c.user.clone(), Peer::StopWatching),
+            ));
+        }
+    }
+    let caption = container(foot)
+        .padding(7)
+        .width(Fill)
+        .height(Fill)
+        .align_y(iced::alignment::Vertical::Bottom);
     let speaking = c.speaking;
     let visual = container(stack![body, caption])
         .padding(2)
@@ -144,13 +262,23 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
                 .width(if speaking { 2. } else { 1. });
             s
         });
-    if selectable && let Some(f) = &c.feed {
+    // A thumbnail of a stream nobody here watches: a click watches it.
+    let action = match (&c.feed, watch) {
+        (Some(f), _) => Some(Msg::FocusVideo(id, Some(f.sid.clone()))),
+        (None, Some((sid, false))) if small => Some(Msg::Participant(
+            id,
+            c.user.clone(),
+            Peer::Watch(sid.clone()),
+        )),
+        _ => None,
+    };
+    if selectable && let Some(action) = action {
         button(visual)
             .padding(1)
             .style(nav(false))
             .width(Fill)
             .height(Fill)
-            .on_press(Msg::FocusVideo(id, Some(f.sid.clone())))
+            .on_press(action)
             .into()
     } else {
         visual.into()
@@ -171,6 +299,7 @@ fn cards(
 ) -> (Option<String>, Vec<Card>) {
     let (focus, feeds) = call.previews.snapshot();
     let roster = call.roster.borrow();
+    let watching = call.audio.borrow().watching.clone();
     let speaking = |u: &str| roster.get(u).is_some_and(|p| p.speaking);
     let mut out = Vec::new();
     let mut users = room.voice_users();
@@ -198,6 +327,14 @@ fn cards(
         }
         .cloned();
         let mut camera = false;
+        let mut streaming = false;
+        let screen_name = || {
+            if local {
+                "Your screen".to_owned()
+            } else {
+                format!("{name}’s screen")
+            }
+        };
         for f in feeds.iter().filter(|f| {
             if local {
                 f.user.is_empty()
@@ -207,22 +344,32 @@ fn cards(
         }) {
             let live = f.source == VideoInput::Window;
             camera |= !live;
+            streaming |= live;
             out.push(Card {
                 user: u.to_owned(),
-                name: if live {
-                    if local {
-                        "Your screen".into()
-                    } else {
-                        format!("{name}’s screen")
-                    }
-                } else {
-                    name.into()
-                },
+                name: if live { screen_name() } else { name.into() },
                 picture: picture.clone(),
                 local,
                 live,
                 speaking: !live && speaking(u),
                 feed: Some(f.clone()),
+                share: (live && !local).then(|| (f.sid.clone(), true)),
+            });
+        }
+        // Their share, while we don't receive it: Watch Stream.
+        if !local
+            && !streaming
+            && let Some(sid) = roster.get(u).and_then(|p| p.screen.clone())
+        {
+            out.push(Card {
+                user: u.to_owned(),
+                name: screen_name(),
+                picture: picture.clone(),
+                local,
+                live: true,
+                speaking: false,
+                feed: None,
+                share: Some((sid, watching.watches(u))),
             });
         }
         if !camera {
@@ -234,6 +381,7 @@ fn cards(
                 live: false,
                 speaking: speaking(u),
                 feed: None,
+                share: None,
             });
         }
     }
@@ -254,17 +402,15 @@ pub(super) fn view<'a>(
 ) -> El<'a> {
     let (focus, cards) = cards(call, room, me, pictures);
     let card = |c: &Card, id, small, selectable| {
-        let place = match &c.feed {
-            Some(f) => format!("tile {}", f.sid),
+        let place = match c.sid() {
+            Some(sid) => format!("tile {sid}"),
             None => "tile".into(),
         };
         menu(card(c, id, small, selectable), &c.user, place)
     };
-    let pinned = cards.iter().position(|c| {
-        c.feed
-            .as_ref()
-            .is_some_and(|f| Some(&f.sid) == focus.as_ref())
-    });
+    let pinned = cards
+        .iter()
+        .position(|c| c.sid().is_some_and(|sid| Some(sid) == focus.as_ref()));
     let selected = pinned.or_else(|| {
         if call.group {
             None

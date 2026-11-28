@@ -26,7 +26,8 @@ use tokio::process::{Child, ChildStdout};
 use uuid::Uuid;
 
 /// Upper bounds for one published video track. A capture never upscales its
-/// source past `width`×`height`; Go Live (U4) will choose these per share.
+/// source past `width`×`height`; Go Live chooses these per share
+/// ([`ShareSettings`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Quality {
     pub width: u32,
@@ -35,12 +36,6 @@ pub(crate) struct Quality {
     pub max_bitrate: u64,
 }
 impl Quality {
-    pub(crate) const SCREEN: Self = Self {
-        width: 1920,
-        height: 1080,
-        fps: 30,
-        max_bitrate: 2_500_000,
-    };
     pub(crate) const CAMERA: Self = Self {
         width: 1280,
         height: 720,
@@ -66,16 +61,135 @@ impl Quality {
         (even(w), even(h))
     }
 }
+/// Go Live's picture size (calls plan U4): the largest a share goes out at,
+/// never more than its source. Source keeps the screen's own size, up to
+/// 1440p.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Resolution {
+    P720,
+    #[default]
+    P1080,
+    Source,
+}
+impl Resolution {
+    pub(crate) const ALL: [Self; 3] = [Self::P720, Self::P1080, Self::Source];
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::P720 => "720p",
+            Self::P1080 => "1080p",
+            Self::Source => "Source",
+        }
+    }
+    fn bounds(self) -> (u32, u32) {
+        match self {
+            Self::P720 => (1280, 720),
+            Self::P1080 => (1920, 1080),
+            Self::Source => (2560, 1440),
+        }
+    }
+}
+/// What Go Live sends: a size and a frame rate. Each pair has its own
+/// bitrate cap, so a smaller stream also costs its viewers less. Quality is
+/// free: there are no tiers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ShareSettings {
+    pub resolution: Resolution,
+    pub fps: u32,
+}
+impl Default for ShareSettings {
+    fn default() -> Self {
+        Self {
+            resolution: Resolution::P1080,
+            fps: 30,
+        }
+    }
+}
+impl ShareSettings {
+    pub(crate) const RATES: [u32; 3] = [15, 30, 60];
+    pub(crate) fn quality(self) -> Quality {
+        let (width, height) = self.resolution.bounds();
+        let fps = if Self::RATES.contains(&self.fps) {
+            self.fps
+        } else {
+            30
+        };
+        let max_bitrate = match (self.resolution, fps) {
+            (Resolution::P720, 15) => 1_000_000,
+            (Resolution::P720, 30) => 1_500_000,
+            (Resolution::P720, _) => 2_500_000,
+            (Resolution::P1080, 15) => 1_500_000,
+            (Resolution::P1080, 30) => 2_500_000,
+            (Resolution::P1080, _) => 4_000_000,
+            (Resolution::Source, 15) => 2_500_000,
+            (Resolution::Source, 30) => 4_000_000,
+            (Resolution::Source, _) => 6_000_000,
+        };
+        Quality {
+            width,
+            height,
+            fps,
+            max_bitrate,
+        }
+    }
+    /// "1080p, 30 fps", for the panel's status line.
+    pub(crate) fn describe(self) -> String {
+        format!("{}, {} fps", self.resolution.label(), self.fps)
+    }
+}
+
+/// Whose screen shares a call receives (calls plan U4). A voice room
+/// watches nobody's until you ask (Watch Stream); a DM watches the other
+/// person's, as Discord does. A choice lasts while that person's share
+/// does: a new share starts out at the call's default again. Screen-share
+/// audio follows the same choice.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Watching {
+    auto: bool,
+    /// Choices that differ from `auto`, by Matrix user.
+    choices: BTreeMap<String, bool>,
+}
+impl Watching {
+    pub(crate) fn new(auto: bool) -> Self {
+        Self {
+            auto,
+            choices: BTreeMap::new(),
+        }
+    }
+    pub(crate) fn watches(&self, user: &str) -> bool {
+        self.choices.get(user).copied().unwrap_or(self.auto)
+    }
+    /// Watch `user`'s share, or stop. True if that changed anything.
+    pub(crate) fn set(&mut self, user: String, on: bool) -> bool {
+        if self.watches(&user) == on {
+            return false;
+        }
+        if on == self.auto {
+            self.choices.remove(&user);
+        } else {
+            self.choices.insert(user, on);
+        }
+        true
+    }
+    /// Forget the choices about shares that ended. True if any went.
+    pub(crate) fn retain(&mut self, sharing: impl Fn(&str) -> bool) -> bool {
+        let before = self.choices.len();
+        self.choices.retain(|user, _| sharing(user));
+        self.choices.len() != before
+    }
+}
+
 /// The camera's lower simulcast layers; the top one is `Quality::CAMERA`
 /// itself (1280×720). Every layer keeps the full frame rate.
 const CAMERA_LAYERS: [VideoPreset; 2] = [
     VideoPreset::new(320, 180, 200_000, 30.),
     VideoPreset::new(640, 360, 600_000, 30.),
 ];
-/// Largest frame a receiver converts for display, and its fastest redraw.
+/// Largest frame a receiver converts for display, and its fastest redraw:
+/// cameras send 30 fps, a share up to 60 (Go Live).
 const SHOW_W: u32 = 1920;
 const SHOW_H: u32 = 1080;
 const SHOW_EVERY: Duration = Duration::from_millis(33);
+const SHOW_SHARE: Duration = Duration::from_millis(16);
 
 /// How much picture a tile needs: thumbnails and the dock preview are small,
 /// the focused tile large, a grid tile in between. A camera's simulcast
@@ -156,12 +270,6 @@ impl VideoInput {
     }
     fn request(self, mode: &AudioMode) -> Option<Uuid> {
         mode.video[self as usize]
-    }
-    fn default_quality(self) -> Quality {
-        match self {
-            Self::Window => Quality::SCREEN,
-            Self::Camera => Quality::CAMERA,
-        }
     }
 }
 #[derive(Default)]
@@ -421,9 +529,12 @@ pub(super) async fn display(
     };
     let mut stream = NativeVideoStream::new(track.rtc_track());
     // The stream holds only the newest decoded frame. Waking at most every
-    // SHOW_EVERY and then waiting for that frame follows the publisher's own
-    // rate up to 30 fps without queueing stale frames.
-    let mut tick = time::interval(SHOW_EVERY);
+    // SHOW_EVERY (SHOW_SHARE) and then waiting for that frame follows the
+    // publisher's own rate up to 30 (60) fps without queueing stale frames.
+    let mut tick = time::interval(match source {
+        VideoInput::Window => SHOW_SHARE,
+        VideoInput::Camera => SHOW_EVERY,
+    });
     tick.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
     #[cfg(debug_assertions)]
     let mut probe = trace_video_enabled().then(|| RenderProbe::new(&tile.sid));
@@ -753,34 +864,113 @@ impl Layout {
         buf
     }
 }
+/// What a new capture opens: the camera to use, Go Live's settings and the
+/// portal's token for sharing the last screen or window again.
+#[derive(Clone, Default)]
+pub(super) struct Source {
+    pub route: CameraChoice,
+    pub share: ShareSettings,
+    pub restore: Option<String>,
+}
+impl Source {
+    pub(super) fn of(mode: &AudioMode) -> Self {
+        Self {
+            route: mode.camera.clone(),
+            share: mode.share,
+            restore: mode.restore.clone(),
+        }
+    }
+}
+/// A screen or window share's portal session: the PipeWire node it gave,
+/// the source's size and the settings it's read at. Stream settings read
+/// the same node again at another size or rate, without asking the desktop.
+struct Screen {
+    lease: Lease,
+    node: u32,
+    size: Option<(i32, i32)>,
+    settings: ShareSettings,
+}
 pub(super) struct Capture {
     route: CameraChoice,
-    quality: Quality,
-    lease: Option<Lease>,
+    screen: Option<Screen>,
     child: Child,
     pipe: ChildStdout,
     /// Even I420 frame size chosen when the source opened. A source that
     /// later resizes is letterboxed into it by `videoscale add-borders`.
     layout: Layout,
     pixels: Vec<u8>,
+    /// Lives as long as the source (a share's portal session, across Stream
+    /// settings): the share's application audio stops with it.
+    alive: watch::Sender<()>,
+    /// The portal's token for sharing this screen or window again without
+    /// the picker, when the desktop gave one.
+    restore: Option<String>,
 }
 impl Capture {
-    async fn open(input: VideoInput, route: CameraChoice, quality: Quality) -> Result<Self> {
-        let (fd, node, lease, size) = match input {
+    async fn open(input: VideoInput, source: Source) -> Result<Self> {
+        match input {
             VideoInput::Window => {
-                let (fd, node, lease, size) = Self::screen().await?;
-                (fd, Some(node), Some(lease), quality.fit(size))
+                let (fd, node, lease, size, restore) = Self::screen(source.restore).await?;
+                let quality = source.share.quality();
+                let mut capture =
+                    Self::reader(fd, Some(node), source.route, quality, quality.fit(size)).await?;
+                capture.screen = Some(Screen {
+                    lease,
+                    node,
+                    size,
+                    settings: source.share,
+                });
+                capture.restore = restore;
+                Ok(capture)
             }
-            VideoInput::Camera => (
-                camera_remote().await?,
-                None,
-                None,
-                (quality.width & !1, quality.height & !1),
-            ),
-        };
-        Self::reader(fd, node, lease, route, quality, size).await
+            VideoInput::Camera => {
+                let quality = Quality::CAMERA;
+                let size = (quality.width & !1, quality.height & !1);
+                Self::reader(camera_remote().await?, None, source.route, quality, size).await
+            }
+        }
     }
-    async fn screen() -> Result<(OwnedFd, u32, Lease, Option<(i32, i32)>)> {
+    /// The same screen or window at other settings (Stream settings): a new
+    /// reader on the portal session that's open, so the desktop doesn't ask
+    /// again and its PipeWire node stays.
+    async fn reopen(mut self, settings: ShareSettings) -> Result<Self> {
+        let _ = self.child.kill().await;
+        let screen = self.screen.take().ok_or("Screen sharing ended.")?;
+        let session = screen.lease.0.as_ref().ok_or("Screen sharing ended.")?;
+        let proxy = Screencast::new()
+            .await
+            .map_err(|_| "Screen capture portal unavailable.")?;
+        // A window may have changed size since it was chosen.
+        let mut size = screen.size;
+        if let Ok(fd) = proxy.open_pipe_wire_remote(session).await
+            && let Some(now) = probe_size(fd, screen.node).await
+        {
+            size = Some(now);
+        }
+        let fd = proxy
+            .open_pipe_wire_remote(session)
+            .await
+            .map_err(|_| "Could not open the selected PipeWire stream.")?;
+        let quality = settings.quality();
+        let mut capture = Self::reader(
+            fd,
+            Some(screen.node),
+            self.route.clone(),
+            quality,
+            quality.fit(size),
+        )
+        .await?;
+        capture.screen = Some(Screen {
+            size,
+            settings,
+            ..screen
+        });
+        capture.alive = self.alive;
+        Ok(capture)
+    }
+    async fn screen(
+        restore: Option<String>,
+    ) -> Result<(OwnedFd, u32, Lease, Option<(i32, i32)>, Option<String>)> {
         crate::app_id::portal_ready().await;
         let proxy = Screencast::new()
             .await
@@ -801,8 +991,18 @@ impl Capture {
                 .map_err(|_| "Could not open the screen picker.")?,
         ));
         let session = lease.0.as_ref().unwrap();
+        // Ask to keep the choice, so Go Live can offer "Share last
+        // selection": with a valid token the desktop shares that source
+        // again without its picker; with a stale one it shows the picker.
         proxy
-            .select_sources(session, cursor, types, false, None, PersistMode::DoNot)
+            .select_sources(
+                session,
+                cursor,
+                types,
+                false,
+                restore.as_deref(),
+                PersistMode::ExplicitlyRevoked,
+            )
             .await
             .and_then(|r| r.response())
             .map_err(|_| "The desktop could not select a screen or window.")?;
@@ -836,12 +1036,12 @@ impl Capture {
             .open_pipe_wire_remote(session)
             .await
             .map_err(|_| "Could not open the selected PipeWire stream.")?;
-        Ok((fd, node, lease, size))
+        let restore = selection.restore_token().map(str::to_owned);
+        Ok((fd, node, lease, size, restore))
     }
     async fn reader(
         fd: OwnedFd,
         node: Option<u32>,
-        lease: Option<Lease>,
         route: CameraChoice,
         quality: Quality,
         (width, height): (u32, u32),
@@ -910,14 +1110,17 @@ impl Capture {
             .map_err(|_| "Could not read video from the selected source.")?;
         Ok(Self {
             route,
-            quality,
-            lease,
+            screen: None,
             child,
             pipe,
             layout,
             pixels,
+            alive: watch::channel(()).0,
+            restore: None,
         })
     }
+    /// Send frames until the request ends. A share whose Go Live settings
+    /// change comes back to be reopened ([`Capture::reopen`]).
     async fn feed(
         mut self,
         src: NativeVideoSource,
@@ -925,18 +1128,26 @@ impl Capture {
         id: Uuid,
         input: VideoInput,
         preview: Option<Tile>,
-    ) -> Result<()> {
+    ) -> Result<Option<Box<Self>>> {
         // Stop capture independently of room-state and key-distribution RPCs.
         loop {
             let route = self.route.clone();
+            let settings = self.screen.as_ref().map(|s| s.settings);
             let result = tokio::select! {
                 biased;
-                _=mode.wait_for(|m|input.request(m)!=Some(id) || input==VideoInput::Camera && m.camera!=route)=>None,
+                _=mode.wait_for(|m|input.request(m)!=Some(id) || input==VideoInput::Camera && m.camera!=route
+                    || settings.is_some_and(|s|s!=m.share))=>None,
                 f=self.pump(src.clone(),input,preview.as_ref())=>Some(f),
             };
             let _ = self.child.kill().await;
-            if let Some(lease) = &mut self.lease {
-                lease.close().await;
+            if result.is_none()
+                && input == VideoInput::Window
+                && input.request(&mode.borrow()) == Some(id)
+            {
+                return Ok(Some(Box::new(self)));
+            }
+            if let Some(screen) = &mut self.screen {
+                screen.lease.close().await;
             }
             if let Some(result) = result {
                 return if matches!(route, CameraChoice::Source { .. }) && result.is_err() {
@@ -944,7 +1155,7 @@ impl Capture {
                         "Selected camera stopped. Choose a camera in Voice & Video settings and start it again.",
                     )
                 } else {
-                    result
+                    result.map(|()| None)
                 };
             }
             // Keep the publication and cryptor. Close the old camera before
@@ -954,12 +1165,16 @@ impl Capture {
                     || input.request(&mode.borrow()) != Some(id)
                     || mode.has_changed().is_err()
                 {
-                    return Ok(());
+                    return Ok(None);
                 }
                 let next = mode.borrow_and_update().camera.clone();
+                let source = Source {
+                    route: next.clone(),
+                    ..Source::default()
+                };
                 tokio::select! {biased;
-                    r=mode.wait_for(|m|input.request(m)!=Some(id) || m.camera!=next)=>{if r.is_err(){return Ok(())}}
-                    cap=Self::open(input,next.clone(),self.quality)=>{self=cap?;break;}
+                    r=mode.wait_for(|m|input.request(m)!=Some(id) || m.camera!=next)=>{if r.is_err(){return Ok(None)}}
+                    cap=Self::open(input,source)=>{let alive=std::mem::replace(&mut self.alive,watch::channel(()).0);self=cap?;self.alive=alive;break;}
                 }
             }
         }
@@ -970,7 +1185,7 @@ impl Capture {
         input: VideoInput,
         preview: Option<&Tile>,
     ) -> Result<()> {
-        let lease = &self.lease;
+        let lease = self.screen.as_ref().map(|s| &s.lease);
         let closed = async {
             if let Some(lease) = lease
                 && let Some(session) = &lease.0
@@ -1061,15 +1276,8 @@ pub(crate) fn preview(target: Option<String>) -> impl futures_util::Stream<Item 
         });
         let run = async {
             let fd = camera_remote().await?;
-            let mut capture = Capture::reader(
-                fd,
-                None,
-                None,
-                route,
-                PREVIEW,
-                (PREVIEW.width, PREVIEW.height),
-            )
-            .await?;
+            let mut capture =
+                Capture::reader(fd, None, route, PREVIEW, (PREVIEW.width, PREVIEW.height)).await?;
             loop {
                 let frame = rgba(
                     &mut capture.layout.buffer(&capture.pixels),
@@ -1154,17 +1362,17 @@ pub(super) async fn camera_remote() -> Result<OwnedFd> {
 
 pub(super) struct Publisher {
     pub(super) local_preview: Option<Previews>,
-    /// Applies to the next capture this publisher opens.
-    pub(super) quality: Quality,
     input: VideoInput,
     request: Option<Uuid>,
     picker: JoinSet<Result<Capture>>,
-    frames: JoinSet<Result<()>>,
+    frames: JoinSet<Result<Option<Box<Capture>>>>,
     published: Option<TrackSid>,
     capture_lifetime: Option<watch::Receiver<()>>,
 }
 pub(super) enum Update {
     Chosen(Result<Box<Capture>>),
+    /// Go Live's settings changed: read the same source again.
+    Reopen(Box<Capture>),
     Ended(&'static str),
 }
 impl Publisher {
@@ -1175,7 +1383,6 @@ impl Publisher {
     pub(super) fn new(input: VideoInput) -> Self {
         Self {
             local_preview: None,
-            quality: input.default_quality(),
             input,
             request: None,
             picker: JoinSet::new(),
@@ -1188,7 +1395,7 @@ impl Publisher {
         &mut self,
         request: Option<Uuid>,
         lk: &Room,
-        route: CameraChoice,
+        source: Source,
     ) -> Result<()> {
         if self.request == request {
             return Ok(());
@@ -1196,8 +1403,7 @@ impl Publisher {
         self.stop(lk).await?;
         self.request = request;
         if request.is_some() {
-            self.picker
-                .spawn(Capture::open(self.input, route, self.quality));
+            self.picker.spawn(Capture::open(self.input, source));
         }
         Ok(())
     }
@@ -1228,7 +1434,11 @@ impl Publisher {
     pub(super) async fn next(&mut self) -> Update {
         tokio::select! {
             p=self.picker.join_next(),if !self.picker.is_empty()=>Update::Chosen(p.and_then(|r|r.ok()).unwrap_or(Err("Video start interrupted.")).map(Box::new)),
-            f=self.frames.join_next(),if !self.frames.is_empty()=>Update::Ended(f.and_then(|r|r.ok()).and_then(|r|r.err()).unwrap_or("Video stopped.")),
+            f=self.frames.join_next(),if !self.frames.is_empty()=>match f.and_then(|r|r.ok()) {
+                Some(Ok(Some(capture)))=>Update::Reopen(capture),
+                Some(Err(e))=>Update::Ended(e),
+                _=>Update::Ended("Video stopped."),
+            },
             else=>std::future::pending().await,
         }
     }
@@ -1247,8 +1457,19 @@ impl Publisher {
         if self.input.request(&mode.borrow()) != Some(id) {
             return Ok(());
         }
+        let mut restore = None;
         let outcome = match update {
-            Update::Chosen(Ok(cap)) => {
+            Update::Reopen(capture) => {
+                // The track being sent stays until the new one is out, so
+                // its viewers keep watching (Watching is by person).
+                let settings = mode.borrow().share;
+                self.picker.spawn(capture.reopen(settings));
+                return Ok(());
+            }
+            Update::Chosen(Ok(mut cap)) => {
+                restore = cap.restore.take();
+                let settings = cap.screen.as_ref().map(|s| s.settings);
+                let quality = settings.map_or(Quality::CAMERA, ShareSettings::quality);
                 let src = NativeVideoSource::new(
                     VideoResolution {
                         width: cap.layout.width,
@@ -1274,14 +1495,17 @@ impl Publisher {
                             source: self.input.source(),
                             simulcast: self.input == VideoInput::Camera,
                             simulcast_layers: Some(CAMERA_LAYERS.to_vec()),
-                            video_encoding: Some(cap.quality.encoding()),
+                            video_encoding: Some(quality.encoding()),
                             ..Default::default()
                         },
                     )
                     .await
                 {
                     Ok(p) => {
-                        self.published = Some(p.sid());
+                        // Stream settings: the new track is out, the old one goes.
+                        if let Some(old) = self.published.replace(p.sid()) {
+                            let _ = lk.local_participant().unpublish_track(&old).await;
+                        }
                         let cryptor = lk
                             .e2ee_manager()
                             .frame_cryptors()
@@ -1299,17 +1523,17 @@ impl Publisher {
                                 views,
                                 events: events.clone(),
                             });
-                            let (guard, lifetime) = watch::channel(());
-                            self.capture_lifetime = Some(lifetime);
+                            self.capture_lifetime = Some(cap.alive.subscribe());
                             let mode = mode.clone();
                             let input = self.input;
                             self.frames.spawn(async move {
-                                let _guard = guard;
                                 cap.feed(src, mode, id, input, preview).await
                             });
-                            Ok(match self.input {
-                                VideoInput::Window => "Sharing your screen",
-                                VideoInput::Camera => "Camera is on",
+                            Ok(match settings {
+                                Some(settings) => {
+                                    format!("Sharing your screen · {}", settings.describe())
+                                }
+                                None => "Camera is on".to_owned(),
                             })
                         } else {
                             Err("Video encryption unavailable.")
@@ -1323,10 +1547,11 @@ impl Publisher {
         if outcome.is_err() {
             self.stop(lk).await?;
         }
+        // The token goes to the window, which offers "Share last selection".
         let _ = events
             .send(
                 json!({"command":"room_video","data":{"room":room,"source":self.input.name(),"request":id.to_string(),
-            "live":outcome.is_ok(),"label":outcome.unwrap_or_else(|e|e)}}),
+            "live":outcome.is_ok(),"label":outcome.unwrap_or_else(str::to_owned),"restore":restore}}),
             )
             .await;
         Ok(())
@@ -1563,7 +1788,7 @@ mod tests {
 
     #[test]
     fn screen_capture_keeps_source_size_up_to_1080p() {
-        let q = Quality::SCREEN;
+        let q = ShareSettings::default().quality();
         assert_eq!(q.fit(Some((1600, 900))), (1600, 900));
         assert_eq!(q.fit(Some((2560, 1440))), (1920, 1080));
         assert_eq!(q.fit(Some((3840, 1600))), (1920, 800));
@@ -1588,10 +1813,72 @@ mod tests {
 
     #[test]
     fn default_encodings_match_the_go_live_targets() {
-        let screen = VideoInput::Window.default_quality().encoding();
+        let screen = ShareSettings::default().quality();
+        assert_eq!((screen.width, screen.height), (1920, 1080));
+        let screen = screen.encoding();
         assert_eq!((screen.max_bitrate, screen.max_framerate), (2_500_000, 30.));
-        let camera = VideoInput::Camera.default_quality();
+        let camera = Quality::CAMERA;
         assert_eq!((camera.width, camera.height, camera.fps), (1280, 720, 30));
         assert_eq!(camera.encoding().max_bitrate, 1_700_000);
+    }
+
+    #[test]
+    fn go_live_settings_cap_size_rate_and_bitrate() {
+        let at = |resolution, fps| ShareSettings { resolution, fps }.quality();
+        // 720p fits a 1598×928 window into 1280×720; Source keeps it.
+        let window = Some((1598, 928));
+        assert_eq!(at(Resolution::P720, 15).fit(window), (1238, 720));
+        assert_eq!(at(Resolution::Source, 30).fit(window), (1598, 928));
+        // Source stops at 1440p; a 4K screen goes out at 2560×1440.
+        assert_eq!(
+            at(Resolution::Source, 60).fit(Some((3840, 2160))),
+            (2560, 1440)
+        );
+        assert_eq!(
+            at(Resolution::P1080, 60).fit(Some((3840, 2160))),
+            (1920, 1080)
+        );
+        // More pixels or frames never get a smaller bitrate.
+        let mut last = 0;
+        for resolution in Resolution::ALL {
+            let mut row = 0;
+            for fps in ShareSettings::RATES {
+                let q = at(resolution, fps);
+                assert_eq!(q.fps, fps);
+                assert!(q.max_bitrate > row, "{resolution:?} {fps}");
+                row = q.max_bitrate;
+            }
+            assert!(at(resolution, 30).max_bitrate > last);
+            last = at(resolution, 30).max_bitrate;
+        }
+        // An unknown rate is sent at 30 fps.
+        assert_eq!(at(Resolution::P1080, 24).fps, 30);
+        assert_eq!(
+            ShareSettings::default().describe(),
+            "1080p, 30 fps".to_owned()
+        );
+    }
+
+    #[test]
+    fn watching_is_a_choice_per_person_until_their_share_ends() {
+        // A voice room watches nobody until asked.
+        let mut room = Watching::new(false);
+        assert!(!room.watches("@a:x"));
+        assert!(room.set("@a:x".into(), true));
+        assert!(!room.set("@a:x".into(), true));
+        assert!(room.watches("@a:x") && !room.watches("@b:x"));
+        // Their share ended: the next one starts unwatched again.
+        assert!(room.retain(|u| u != "@a:x"));
+        assert!(!room.watches("@a:x"));
+        assert!(!room.retain(|_| false));
+        // A DM watches until you stop; stopping lasts while the share does.
+        let mut dm = Watching::new(true);
+        assert!(dm.watches("@b:x"));
+        assert!(dm.set("@b:x".into(), false));
+        assert!(!dm.watches("@b:x"));
+        assert!(!dm.retain(|_| true));
+        assert!(!dm.watches("@b:x"));
+        assert!(dm.set("@b:x".into(), true));
+        assert_eq!(dm, Watching::new(true));
     }
 }
