@@ -24,7 +24,13 @@
   "U3": {
    "branch": "claude/u3-call-roster-12d945",
    "claimed": "2026-11-28T16:57:04Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T16:57:23Z",
+     "by": "claude/u3-call-roster-12d945",
+     "text": "Shared files, small edits only: view.rs (voice_people under channels -> calls view/voice_roster.rs; user_panel untouched), main.rs (a few Msg variants + arms for participant menu: local mute, disable video), rooms.rs (maybe nothing), README calls section + ROADMAP U3 line only."
+    }
+   ],
    "owner": "u3-call-roster",
    "paths": [
     "rust-client/docs/calls-parity-plan.md",
