@@ -467,7 +467,7 @@ impl App {
             actions = actions.push(
                 button(text("Remove").size(13))
                     .padding([4, 8])
-                    .style(plain(color!(0xf47067), RED))
+                    .style(plain(MUTED, RED))
                     .on_press(msg(Input::RemoveAddress(alias.to_owned()))),
             );
         }

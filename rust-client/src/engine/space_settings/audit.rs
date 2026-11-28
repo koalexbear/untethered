@@ -143,6 +143,10 @@ pub struct Entry {
     pub sender: String,
     /// When, in milliseconds since the epoch (`origin_server_ts`).
     pub ts: i64,
+    /// The first event of its kind in the room (no `prev_content`), as
+    /// creating a room sends its first settings.
+    #[serde(default)]
+    pub initial: bool,
     pub action: Action,
 }
 
@@ -548,6 +552,7 @@ pub fn entry(room: &str, e: &Value) -> Option<Entry> {
         event: event.to_owned(),
         sender: sender.to_owned(),
         ts,
+        initial: prev.is_none(),
         action,
     })
 }
@@ -621,20 +626,18 @@ pub fn listed(room: &str, e: &Value, banned: bool) -> Option<Listed> {
     if content["membership"] != wanted {
         return None;
     }
-    let text = |field: &str| {
-        content[field]
-            .as_str()
-            .unwrap_or_default()
-            .trim()
-            .to_owned()
-    };
+    let text = |v: &Value, field: &str| v[field].as_str().unwrap_or_default().trim().to_owned();
+    // A ban carries no name: the membership it replaced may.
+    let name = Some(text(content, "displayname"))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| text(&e["unsigned"]["prev_content"], "displayname"));
     Some(Listed {
         room: room.to_owned(),
         user: e["state_key"].as_str()?.to_owned(),
-        name: text("displayname"),
+        name,
         banned,
         sender: e["sender"].as_str()?.to_owned(),
-        reason: text("reason"),
+        reason: text(content, "reason"),
         ts: e["origin_server_ts"].as_i64().unwrap_or_default(),
     })
 }
@@ -1008,17 +1011,19 @@ mod tests {
         let bans = listed(
             "!r:h",
             &json!({"state_key": "@x:h", "sender": "@mod:h", "origin_server_ts": 5,
-                "content": {"membership": "ban", "reason": "spam"}}),
+                "content": {"membership": "ban", "reason": "spam"},
+                "unsigned": {"prev_content": {"membership": "join", "displayname": "Ex"}}}),
             true,
         )
         .unwrap();
         assert_eq!(
             (
                 bans.user.as_str(),
+                bans.name.as_str(),
                 bans.sender.as_str(),
                 bans.reason.as_str()
             ),
-            ("@x:h", "@mod:h", "spam")
+            ("@x:h", "Ex", "@mod:h", "spam")
         );
         assert!(
             listed(

@@ -49,8 +49,8 @@ pub const ADDRESS_LIMIT: usize = 64;
 const WANTED: usize = 30;
 /// Pages read without asking, while too few entries show.
 const AUTO_LOADS: u8 = 4;
-/// Settings a room's creator sends this soon after creating it are part of
-/// creating it: the log shows "created" instead.
+/// First settings a room's creator sends this soon after creating it are
+/// part of creating it: the log shows "created" instead.
 const CREATION_MS: i64 = 10_000;
 
 /// The log's action filter, Discord's names where they fit.
@@ -207,7 +207,9 @@ impl Log {
             .map(|e| (e.room.as_str(), (e.sender.as_str(), e.ts)))
             .collect()
     }
-    /// Part of creating its room, which the log shows as one entry.
+    /// Part of creating its room, which the log shows as one entry: a first
+    /// setting its creator sent right after creating it. A change to one,
+    /// however soon, is an entry of its own.
     fn folded(e: &Entry, creations: &BTreeMap<&str, (&str, i64)>) -> bool {
         let setting = matches!(
             e.action,
@@ -219,6 +221,7 @@ impl Log {
                 | Action::Addresses { .. }
         );
         setting
+            && e.initial
             && creations
                 .get(e.room.as_str())
                 .is_some_and(|(by, at)| *by == e.sender && (0..=CREATION_MS).contains(&(e.ts - at)))
@@ -476,9 +479,20 @@ impl App {
             .filter_map(|r| self.live.list.get(r)?.members.get(user))
             .map(String::as_str)
             .find(|n| !n.is_empty());
+        // Someone who left has no member name: the log's events may.
+        let logged = || {
+            let page = self.server_settings.page.as_ref()?;
+            page.audit.log.entries.iter().find_map(|e| match &e.action {
+                Action::Member { user: u, name, .. } if u == user && !name.is_empty() => {
+                    Some(name.as_str())
+                }
+                _ => None,
+            })
+        };
         snapshot
             .or(member)
             .or(Some(hint).filter(|h| !h.is_empty()))
+            .or_else(logged)
             .unwrap_or_else(|| crate::rooms::short(user))
             .to_owned()
     }
@@ -1216,6 +1230,7 @@ mod tests {
 
     fn entry(room: &str, event: &str, ts: i64, sender: &str, action: Action) -> Entry {
         Entry {
+            initial: false,
             room: room.into(),
             event: event.into(),
             sender: sender.into(),
@@ -1364,9 +1379,10 @@ mod tests {
                 ..Default::default()
             },
         );
+        let first = |e: Entry| Entry { initial: true, ..e };
         log.add(vec![
-            entry("!r:h", "$c", 1_000, "@a:h", Action::Created),
-            entry(
+            first(entry("!r:h", "$c", 1_000, "@a:h", Action::Created)),
+            first(entry(
                 "!r:h",
                 "$n",
                 1_500,
@@ -1375,19 +1391,27 @@ mod tests {
                     from: String::new(),
                     to: "general".into(),
                 },
-            ),
-            entry("!r:h", "$p", 2_000, "@a:h", Action::Power(None)),
+            )),
+            first(entry("!r:h", "$p", 2_000, "@a:h", Action::Power(None))),
+            // A change, however soon, and a first setting much later.
             entry(
+                "!r:h",
+                "$role",
+                3_000,
+                "@a:h",
+                Action::Power(Some(PowerDiff::default())),
+            ),
+            first(entry(
                 "!r:h",
                 "$later",
                 60_000,
                 "@a:h",
                 Action::Topic { to: "t".into() },
-            ),
+            )),
             entry("!r:h", "$i", 1_200, "@a:h", ban("@x:h", "")),
         ]);
         let shown: Vec<&str> = log.shown().iter().map(|e| e.event.as_str()).collect();
-        assert_eq!(shown, ["$later", "$i", "$c"]);
+        assert_eq!(shown, ["$later", "$role", "$i", "$c"]);
     }
 
     fn listed(room: &str, user: &str, banned: bool) -> Listed {
