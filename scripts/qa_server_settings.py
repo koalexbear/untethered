@@ -6,11 +6,14 @@ runs the UI). From the checkout:
     --with playwright --with pillow python scripts/qa_server_settings.py
 
 The test account owns a space, Workshop (topic "Making things"), with the
-channels general (topic "Chatter") and random, and no image pack; Enzo is a
-member. Enzo owns a second space, Library, where the test account is an
-ordinary member; it has a pack with a cyan :leaf:. The release client in a
-private KWin session (as qa_kwin.py needs) opens Server Settings from
-Workshop's server menu and must:
+channels general (topic "Chatter"), random and crafts, and no image pack;
+Enzo is a member, and Bo, a second Untethered account, is in general and
+random. crafts has a yellow :duck: under the unstable name Cinny writes
+(`im.ponies.room_emotes`) and is never opened. Enzo owns a second space,
+Library, where the test account is an ordinary member; it has a pack with a
+cyan :leaf:, and its channel reading-room a pink :book: of its own. The
+release client in a private KWin session (as qa_kwin.py needs) opens Server
+Settings from Workshop's server menu and must:
 - save a new name and topic, an icon and a banner picked in KDE's file
   dialog: Enzo reads them over the client-server API (the banner under
   Untethered's own `io.github.koalexbear.untethered.banner`), the uploads
@@ -21,8 +24,14 @@ Workshop's server menu and must:
   sticker picker; rename it :wave:, and find that in `:` autocomplete;
   delete it, and find the picker without it, each change read back from the
   pack's state event;
+- count crafts' :duck: on its Channels card before crafts was ever opened
+  (unstable packs are read at sync, not when a room's history opens);
+- open general's (by then lobby's) own pack from its Channels card, create
+  it and upload a purple :gear:, written to the channel's
+  `m.room.image_pack`: the picker offers it in lobby and not in random, here
+  and in Bo's client (a second KWin session);
 - show Library's settings read-only: no upload buttons, no fields, its name
-  unchanged after typing at it.
+  unchanged after typing at it, and reading-room's pack without controls.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
 client build.
 """
@@ -61,6 +70,9 @@ GREEN = (40, 220, 60)
 ORANGE = (250, 140, 20)
 BLUE = (30, 90, 230)
 CYAN = (20, 220, 230)
+YELLOW = (240, 220, 30)
+PURPLE = (150, 50, 230)
+PINK = (250, 110, 170)
 ICON_GREY = (181, 186, 193)
 BANNER_EVENT = "io.github.koalexbear.untethered.banner"
 
@@ -87,6 +99,10 @@ def main():
         _, hdr = interop().seed(tmp, hs, encrypted=False)
         me = http("GET", hs + "/_matrix/client/v3/account/whoami", headers=hdr).json()["user_id"]
         enzo, _, enzo_hdr = register(hs, "enzo" + secrets.token_hex(3))
+        # Bo: a second account on its own client profile.
+        (tmp / "bo").mkdir()
+        _, bo_hdr = interop().seed(tmp / "bo", hs, encrypted=False, room=False)
+        bo = http("GET", hs + "/_matrix/client/v3/account/whoami", headers=bo_hdr).json()["user_id"]
 
         def create(headers, **body):
             return http("POST", hs + "/_matrix/client/v3/createRoom", headers=headers, json=body).json()["room_id"]
@@ -104,12 +120,20 @@ def main():
         space = {"type": "m.space"}
         workshop = create(hdr, name="Workshop", topic="Making things", preset="private_chat",
                           invite=[enzo], creation_content=space)
-        general = create(hdr, name="general", topic="Chatter", preset="private_chat", invite=[enzo])
-        random_ = create(hdr, name="random", preset="private_chat")
-        for child in (general, random_):
+        general = create(hdr, name="general", topic="Chatter", preset="private_chat", invite=[enzo, bo])
+        random_ = create(hdr, name="random", preset="private_chat", invite=[bo])
+        crafts = create(hdr, name="crafts", preset="private_chat")
+        for child in (general, random_, crafts):
             link(hdr, workshop, child)
         for room in (workshop, general):
             http("POST", f"{path(room)}/join", headers=enzo_hdr, json={})
+        http("POST", f"{path(workshop)}/invite", headers=hdr, json={"user_id": bo})
+        for room in (workshop, general, random_):
+            http("POST", f"{path(room)}/join", headers=bo_hdr, json={})
+        duck = http("POST", f"{hs}/_matrix/media/v3/upload?filename=duck.png", data=png(YELLOW, 64, 64),
+                    headers={**hdr, "Content-Type": "image/png"}).json()["content_uri"]
+        put_state(hdr, crafts, "im.ponies.room_emotes", "", {
+            "pack": {"display_name": "Crafts"}, "images": {"duck": {"url": duck}}})
         http("PUT", f"{path(general)}/send/m.room.message/hello", headers=hdr,
              json={"msgtype": "m.text", "body": "Welcome to the workshop"})
 
@@ -120,6 +144,10 @@ def main():
                     headers={**enzo_hdr, "Content-Type": "image/png"}).json()["content_uri"]
         put_state(enzo_hdr, library, "m.room.image_pack", "", {
             "pack": {"display_name": "Library emoji"}, "images": {"leaf": {"url": leaf}}})
+        book = http("POST", f"{hs}/_matrix/media/v3/upload?filename=book.png", data=png(PINK, 64, 64),
+                    headers={**enzo_hdr, "Content-Type": "image/png"}).json()["content_uri"]
+        put_state(enzo_hdr, reading, "m.room.image_pack", "", {
+            "pack": {"display_name": "Reading"}, "images": {"book": {"url": book}}})
         for room in (library, reading):
             http("POST", f"{path(room)}/join", headers=hdr, json={})
 
@@ -140,16 +168,20 @@ def main():
             "icon": (files / "icon.png", png(ORANGE, 256, 256)),
             "banner": (files / "banner.png", png(BLUE, 960, 540)),
             "blobwave": (files / "blobwave.png", png(GREEN, 64, 64)),
+            "gear": (files / "gear.png", png(PURPLE, 64, 64)),
         }
         for file, data in pictures.values():
             file.write_bytes(data)
-        print(f"Synapse at {hs}: {me} owns Workshop (general, random; no pack) with {enzo}; "
-              f"{enzo}'s Library has :leaf:", flush=True)
-        rooms = dict(workshop=workshop, general=general, library=library)
+        print(f"Synapse at {hs}: {me} owns Workshop (general, random, crafts with Cinny's :duck:; no pack) "
+              f"with {enzo} and {bo}; {enzo}'s Library has :leaf:, its reading-room :book:", flush=True)
+        rooms = dict(workshop=workshop, general=general, random=random_, crafts=crafts, library=library,
+                     reading=reading)
         look(tmp, args.shots, rooms, state, media, pictures)
         print("PASS: Server Settings changes a space's name, topic, icon and banner and a channel's name and "
               "topic as other members read them; makes, fills, renames and empties the emoji pack the "
-              "pickers follow; and shows a space this member can't change read-only", flush=True)
+              "pickers follow; edits a channel's own pack that only that channel's pickers offer, for "
+              "another account too; counts a never-opened channel's Cinny pack; and shows a space this "
+              "member can't change read-only", flush=True)
     finally:
         if synapse:
             synapse.terminate()
@@ -159,6 +191,7 @@ def main():
 
 def look(tmp, shots, rooms, state, media, pictures):
     from qa_kwin import KWin
+    from qa_layout import Layout
     from qa_native_paste import isolated_env, wait_for
     release = Path(os.environ.get("UNTETHERED_QA_UI_CLIENT") or ROOT / "rust-client/target/release/untethered-iced")
     assert release.is_file(), "cargo build --release first (debug builds panic under synthetic input)"
@@ -167,10 +200,12 @@ def look(tmp, shots, rooms, state, media, pictures):
     ui.mkdir()
     with contextlib.ExitStack() as stack:
         env = isolated_env(ui, None, "wayland")
-        env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off")
+        env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off",
+                   UNTETHERED_QA_LAYOUT=str(ui / "layout.json"))
         kde = KWin(stack, ui, ROOT, None, env=env)
         client = wait_for("client window", lambda: kde.window("Untethered"), 60)
         kde.position(client, *WINDOW)
+        layout = Layout(ui / "layout.json", origin=(0, TITLE_BAR))
 
         def grab():
             return kde.capture().crop(WINDOW).convert("RGB")
@@ -330,8 +365,15 @@ def look(tmp, shots, rooms, state, media, pictures):
         print("Matrix: the icon (m.room.avatar) and the banner (" + BANNER_EVENT + ", with its size) are "
               "the picked files byte for byte", flush=True)
 
-        # Channels: general's name and topic.
+        # Channels: crafts was never opened, yet its Cinny pack is known.
         tab("channels")
+        try:
+            wait_for("crafts' card", lambda: exact("crafts", PAGE), 10)
+            wait_for("crafts' :duck: counted", lambda: phrase("emoji", "or", "sticker", rect=PAGE), 15)
+        finally:
+            shot("channels-crafts")
+        print("UI: crafts' card counts its unstable-name :duck: before crafts was ever opened", flush=True)
+        # general's name and topic.
         replace_text(wait_for("general's name field", lambda: exact("general", PAGE), 10), "lobby")
         replace_text(wait_for("general's topic field", lambda: exact("chatter", PAGE), 10), "Say hello here")
         shot("channels")
@@ -446,6 +488,49 @@ def look(tmp, shots, rooms, state, media, pictures):
         chord(ESCAPE)
         print("Matrix and UI: deleted, the pack is empty and the picker has no Makerspace emoji", flush=True)
 
+        # lobby's own pack, from its card on the Channels tab.
+        def channel_pack():
+            return (state(rooms["general"], "m.room.image_pack") or {}).get("images")
+
+        open_settings()
+        tab("channels")
+        tap(kde, *layout.wait(f"channel-emoji:{rooms['general']}"))
+        away()
+        tap(kde, *wait_for("Create Emoji Pack", lambda: phrase("create", "emoji", rect=PAGE), 15))
+        made = wait_for("lobby's pack created", lambda: state(rooms["general"], "m.room.image_pack"), 20)
+        assert made["pack"]["display_name"] == "lobby" and made["images"] == {}, made
+        gear_file, _ = pictures["gear"]
+        pick(("upload", "emoji"), "Upload an emoji", gear_file)
+        gear = wait_for(":gear: in lobby's pack", lambda: (channel_pack() or {}).get("gear"), 30)
+        assert gear["usage"] == ["emoticon"] and gear["url"].startswith("mxc://"), gear
+        assert not pack(), "lobby's emoji went into the server's pack"
+        try:
+            wait_for(":gear: listed", lambda: exact("gear", PAGE) and blobs(PURPLE, PAGE), 20)
+        finally:
+            shot("channel-emoji")
+        print("Matrix: lobby's card made its own m.room.image_pack and :gear: went into it", flush=True)
+        to_lobby()
+        tap(kde, *emoji_button)
+        picker = (330, 200, 1180, 840)
+        try:
+            wait_for("lobby's emoji in its picker", lambda: exact("lobby", picker) and blobs(PURPLE, picker), 30)
+        finally:
+            shot("picker-gear")
+        chord(ESCAPE)
+        tap(kde, *wait_for("random in the sidebar", lambda: exact("random", SIDEBAR), 15))
+        wait_for("random open", lambda: exact("random", (330, TITLE_BAR, 900, TITLE_BAR + 48)), 15)
+        time.sleep(1)
+        tap(kde, *emoji_button)
+        wait_for("the emoji picker", lambda: exact("emoji", picker) or phrase("frequently", rect=WINDOW), 15)
+        time.sleep(2)
+        try:
+            assert not blobs(PURPLE, picker) and not exact("lobby", picker), "lobby's emoji offered in random"
+        finally:
+            shot("picker-random")
+        chord(ESCAPE)
+        print("UI: the picker offers :gear: in lobby, not in random", flush=True)
+        second(stack, tmp, shots, rooms)
+
         # Library: Enzo's space, read-only here.
         open_space("reading-room")
         open_settings()
@@ -467,10 +552,95 @@ def look(tmp, shots, rooms, state, media, pictures):
             shot("library-emoji")
         tab("channels")
         wait_for("reading-room listed", lambda: exact("reading-room", PAGE), 10)
+        name = f"channel-emoji:{rooms['reading']}"
+        layout.wait(name)
+        assert layout.get(name)["tip"] == "View Emoji", layout.get(name)
+        tap(kde, *layout.find(name))
+        away()
+        try:
+            wait_for(":book: listed", lambda: exact("book", PAGE) and blobs(PINK, PAGE), 20)
+            wait_for("the read-only notice", lambda: phrase("you", "can", "view", rect=PAGE), 10)
+            assert not phrase("upload", "emoji", rect=PAGE) and not exact("both", PAGE), \
+                "reading-room's pack is editable"
+        finally:
+            shot("library-channel-emoji")
+        chord(ESCAPE)
+        wait_for("back to the channel list", lambda: exact("reading-room", PAGE) and not exact("book", PAGE), 10)
         close_settings()
         assert state(rooms["library"], "m.room.name")["name"] == "Library"
-        print("UI: Library's settings are read-only for a member: no uploads, fields or Save, and its pack "
-              "lists :leaf: without controls", flush=True)
+        print("UI: Library's settings are read-only for a member: no uploads, fields or Save, its pack lists "
+              ":leaf: and reading-room's :book: without controls", flush=True)
+
+
+def second(stack, tmp, shots, rooms):
+    """Bo's client, in a KWin session of its own: lobby's emoji in lobby's
+    picker, not in random's."""
+    from qa_kwin import KWin
+    from qa_native_paste import isolated_env, wait_for
+    ui = tmp / "bo-ui"
+    ui.mkdir()
+    env = isolated_env(ui, None, "wayland")
+    env.update(UNTETHERED_PROFILE=str(tmp / "bo" / "seed"), UNTETHERED_KEYRING="off")
+    kde = KWin(stack, ui, ROOT, None, env=env)
+    kde.position(wait_for("Bo's client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+    picker = (330, 200, 1180, 840)
+
+    def grab():
+        return kde.capture().crop(WINDOW).convert("RGB")
+
+    def shot(name):
+        im = grab()
+        if shots:
+            shots.mkdir(parents=True, exist_ok=True)
+            im.save(shots / f"settings-bo-{name}.png")
+
+    def words(rect=WINDOW):
+        x0, y0, x1, y1 = rect
+        return [(clean(w), x, y) for w, x, y in read(grab(), sidebar=True, dialogs=False)
+                if x0 <= x < x1 and y0 <= y < y1]
+
+    def exact(text, rect=WINDOW):
+        return next(((x, y) for w, x, y in words(rect) if w == text), None)
+
+    def purple():
+        px = grab().load()
+        return sum(1 for y in range(picker[1], picker[3], 2) for x in range(picker[0], picker[2], 2)
+                   if near(px[x, y], PURPLE)) >= 20
+
+    def chord(*keys):
+        kde.keys(*[("Down", k) for k in keys], *[("Up", k) for k in reversed(keys)])
+
+    def open_room(name):
+        chord(CONTROL, "k")
+        time.sleep(0.6)
+        kde.type(name)
+        time.sleep(0.6)
+        chord(ENTER)
+        wait_for(f"{name} open in Bo's client", lambda: exact(name, (330, TITLE_BAR, 900, TITLE_BAR + 48)), 30)
+        time.sleep(1)
+
+    toolbar = Ui(lambda: words(), lambda p: kde.actions(
+        "pointer", [{"type": "pointerMove", "x": p[0], "y": p[1]}]), grab,
+        width=WINDOW[2], height=WINDOW[3] - TITLE_BAR, origin=(0, TITLE_BAR))
+    open_room("lobby")
+    send = toolbar.send()
+    emoji_button = (send[0] - 92, send[1])
+    tap(kde, *emoji_button)
+    try:
+        wait_for("lobby's emoji in Bo's picker", lambda: exact("lobby", picker) and purple(), 30)
+    finally:
+        shot("picker-lobby")
+    chord(ESCAPE)
+    open_room("random")
+    tap(kde, *emoji_button)
+    wait_for("Bo's emoji picker", lambda: exact("emoji", picker), 15)
+    time.sleep(2)
+    try:
+        assert not purple() and not exact("lobby", picker), "lobby's emoji offered in random to Bo"
+    finally:
+        shot("picker-random")
+    chord(ESCAPE)
+    print("UI: Bo's picker offers lobby's :gear: in lobby, not in random", flush=True)
 
 
 if __name__ == "__main__":

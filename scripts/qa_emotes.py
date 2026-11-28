@@ -18,7 +18,13 @@ qa_kwin.py needs) must:
 - react with one from the reaction picker, its shortcode beside the mxc key;
 - send the sticker from the composer's sticker picker as `m.sticker`;
 - not offer Workshop's emoji in elsewhere, and offer lounge's there once
-  "Use everywhere" is ticked, saved under both names.
+  "Use everywhere" is ticked, saved under both names;
+- play Enzo's animated :party: (yellow and purple) inline, and cost far less
+  CPU once it's scrolled away (as P1's check does for a GIF);
+- make your own pack on User Settings' Emoji page (a brown :brownie: picked
+  in KDE's file dialog, then offered as both, then renamed :cocoa:), stored
+  as Cinny stores it (`im.ponies.user_emotes` account data), and offer it in
+  the picker of rooms without packs and of Workshop's rooms alike.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
 client build.
 """
@@ -50,6 +56,9 @@ GREEN = (40, 220, 60)
 ORANGE = (250, 140, 20)
 CYAN = (20, 220, 230)
 MAGENTA = (225, 30, 190)
+YELLOW = (240, 220, 30)
+PURPLE = (150, 50, 230)
+BROWN = (150, 90, 40)
 
 
 def near(pixel, colour, slack=40):
@@ -60,6 +69,19 @@ def png(colour, size):
     out = io.BytesIO()
     Image.new("RGB", (size, size), colour).save(out, "PNG")
     return out.getvalue()
+
+
+def gif(colours, size, delay):
+    frames = [Image.new("RGB", (size, size), c) for c in colours]
+    out = io.BytesIO()
+    frames[0].save(out, "GIF", save_all=True, append_images=frames[1:], duration=delay, loop=0)
+    return out.getvalue()
+
+
+def cpu(pid):
+    """The process's CPU time so far, in clock ticks."""
+    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return int(fields[11]) + int(fields[12])
 
 
 def main():
@@ -86,9 +108,9 @@ def main():
         def state(room, kind, key, content):
             http("PUT", f"{path(room)}/state/{kind}/{quote(key, safe='')}", headers=hdr, json=content)
 
-        def upload(data, name):
+        def upload(data, name, kind="image/png"):
             return http("POST", f"{hs}/_matrix/media/v3/upload?filename={name}", data=data,
-                        headers={**hdr, "Content-Type": "image/png"}).json()["content_uri"]
+                        headers={**hdr, "Content-Type": kind}).json()["content_uri"]
 
         workshop = create(name="Workshop", preset="private_chat", invite=[enzo],
                           creation_content={"type": "m.space"})
@@ -104,6 +126,7 @@ def main():
             "hammer": upload(png(ORANGE, 64), "hammer.png"),
             "bigblob": upload(png(MAGENTA, 256), "bigblob.png"),
             "cat": upload(png(CYAN, 64), "cat.png"),
+            "party": upload(gif([YELLOW, PURPLE] * 2, 64, 40), "party.gif", "image/gif"),
         }
         state(workshop, "m.room.image_pack", "", {
             "pack": {"display_name": "Workshop emoji"},
@@ -112,6 +135,8 @@ def main():
                 "hammer": {"url": urls["hammer"], "usage": ["emoticon"]},
                 "bigblob": {"url": urls["bigblob"], "usage": ["sticker"], "body": "A big blob",
                             "info": {"w": 256, "h": 256, "mimetype": "image/png"}},
+                "party": {"url": urls["party"], "usage": ["emoticon"],
+                          "info": {"w": 64, "h": 64, "mimetype": "image/gif"}},
             }})
         state(lounge, "im.ponies.room_emotes", "", {
             "pack": {"display_name": "Lounge cats"}, "images": {"cat": {"url": urls["cat"]}}})
@@ -132,8 +157,9 @@ def main():
         rooms = dict(general=general, lounge=lounge, elsewhere=elsewhere)
         look(tmp, args.shots, hs, hdr, me, peer, rooms, urls, hello["event_id"])
         print("PASS: custom emoji show inline, send from autocomplete as Cinny reads them, react with "
-              "their shortcode, a sticker sends as m.sticker, and a pack used everywhere follows you",
-              flush=True)
+              "their shortcode, a sticker sends as m.sticker, a pack used everywhere follows you, an "
+              "animated one plays only on screen, and your own pack made here is Cinny's and in every "
+              "room's picker", flush=True)
     finally:
         if peer:
             peer.close()
@@ -155,6 +181,7 @@ def find(peer, label, check, timeout=60):
 
 def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
     from qa_kwin import KWin
+    from qa_layout import Layout
     from qa_native_paste import isolated_env, wait_for
     release = Path(os.environ.get("UNTETHERED_QA_UI_CLIENT") or ROOT / "rust-client/target/release/untethered-iced")
     assert release.is_file(), "cargo build --release first (debug builds panic under synthetic input)"
@@ -163,9 +190,11 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
     ui.mkdir()
     with contextlib.ExitStack() as stack:
         env = isolated_env(ui, None, "wayland")
-        env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off")
+        env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off",
+                   UNTETHERED_QA_LAYOUT=str(ui / "layout.json"))
         kde = KWin(stack, ui, ROOT, None, env=env)
         kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+        layout = Layout(ui / "layout.json", origin=(0, TITLE_BAR))
 
         def grab():
             return kde.capture().crop(WINDOW).convert("RGB")
@@ -339,6 +368,131 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         shot("emote-everywhere")
         print("UI: Workshop's emoji stay in Workshop; lounge's Cinny pack, once used everywhere (saved under "
               "both names), sends from elsewhere", flush=True)
+
+        # Enzo's animated :party: plays inline, and stops costing CPU once
+        # it's scrolled away.
+        open_room("general")
+        party = (f'<img data-mx-emoticon src="{urls["party"]}" alt=":party:" title=":party:" '
+                 f'height="32">')
+        peer.rpc("send_event", {"room_id": rooms["general"], "type": "m.room.message", "content": {
+            "msgtype": "m.text", "body": "party :party:", "format": "org.matrix.custom.html",
+            "formatted_body": f"party {party}"}})
+
+        def moving():
+            return (blobs(YELLOW) or blobs(PURPLE) or [None])[-1]
+
+        def colours_seen(at, wanted, seconds=3):
+            seen = set()
+            end = time.monotonic() + seconds
+            while time.monotonic() < end and len(seen) < len(wanted):
+                px = grab().getpixel(at)
+                seen |= {c for c in wanted if near(px, c)}
+                time.sleep(0.05)
+            return seen == set(wanted)
+
+        def busy(seconds=4):
+            start = cpu(kde.native.pid)
+            time.sleep(seconds)
+            return cpu(kde.native.pid) - start
+
+        at = wait_for(":party: inline", moving, 60)
+        time.sleep(1)
+        at = moving() or at
+        try:
+            assert colours_seen(at, [YELLOW, PURPLE]), ":party: isn't playing"
+        finally:
+            shot("emote-animated")
+        playing = busy()
+        for n in range(50):
+            peer.rpc("send_event", {"room_id": rooms["general"], "type": "m.room.message",
+                                    "content": {"msgtype": "m.text", "body": f"chatter {n}"}})
+        wait_for("the chatter", lambda: word("chatter") and not moving(), 90)
+        time.sleep(3)
+        away = busy()
+        shot("emote-animated-away")
+        print(f"UI: :party: played inline, costing {playing} CPU ticks in 4 s; scrolled away it cost {away}",
+              flush=True)
+        assert away * 3 < playing, (away, playing)
+
+        # Your own pack, on User Settings' Emoji page.
+        def phrase(*parts, rect=WINDOW, gap=200):
+            """Where `parts` read in order on one line."""
+            ws = words(rect)
+            for w, x, y in ws:
+                if w != parts[0]:
+                    continue
+                at, ok = x, True
+                for part in parts[1:]:
+                    nxt = [(vx, vy) for v, vx, vy in ws if v == part and abs(vy - y) < 9 and 0 < vx - at < gap]
+                    if not nxt:
+                        ok = False
+                        break
+                    at = min(nxt)[0]
+                if ok:
+                    return x, y
+            return None
+
+        def mine():
+            got = http("GET", f"{hs}/_matrix/client/v3/user/{quote(me, safe='')}/account_data/"
+                       "im.ponies.user_emotes", headers=hdr)
+            return got.json().get("images") if got.status_code == 200 else None
+
+        page = (400, 40, 1180, 900)
+        tap(kde, *layout.wait("user-settings"))
+        tap(kde, *layout.wait("settings-emoji"))
+        try:
+            wait_for("the Emoji page", lambda: phrase("your", "emoji", rect=page)
+                     and phrase("upload", "emoji", rect=page), 20)
+            assert word("element", page) and word("cinny", page), "the page doesn't say who shows the pack"
+        finally:
+            shot("emote-personal-page")
+        brownie = tmp / "brownie.png"
+        brownie.write_bytes(png(BROWN, 64))
+        tap(kde, *phrase("upload", "emoji", rect=page))
+        dialog = wait_for("the 'Upload an emoji' dialog", lambda: kde.window("Upload an emoji"), 30)
+        kde.command("kdotool", "windowactivate", dialog)
+        time.sleep(1)
+        kde.select_all()
+        kde.type(str(brownie))
+        chord(ENTER)
+        wait_for("the dialog closed", lambda: not kde.window("Upload an emoji"), 15)
+        image = wait_for(":brownie: in your account data", lambda: (mine() or {}).get("brownie"), 30)
+        assert image["url"].startswith("mxc://") and image["usage"] == ["emoticon"], image
+        assert (image["info"]["w"], image["info"]["h"], image["info"]["mimetype"]) == (64, 64, "image/png"), image
+        try:
+            wait_for(":brownie: listed", lambda: word("brownie", page) and blobs(BROWN, page), 20)
+        finally:
+            shot("emote-personal-uploaded")
+        print("Matrix: :brownie: went into im.ponies.user_emotes as Cinny stores it (url, usage, info)",
+              flush=True)
+        row = wait_for(":brownie:'s row", lambda: word("brownie", page), 10)
+        tap(kde, *wait_for("Both", lambda: next(((x, y) for w, x, y in words(page)
+                                                 if w == "both" and abs(y - row[1]) < 12), None), 10))
+        wait_for(":brownie: as both", lambda: (mine() or {}).get("brownie", {}).get("usage")
+                 == ["emoticon", "sticker"], 20)
+        tap(kde, *wait_for(":brownie:'s name", lambda: word("brownie", page), 10))
+        time.sleep(0.5)
+        kde.select_all()
+        kde.type("cocoa")
+        chord(ENTER)
+        wait_for(":cocoa: renamed", lambda: set(mine() or {}) == {"cocoa"}, 20)
+        assert mine()["cocoa"]["url"] == image["url"], mine()
+        shot("emote-personal-renamed")
+        print("Matrix: offered as both, then renamed :cocoa:, in your account data", flush=True)
+        chord(ESCAPE)
+        wait_for("User Settings closed", lambda: not phrase("your", "emoji", rect=page), 10)
+        for name in ("elsewhere", "general"):
+            open_room(name)
+            tap(kde, *emoji_button)
+            picker = (330, 300, 1180, 840)
+            try:
+                wait_for(f"your emoji in {name}'s picker", lambda: word("your", picker)
+                         and blobs(BROWN, WINDOW), 30)
+            finally:
+                shot(f"emote-personal-{name}")
+            chord(ESCAPE)
+            time.sleep(0.5)
+        print("UI: your :cocoa: is in the picker in elsewhere (no packs) and in Workshop's general", flush=True)
 
 
 if __name__ == "__main__":

@@ -938,9 +938,8 @@ impl App {
             secondary,
             Some(msg(Input::ChannelPacks(Some(room.to_owned())))),
         );
-        // Its tip names the channel, for the fixtures.
         #[cfg(target_os = "linux")]
-        let button = crate::qa_layout::tag("channel-emoji", "", room, button);
+        let button = crate::qa_layout::tag(format!("channel-emoji:{room}"), "", open, button);
         row![
             column![label("CHANNEL EMOJI"), caption_owned(words)]
                 .spacing(6)
