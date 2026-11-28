@@ -91,6 +91,7 @@
     "README.md",
     "ROADMAP.md",
     "experiments/rtc-audio/README.md",
+    "experiments/rtc-audio/run_element.sh",
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/desktop_call.rs",
     "rust-client/src/desktop_call/channel.rs",
@@ -105,7 +106,7 @@
    ],
    "status": "working",
    "title": "Group DM calls",
-   "updated": "2026-11-28T22:34:40Z",
+   "updated": "2026-11-28T22:45:31Z",
    "worktree": ".claude/worktrees/calls-c3-group-dm-0745b2"
   },
   "m11-packs": {
