@@ -478,6 +478,11 @@
      "at": "2026-11-28T23:46:53Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): one README edit, the Server rail paragraph's folder sentence (open state per device, spring-open)."
+    },
+    {
+     "at": "2026-11-28T23:57:33Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep (known-gaps): engine/mod.rs: one new field at the end of RoomSummary (people: Vec<Person>, member profiles from the store) and a doc line on Person; nothing else there."
     }
    ],
    "owner": "packs-m11",
