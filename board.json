@@ -357,6 +357,11 @@
      "at": "2026-11-28T23:35:18Z",
      "by": "c4-connection",
      "text": "[calls-c4] shares ROADMAP.md: builds on overnight, where that work is merged. Voice panel header: signal button + popover, noise toggle; stats tick in the DM and room loops; ActiveCall/GroupViews field; main.rs voice Msg arms; new QA tags; C4 lines in docs; --call-quality fixture mode"
+    },
+    {
+     "at": "2026-11-28T23:52:33Z",
+     "by": "u6-stage",
+     "text": "u6-stage: FYI I edit README.md's call-stage paragraphs (Theater/Open chat/Stream settings/Stop watching, around 'Voice Connected panel above your profile') for U6."
     }
    ],
    "owner": "gaps-sweep",
