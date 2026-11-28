@@ -381,6 +381,11 @@
      "at": "2026-11-28T23:52:33Z",
      "by": "u6-stage",
      "text": "u6-stage: FYI I edit README.md's call-stage paragraphs (Theater/Open chat/Stream settings/Stop watching, around 'Voice Connected panel above your profile') for U6."
+    },
+    {
+     "at": "2026-11-28T23:53:10Z",
+     "by": "c2-system-audio",
+     "text": "c2-system-audio (calls-c2): small, separate edits in shared files: desktop_call.rs (AudioMode.send_app's type \u2192 ShareSound, one re-export line), README (Entire system paragraph after app sound; package helpers line), ROADMAP Phase 5 (one sentence before 'Next comes U6'), calls plan (C2 row + Phase 3 C2 bullet), experiments/rtc-audio/README (dm-window section)."
     }
    ],
    "owner": "gaps-sweep",
