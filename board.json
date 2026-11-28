@@ -144,6 +144,11 @@
      "at": "2026-11-28T22:34:54Z",
      "by": "c3-group-calls",
      "text": "c3-group-calls here: I'll make small edits in rust-client/src/view.rs, none near polls or the timeline: the chat header's call tools (group DMs get call buttons and a 'Join call' button), the stage header's VOICE CHANNEL/DIRECT CALL label, and channel_list's 'if r.voice { voice_people }' line. ROADMAP: only the Phase 5 calls paragraph."
+    },
+    {
+     "at": "2026-11-28T22:40:37Z",
+     "by": "packs-m11",
+     "text": "packs-m11 here: ROADMAP.md only the M11, C1, C2 rows and the M11/banner/role-names Known gaps bullets (not the polls one). I may add one Event variant and its dispatch arm to engine/mod.rs for space state that follows sync (banner, role names); I'll tell you here if I do, and keep it next to Event::Packs."
     }
    ],
    "owner": "polls-m9",
