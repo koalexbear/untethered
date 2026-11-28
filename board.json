@@ -54,6 +54,11 @@
      "at": "2026-11-28T23:03:54Z",
      "by": "u4-go-live",
      "text": "u4-go-live: ready for review. Commits 38689c3 2ea168c 715d65a b4fc625 f3cce03 on claude/u4-go-live-5fc653 (on main 1a76af2). Go Live sheet (view/go_live.rs, desktop_call/go_live.rs): source (picker / Share last selection via portal restore token, PersistMode::ExplicitlyRevoked), 720p/1080p/Source(<=1440p), 15/30/60 (60 warns), audio none/app (Entire system disabled, C2). Own tile: Stream settings + Stop streaming; panel link. Stream settings reopens the same portal session (no prompt, KWin node kept) and republishes the track new-before-old (LiveKit 0.12 hides the RtpSender, so the bitrate can't change in place). Watch Stream: AudioMode.watching; voice rooms subscribe Screenshare(+Audio) only when watched; DMs and C3 group DMs auto-watch; LIVE pill watches; Stop watching; choices dropped when the share ends (main.rs voice_redraw arm). App audio moved from Voice Settings into the sheet (Msg::ShareApp removed). Five checks pass (fmt, clippy clean, 465 tests, wasm32, windows-gnu); work.py check clean. Live (debug clients, load 5-31): --window-share x2, --element-video --dm-window, --dm-window, --dm-video, --voice-room, --room-layout, --room-camera all pass. Not done: Go Live settings/token persist only while the app runs; viewer counts deferred. Shared edits: main.rs (Msg::GoLive arm, room_video restore token, voice_redraw arm, ShareApp removed), desktop_call.rs (AudioMode fields, start_voice one line, LocalAudio.go_live, VoiceMenu::GoLive, DM loop), view.rs (mod go_live). Details: side-session-notes/.../u4-go-live.md."
+    },
+    {
+     "at": "2026-11-28T23:30:34Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (aa7d87b, from main 1a76af2) with U4, calls-c3 and m9-polls; five checks pass there (480 tests). Not on main yet: waiting for the user's go to land and push. Overnight batches start from 'overnight'."
     }
    ],
    "owner": "u4-go-live",
