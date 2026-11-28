@@ -206,7 +206,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 2 | **U6** Stage polish | Tile hover actions, badges, fullscreen, stage control bar | 10 |
 | 3 | **C1** Hardware encoding and codec selection | VAAPI/NVENC, 1080p60 option | 11 |
 | 3 | **C2** Whole-system stream audio | "Everything except this call" | 14 |
-| 3 | **C3** Group DM calls | Ring several people | 13 |
+| 3 | **C3** Group DM calls · done | Ring several people | 13 |
 | 3 | **C4** Connection info | Ping/packet loss in the panel | 15 |
 | 3 | **C5** Popout stream window | Separate OS window per stream | 16 |
 | 4 | **P1** Windows calls | | 17 |
@@ -960,11 +960,52 @@ restores the earlier geometry.
   *Verify:* extend the `--dm-window` two-app fixture. Element must hear both apps'
   tones (730 Hz and 1030 Hz) on the screen-share audio track and **not** its own
   960 Hz echoed back from the native speaker.
-- **C3 Group DM calls** (`desktop_call.rs` `check_dm`, `incoming.rs`): use the
-  voice-room media path for DMs with 3–10 members. Ring with
-  `m.mentions.room` (the power-level check already exists in
-  `Offer::valid_state`). *Verify:* a three-account `--voice-room` variant in a
-  group DM. Both recipients ring, one declines, and the other two talk.
+- **C3 Group DM calls · done** (`desktop_call.rs` `Target::Group`,
+  `check_group_dm`, `ring_targets`; `desktop_call/channel.rs` `GroupDm`,
+  `Ringing`; `incoming.rs`; `view.rs`; `view/incoming.rs`). A group DM is a
+  DM that `m.direct` lists under more than one person, as J3's **New
+  message** creates (`Room::group_dm`). Its header has the voice and video
+  call buttons, and its call runs on the voice-room media path: per-member
+  keys, the roster from the SFU, a fresh key on every roster change.
+  Starting a call sends what Element Web sends for a call in any DM, checked
+  in Element Web 1.12.35 with Element Call 0.28.1 (its `start_call_dm`
+  intent): `notification_type` "ring", `m.mentions`
+  `{"user_ids": [], "room": true}`, `m.call.intent` audio or video, a
+  reference to our membership, and a 45 s lifetime. Receivers apply the
+  room-mention power check (`Offer::valid_state`); `trusted_private_chat`
+  gives every member enough. Until the first member joins, the call says
+  **Ringing** and the DM's strip **Calling… Ringing <group>**; it ends with
+  "No answer." when the ring runs out, or "Call declined." once everyone it
+  rang has declined. After someone joins it's a voice room's call: each
+  person stays until they leave. A ring goes out only when no call is
+  running; starting a call while one runs joins it, which is what the
+  header's **Join call** does for members who aren't in it. The others ring
+  with U5's card and desktop notification, naming the caller and the group.
+  Declining sends the MSC4310 decline and stops only your own ring; another
+  member answering leaves your ring alone, and the caller leaving ends it.
+  Accepting joins over the voice-room path. The sidebar lists who's in the
+  call under the DM (U3's rows), and the stage header says **GROUP CALL**.
+  **Above ten members** the call starts without ringing and members join
+  from the header, as in a voice room (`GROUP_RING_LIMIT`; Discord's group
+  DMs hold ten). 1:1 DMs keep their own path unchanged; a DM `m.direct`
+  still lists under one person is refused once a third person joins, as
+  before. Interop note: Element Call's caller treats any DM call as a 1:1
+  phone call. It watches only the first other member for pickup or decline
+  (`CallNotificationLifecycle.ts`), so an Element caller in a group DM hangs
+  up when that member declines, even while others could still answer.
+  *Verify:* `--group-dm` (`scripts/qa_group_call.py`): three debug clients
+  in an encrypted group DM. Both recipients show the card from one ring with
+  Element's content, Clara declines while Bruno keeps ringing, Bruno
+  accepts and the two hear each other's tones (Clara silent, no call
+  streams), every sidebar lists them, Alice's stage has their tiles, Clara
+  joins from **Join call** with no second ring and all three hear the other
+  two, and leaving releases everything (33–36 s at load 11–24).
+  `--group-dm element`: Alice's desktop calls a group DM with Bob in Element
+  Web and an idle third member; Bob's Element shows its incoming call toast
+  and ringtone from our ring, joins, and each side decodes the other's tone;
+  Alice's call carries on when Bob hangs up. Element logs one MissingKey as
+  it joins (our first frames arrive before our rotated key) and decodes from
+  then on. The other direction (Element calling a group DM) isn't tested.
 - **C4 Connection info** (`desktop_call.rs` stats summary, `view.rs` panel): RTT and
   packet loss from the selected candidate pair, colored by thresholds, with a
   popover graph. *Verify:* add delay and loss with `tc netem` on the

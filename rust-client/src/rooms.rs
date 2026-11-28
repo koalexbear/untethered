@@ -185,6 +185,13 @@ impl Room {
             .and_then(Post::quote)
             .or_else(|| self.related.get(id).cloned())
     }
+    /// A DM with several other people (`m.direct` lists more than one),
+    /// which has no one peer. Its calls ring everyone (calls plan C3).
+    #[cfg(target_os = "linux")]
+    pub fn group_dm(&self) -> bool {
+        self.dm && self.dm_peer.is_none() && !self.voice && !self.space
+    }
+    /// Who is in the room's call: a voice room's, or a DM's.
     #[cfg(target_os = "linux")]
     pub fn voice_users(&self) -> BTreeSet<&str> {
         let now = crate::desktop_call::now();
@@ -194,10 +201,11 @@ impl Room {
             .map(|(user, _)| user.as_str())
             .collect()
     }
-    /// `e` is a call member state event in client-server format.
+    /// `e` is a call member state event in client-server format, from a
+    /// voice room or a DM.
     #[cfg(target_os = "linux")]
     pub fn voice_state(&mut self, e: &Value) {
-        if !self.voice || e["type"] != untethered_iced::rtc_membership::EVENT_TYPE {
+        if !(self.voice || self.dm) || e["type"] != untethered_iced::rtc_membership::EVENT_TYPE {
             return;
         }
         let Some(key) = e["state_key"].as_str() else {
@@ -216,7 +224,8 @@ impl Room {
                 .insert(key.into(), (user.into(), expires));
         }
     }
-    /// All of a voice room's call memberships, as the engine's store holds them.
+    /// All of a voice room's or DM's call memberships, as the engine's
+    /// store holds them.
     #[cfg(target_os = "linux")]
     pub fn replace_voice_members(&mut self, events: &[Value]) {
         self.voice_members.clear();

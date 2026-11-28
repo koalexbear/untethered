@@ -278,6 +278,46 @@ a steady tone about 13 dB down, a loud steady tone from the far end makes the
 echo canceller suppress the near end even with no echo path between them, and
 the automatic gate learns any steady sound as noise.
 
+### Verify group DM calls
+
+```sh
+LIVEKIT_SERVER=/path/to/livekit-server LK_JWT_SERVICE=/path/to/lk-jwt-service \
+  PYTHON=/path/to/qa/venv/bin/python sh experiments/rtc-audio/run_element.sh --group-dm
+```
+
+Three debug Linux clients (`UNTETHERED_QA_CLIENT`: the test reads each
+client's log of decrypted rings and declines) share an encrypted group DM,
+*Huddle*, created as **New message** creates one and listed in each account's
+`m.direct` under the other two (`scripts/qa_group_call.py`). Alice clicks
+**Start Voice Call** in its header. Bruno and Clara must both show the
+incoming call card naming Alice and Huddle, from a single ring whose content
+is what Element Web sends for a DM call: `notification_type` "ring",
+`m.mentions` `{"user_ids": [], "room": true}`, `m.call.intent` "audio".
+Alice's strip says **Calling…** and her panel **Ringing**. Clara declines:
+her card closes and her MSC4310 decline goes out, while Bruno keeps ringing
+and Alice keeps calling. Bruno accepts. Alice and Bruno must hear each
+other's tone for twelve consecutive 100 ms windows, with two GCM microphones
+at the SFU, while Clara's speaker stays silent and her client holds no call
+streams. Every sidebar lists Alice and Bruno under Huddle, and Alice's stage
+(**GROUP CALL**) has their two tiles. Clara's header offers **Join call**;
+she joins without a second ring, Alice's and Bruno's tracks stay the same,
+and each client must hear the other two tones. When Clara leaves, the other
+two keep talking (fresh tones) and her header offers **Join call** again;
+once everyone has left, no memberships, call streams or **Join call**
+remain.
+
+`--group-dm element` checks the same ring with Element Web (set
+`ELEMENT_WEB_DIR`): Alice's Linux desktop calls a group DM of Alice, Bob in
+Element and Carol, an account that never answers. Bob's Element must show its
+incoming voice call toast for Huddle and play its ringtone, from our
+encrypted ring alone (`m.mentions.room`, with Alice's room-mention power).
+Bob joins from the toast; Element must decode the desktop's 410 Hz on one of
+its receivers (`qaAudioMix`) and the desktop's speaker Element's 670 Hz, with
+two GCM microphones at the SFU. When Bob hangs up, Alice's call carries on,
+as a voice room's does, until she leaves. On failure the test prints Element
+Call's key log and the desktop's call trace (`native.log` under
+`KWIN_QA_DEBUG`).
+
 ### Verify voice processing
 
 Run `sh experiments/rtc-audio/run_element.sh --voice-processing`. It runs the

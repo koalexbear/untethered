@@ -191,8 +191,12 @@ applied without a new portal prompt) and Stop streaming. In voice rooms a
 share reaches only those who click **Watch Stream** (or the LIVE pill), and
 **Stop watching** stops it and its sound; DMs watch at once. Stream quality
 is a choice, up to 60 fps at the source's resolution, with no tier to pay
-for. Next comes U6: stage polish. The panel's Voice Settings popup keeps
-only whether shared audio plays.
+for. The panel's Voice Settings popup keeps only whether shared audio plays.
+The calls plan's C3 is done too: a group DM's header calls it over the
+voice-room path and rings everyone else, in Untethered and in Element;
+declining stops only your own ring, and while the call runs the header
+offers Join call to anyone not in it (above ten members it starts without
+ringing). Next comes U6: stage polish.
 
 ### Phase 6 — community management
 

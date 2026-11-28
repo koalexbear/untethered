@@ -860,6 +860,17 @@ before anyone is rung.
 The [desktop call tests](experiments/rtc-audio/README.md) drive both clients'
 actual call controls and measure audio through isolated Linux devices.
 
+**Linux group DM calls (experimental):** In a group DM (a DM with several
+people, as **New message** starts), the phone and camera icons start a call
+and ring everyone else, in Untethered and in Element: the same card and
+desktop notification as a DM call, naming the caller and the group. The DM's
+header says **Calling…** until someone answers, and the call ends if nobody
+does. Declining stops only your own ringing: the call goes on for the others,
+and while it runs the DM's header offers **Join call** to anyone not in it.
+Who's in the call shows under the DM in the sidebar, as in a voice room, and
+each person stays until they leave. A group DM of more than ten people
+doesn't ring: its call starts quietly and members join it from the header.
+
 **Linux voice rooms (experimental):** Click an existing encrypted Matrix call
 room (`org.matrix.msc3417.call`, marked **♪**) in the room list to join its
 call, as on Discord; **Join voice** joins it again from the room. Clicking it
