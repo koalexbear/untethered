@@ -144,6 +144,8 @@ pub enum Entry {
     Reply,
     Forward,
     Edit,
+    /// Your poll, until someone votes (polls.rs).
+    EditPoll,
     EndPoll,
     CopyText,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -190,6 +192,7 @@ impl Entry {
             Self::Reply => "Reply",
             Self::Forward => "Forward",
             Self::Edit => "Edit Message",
+            Self::EditPoll => "Edit Poll",
             Self::EndPoll => "End Poll Now…",
             Self::CopyText => "Copy Text",
             Self::CopyImage => "Copy Image",
@@ -229,7 +232,7 @@ impl Entry {
             Self::AddReaction => Some("Add Reaction"),
             Self::Reply => Some("Reply"),
             Self::Forward => Some("Forward"),
-            Self::Edit => Some("Edit"),
+            Self::Edit | Self::EditPoll => Some("Edit"),
             Self::Report => Some("Report Message"),
             _ => None,
         }
@@ -246,6 +249,7 @@ impl Entry {
             Self::Reply
             | Self::Forward
             | Self::Edit
+            | Self::EditPoll
             | Self::EndPoll
             | Self::CopyText
             | Self::CopyImage
@@ -426,6 +430,17 @@ impl App {
             items.push(item(
                 Entry::Edit,
                 (self.connected && self.editing.is_none()).then(|| Msg::Edit(id.clone())),
+            ));
+        }
+        if self.may_edit_poll(p) {
+            items.push(item(
+                Entry::EditPoll,
+                (self.polling.is_none()).then(|| {
+                    Msg::Poll(crate::polls::Input::Edit {
+                        room: room.to_owned(),
+                        event: id.clone(),
+                    })
+                }),
             ));
         }
         if self.may_end_poll(p) {

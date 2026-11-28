@@ -3,7 +3,7 @@ use iced::{
     Background, Color, Element, Event, Length, Rectangle, Renderer, Size, Theme, Vector,
     advanced::{
         Clipboard, Layout, Shell, Widget, layout, mouse, overlay, renderer,
-        widget::{Operation, Tree, tree},
+        widget::{self, Operation, Tree, operation, tree},
     },
 };
 
@@ -373,6 +373,17 @@ impl<Message> overlay::Overlay<Message, Theme, Renderer> for Toolbar<'_, '_, Mes
             other => other,
         }
     }
+    /// Operations (the QA control map's, say) see the toolbar where it's
+    /// drawn, not where the row laid it out.
+    fn operate(&mut self, _: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        let mut moved = Translated {
+            inner: operation,
+            by: self.transformation.translation(),
+        };
+        self.content
+            .as_widget_mut()
+            .operate(self.tree, self.layout, renderer, &mut moved);
+    }
     fn overlay<'c>(
         &'c mut self,
         _: Layout<'c>,
@@ -385,5 +396,60 @@ impl<Message> overlay::Overlay<Message, Theme, Renderer> for Toolbar<'_, '_, Mes
             &(self.viewport * self.transformation.inverse()),
             self.transformation.translation(),
         )
+    }
+}
+
+/// An operation on content drawn `by` away from its layout.
+struct Translated<'a> {
+    inner: &'a mut dyn Operation,
+    by: Vector,
+}
+
+impl Operation for Translated<'_> {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        let by = self.by;
+        self.inner
+            .traverse(&mut |inner| operate(&mut Translated { inner, by }));
+    }
+    fn container(&mut self, id: Option<&widget::Id>, bounds: Rectangle) {
+        self.inner.container(id, bounds + self.by);
+    }
+    fn scrollable(
+        &mut self,
+        id: Option<&widget::Id>,
+        bounds: Rectangle,
+        content: Rectangle,
+        translation: Vector,
+        state: &mut dyn operation::Scrollable,
+    ) {
+        self.inner
+            .scrollable(id, bounds + self.by, content + self.by, translation, state);
+    }
+    fn focusable(
+        &mut self,
+        id: Option<&widget::Id>,
+        bounds: Rectangle,
+        state: &mut dyn operation::Focusable,
+    ) {
+        self.inner.focusable(id, bounds + self.by, state);
+    }
+    fn text_input(
+        &mut self,
+        id: Option<&widget::Id>,
+        bounds: Rectangle,
+        state: &mut dyn operation::TextInput,
+    ) {
+        self.inner.text_input(id, bounds + self.by, state);
+    }
+    fn text(&mut self, id: Option<&widget::Id>, bounds: Rectangle, text: &str) {
+        self.inner.text(id, bounds + self.by, text);
+    }
+    fn custom(
+        &mut self,
+        id: Option<&widget::Id>,
+        bounds: Rectangle,
+        state: &mut dyn std::any::Any,
+    ) {
+        self.inner.custom(id, bounds + self.by, state);
     }
 }

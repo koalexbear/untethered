@@ -7,16 +7,22 @@ runs the UI). From the checkout:
 
 The test account shares an encrypted room, lunch, with Enzo on a gomuks
 device. Enzo starts a poll there with the events Element sends
-(`org.matrix.msc3381.poll.*`) and votes in it. The release client in a
-private KWin session (as qa_kwin.py needs) must:
-- show the poll, hide its results until the test account votes, then vote,
-  take the vote back and vote again, each reaching Enzo's device;
+(`org.matrix.msc3381.poll.*`), edits it as Element does and votes in it.
+The release client in a private KWin session (as qa_kwin.py needs) must:
+- show the poll as edited, hide its results until the test account votes,
+  then vote, take the vote back and vote again, each reaching Enzo's device;
 - show the final tally once Enzo ends it, the same one Enzo's events give,
   and take no more votes;
+- show a poll Enzo starts under MSC3381's stable names (`m.poll.*`), vote in
+  it under those names, and show the tally Enzo's stable end gives;
+- edit a stable poll the test account started from another device, from the
+  hover toolbar, as a stable `m.replace`; offer no Edit once Enzo voted; end
+  it from its card with a stable end and its counts;
 - start a multiple-choice poll from the composer's + menu, which Enzo's
-  device reads as Element's poll, count Enzo's two answers alongside its
-  own, and end it from the card, with the top answer in the end event's
-  fallback text.
+  device reads as Element's poll, edit it from the right-click menu as
+  Element edits polls (answers keep their IDs), offer no Edit once Enzo
+  voted, count Enzo's two answers alongside its own, and end it from the
+  card, with the top answer in the end event's fallback text.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
 client build.
 """
@@ -42,13 +48,44 @@ TITLE_BAR = 28
 SIDEBAR = (72, 40, 330, 840)
 MAIN = (330, 40, 1180, 900)
 ENTER = ""
+ESCAPE = "\ue00c"
 START = "org.matrix.msc3381.poll.start"
 RESPONSE = "org.matrix.msc3381.poll.response"
 END = "org.matrix.msc3381.poll.end"
+STABLE_START = "m.poll.start"
+STABLE_RESPONSE = "m.poll.response"
+STABLE_END = "m.poll.end"
 LUNCH = "Where should we have lunch?"
+LUNCH_EDITED = "Where should we have lunch today?"
 LUNCH_ANSWERS = ("Pizza", "Soup", "Tacos")
+PICNIC = "Which day suits the picnic?"
+PICNIC_ANSWERS = ("Saturday", "Sunday")
+SNACK = "Which snack for the meeting?"
+SNACK_EDITED = "Which snack for Friday?"
+SNACK_ANSWERS = ("Crisps", "Fruit")
 COLOUR = "Which colour for the banner?"
+COLOUR_EDITED = "Which colour for the new banner?"
 COLOURS = ("Crimson", "Emerald", "Cobalt")
+
+
+def element_start(question, answers, ids=None):
+    """What Element Web sends for a poll: its answers' IDs (new ones unless
+    given), and the content."""
+    ids = ids or {a: secrets.token_urlsafe(9) for a in answers}
+    return ids, {
+        START: {"question": {"org.matrix.msc1767.text": question, "body": question, "msgtype": "m.text"},
+                "kind": "org.matrix.msc3381.poll.disclosed", "max_selections": 1,
+                "answers": [{"id": ids[a], "org.matrix.msc1767.text": a} for a in answers]},
+        "org.matrix.msc1767.text": question + "".join(f"\n{i}. {a}" for i, a in enumerate(answers, 1))}
+
+
+def stable_start(question, answers):
+    """A poll under MSC3381's stable names: its answers' IDs, and the content."""
+    ids = {a: secrets.token_urlsafe(9) for a in answers}
+    return ids, {
+        "m.text": [{"body": question + "".join(f"\n{i}. {a}" for i, a in enumerate(answers, 1))}],
+        "m.poll": {"kind": "m.disclosed", "max_selections": 1, "question": {"m.text": [{"body": question}]},
+                   "answers": [{"m.id": ids[a], "m.text": [{"body": a}]} for a in answers]}}
 
 
 def main():
@@ -73,20 +110,26 @@ def main():
         peer.recovery(enzo_pwd)  # gomuks syncs rooms once its encryption is set up
         peer.joined(lunch)
         polls = Polls(peer, lunch)
-        # Exactly what Element Web sends for a new poll.
-        answers = [{"id": secrets.token_urlsafe(9), "org.matrix.msc1767.text": a} for a in LUNCH_ANSWERS]
-        peer.rpc("send_event", {"room_id": lunch, "type": START, "content": {
-            START: {"question": {"org.matrix.msc1767.text": LUNCH, "body": LUNCH, "msgtype": "m.text"},
-                    "kind": "org.matrix.msc3381.poll.disclosed", "max_selections": 1, "answers": answers},
-            "org.matrix.msc1767.text": LUNCH + "".join(f"\n{i}. {a}" for i, a in enumerate(LUNCH_ANSWERS, 1))}})
+        # Exactly what Element Web sends for a new poll, and for an edit of
+        # it before anyone voted: only the new content and the relation.
+        ids, content = element_start(LUNCH, LUNCH_ANSWERS)
+        polls.send(START, content)
         poll = polls.started(enzo, LUNCH)["event_id"]
-        ids = {a["org.matrix.msc1767.text"]: a["id"] for a in answers}
+        polls.send(START, {"m.new_content": element_start(LUNCH_EDITED, LUNCH_ANSWERS, ids)[1],
+                           "m.relates_to": {"rel_type": "m.replace", "event_id": poll}})
+        polls.waiting("Enzo's edit", lambda: polls.edits(START, poll))
         polls.vote(poll, [ids["Soup"]])
         time.sleep(2)
-        print(f"Synapse at {hs}: {me} with {enzo} on gomuks, who started a poll in lunch", flush=True)
-        look(tmp, args.shots, me, enzo, polls, poll, ids)
-        print("PASS: a poll from Element's events shows, takes votes and ends with the same tally on both "
-              "devices; a poll started here reads as Element's and ends from its card", flush=True)
+        print(f"Synapse at {hs}: {me} with {enzo} on gomuks, who started a poll in lunch and edited it", flush=True)
+        def send_raw(kind, content):
+            """An event from the test account's other device (unencrypted)."""
+            http("PUT", f"{hs}/_matrix/client/v3/rooms/{quote(lunch, safe='')}/send/{kind}/{secrets.token_hex(8)}",
+                 headers=hdr, json=content)
+        look(tmp, args.shots, me, enzo, polls, poll, ids, send_raw)
+        print("PASS: a poll from Element's events shows edited, takes votes and ends with the same tally on both "
+              "devices; a stable-name poll shows, takes a stable vote and shows Enzo's stable end; a stable poll "
+              "of ours is edited and ended here under the stable names; a poll started here reads as Element's, "
+              "is edited as Element edits, offers no Edit once voted in, and ends from its card", flush=True)
     finally:
         if peer:
             peer.close()
@@ -102,6 +145,9 @@ class Polls:
     def __init__(self, peer, room):
         self.peer, self.room = peer, room
 
+    def send(self, kind, content):
+        self.peer.rpc("send_event", {"room_id": self.room, "type": kind, "content": content})
+
     def events(self, kind):
         seen, out = set(), []
         for e in self.peer.events:
@@ -115,38 +161,55 @@ class Polls:
                 out.append({**e, "content": content})
         return out
 
-    def started(self, sender, question, timeout=60):
+    def started(self, sender, question, timeout=60, stable=False):
+        def asks(e):
+            if stable:
+                block = e["content"].get("m.poll") or {}
+                texts = (block.get("question") or {}).get("m.text") or [{}]
+                return texts[0].get("body") == question
+            return (e["content"].get(START) or {}).get("question", {}).get("org.matrix.msc1767.text") == question
+        kind = STABLE_START if stable else START
         return self.waiting(question, lambda: next((
-            e for e in self.events(START) if e["sender"] == sender
-            and e["content"][START]["question"]["org.matrix.msc1767.text"] == question), None), timeout)
+            e for e in self.events(kind) if e["sender"] == sender and e.get("relation_type") != "m.replace"
+            and asks(e)), None), timeout)
 
-    def vote(self, poll, answers):
-        self.peer.rpc("send_event", {"room_id": self.room, "type": RESPONSE, "content": {
-            RESPONSE: {"answers": answers}, "m.relates_to": {"rel_type": "m.reference", "event_id": poll}}})
+    def vote(self, poll, answers, stable=False):
+        relation = {"m.relates_to": {"rel_type": "m.reference", "event_id": poll}}
+        if stable:
+            self.send(STABLE_RESPONSE, {"m.selections": answers, **relation})
+        else:
+            self.send(RESPONSE, {RESPONSE: {"answers": answers}, **relation})
 
-    def end(self, poll, text):
-        self.peer.rpc("send_event", {"room_id": self.room, "type": END, "content": {
-            END: {}, "org.matrix.msc1767.text": text,
-            "m.relates_to": {"rel_type": "m.reference", "event_id": poll}}})
+    def end(self, poll, text, stable=False):
+        relation = {"m.relates_to": {"rel_type": "m.reference", "event_id": poll}}
+        if stable:
+            self.send(STABLE_END, {"m.text": [{"body": text}], **relation})
+        else:
+            self.send(END, {END: {}, "org.matrix.msc1767.text": text, **relation})
 
     def related(self, kind, poll):
         # An encrypted event's m.relates_to stays outside its ciphertext;
         # gomuks gives the target as relates_to either way.
-        return [e for e in self.events(kind) if e.get("relates_to") == poll]
+        return [e for e in self.events(kind) if e.get("relates_to") == poll and e.get("relation_type") != "m.replace"]
 
-    def ballots(self, poll):
+    def edits(self, kind, poll):
+        """The edits of `poll` (`m.replace`), oldest first."""
+        return sorted((e for e in self.events(kind) if e.get("relates_to") == poll
+                       and e.get("relation_type") == "m.replace"), key=lambda e: e["timestamp"])
+
+    def ballots(self, poll, stable=False):
         """Each voter's newest answers, up to the poll's end."""
-        ends = [e["timestamp"] for e in self.related(END, poll)]
+        ends = [e["timestamp"] for e in self.related(STABLE_END if stable else END, poll)]
         latest = {}
-        for e in sorted(self.related(RESPONSE, poll), key=lambda e: e["timestamp"]):
+        for e in sorted(self.related(STABLE_RESPONSE if stable else RESPONSE, poll), key=lambda e: e["timestamp"]):
             if ends and e["timestamp"] > min(ends):
                 continue
-            latest[e["sender"]] = e["content"][RESPONSE]["answers"]
+            latest[e["sender"]] = e["content"]["m.selections"] if stable else e["content"][RESPONSE]["answers"]
         return latest
 
-    def tally(self, poll):
+    def tally(self, poll, stable=False):
         counts = {}
-        for answers in self.ballots(poll).values():
+        for answers in self.ballots(poll, stable).values():
             for a in answers:
                 counts[a] = counts.get(a, 0) + 1
         return counts
@@ -161,8 +224,9 @@ class Polls:
         raise RuntimeError(f"gomuks never saw {label}")
 
 
-def look(tmp, shots, me, enzo, polls, poll, ids):
+def look(tmp, shots, me, enzo, polls, poll, ids, send_raw):
     from qa_kwin import KWin
+    from qa_layout import Layout
     from qa_native_paste import isolated_env, wait_for
     release = Path(os.environ.get("UNTETHERED_QA_UI_CLIENT") or ROOT / "rust-client/target/release/untethered-iced")
     assert release.is_file(), "cargo build --release first (debug builds panic under synthetic input)"
@@ -171,9 +235,12 @@ def look(tmp, shots, me, enzo, polls, poll, ids):
     ui.mkdir()
     with contextlib.ExitStack() as stack:
         env = isolated_env(ui, None, "wayland")
-        env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off")
+        map_file = ui / "controls.json"
+        env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off",
+                   UNTETHERED_QA_LAYOUT=str(map_file))
         kde = KWin(stack, ui, ROOT, None, env=env)
         kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+        controls = Layout(map_file, origin=(0, TITLE_BAR))
 
         def shot(name):
             im = kde.capture().crop(WINDOW).convert("RGB")
@@ -220,26 +287,77 @@ def look(tmp, shots, me, enzo, polls, poll, ids):
                     and abs(first[1] - second[1]) < 4 else None
             return wait_for(label, still, timeout)
 
-        def mine(poll):
-            return polls.ballots(poll).get(me)
+        def card(*parts):
+            """From the poll asking `parts` (on one line) down: the newest
+            poll's card, and nothing of the cards above it."""
+            at = phrase(*parts)
+            return at and (MAIN[0], max(MAIN[1], at[1] - 20), MAIN[2], MAIN[3])
+
+        def right_click(x, y):
+            kde.actions("pointer", [{"type": "pointerMove", "x": x, "y": y}, {"type": "pause", "duration": 250},
+                                    {"type": "pointerDown", "button": 2}, {"type": "pause", "duration": 80},
+                                    {"type": "pointerUp", "button": 2}])
+
+        def hover(x, y):
+            kde.actions("pointer", [{"type": "pointerMove", "x": x, "y": y}, {"type": "pause", "duration": 300}])
+
+        def edit_question(question):
+            """In the open Edit Poll dialog: the question replaced, saved."""
+            wait_for("Edit Poll", lambda: phrase("edit", "poll", rect=WINDOW), 10)
+            time.sleep(0.5)
+            kde.select_all()
+            kde.type(question)
+            time.sleep(0.5)
+            shot("edit-poll-" + question.split()[-1].strip("?").lower())
+            tap(kde, *wait_for("Save", lambda: (exact("save", WINDOW) or [None])[-1], 10))
+            wait_for("the dialog closed", lambda: not phrase("edit", "poll", rect=WINDOW), 30)
+
+        def end_from_card(rect):
+            tap(kde, *settled("End poll on the card", lambda: phrase("end", "poll", rect=rect())))
+            wait_for("End Poll's question", lambda: word("everyone", WINDOW), 10)
+            # The dialog's End Poll, beside its Cancel, not the card's link under the backdrop.
+            cancel = wait_for("Cancel", lambda: word("cancel", WINDOW), 10)
+            tap(kde, *next(p for p in exact("end", WINDOW) if abs(p[1] - cancel[1]) < 10 and p[0] > cancel[0]))
+
+        def no_edit_offered(label, *question):
+            """Neither the hover toolbar nor the menu offers Edit on the poll."""
+            at = settled(label, lambda: phrase(*question))
+            hover(*at)
+            controls.wait("toolbar-reply")
+            assert not controls.find("toolbar-edit"), "the hover toolbar still offers Edit"
+            right_click(*at)
+            controls.wait("menu-reply")
+            assert not controls.find("menu-edit-poll"), "the menu still offers Edit Poll"
+            shot("no-edit-" + label.replace(" ", "-"))
+            kde.keys(("Down", ESCAPE), ("Up", ESCAPE))
+            wait_for("the menu closed", lambda: not controls.find("menu-reply"), 10)
+
+        def mine(poll, stable=False):
+            return polls.ballots(poll, stable).get(me)
 
         def received():
             return sorted({(e.get("decrypted_type") or e.get("type"), e.get("relates_to"),
                             bool(e.get("decrypted")), e.get("decryption_error") or "")
                            for e in polls.peer.events if e.get("sender") == me}, key=str)
 
-        def voted(label, poll, answers):
+        def voted(label, poll, answers, stable=False):
             try:
-                polls.waiting(label, lambda: mine(poll) == answers)
+                polls.waiting(label, lambda: mine(poll, stable) == answers)
             except RuntimeError:
                 shot("missing-" + label.replace(" ", "-"))
-                print(f"Expected {answers}, ballots {polls.ballots(poll)}; Enzo's device saw from the test "
+                print(f"Expected {answers}, ballots {polls.ballots(poll, stable)}; Enzo's device saw from the test "
                       f"account: {received()}; status words: {[w for w, _, y in words(WINDOW) if y > 860]}",
                       flush=True)
                 raise
 
         tap(kde, *wait_for("lunch in the sidebar", lambda: word("lunch", SIDEBAR), 90))
         wait_for("the poll's question", lambda: phrase("have", "lunch"), 60)
+        try:
+            wait_for("Enzo's edit", lambda: phrase("lunch", "today") and word("edited"), 30)
+        finally:
+            shot("poll-edited-in-element")
+        print("UI: Enzo's edit, sent as Element sends it before anyone voted, shows: the new question, (edited)",
+              flush=True)
         # Enzo voted; a disclosed poll shows its results only to those who did.
         try:
             wait_for("results hidden until voting", lambda: phrase("vote", "to", "see"), 20)
@@ -274,6 +392,82 @@ def look(tmp, shots, me, enzo, polls, poll, ids):
         print("UI: once Enzo ended it, the poll shows Enzo's final tally (Soup, 2 votes) and takes no votes",
               flush=True)
 
+        # A poll under the stable names, from Enzo.
+        picnic_ids, content = stable_start(PICNIC, PICNIC_ANSWERS)
+        polls.send(STABLE_START, content)
+        picnic = polls.started(enzo, PICNIC, stable=True)["event_id"]
+        polls.vote(picnic, [picnic_ids["Sunday"]], stable=True)
+        picnic_card = lambda: card("suits", "the")  # noqa: E731
+        try:
+            wait_for("the stable poll", lambda: picnic_card() and phrase("vote", "to", "see", rect=picnic_card()), 60)
+        finally:
+            shot("stable-poll")
+        tap(kde, *settled("Saturday", lambda: word("saturday")))
+        voted("the stable vote for Saturday", picnic, [picnic_ids["Saturday"]], stable=True)
+        assert not polls.related(RESPONSE, picnic), "a vote in a stable poll went out under the unstable names"
+        wait_for("the stable poll's results", lambda: len(exact("50", picnic_card())) >= 2
+                 and phrase("2", "votes", rect=picnic_card()), 30)
+        print("Matrix: the vote in Enzo's stable-name poll reached Enzo's device as m.poll.response "
+              "(m.selections), nothing under the unstable names", flush=True)
+        polls.end(picnic, "The poll has ended. Top answer: Saturday, Sunday", stable=True)
+        try:
+            wait_for("the stable poll's final results", lambda: phrase("final", "results", rect=picnic_card())
+                     and phrase("poll", "closed", rect=picnic_card()), 30)
+        finally:
+            shot("stable-poll-ended")
+        tally = polls.tally(picnic, stable=True)
+        assert tally == {picnic_ids["Saturday"]: 1, picnic_ids["Sunday"]: 1}, tally
+        assert len(exact("50", picnic_card())) >= 2 and phrase("2", "votes", rect=picnic_card()), \
+            "the stable poll's final tally differs from Enzo's"
+        print("UI: Enzo's m.poll.end closed the stable poll with Enzo's tally (one vote each, 50%)", flush=True)
+
+        # A stable poll the test account started on another device: edit it
+        # from the hover toolbar, then end it from its card.
+        snack_ids, content = stable_start(SNACK, SNACK_ANSWERS)
+        send_raw(STABLE_START, content)
+        snack = polls.started(me, SNACK, stable=True)["event_id"]
+        snack_at = settled("our stable poll", lambda: phrase("snack", "for"), 60)
+        hover(*snack_at)
+        try:
+            tap(kde, *controls.wait("toolbar-edit"))
+        except Exception:
+            shot("missing-toolbar-edit")
+            print(controls.missing(), flush=True)
+            raise
+        edit_question(SNACK_EDITED)
+        edit = polls.waiting("the stable edit", lambda: polls.edits(STABLE_START, snack), 60)[-1]
+        new = edit["content"]["m.new_content"]
+        # edits() goes by gomuks's relation_type: the SDK may keep m.relates_to
+        # outside the ciphertext only.
+        assert edit["sender"] == me, edit
+        assert new["m.poll"]["question"]["m.text"][0]["body"] == SNACK_EDITED, new
+        assert {a["m.text"][0]["body"]: a["m.id"] for a in new["m.poll"]["answers"]} == snack_ids, new
+        assert edit["content"]["m.text"][0]["body"].startswith("* " + SNACK_EDITED), edit
+        assert not polls.edits(START, snack), "a stable poll's edit went out under the unstable names"
+        snack_card = lambda: card("snack", "for")  # noqa: E731
+        wait_for("the edited stable poll", lambda: word("friday") and phrase("select", "one", rect=snack_card())
+                 and word("edited", snack_card()), 30)
+        print("Matrix: the hover toolbar's Edit sent a stable m.replace of our stable poll, its answers keeping "
+              "their IDs; the card shows the new question, (edited)", flush=True)
+        polls.vote(snack, [snack_ids["Fruit"]], stable=True)
+        wait_for("Enzo's vote in our stable poll", lambda: phrase("1", "vote", rect=snack_card()), 30)
+        no_edit_offered("after Enzo voted in our stable poll", "snack", "for")
+        print("UI: once Enzo voted, neither the hover toolbar nor the menu offers Edit on our stable poll",
+              flush=True)
+        end_from_card(snack_card)
+        try:
+            end = polls.waiting("our stable end", lambda: polls.related(STABLE_END, snack), 60)[0]
+        finally:
+            shot("our-stable-poll-ended")
+        assert end["sender"] == me, end
+        assert end["content"]["m.text"][0]["body"] == "The poll has ended. Top answer: Fruit", end
+        assert end["content"]["m.poll.results"] == {snack_ids["Fruit"]: 1, snack_ids["Crisps"]: 0}, end
+        assert not polls.related(END, snack), "a stable poll's end went out under the unstable names"
+        wait_for("our stable poll's final results", lambda: phrase("final", "results", rect=snack_card())
+                 and exact("100", snack_card()), 30)
+        print("Matrix: End poll on our stable poll's card sent m.poll.end with Fruit on top and the counts",
+              flush=True)
+
         # Create Poll from the composer's +.
         toolbar = Ui(lambda: words(WINDOW), lambda pos: None, lambda: kde.capture().convert("RGB"),
                      width=WINDOW[2], height=WINDOW[3] - TITLE_BAR, origin=(0, TITLE_BAR))
@@ -304,20 +498,42 @@ def look(tmp, shots, me, enzo, polls, poll, ids):
         print("Matrix: Enzo's device read the new poll as Element's: three answers, any number may be picked",
               flush=True)
 
+        # Edit it from the right-click menu before anyone votes.
+        right_click(*settled("our new poll", lambda: phrase("colour", "for")))
+        try:
+            tap(kde, *controls.wait("menu-edit-poll"))
+        except Exception:
+            shot("missing-menu-edit-poll")
+            print(controls.missing(), flush=True)
+            raise
+        edit_question(COLOUR_EDITED)
+        edit = polls.waiting("the edit", lambda: polls.edits(START, start["event_id"]), 60)[-1]
+        assert edit["sender"] == me, edit
+        new = edit["content"]["m.new_content"]
+        assert new[START]["question"]["org.matrix.msc1767.text"] == COLOUR_EDITED, new
+        assert {a["org.matrix.msc1767.text"]: a["id"] for a in new[START]["answers"]} == colours, new
+        assert new[START]["max_selections"] == 3, new
+        assert new["org.matrix.msc1767.text"] == COLOUR_EDITED + "".join(
+            f"\n{i}. {a}" for i, a in enumerate(COLOURS, 1)), new
+        # As Element edits: no second poll beside the new content.
+        assert START not in edit["content"], edit
+        colour_card = lambda: card("colour", "for")  # noqa: E731
+        wait_for("the edited poll", lambda: phrase("the", "new", "banner") and word("edited", colour_card()), 30)
+        print("Matrix: the menu's Edit Poll sent Element's poll edit (m.new_content, m.replace), the answers "
+              "keeping their IDs; the card shows the new question, (edited)", flush=True)
+
         polls.vote(start["event_id"], [colours["Crimson"], colours["Cobalt"]])
-        wait_for("Enzo's vote", lambda: phrase("1", "vote"), 30)
+        wait_for("Enzo's vote", lambda: phrase("1", "vote", rect=colour_card()), 30)
+        no_edit_offered("after Enzo voted in our poll", "colour", "for")
+        print("UI: once Enzo voted, neither the hover toolbar nor the menu offers Edit Poll", flush=True)
         tap(kde, *settled("Emerald", lambda: word("emerald")))
         voted("the vote for Emerald", start["event_id"], [colours["Emerald"]])
         tap(kde, *settled("Cobalt", lambda: word("cobalt")))
         voted("Emerald and Cobalt", start["event_id"], [colours["Emerald"], colours["Cobalt"]])
-        wait_for("both votes counted", lambda: exact("100") and len(exact("50")) >= 2 and phrase("2", "votes"), 30)
+        wait_for("both votes counted", lambda: exact("100", colour_card()) and len(exact("50", colour_card())) >= 2
+                 and phrase("2", "votes", rect=colour_card()), 30)
         shot("created-poll-voted")
-        tap(kde, *settled("End poll on the card", lambda: phrase("end", "poll")))
-        wait_for("End Poll's question", lambda: word("everyone", WINDOW), 10)
-        shot("end-poll-dialog")
-        # The dialog's End Poll, beside its Cancel, not the card's link under the backdrop.
-        cancel = wait_for("Cancel", lambda: word("cancel", WINDOW), 10)
-        tap(kde, *next(p for p in exact("end", WINDOW) if abs(p[1] - cancel[1]) < 10 and p[0] > cancel[0]))
+        end_from_card(colour_card)
         try:
             end = polls.waiting("the end event", lambda: polls.related(END, start["event_id"]), 60)[0]
         finally:
@@ -325,7 +541,8 @@ def look(tmp, shots, me, enzo, polls, poll, ids):
             print("Enzo's device saw from the test account:", received(), flush=True)
         assert end["sender"] == me, end
         assert end["content"]["org.matrix.msc1767.text"] == "The poll has ended. Top answer: Cobalt", end
-        wait_for("the final results", lambda: phrase("final", "results") and phrase("poll", "closed"), 30)
+        wait_for("the final results", lambda: phrase("final", "results", rect=colour_card())
+                 and phrase("poll", "closed", rect=colour_card()), 30)
         shot("created-poll-ended")
         print("UI: the + menu's Create Poll started it, Enzo's and this account's votes counted, and End poll "
               "ended it with Cobalt on top", flush=True)

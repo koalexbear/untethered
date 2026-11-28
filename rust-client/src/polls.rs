@@ -1,12 +1,14 @@
 //! Polls (ROADMAP M9), as Element and Discord have them: a poll shows as a
 //! card in the timeline, where a click on an answer votes (and votes again,
 //! to change it) until its creator ends it; Create Poll in the composer's +
-//! menu starts one.
+//! menu starts one. Its creator may edit it until someone votes, as in
+//! Element, in the same dialog.
 //!
-//! Matrix polls are MSC3381's: the engine sends Element's unstable events
-//! (engine/polls.rs) and the SDK's timeline counts the votes. A poll's
-//! results show to those who voted while it's open, or only once it ends
-//! when its creator chose so (`m.undisclosed`, Element's closed poll).
+//! Matrix polls are MSC3381's: the engine starts them with Element's
+//! unstable events and also reads those under the stable names
+//! (engine/polls.rs). A poll's results show to those who voted while it's
+//! open, or only once it ends when its creator chose so (`m.undisclosed`,
+//! Element's closed poll).
 use crate::{App, Msg, Request, engine::Command, engine::polls::Draft, rooms::Post};
 use iced::{Task, widget::operation};
 
@@ -22,9 +24,11 @@ pub fn answer_field(i: usize) -> iced::widget::Id {
     iced::widget::Id::from(format!("poll-answer-{i}"))
 }
 
-/// Create a Poll, for the room it was opened in.
+/// Create a Poll, for the room it was opened in, or Edit Poll.
 pub struct Form {
     pub room: String,
+    /// The poll being edited, by its event.
+    pub editing: Option<String>,
     pub question: String,
     pub answers: Vec<String>,
     pub multiple: bool,
@@ -47,6 +51,11 @@ impl Form {
 #[derive(Clone, Debug)]
 pub enum Input {
     Open,
+    /// Edit your poll at `event`, in the Create Poll dialog.
+    Edit {
+        room: String,
+        event: String,
+    },
     Close,
     Question(String),
     /// Enter in the question: on to the first answer.
@@ -78,6 +87,7 @@ pub enum Op {
     Create,
     Vote,
     End,
+    Edit,
 }
 
 /// What a poll's answers read after a click on `answer`, given what you
@@ -114,10 +124,37 @@ impl App {
                 self.composer_menu = false;
                 self.polling = Some(Form {
                     room: self.selected.clone(),
+                    editing: None,
                     question: String::new(),
                     answers: vec![String::new(), String::new()],
                     multiple: false,
                     closed: false,
+                    problem: None,
+                });
+                return operation::focus(QUESTION);
+            }
+            Input::Edit { room, event } => {
+                if self.polling.is_some() {
+                    return Task::none();
+                }
+                let Some(poll) = self
+                    .poll_post(&room, &event)
+                    .filter(|p| self.may_edit_poll(p))
+                    .and_then(|p| p.poll.as_ref())
+                else {
+                    return Task::none();
+                };
+                let mut answers: Vec<String> =
+                    poll.answers.iter().map(|a| a.text.clone()).collect();
+                // The dialog has room for two answers at least.
+                answers.resize(answers.len().max(2), String::new());
+                self.polling = Some(Form {
+                    room,
+                    editing: Some(event),
+                    question: poll.question.clone(),
+                    answers,
+                    multiple: poll.max_selections > 1,
+                    closed: !poll.disclosed,
                     problem: None,
                 });
                 return operation::focus(QUESTION);
@@ -230,6 +267,12 @@ impl App {
         if self.poll_sending() {
             return;
         }
+        if let Some(refused) = self.polling.as_ref().and_then(|f| self.edit_refused(f)) {
+            if let Some(form) = &mut self.polling {
+                form.problem = Some(refused);
+            }
+            return;
+        }
         let Some(form) = &mut self.polling else {
             return;
         };
@@ -242,10 +285,38 @@ impl App {
         };
         form.problem = None;
         let room = form.room.clone();
-        self.command(
-            move |id| Command::CreatePoll { id, room, draft },
-            Request::Poll(Op::Create),
-        );
+        match form.editing.clone() {
+            Some(event) => self.command(
+                move |id| Command::EditPoll {
+                    id,
+                    room,
+                    event,
+                    draft,
+                },
+                Request::Poll(Op::Edit),
+            ),
+            None => self.command(
+                move |id| Command::CreatePoll { id, room, draft },
+                Request::Poll(Op::Create),
+            ),
+        }
+    }
+
+    /// Why the poll an Edit Poll dialog is for can't be edited any more:
+    /// someone voted or it ended while the dialog was open.
+    pub fn edit_refused(&self, form: &Form) -> Option<&'static str> {
+        let event = form.editing.as_deref()?;
+        let post = self.poll_post(&form.room, event);
+        let poll = post.and_then(|p| p.poll.as_ref());
+        if poll.is_some_and(|p| p.ended) {
+            Some("This poll has ended, so it can't be edited.")
+        } else if poll.is_some_and(|p| p.voters() > 0) {
+            Some("Someone has voted, so this poll can't be edited any more.")
+        } else if post.is_some_and(|p| self.may_edit_poll(p)) {
+            None
+        } else {
+            Some("This poll can't be edited now.")
+        }
     }
 
     /// End the poll at `event`, once its creator confirmed.
@@ -264,10 +335,15 @@ impl App {
 
     pub fn poll_done(&mut self, op: Op, ok: bool) {
         match (op, ok) {
-            (Op::Create, true) => self.polling = None,
+            (Op::Create | Op::Edit, true) => self.polling = None,
             (Op::Create, false) => {
                 if let Some(form) = &mut self.polling {
                     form.problem = Some("Couldn't post the poll. Try again.");
+                }
+            }
+            (Op::Edit, false) => {
+                if let Some(form) = &mut self.polling {
+                    form.problem = Some("Couldn't save the poll. Try again.");
                 }
             }
             (Op::Vote, false) => {
@@ -280,10 +356,11 @@ impl App {
         }
     }
 
+    /// A Create Poll or Edit Poll dialog waits for its poll to go out.
     pub fn poll_sending(&self) -> bool {
         self.pending
             .values()
-            .any(|r| matches!(r, Request::Poll(Op::Create)))
+            .any(|r| matches!(r, Request::Poll(Op::Create | Op::Edit)))
     }
 
     pub fn poll_ending(&self) -> bool {
@@ -322,13 +399,20 @@ impl App {
     pub fn may_end_poll(&self, post: &Post) -> bool {
         post.sender == self.matrix_id && self.may_vote(post)
     }
+
+    /// Its creator edits an open poll until someone votes, as in Element:
+    /// votes name answers by ID, which an edit may change.
+    pub fn may_edit_poll(&self, post: &Post) -> bool {
+        self.may_end_poll(post) && post.poll.as_ref().is_some_and(|p| p.voters() == 0)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context_menu::Entry;
     use crate::engine::polls::Answer;
-    use crate::engine::{Event, RoomList, RoomSummary};
+    use crate::engine::{Delivery, Event, Kind, Message, RoomList, RoomSummary, TimelineSnapshot};
     use async_channel::Receiver;
 
     fn poll(max: u64) -> Poll {
@@ -435,5 +519,143 @@ mod tests {
         assert!(app.polling.is_some());
         app.engine_event(Event::Done { id, result: Ok(()) });
         assert!(app.polling.is_none());
+    }
+
+    /// The room's timeline: a poll at `$poll` sent by `sender`, as `poll`.
+    fn show(app: &mut App, sender: &str, poll: Poll) {
+        app.engine_event(Event::Timeline(TimelineSnapshot {
+            room: "!general:h".into(),
+            start_reached: true,
+            messages: vec![Message {
+                row: 1,
+                event_id: Some("$poll".into()),
+                sender: sender.into(),
+                sender_name: None,
+                sender_avatar: None,
+                time: 1,
+                body: poll.question.clone(),
+                formatted: None,
+                kind: Kind::Poll,
+                encrypted: false,
+                delivery: Delivery::Sent,
+                edited: poll.edited,
+                reply_to: None,
+                reactions: Vec::new(),
+                text: false,
+                editable: false,
+                mentions: None,
+                edit_id: None,
+                edit_time: None,
+                receipts: Vec::new(),
+                media: None,
+                from: None,
+                poll: Some(poll),
+                emote: false,
+            }],
+            latest_event: None,
+            seams: Vec::new(),
+        }));
+    }
+
+    fn entries(app: &App) -> Vec<Entry> {
+        let post = app.poll_post("!general:h", "$poll").unwrap();
+        app.message_items("!general:h", post)
+            .iter()
+            .map(|i| i.entry)
+            .collect()
+    }
+
+    fn edit() -> Msg {
+        Msg::Poll(Input::Edit {
+            room: "!general:h".into(),
+            event: "$poll".into(),
+        })
+    }
+
+    #[test]
+    fn edit_poll_is_offered_on_your_open_poll_until_someone_votes() {
+        let (mut app, rx) = app();
+        let mut p = poll(2);
+        show(&mut app, "@me:h", p.clone());
+        assert!(entries(&app).contains(&Entry::EditPoll));
+        assert_eq!(Entry::EditPoll.toolbar_hint(), Some("Edit"));
+        // Someone else's poll isn't yours to edit.
+        show(&mut app, "@enzo:h", p.clone());
+        assert!(!entries(&app).contains(&Entry::EditPoll));
+        let _ = app.update(edit());
+        assert!(app.polling.is_none());
+        // Nor once it has a vote, or has ended.
+        p.answers[1].voters.push("@enzo:h".into());
+        show(&mut app, "@me:h", p.clone());
+        assert!(!entries(&app).contains(&Entry::EditPoll));
+        assert!(entries(&app).contains(&Entry::EndPoll));
+        p.answers[1].voters.clear();
+        p.ended = true;
+        show(&mut app, "@me:h", p);
+        assert!(!entries(&app).contains(&Entry::EditPoll));
+        assert!(created(&rx).is_empty());
+    }
+
+    /// The polls edited since last asked.
+    fn edited(rx: &Receiver<Command>) -> Vec<(i64, String, String, Draft)> {
+        let mut out = Vec::new();
+        while let Ok(command) = rx.try_recv() {
+            if let Command::EditPoll {
+                id,
+                room,
+                event,
+                draft,
+            } = command
+            {
+                out.push((id, room, event, draft));
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn edit_poll_fills_the_dialog_and_sends_the_edit() {
+        let (mut app, rx) = app();
+        let p = Poll {
+            disclosed: false,
+            ..poll(3)
+        };
+        show(&mut app, "@me:h", p.clone());
+        let _ = app.update(edit());
+        let form = app.polling.as_ref().expect("the dialog opened");
+        assert_eq!(form.editing.as_deref(), Some("$poll"));
+        assert_eq!(form.question, "Lunch?");
+        assert_eq!(form.answers, ["A", "B", "C"]);
+        assert!(form.multiple && form.closed);
+        let _ = app.update(Msg::Poll(Input::Question("Lunch today?".into())));
+        let _ = app.update(Msg::Poll(Input::RemoveAnswer(1)));
+        let _ = app.update(Msg::Poll(Input::Post));
+        let [(id, room, event, draft)] = edited(&rx).try_into().expect("one edit sent");
+        assert_eq!((room.as_str(), event.as_str()), ("!general:h", "$poll"));
+        assert_eq!(draft.question, "Lunch today?");
+        assert_eq!(draft.answers, ["A", "C"]);
+        assert!(draft.multiple && !draft.disclosed);
+        assert!(app.poll_sending());
+        app.engine_event(Event::Done { id, result: Ok(()) });
+        assert!(app.polling.is_none());
+    }
+
+    #[test]
+    fn a_vote_while_editing_refuses_the_edit() {
+        let (mut app, rx) = app();
+        let mut p = poll(1);
+        show(&mut app, "@me:h", p.clone());
+        let _ = app.update(edit());
+        assert!(app.polling.is_some());
+        p.answers[0].voters.push("@enzo:h".into());
+        show(&mut app, "@me:h", p);
+        let form = app.polling.as_ref().unwrap();
+        assert_eq!(
+            app.edit_refused(form),
+            Some("Someone has voted, so this poll can't be edited any more.")
+        );
+        let _ = app.update(Msg::Poll(Input::Post));
+        assert!(edited(&rx).is_empty());
+        assert!(app.polling.as_ref().unwrap().problem.is_some());
     }
 }
