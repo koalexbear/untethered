@@ -329,6 +329,11 @@
      "at": "2026-11-28T23:32:56Z",
      "by": "u6-stage",
      "text": "[U6] shares ROADMAP.md, rust-client/src/view.rs: builds on overnight, where that work is merged; U6 stage polish: call_stage tiles/toolbar/control bar, stage header, fullscreen in main.rs, new QA tags"
+    },
+    {
+     "at": "2026-11-28T23:34:28Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep (known-gaps): builds on overnight, where this work is merged; small edits only (ROADMAP Known gaps / N8 row; engine/rooms.rs or engine/timeline.rs only if member pictures or old-room keys need it)."
     }
    ],
    "owner": "polls-m9",
