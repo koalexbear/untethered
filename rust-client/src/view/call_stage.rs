@@ -60,6 +60,8 @@ fn grid_layer(cards: usize) -> Layer {
 }
 
 struct Card {
+    /// Whose it is, for their menu (calls plan U3).
+    user: String,
     name: String,
     picture: Option<Handle>,
     live: bool,
@@ -67,7 +69,18 @@ struct Card {
     feed: Option<Feed>,
     local: bool,
 }
+/// A tile, tagged for the QA control map: `stage-tile:<user ID>` for their
+/// camera or picture, `stage-screen:<user ID>` for their screen.
 fn card(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> {
+    let kind = if c.live { "screen" } else { "tile" };
+    crate::qa_layout::tag(
+        format!("stage-{kind}:{}", c.user),
+        if c.speaking { "speaking" } else { "" },
+        "",
+        tile(c, id, small, selectable),
+    )
+}
+fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> {
     let body: El = if let Some(frame) = c.feed.as_ref().and_then(Feed::picture) {
         image(frame.clone())
             .content_fit(iced::ContentFit::Contain)
@@ -157,7 +170,8 @@ fn cards(
     pictures: &Pictures,
 ) -> (Option<String>, Vec<Card>) {
     let (focus, feeds) = call.previews.snapshot();
-    let speakers = call.speaking.borrow();
+    let roster = call.roster.borrow();
+    let speaking = |u: &str| roster.get(u).is_some_and(|p| p.speaking);
     let mut out = Vec::new();
     let mut users = room.voice_users();
     users.insert(me);
@@ -194,6 +208,7 @@ fn cards(
             let live = f.source == VideoInput::Window;
             camera |= !live;
             out.push(Card {
+                user: u.to_owned(),
                 name: if live {
                     if local {
                         "Your screen".into()
@@ -206,17 +221,18 @@ fn cards(
                 picture: picture.clone(),
                 local,
                 live,
-                speaking: !live && speakers.contains(u),
+                speaking: !live && speaking(u),
                 feed: Some(f.clone()),
             });
         }
         if !camera {
             out.push(Card {
+                user: u.to_owned(),
                 name: name.into(),
                 picture,
                 local,
                 live: false,
-                speaking: speakers.contains(u),
+                speaking: speaking(u),
                 feed: None,
             });
         }
@@ -225,8 +241,25 @@ fn cards(
     (focus, out)
 }
 
-pub(super) fn view(call: &ActiveCall, room: &Room, me: &str, pictures: &Pictures) -> El<'static> {
+/// Wraps a tile in its person's right-click menu: the tile, their user ID,
+/// and which of their tiles it is (`context_menu::Open::place`).
+pub(super) type Menu<'m, 'a> = &'m dyn Fn(El<'static>, &str, String) -> El<'a>;
+
+pub(super) fn view<'a>(
+    call: &ActiveCall,
+    room: &Room,
+    me: &str,
+    pictures: &Pictures,
+    menu: Menu<'_, 'a>,
+) -> El<'a> {
     let (focus, cards) = cards(call, room, me, pictures);
+    let card = |c: &Card, id, small, selectable| {
+        let place = match &c.feed {
+            Some(f) => format!("tile {}", f.sid),
+            None => "tile".into(),
+        };
+        menu(card(c, id, small, selectable), &c.user, place)
+    };
     let pinned = cards.iter().position(|c| {
         c.feed
             .as_ref()

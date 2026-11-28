@@ -1,5 +1,6 @@
 //! The room-wide voice slot is entered explicitly, even by its first member.
 //! Its lifetime is local: a remote unpublish/leave stops only that peer's audio.
+use super::roster::{self, Deafened, Roster};
 use super::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use tokio::task::AbortHandle;
@@ -11,7 +12,7 @@ struct Recipient {
     member: String,
     created: u64,
 }
-type Roster = BTreeMap<String, Recipient>;
+type Recipients = BTreeMap<String, Recipient>;
 
 pub(super) fn check_room(state: &[Value], user: &str) -> Result<()> {
     let has = |kind: &str| {
@@ -33,7 +34,7 @@ pub(super) fn check_room(state: &[Value], user: &str) -> Result<()> {
     Ok(())
 }
 
-fn roster(state: &[Value], local: &str, service: &Url) -> Roster {
+fn roster(state: &[Value], local: &str, service: &Url) -> Recipients {
     let joined: BTreeSet<_> = state
         .iter()
         .filter(|e| e["type"] == "m.room.member" && e["content"]["membership"] == "join")
@@ -81,7 +82,7 @@ struct GroupKeys {
     provider: KeyProvider,
     local: String,
     outbound: SenderKey,
-    members: Roster,
+    members: Recipients,
     ready: BTreeSet<String>,
     /// The members may not have the current outbound key yet.
     unsent: bool,
@@ -101,7 +102,7 @@ impl GroupKeys {
             provider,
             local,
             outbound,
-            members: Roster::new(),
+            members: Recipients::new(),
             ready: BTreeSet::new(),
             unsent: false,
         })
@@ -113,7 +114,7 @@ impl GroupKeys {
         &mut self,
         w: &mut Wire<'_, S>,
         s: &Session,
-        next: Roster,
+        next: Recipients,
         lk: &Room,
         mic: &LocalTrackPublication,
     ) -> Result<()> {
@@ -217,6 +218,10 @@ impl Subscriptions {
         }
         self.viewer.forget(sid);
     }
+    /// Subscribe to what each admitted device publishes, and say what each
+    /// participant is doing. `hidden` are the users whose camera we turned
+    /// off (Disable Video in their menu).
+    #[allow(clippy::too_many_arguments)]
     fn sync(
         &mut self,
         lk: &Room,
@@ -225,15 +230,22 @@ impl Subscriptions {
         notices: &DeviceNotices,
         previews: &Previews,
         sight: &room_video::Sight,
-    ) -> Result<BTreeSet<String>> {
+        hidden: &BTreeSet<String>,
+        deafened: &Deafened,
+    ) -> Result<Roster> {
         let mut live = BTreeSet::new();
-        let mut speaking = BTreeSet::new();
+        let mut devices = Vec::new();
         for (id, p) in lk.remote_participants() {
             // Speaker notifications may be deltas. Use each device's current
             // flag, and attribute only admitted, encrypted microphone tracks.
             let active = p.is_speaking();
+            let member = keys.members.get(&id.0);
+            let mut speaking = false;
             for (sid, publication) in p.track_publications() {
-                let wanted = keys.ready.contains(&id.0)
+                let shown = publication.source() != TrackSource::Camera
+                    || member.is_none_or(|m| !hidden.contains(&m.user));
+                let wanted = shown
+                    && keys.ready.contains(&id.0)
                     && matches!(
                         (publication.kind(), publication.source()),
                         (
@@ -255,7 +267,7 @@ impl Subscriptions {
                         && publication.source() == TrackSource::Microphone
                         && !publication.is_muted()
                     {
-                        speaking.insert(keys.members[&id.0].user.clone());
+                        speaking = true;
                     }
                     if publication.kind() == TrackKind::Video {
                         self.viewer.ask(&publication, sight);
@@ -281,6 +293,11 @@ impl Subscriptions {
                     });
                 }
             }
+            // Mute, camera and screen are known for every member's device,
+            // admitted or not yet: the SFU says, not the media.
+            if let Some(m) = member {
+                devices.push((m.user.clone(), roster::device(&p, speaking, deafened)));
+            }
         }
         self.tracks.retain(|sid, job| {
             if live.contains(sid) {
@@ -291,7 +308,7 @@ impl Subscriptions {
             }
         });
         self.viewer.retain(|sid| live.contains(sid));
-        Ok(speaking)
+        Ok(roster::merge(devices))
     }
 }
 
@@ -344,7 +361,7 @@ pub(super) async fn joined<S: CallSignal>(
         .await?;
         recovery::trace(format_args!("RTC call lost={lost:?}"));
         close(&mut media.live).await;
-        if views.speakers.send_if_modified(|shown| {
+        if views.roster.send_if_modified(|shown| {
             let changed = !shown.is_empty();
             shown.clear();
             changed
@@ -423,6 +440,11 @@ async fn live<S: CallSignal>(
     let mut label = String::new();
     // Between the SDK's Reconnecting and Reconnected.
     let mut online = true;
+    // Deafen, which only Untethered peers tell one another (roster.rs):
+    // theirs as they last said, and what we last told everyone. Peers
+    // start out taking nobody for deafened.
+    let mut deafened = Deafened::default();
+    let mut told = Some(false);
     w.roster_dirty = true;
     loop {
         if lease.lost() {
@@ -447,19 +469,37 @@ async fn live<S: CallSignal>(
             }
         }
         keys.receive(w)?;
-        let mut speaking = BTreeSet::new();
+        let mut people = Roster::new();
         if online {
             let shown = sight.borrow_and_update().clone();
-            speaking = subscriptions.sync(lk, keys, &mixer, &notices, &views.previews, &shown)?;
+            let hidden = mode.borrow().cameras_off().clone();
+            let present = lk.remote_participants();
+            deafened.retain(|id| present.contains_key(&id.to_owned().into()));
+            people = subscriptions.sync(
+                lk,
+                keys,
+                &mixer,
+                &notices,
+                &views.previews,
+                &shown,
+                &hidden,
+                &deafened,
+            )?;
             if *talking.borrow_and_update() && !mic.is_muted() && !mode.borrow().mic_off() {
-                speaking.insert(s.user.clone());
+                people.entry(s.user.clone()).or_default().speaking = true;
+            }
+            let deaf = mode.borrow().deafened;
+            if told != Some(deaf) {
+                let packet = roster::state_packet(deaf, vec![]);
+                let sent = time::timeout(SECOND, lk.local_participant().publish_data(packet)).await;
+                told = matches!(sent, Ok(Ok(()))).then_some(deaf);
             }
         }
-        if views.speakers.send_if_modified(|shown| {
-            if *shown == speaking {
+        if views.roster.send_if_modified(|shown| {
+            if *shown == people {
                 return false;
             }
-            *shown = speaking;
+            *shown = people;
             true
         }) {
             let _ = events.send(json!({"command":"voice_redraw"})).await;
@@ -524,6 +564,7 @@ async fn live<S: CallSignal>(
                     online=false;
                     subscriptions.stop();
                     label.clear();
+                    told=None;
                     status(events,w.room,"Reconnecting…").await;
                 }
                 Some(RoomEvent::Reconnected)=>{
@@ -552,6 +593,16 @@ async fn live<S: CallSignal>(
                 }
                 // A resubscribed track replaces the one a playback job holds.
                 Some(RoomEvent::TrackSubscribed{publication,..})=>subscriptions.forget(&publication.sid()),
+                // A newcomer hears that we're deafened from us, not from the SFU.
+                Some(RoomEvent::ParticipantConnected(p))=>if online && told==Some(true) {
+                    let packet=roster::state_packet(true,vec![p.identity()]);
+                    let _=time::timeout(SECOND,lk.local_participant().publish_data(packet)).await;
+                }
+                Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})=>{
+                    if topic.as_deref()==Some(roster::STATE_TOPIC) && keys.members.contains_key(p.identity().as_str()) {
+                        deafened.receive(p.identity().as_str(),&payload);
+                    }
+                }
                 Some(RoomEvent::Disconnected{..})|None=>return Ok(Lost::Media),
                 // Remote joins, subscriptions and leaves are reconciled independently.
                 _=>(),

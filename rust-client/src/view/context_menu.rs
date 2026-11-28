@@ -8,7 +8,8 @@ use super::{
     App, BODY, BOLD, CHAT, El, FLOAT, Icon, Msg, RED, ROW_HOVER, SIDE, TEXT, icon, icons,
     line_rule, plain, surface,
 };
-use crate::context_menu::{Entry, Event as Menu, Item, Open, Target};
+use crate::context_menu::{Entry, Event as Menu, Item, Open, Slider, Target};
+use crate::qa_layout::tag;
 use iced::{
     Alignment::Center,
     Border, Color, Element, Event, Fill, Length, Point, Rectangle, Renderer, Size, Theme, Vector,
@@ -17,7 +18,9 @@ use iced::{
         widget::{Operation, Tree, tree},
     },
     color, keyboard,
-    widget::{Column, Space, button, column, container, mouse_area, opaque, row, stack, text},
+    widget::{
+        Column, Space, button, column, container, mouse_area, opaque, row, slider, stack, text,
+    },
 };
 
 /// Space kept between a menu and the window's edges.
@@ -238,16 +241,78 @@ fn glyph(entry: Entry) -> Option<Icon> {
     }
 }
 
+/// The QA control map's name for an entry: `menu-` and its label in
+/// lower case, words joined by hyphens ("menu-copy-user-id").
+fn qa_name(e: Entry) -> String {
+    let words: Vec<String> = e
+        .label()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect();
+    format!("menu-{}", words.join("-"))
+}
+
+/// A tick box at the end of an entry, as Discord's Mute has.
+fn check_box<'a>(ticked: bool, enabled: bool) -> El<'a> {
+    let edge = if enabled { BODY } else { icons::ICON_OFF };
+    container(if ticked {
+        icon(Icon::Check, 14., Color::WHITE)
+    } else {
+        Space::new().into()
+    })
+    .center(18)
+    .style(move |_| container::Style {
+        background: ticked.then(|| color!(0x5865f2).into()),
+        border: Border {
+            color: if ticked { color!(0x5865f2) } else { edge },
+            width: 1.5,
+            radius: 4.0.into(),
+        },
+        ..Default::default()
+    })
+    .into()
+}
+
+/// A row with a slider (User Volume): the label and value, the slider under
+/// them. Moving it doesn't close the menu; ctrl-click gives back 100 %.
+fn slider_row<'a>(e: Entry, s: &Slider) -> El<'a> {
+    let change = s.change.clone();
+    let name = qa_name(e);
+    let level = slider(0..=s.max, s.value, move |v| change(v))
+        .default(100u8)
+        .step(5u8)
+        .shift_step(1u8)
+        .width(Fill);
+    let body = column![
+        row![
+            text(e.label()).size(14).width(Fill).color(BODY),
+            text(format!("{}%", s.value)).size(12).color(super::CHANNEL),
+        ]
+        .align_y(Center),
+        tag(format!("{name}-slider"), "", "", level),
+    ]
+    .spacing(6);
+    tag(name, "", "", container(body).padding([7, 8]).width(Fill))
+}
+
 /// One entry, styled like the server menu's.
-fn entry<'a>(e: Entry, msg: Option<Msg>) -> El<'a> {
+fn entry<'a>(e: Entry, msg: Option<Msg>, check: Option<bool>) -> El<'a> {
     let enabled = msg.is_some();
     let accent = if e.danger() { RED } else { BODY };
     let mut label = row![text(e.label()).size(14).width(Fill)].align_y(Center);
     // A red glyph would vanish on the red hover, so danger entries have none.
-    if let Some(g) = glyph(e).filter(|_| !e.danger()) {
+    if let Some(ticked) = check {
+        label = label.push(check_box(ticked, enabled));
+    } else if let Some(g) = glyph(e).filter(|_| !e.danger()) {
         label = label.push(icon(g, 18., if enabled { BODY } else { icons::ICON_OFF }));
     }
-    button(label)
+    let state = match check {
+        Some(true) => "on",
+        Some(false) => "off",
+        None => "",
+    };
+    let button = button(label)
         .width(Fill)
         .padding([7, 8])
         .on_press_maybe(msg)
@@ -267,45 +332,78 @@ fn entry<'a>(e: Entry, msg: Option<Msg>) -> El<'a> {
             },
             border: Border::default().rounded(3),
             ..Default::default()
-        })
-        .into()
+        });
+    tag(qa_name(e), state, "", button)
+}
+
+/// What the keyboard does on a row of the open menu.
+#[derive(Clone)]
+enum RowKeys {
+    /// A rule between groups, or a disabled entry: focus skips it.
+    Skip,
+    /// Enter or Space sends this.
+    Press(Msg),
+    /// A slider: Left and Right send these.
+    Adjust { less: Box<Msg>, more: Box<Msg> },
+}
+impl RowKeys {
+    fn focusable(&self) -> bool {
+        !matches!(self, Self::Skip)
+    }
 }
 
 struct Popup<'a> {
     open: Open,
     content: El<'a>,
-    /// One per row of the menu: what Enter on it sends. None for the rules
-    /// between groups and for disabled entries, which keyboard focus skips.
-    rows: Vec<Option<Msg>>,
+    /// One per row of the menu.
+    rows: Vec<RowKeys>,
 }
 impl Popup<'_> {
     fn new(open: Open, items: Vec<Item>) -> Self {
         let mut list = Column::new().spacing(2);
         let mut rows = Vec::new();
         let mut group = None;
-        for Item { entry: e, msg } in items {
+        for Item {
+            entry: e,
+            msg,
+            check,
+            slider,
+        } in items
+        {
             if group.is_some_and(|g| g != e.group()) {
                 list = list.push(container(line_rule(color!(0x2e2f34))).padding([4, 8]));
-                rows.push(None);
+                rows.push(RowKeys::Skip);
             }
             group = Some(e.group());
+            if let Some(s) = slider {
+                list = list.push(slider_row(e, &s));
+                rows.push(RowKeys::Adjust {
+                    less: Box::new((s.change)(s.value.saturating_sub(5))),
+                    more: Box::new((s.change)(s.value.saturating_add(5).min(s.max))),
+                });
+                continue;
+            }
             let msg = msg.map(|m| Msg::ContextMenu(Menu::Pick(Box::new(m))));
-            list = list.push(entry(e, msg.clone()));
-            rows.push(msg);
+            list = list.push(entry(e, msg.clone(), check));
+            rows.push(msg.map_or(RowKeys::Skip, RowKeys::Press));
         }
-        let content = container(list)
-            .width(220)
-            .padding(6)
-            // No shadow: tiny-skia leaves its edge behind when the menu closes.
-            .style(|_| container::Style {
-                border: Border {
-                    color: color!(0x2b2d31),
-                    width: 1.,
-                    radius: 6.0.into(),
-                },
-                ..surface(FLOAT, 6.)
-            })
-            .into();
+        let content = tag(
+            "context-menu",
+            "",
+            "",
+            container(list)
+                .width(220)
+                .padding(6)
+                // No shadow: tiny-skia leaves its edge behind when the menu closes.
+                .style(|_| container::Style {
+                    border: Border {
+                        color: color!(0x2b2d31),
+                        width: 1.,
+                        radius: 6.0.into(),
+                    },
+                    ..surface(FLOAT, 6.)
+                }),
+        );
         Self {
             open,
             content,
@@ -329,6 +427,9 @@ struct AreaState {
     serial: u64,
     /// The highlighted row, by pointer or arrow keys.
     focus: Option<usize>,
+    /// The left button went down inside the menu and is still down: a
+    /// slider being dragged follows the real pointer, wherever it goes.
+    pressed: bool,
 }
 
 impl Area<'_> {
@@ -519,10 +620,11 @@ impl Widget<Msg, Theme, Renderer> for Area<'_> {
         if state.serial != popup.open.serial {
             state.serial = popup.open.serial;
             state.focus = if popup.open.keyboard {
-                popup.rows.iter().position(Option::is_some)
+                popup.rows.iter().position(RowKeys::focusable)
             } else {
                 None
             };
+            state.pressed = false;
         }
         let bounds = layout.bounds() + translation;
         let (anchor, from_right) = match popup.open.at {
@@ -534,6 +636,7 @@ impl Widget<Msg, Theme, Renderer> for Area<'_> {
             tree: popup_tree,
             rows: &popup.rows,
             focus: &mut state.focus,
+            pressed: &mut state.pressed,
             anchor,
             from_right,
         }));
@@ -548,18 +651,21 @@ impl Widget<Msg, Theme, Renderer> for Area<'_> {
 struct Floating<'a, 'b> {
     content: &'a mut El<'b>,
     tree: &'a mut Tree,
-    rows: &'a [Option<Msg>],
+    rows: &'a [RowKeys],
     focus: &'a mut Option<usize>,
+    pressed: &'a mut bool,
     anchor: Point,
     /// Its right edge goes at the anchor (opened without a pointer position).
     from_right: bool,
 }
 
 impl Floating<'_, '_> {
-    /// The rows' layouts: the menu is a container around a column of rows.
+    /// The rows' layouts: the menu is a tag's container, around a
+    /// container around a column of rows.
     fn rows<'l>(menu: Layout<'l>) -> impl Iterator<Item = Layout<'l>> {
         menu.children()
             .next()
+            .and_then(|inner| inner.children().next())
             .into_iter()
             .flat_map(|list| list.children())
     }
@@ -567,20 +673,31 @@ impl Floating<'_, '_> {
     /// entry, None between rows, on the padding or outside the menu.
     fn row_at(&self, menu: Layout<'_>, cursor: mouse::Cursor) -> Option<Option<usize>> {
         let i = Self::rows(menu).position(|row| cursor.is_over(row.bounds()))?;
-        Some(self.rows.get(i).is_some_and(Option::is_some).then_some(i))
+        Some(
+            self.rows
+                .get(i)
+                .is_some_and(RowKeys::focusable)
+                .then_some(i),
+        )
     }
     /// Keyboard focus looks like hover: the rows see the pointer over the
-    /// focused one. The pointer moving onto a row focuses that row.
+    /// focused one. The pointer moving onto a row focuses that row. On the
+    /// focused row itself, and while the button is down (a slider being
+    /// dragged), the rows see the pointer where it is.
     fn effective(&self, menu: Layout<'_>, cursor: mouse::Cursor) -> mouse::Cursor {
+        if *self.pressed {
+            return cursor;
+        }
         self.focus
             .and_then(|i| Self::rows(menu).nth(i))
+            .filter(|row| !cursor.is_over(row.bounds()))
             .map_or(cursor, |row| {
                 mouse::Cursor::Available(row.bounds().center())
             })
     }
     fn step(&mut self, forward: bool) {
         let enabled: Vec<usize> = (0..self.rows.len())
-            .filter(|i| self.rows[*i].is_some())
+            .filter(|i| self.rows[*i].focusable())
             .collect();
         let (Some(first), Some(last)) = (enabled.first(), enabled.last()) else {
             return;
@@ -645,10 +762,15 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
                 shell.capture_event();
                 return;
             }
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => *self.pressed = true,
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                *self.pressed = false
+            }
             // Only moving onto a row moves the highlight. A keyboard-opened
             // menu leaves the pointer on its corner, and a nudge there or
             // outside the menu mustn't take the keyboard's place away.
-            Event::Mouse(mouse::Event::CursorMoved { .. }) => {
+            // Neither does a slider being dragged across other rows.
+            Event::Mouse(mouse::Event::CursorMoved { .. }) if !*self.pressed => {
                 if let Some(hovered) = self.row_at(menu, cursor)
                     && *self.focus != hovered
                 {
@@ -681,8 +803,20 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
                         true
                     }
                     Named::Enter | Named::Space => {
-                        if let Some(msg) = self.focus.and_then(|i| self.rows[i].clone()) {
-                            shell.publish(msg);
+                        if let Some(RowKeys::Press(msg)) = self.focus.map(|i| &self.rows[i]) {
+                            shell.publish(msg.clone());
+                        }
+                        true
+                    }
+                    Named::ArrowLeft | Named::ArrowRight => {
+                        if let Some(RowKeys::Adjust { less, more }) =
+                            self.focus.map(|i| &self.rows[i])
+                        {
+                            shell.publish(if *key == Named::ArrowLeft {
+                                (**less).clone()
+                            } else {
+                                (**more).clone()
+                            });
                         }
                         true
                     }
@@ -763,6 +897,12 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
             mouse::Interaction::None => mouse::Interaction::Idle,
             other => other,
         }
+    }
+    fn operate(&mut self, layout: Layout<'_>, renderer: &Renderer, operation: &mut dyn Operation) {
+        let menu = layout.children().next().expect("the menu is laid out");
+        self.content
+            .as_widget_mut()
+            .operate(self.tree, menu, renderer, operation);
     }
     fn index(&self) -> f32 {
         // Above the overlays of what it was opened from.

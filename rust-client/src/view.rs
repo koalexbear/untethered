@@ -55,6 +55,8 @@ mod voice_message;
 #[cfg(target_os = "linux")]
 mod voice_panel;
 #[cfg(target_os = "linux")]
+mod voice_roster;
+#[cfg(target_os = "linux")]
 mod voice_settings;
 use iced::{
     Alignment::Center,
@@ -1186,55 +1188,6 @@ impl App {
             .align_y(Center)
             .into()
     }
-    #[cfg(target_os = "linux")]
-    fn voice_people<'a>(&'a self, id: &'a String, r: &'a Room) -> Column<'a, Msg> {
-        let speakers = self
-            .call
-            .as_ref()
-            .filter(|c| c.group && c.room == *id)
-            .map(|c| c.speaking.borrow());
-        let mut people = Column::new().spacing(2);
-        for user in r.voice_users() {
-            let speaking = speakers.as_ref().is_some_and(|s| s.contains(user));
-            let name = r.display(user);
-            let face = container(face(name, self.user_picture(r, user), 24.))
-                .padding(2)
-                .style(move |_| container::Style {
-                    border: Border {
-                        color: if speaking { GREEN } else { Color::TRANSPARENT },
-                        width: 2.,
-                        radius: 14.0.into(),
-                    },
-                    ..Default::default()
-                });
-            let label = text(name)
-                .size(14)
-                .wrapping(text::Wrapping::None)
-                .color(if speaking { TEXT } else { CHANNEL });
-            people = people.push(
-                container(
-                    row![face, label]
-                        .spacing(6)
-                        .align_y(Center)
-                        .extend(speaking.then(|| {
-                            with_tip(
-                                icon(Icon::Speaker, 14., GREEN),
-                                "Speaking",
-                                tooltip::Position::Right,
-                            )
-                        })),
-                )
-                .width(Fill)
-                .padding(Padding {
-                    left: 36.,
-                    right: 8.,
-                    top: 1.,
-                    bottom: 1.,
-                }),
-            );
-        }
-        people
-    }
     /// A category's heading, with a **+** that does `create` (and says
     /// what in its tooltip).
     fn category<'a>(
@@ -1864,6 +1817,18 @@ impl App {
             ]
             .align_y(Center)
             .spacing(10);
+            // Each tile has its person's menu (calls plan U3).
+            let menu = |tile, user: &str, place| {
+                self.menu_area(
+                    tile,
+                    crate::context_menu::Target::User {
+                        room: c.room.clone(),
+                        user: user.to_owned(),
+                    },
+                    place,
+                    None,
+                )
+            };
             let panel =
                 column![container(header).padding([10, 16]).width(Fill)].push(call_stage::view(
                     c,
@@ -1873,6 +1838,7 @@ impl App {
                         avatars: &self.avatars,
                         own: self.own_picture(r),
                     },
+                    &menu,
                 ));
             let panel = container(panel)
                 .style(|_| surface(color!(0x111214), 0.))

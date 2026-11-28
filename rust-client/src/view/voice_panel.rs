@@ -5,15 +5,15 @@
 //! joining too, and the call starts muted or deafened.
 //!
 //! Devices, input mode, processing and the camera are on the Voice & Video
-//! settings page (U2, user_settings.rs), which the device menus open. Until
-//! the Go Live sheet (U4) and participant menus (U3), a Voice Settings popup
-//! from the panel's gear keeps the rest reachable: shared audio and each
-//! participant's volume, with a link to the page.
+//! settings page (U2, user_settings.rs), which the device menus open. Each
+//! participant's volume is in their right-click menu (U3, context_menu.rs).
+//! Until the Go Live sheet (U4), a Voice Settings popup from the panel's
+//! gear keeps shared audio reachable, with a link to the page.
 //!
 //! Every control is tagged for the QA control map (qa_layout.rs).
 use super::{
-    ACTIVE, BOLD, CHANNEL, El, FLOAT, GREEN, LINE, MUTED, Msg, RED, TEXT, TRAY, label, nav,
-    popover, surface, user_settings::Page,
+    ACTIVE, BOLD, El, FLOAT, GREEN, LINE, MUTED, Msg, RED, TEXT, TRAY, label, nav, popover,
+    surface, user_settings::Page,
 };
 use crate::hotkeys;
 use crate::{
@@ -25,9 +25,7 @@ use crate::{
 use iced::{
     Alignment::Center,
     Border, Color, Fill, Length, Padding, color,
-    widget::{
-        Column, Space, button, checkbox, column, container, row, scrollable, slider, text, tooltip,
-    },
+    widget::{Column, Space, button, checkbox, column, container, row, scrollable, text, tooltip},
 };
 
 use super::icons::{ICON, Icon, hover_icon, icon, with_tip};
@@ -566,12 +564,14 @@ impl App {
                 tag("voice-settings-page", "", "", page),
             ]
             .spacing(4),
+            text("Each person's volume: right-click them in the call.")
+                .size(12)
+                .color(MUTED),
         ]
         .spacing(10)
         .width(Fill);
         if let Some(call) = call {
             body = body.push(self.share_settings(call));
-            body = body.push(self.volume_settings(call));
         }
         let scrollbar = scrollable::Scrollbar::new()
             .width(4)
@@ -674,69 +674,6 @@ impl App {
                     .on_toggle(move |enabled| Msg::SetShareSound(id, enabled)),
             ))
             .into()
-    }
-
-    /// Each participant's local volume: Discord's User Volume (U3 moves it
-    /// to their menu).
-    fn volume_settings<'a>(&'a self, call: &'a ActiveCall) -> El<'a> {
-        let mode = call.audio.borrow();
-        let id = call.id;
-        let mut rows = column![label("USER VOLUME")].spacing(5);
-        let Some(room) = self.live.list.get(&call.room) else {
-            return rows.into();
-        };
-        let mut peers = match &call.peer {
-            Some(peer) => std::collections::BTreeSet::from([peer.as_str()]),
-            None => room.voice_users(),
-        };
-        peers.remove(self.matrix_id.as_str());
-        if peers.is_empty() {
-            return rows
-                .push(
-                    text("No other participants in voice.")
-                        .size(12)
-                        .color(MUTED),
-                )
-                .into();
-        }
-        for (i, &user) in peers.iter().enumerate() {
-            let gain = mode.volume(user);
-            let line = row![
-                container(tooltip(
-                    text(room.display(user)).size(13).color(TEXT),
-                    container(text(user).size(13)).padding([4, 7]),
-                    tooltip::Position::Bottom
-                ))
-                .width(Fill)
-                .clip(true),
-                text(format!("{gain}%")).size(12).color(CHANNEL).width(38),
-                tag(
-                    format!("volume-reset-{i}"),
-                    "",
-                    "",
-                    button(text("Reset").size(12))
-                        .padding([2, 6])
-                        .style(nav(false))
-                        .on_press(Msg::PeerVolume(id, user.into(), 100)),
-                ),
-            ]
-            .spacing(4)
-            .align_y(Center);
-            let level = slider(0..=200u8, gain, move |v| {
-                Msg::PeerVolume(id, user.into(), v)
-            })
-            .default(100u8)
-            .step(5u8)
-            .shift_step(1u8)
-            .width(Fill);
-            rows = rows.push(tag(
-                format!("volume-{i}"),
-                "",
-                "",
-                column![line, tag(format!("volume-slider-{i}"), "", "", level)].spacing(2),
-            ));
-        }
-        rows.into()
     }
 }
 

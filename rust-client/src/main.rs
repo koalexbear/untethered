@@ -236,6 +236,9 @@ enum Msg {
     SelectCamera(desktop_call::CameraChoice),
     #[cfg(target_os = "linux")]
     PeerVolume(uuid::Uuid, String, u8),
+    /// A call participant's menu or row: local mute, Disable Video, LIVE.
+    #[cfg(target_os = "linux")]
+    Participant(uuid::Uuid, String, desktop_call::Peer),
     #[cfg(target_os = "linux")]
     RefreshDevices,
     #[cfg(target_os = "linux")]
@@ -1560,16 +1563,9 @@ impl App {
                 }
             }
             #[cfg(target_os = "linux")]
-            Msg::PeerVolume(id, user, percent) => {
-                if let Some(call) = &self.call
-                    && (call.group || call.peer.as_ref() == Some(&user))
-                    && call.id == id
-                    && !call.cancel.is_closed()
-                    && user != self.matrix_id
-                {
-                    call.audio.send_if_modified(|s| s.set_volume(user, percent));
-                }
-            }
+            Msg::PeerVolume(id, user, percent) => self.peer_volume(id, user, percent),
+            #[cfg(target_os = "linux")]
+            Msg::Participant(id, user, action) => return self.participant(id, user, action),
             #[cfg(target_os = "linux")]
             Msg::ListCameras => return self.list_cameras(),
             #[cfg(target_os = "linux")]
