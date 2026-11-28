@@ -29,6 +29,11 @@
      "at": "2026-11-28T16:57:23Z",
      "by": "claude/u3-call-roster-12d945",
      "text": "Shared files, small edits only: view.rs (voice_people under channels -> calls view/voice_roster.rs; user_panel untouched), main.rs (a few Msg variants + arms for participant menu: local mute, disable video), rooms.rs (maybe nothing), README calls section + ROADMAP U3 line only."
+    },
+    {
+     "at": "2026-11-28T16:57:55Z",
+     "by": "fix-scrollbar-drag",
+     "text": "[fix-scrollbar-drag] shares ROADMAP.md, rust-client/src/view.rs: view.rs: only the timeline scrollable in conversation() (around anchor_bottom/on_scroll). ROADMAP.md: remove the scrollbar-drag known gap and add one checkpoint-log line."
     }
    ],
    "owner": "u3-call-roster",
@@ -59,6 +64,21 @@
    "title": "Call participant rows and user menu",
    "updated": "2026-11-28T16:57:29Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
+  },
+  "fix-scrollbar-drag": {
+   "branch": "claude/fix-scrollbar-drag-5a366d",
+   "claimed": "2026-11-28T16:57:55Z",
+   "notes": [],
+   "owner": "fix-scrollbar-drag",
+   "paths": [
+    "ROADMAP.md",
+    "rust-client/src/view.rs",
+    "scripts/qa_scrollbar_drag.py"
+   ],
+   "status": "working",
+   "title": "Timeline scrollbar drag snaps back",
+   "updated": "2026-11-28T16:57:55Z",
+   "worktree": ".claude/worktrees/fix-scrollbar-drag-5a366d"
   }
  },
  "done": [

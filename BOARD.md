@@ -6,6 +6,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | J5 | Sign-in everywhere | codex-j5 | `main` | working | 2026-11-27T22:26:13Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/worker.rs`, `rust-client/src/view/sdk_account.rs`, `rust-client/web/auth.js`, `rust-client/web/engine.js`, `rust-client/web/index.html`, `scripts/qa_matrix_sdk.py`, `scripts/qa_web_login.py` |
 | U3 | Call participant rows and user menu | u3-call-roster | `claude/u3-call-roster-12d945` | working | 2026-11-28T16:57:29Z | `README.md`, `ROADMAP.md`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/context_menu.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/desktop_call/roster.rs`, `rust-client/src/main.rs`, `rust-client/src/qa_layout.rs`, `rust-client/src/rooms.rs`, `rust-client/src/view.rs`, `rust-client/src/view/call_stage.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/icons.rs`, `rust-client/src/view/voice_panel.rs`, `rust-client/src/view/voice_roster.rs`, `scripts/qa_desktop_dm.py`, `scripts/qa_events.py`, `scripts/qa_layout.py`, `scripts/qa_room_volume.py`, `scripts/qa_voice_room.py` |
+| fix-scrollbar-drag | Timeline scrollbar drag snaps back | fix-scrollbar-drag | `claude/fix-scrollbar-drag-5a366d` | working | 2026-11-28T16:57:55Z | `ROADMAP.md`, `rust-client/src/view.rs`, `scripts/qa_scrollbar_drag.py` |
 
 ## Done
 
