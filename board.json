@@ -142,9 +142,9 @@
     "scripts/qa_group_call.py",
     "scripts/test-media-interop.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Group DM calls",
-   "updated": "2026-11-28T23:05:39Z",
+   "updated": "2026-11-28T23:23:20Z",
    "worktree": ".claude/worktrees/calls-c3-group-dm-0745b2"
   },
   "m11-packs": {
