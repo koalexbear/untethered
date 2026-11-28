@@ -200,7 +200,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 1 | **K1** Global push-to-talk backend | Portal/X11 global key with a release delay | 6 |
 | 2 | **U1** Voice Connected panel and user-panel Mute/Deafen · done | Discord sidebar layout | 4 |
 | 2 | **U2** Voice & Video settings page (persisted) · done | Devices, volume, VAD/PTT, keybind, processing toggles, mic test, camera preview | 4, 6 |
-| 2 | **U3** Participant rows and right-click user menu | Avatars, speaking ring, state icons, LIVE, User Volume | 7 |
+| 2 | **U3** Participant rows and right-click user menu · done | Avatars, speaking ring, state icons, LIVE, User Volume | 7 |
 | 2 | **U4** Go Live sheet and Watch Stream | Source/quality/fps/audio sheet, opt-in viewing, restore token | 5 |
 | 2 | **U5** Incoming call card and desktop notification · done | Name/avatar, accept with video, ring when unfocused | 9 |
 | 2 | **U6** Stage polish | Tile hover actions, badges, fullscreen, stage control bar | 10 |
@@ -670,6 +670,47 @@ camera preview must show the virtual camera pattern without any SFU publication
 
 ### U3 — Participant rows and right-click user menu (Phase 2, S-M)
 
+> **Done** on branch `claude/u3-call-roster-12d945` (2026-11-28), on main
+> 0a09e1c, not merged yet. A voice room's call publishes a per-participant
+> snapshot, `desktop_call/roster.rs`'s `Roster` (speaking, microphone
+> muted, camera on, the screen share's track, deafened), in place of the
+> speaker set: mute, camera and screen from the SFU's view of each
+> member's publications (a user's devices merged: muted only if no device
+> sends an unmuted microphone), so only while we're in the call. Your own
+> row uses the window's state, which knows first. **Deafen** isn't in
+> MatrixRTC, Element or LiveKit, and participant attributes need the
+> `canUpdateOwnMetadata` grant, which lk-jwt-service leaves off by default
+> (`LIVEKIT_CAN_UPDATE_OWN_METADATA`). So Untethered peers tell one another
+> in a reliable LiveKit data packet on the topic **`io.untethered.call.state`**,
+> payload `{"deafened": bool}`: sent when it changes, to each newcomer while
+> deafened, and again after a reconnect; accepted only from admitted
+> members' devices, at most 256 bytes. Like the mute flag it reaches the SFU
+> unencrypted and says no more than that flag. Element users show no
+> deafen icon. `view/voice_roster.rs` draws the rows under each voice
+> channel: a 24 px avatar with a 2 px green ring a pixel off it while they
+> speak, the name, then right-aligned red `MicOff`, red `HeadphonesOff`,
+> `Video` and a red **LIVE** pill that opens the stage focused on their
+> share (`Previews::focus_soon`, which also waits for a share's first
+> frame). Outside the call, rows have names and avatars only.
+>
+> The menu is M4's: in a running call, every user menu of another
+> participant (their row, their stage tiles, their name or picture on a
+> message, the member list) gains a group with **User Volume** (a slider,
+> 0–200 %, the existing `PeerVolume`; it doesn't close the menu; Left and
+> Right move it in 5 % steps, ctrl-click gives back 100 %),
+> **Mute** (a tick box: volume to 0, unticking gives back the volume it
+> had, `ActiveCall::unmute_to`) and **Disable Video** (a tick box:
+> `AudioMode::cameras_off`, so the voice room stops subscribing to their
+> camera and a DM call unsubscribes from it). `context_menu::Item` gained
+> `check` and `slider`; the open menu tracks a held button so a dragged
+> slider follows the pointer across other rows. Stage tiles take a menu
+> wrapper (`call_stage::view(.., menu)`). U1's Voice Settings popup lost
+> its User Volume section and says where it went; shared audio stays
+> until U4. Tagged for the QA control map: `voice-user:<user ID>`,
+> `voice-avatar:`, `voice-muted:`, `voice-deafened:`, `voice-video:`,
+> `voice-live:`, `stage-tile:`, `stage-screen:`, `context-menu`, every
+> entry as `menu-<label>`, and `menu-user-volume(-slider)`.
+
 **Files:** `view.rs` (voice rows under channels), `view/call_stage.rs` (tiles share
 the menu), `desktop_call.rs` and `channel.rs` (publish a per-participant snapshot:
 mic muted, camera on, sharing, speaking), `main.rs` (messages).
@@ -889,7 +930,7 @@ pattern checks.
 | **Simulcast + E2EE + Element** | V2 | livekit-client supports E2EE simulcast. `--element-video` must pass before shipping. If it fails, keep simulcast between native peers only and gate by peer |
 | **Hardware encoders in the prebuilt webrtc-sys** (VAAPI/NVENC may not be compiled in; H.264 with E2EE needs NAL-aware encryption) | C1 | Read the backend from stats. Fall back to software. Test H.264 E2EE against Element before offering it |
 | **Viewer counts / who is watching**: no MatrixRTC or LiveKit primitive. Participant attributes need `canUpdateOwnMetadata`, which lk-jwt-service may not grant. Data packets would need their own encryption | U4 | Defer. Spike: inspect lk-jwt-service grants. Otherwise count only Untethered viewers through Olm to-device "watching" notices |
-| **Remote deafen state** is not part of MatrixRTC | U3 | Show mute only (from LiveKit). Optionally add an `io.untethered` membership field that only our clients render |
+| **Remote deafen state** is not part of MatrixRTC | U3 | Done in U3: mute from LiveKit; deafen between Untethered peers in a LiveKit data packet on `io.untethered.call.state` (attributes need a grant lk-jwt-service leaves off). Element users show mute only |
 | **Rejoin after expiry** could duplicate a user or race the delayed leave | R1 | Always a fresh `created_ts` and fresh key. Assert no duplicate roster entries in `--room-reconnect` (c) |
 | **Engine migration mid-plan** | R1 onwards | The `CallSignal` trait isolates signaling. Confirm matrix-rust-sdk delayed events, encrypted raw to-device and OpenID in the spike before porting |
 | **UI conflicts with the uncommitted restyle** (`view.rs`, `view/*`, `main.rs`) | Phase 2, K1 | Phase 1 avoids view files and keeps `main.rs` edits to a few lines. Rebase after the restyle commit |

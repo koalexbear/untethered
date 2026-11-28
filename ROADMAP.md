@@ -173,13 +173,17 @@ loopback with a level meter), Voice Activity or Push to Talk with a recorded
 key and release delay, input sensitivity, the processing switches, and the
 camera with a preview that publishes nothing. Every choice applies to the
 call at once and to every later call, and is saved on this computer across
-restarts. The panel's Voice Settings popup keeps only shared audio and each
-participant's volume. U5 is done: an incoming DM call shows a card over the
+restarts. The panel's Voice Settings popup keeps only shared audio. U5 is done: an incoming DM call shows a card over the
 whole window (the caller's avatar in a pulsing ring, their display name,
 Decline, Accept and Accept with video), the DM's header says Calling… while
 it rings, and an unfocused window gets a desktop notification with the same
-answers, never under Do Not Disturb. Next come U3, U4 and U6: participant
-menus, Go Live and Watch Stream, and stage polish. Stream quality is a choice, up to 60 fps at the
+answers, never under Do Not Disturb. U3 is done: each voice channel's
+participants show under it with their avatars, a green ring while they speak,
+and red MicOff and HeadphonesOff, a camera and a red LIVE pill (which opens
+the stage on their share) at the right; right-clicking them there, on the
+stage or anywhere else their user menu opens adds User Volume, Mute (for you
+only) and Disable Video. Next come U4 and U6: Go Live and Watch Stream, and
+stage polish. Stream quality is a choice, up to 60 fps at the
 source's resolution, with no tier to pay for.
 
 ### Phase 6 — community management

@@ -234,9 +234,9 @@ def check_processing(desks, names, secret, users, dirs):
 
     def rosters(what, peers, active):
         try:
-            wait_for(what, lambda: all(highlights(d, names) == active for d in peers), 12)
+            wait_for(what, lambda: all(highlights(d, users) == active for d in peers), 12)
         except RuntimeError:
-            print("Rosters read:", {names[d.i]: highlights(d, names) for d in peers}, flush=True)
+            print("Rosters read:", {names[d.i]: highlights(d, users) for d in peers}, flush=True)
             raise
     panel = Panel(alice, dirs[0] / "seed")
     assert panel.saved() == RAW, panel.saved()

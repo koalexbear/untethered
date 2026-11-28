@@ -293,7 +293,8 @@ mod tests {
                 .find(|i| i.entry == entry)
                 .unwrap()
         };
-        let volume = |app: &crate::App| app.call.as_ref().unwrap().audio.borrow().volume("@bo:x");
+        let mode = |app: &crate::App| app.call.as_ref().unwrap().audio.borrow().clone();
+        let volume = |app: &crate::App| mode(app).volume("@bo:x");
         // In the call, their menu has the call's entries; nobody else's
         // does, and nor does your own.
         for entry in [Entry::UserVolume, Entry::LocalMute, Entry::DisableVideo] {
@@ -324,15 +325,12 @@ mod tests {
         let video = item(&app, Entry::DisableVideo);
         assert_eq!(video.check, Some(false));
         let _ = app.update(video.msg.unwrap());
-        assert!(app.call.as_ref().unwrap().audio.borrow().camera_off("@bo:x"));
+        assert!(mode(&app).camera_off("@bo:x"));
         let _ = app.update(item(&app, Entry::DisableVideo).msg.unwrap());
-        assert!(!app.call.as_ref().unwrap().audio.borrow().camera_off("@bo:x"));
+        assert!(!mode(&app).camera_off("@bo:x"));
         // Someone outside the call can't be changed.
         let _ = app.update(crate::Msg::PeerVolume(id, "@zed:x".into(), 10));
-        assert_eq!(
-            app.call.as_ref().unwrap().audio.borrow().volume("@zed:x"),
-            100
-        );
+        assert_eq!(mode(&app).volume("@zed:x"), 100);
     }
 
     #[test]

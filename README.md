@@ -670,7 +670,8 @@ available during a voice call. As on Discord, a call shows in the **Voice
 Connected** panel above your profile: its status with a signal icon, the
 call's room (click it, or **Open call view**, to expand the call to the
 stage), **Voice Settings**, **Disconnect**, and the **Camera** and **Screen**
-buttons, green while live. Click a participant tile to focus it. Turning the
+buttons, green while live. Click a participant tile to focus it, or
+right-click it for that person's menu, with their volume. Turning the
 camera off keeps the conversation going; **Disconnect** releases capture.
 [Two-way Linux video test](experiments/rtc-audio/README.md#verify-dm-video).
 
@@ -791,20 +792,27 @@ room (`org.matrix.msc3417.call`, marked **♪**) in the room list to join its
 call, as on Discord; **Join voice** joins it again from the room. Clicking it
 while you're in its call opens the call, and clicking another voice room
 moves you there once the current call has ended.
-People in voice appear under the room name. While you’re connected, each
-person talking, including you, gets a green ring around their avatar and a
-green speaker icon after their name. Both clear when their microphone goes
-quiet. Joining never rings the other
+People in voice appear under the room name, with their avatars. While you’re
+connected, each person talking, including you, gets a green ring around their
+avatar, which clears when their microphone goes quiet. At the right of each
+row a red microphone shows whoever is muted, a red headset whoever is
+deafened (you, and other Untethered users: Element doesn't say), a camera
+whoever has theirs on, and a red **LIVE** pill whoever shares their screen;
+click **LIVE** to watch it on the stage. Joining never rings the other
 members. **Disconnect** leaves with only your device; the others can keep
 talking. The [three-person test](experiments/rtc-audio/README.md#verify-three-person-voice-rooms)
 uses three Linux clients on the same MatrixRTC LiveKit service.
 Room permissions must allow publishing call membership and, for the first
 participant, opening the voice slot if it is not already open.
 
-Open **Voice Settings → User volume** (the Voice Connected panel's gear), in a voice room or a DM call, to change how
-loud each person sounds to you for this call. Drag their slider from **0%** (silent for you)
-to **200%**, or click **Reset** to return to **100%**. Other listeners keep
-their own mixes.
+Right-click someone in the call (their row under the voice room, their tile
+on the stage, or their name in the chat) for Discord's call entries in their
+menu, in a voice room or a DM call. **User Volume** changes how loud they
+sound to you for this call, from **0%** (silent for you) to **200%**; ctrl-click
+the slider for **100%**, or use the arrow keys. **Mute** silences them for you
+only, and unticking it gives back the volume they had. **Disable Video**
+stops receiving their camera until you untick it. Other listeners keep their
+own mixes and video.
 
 For **Push-to-talk**, check the box beside **Join voice** or choose **Push to
 Talk** under **Input mode** on the Voice & Video page; it applies to voice

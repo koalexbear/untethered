@@ -319,20 +319,31 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
                 print("Switched the desktop to Sidechat during mute; DM call bar remained active.",flush=True)
             audio_controls(widget,click,lambda:speakers[0],streams,secret,sockets,alice,bob,change_room,evidence)
             def peer_volume(old,new,reset=False):
-                # The DM's one User Volume row in Voice Settings: the peer's
-                # name, gain and Reset, its slider under them. Arrow keys
-                # need the pointer on it.
+                # Element's User Volume is in its right-click menu (calls plan
+                # U3), here from its tile on the stage, which the Voice
+                # Connected panel's room link opens. Arrow keys move the
+                # slider while the pointer is on it; ctrl-click gives back 100 %.
+                tile=f"stage-tile:{bob}"
+                if not layout.get(tile):press(layout.wait("call-room"))
+                for attempt in range(3):
+                    x,y=layout.wait(tile)
+                    cmd("xdotool","mousemove","--window",win,str(x),str(y),"click","3",check=True)
+                    try:
+                        wait_for("Element's menu",lambda:layout.get("menu-user-volume"),6)
+                        break
+                    except RuntimeError:
+                        if attempt==2:raise
+                if old==100 and not reset:evidence("dm-user-menu")
                 def at(percent):
-                    if f"{percent}%" in layout.text("volume-0").split():
-                        return layout.find("volume-slider-0"),layout.find("volume-reset-0")
-                    return None
-                slider,button=wait_for(f"Element's local volume at {old}%",lambda:at(old),8)
-                x,y=button if reset else slider
+                    return f"{percent}%" in layout.text("menu-user-volume").split() and layout.find("menu-user-volume-slider")
+                x,y=wait_for(f"Element's local volume at {old}%",lambda:at(old),8)
                 cmd("xdotool","windowfocus",win,"mousemove","--window",win,str(x),str(y),check=True)
-                if reset:cmd("xdotool","click","1",check=True)
-                else:cmd("xdotool","key","--repeat",str(abs(new-old)//5),"--delay","65","Down" if new<old else "Up",check=True)
+                if reset:cmd("xdotool","keydown","ctrl","click","1","keyup","ctrl",check=True)
+                else:cmd("xdotool","key","--repeat",str(abs(new-old)//5),"--delay","65","Left" if new<old else "Right",check=True)
                 wait_for(f"Element's local volume at {new}%",lambda:at(new),8)
-            dm_volume(click,peer_volume,levels[0],streams,evidence)
+                cmd("xdotool","windowfocus",win,"key","Escape",check=True)
+                wait_for("Element's menu closed",lambda:not layout.get("context-menu"),6)
+            dm_volume(peer_volume,levels[0],streams)
             # Return to the DM so the final assertion checks its Voice call button.
             x,y=wait_for("original DM sidebar entry",lambda:sidebar_room("media-proof"))
             cmd("xdotool","mousemove","--window",win,str(x),str(y),"click","1",check=True)
@@ -708,8 +719,8 @@ def muted_caller(find,speaker,received,capture_starts,page,user,secret):
           "Element had one, and stayed connected (same microphone stream) through a mid-call mute.",flush=True)
 
 
-def dm_volume(click,peer_volume,levels,streams,evidence=lambda name:None):
-    """Element at 25 % in the DM's Mixer: its 960 Hz at the desktop speaker drops to a quarter."""
+def dm_volume(peer_volume,levels,streams):
+    """Element at 25 % in its menu's User Volume: its 960 Hz at the desktop speaker drops to a quarter."""
     # Chromium's audio processing moves Element's tone level now and then, so
     # the reference is a steady stretch taken just before the change.
     def level(expected=1.0,reference=None):
@@ -723,17 +734,14 @@ def dm_volume(click,peer_volume,levels,streams,evidence=lambda name:None):
             if all(abs(a/reference-expected)<=max(.02,.05*expected) for a in last):return median(last)
             return None
         return wait_for(f"desktop 960 Hz at {expected:.0%} of its level",steady,15)
-    click("Mixer")
-    evidence("dm-voice-settings")
     reference=level()
     peer_volume(100,25)
     low=level(.25,reference)
     assert len(streams("sink-inputs"))==1
     peer_volume(25,100,reset=True)
     level(1,reference)
-    click("Mixer")
-    print(f"DM Mixer: Element at 25% lowered its 960 Hz at the desktop speaker from {reference:.0f} to {low:.0f} "
-          "(median amplitude of 12 consecutive 100 ms windows) in the one playback stream; Reset restored it.",flush=True)
+    print(f"DM User Volume: Element at 25% in its menu lowered its 960 Hz at the desktop speaker from {reference:.0f} to "
+          f"{low:.0f} (median amplitude of 12 consecutive 100 ms windows) in the one playback stream; ctrl-click restored it.",flush=True)
 
 
 class Card:
