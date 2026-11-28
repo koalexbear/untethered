@@ -713,6 +713,20 @@ camera preview must show the virtual camera pattern without any SFU publication
 > `voice-avatar:`, `voice-muted:`, `voice-deafened:`, `voice-video:`,
 > `voice-live:`, `stage-tile:`, `stage-screen:`, `context-menu`, every
 > entry as `menu-<label>`, and `menu-user-volume(-slider)`.
+>
+> Verified 2026-11-28: `--voice-room` (debug clients) sets Bruno and Clara
+> through Alice's menus, opened from their rows: 25 %, 150 %, Mute (0 %)
+> and unticking it (back to 25 %), the slider to 0 % and ctrl-click to
+> 100 %, each measured exactly at all six paths; checks speaking by the
+> pixels in the ring band around each avatar (found through the map) for
+> every step, the overlap and the mute case on all three rosters; finds
+> Clara's MicOff on all three rosters 0.18 s after her click, and on all
+> three while she joins muted; and Bruno's HeadphonesOff and MicOff on all
+> three while he's deafened. Its first deafen run found Clara's client
+> couldn't read Bruno's packet (the key index above), fixed since.
+> `--call-controls` sets Element's User Volume from its stage tile's menu
+> (896 → 223, ctrl-click back). `--room-camera` and `--room-layout`
+> (release clients under KWin) pass.
 
 **Files:** `view.rs` (voice rows under channels), `view/call_stage.rs` (tiles share
 the menu), `desktop_call.rs` and `channel.rs` (publish a per-participant snapshot:
