@@ -1,6 +1,6 @@
 //! Polls (polls.rs) on screen: the card a poll shows as in the timeline,
-//! shaped like Discord's, the Create a Poll dialog, and the composer's +
-//! menu that opens it.
+//! shaped like Discord's, the Create a Poll dialog (also Edit Poll), and
+//! the composer's + menu that opens it.
 use super::{
     App, BLURPLE, BODY, BOLD, CHANNEL, CHAT, El, FLOAT, GREEN, HOVER, Icon, LINE, LINK, MUTED, Msg,
     SIDE, TEXT, icon, icon_button, input_style, plain, primary, scroll_style, surface,
@@ -287,10 +287,13 @@ impl App {
 
     /// Create a Poll, as Discord's: a question, two to twenty answers,
     /// whether people may pick several, and whether the results wait for
-    /// the end (Element's closed poll).
+    /// the end (Element's closed poll). Edit Poll is the same dialog.
     pub(super) fn poll_dialog(&self) -> Option<El<'_>> {
         let form = self.polling.as_ref()?;
         let busy = self.poll_sending();
+        let editing = form.editing.is_some();
+        // Someone voted or it ended while the dialog was open.
+        let refused = self.edit_refused(form);
         let close = (!busy).then_some(Msg::Poll(Input::Close));
         let room = self
             .live
@@ -300,7 +303,14 @@ impl App {
             .unwrap_or_default();
         let header = row![
             column![
-                text("Create a Poll").size(20).font(BOLD).color(TEXT),
+                text(if editing {
+                    "Edit Poll"
+                } else {
+                    "Create a Poll"
+                })
+                .size(20)
+                .font(BOLD)
+                .color(TEXT),
                 text(format!("In #{room}")).size(12).color(MUTED)
             ]
             .spacing(4)
@@ -386,21 +396,24 @@ impl App {
             options,
         ]
         .spacing(16);
-        if let Some(problem) = form.problem {
+        if let Some(problem) = refused.or(form.problem) {
             body = body.push(text(problem).size(13).color(WARN));
         }
         let ready = self.connected
             && !busy
+            && refused.is_none()
             && !form.question.trim().is_empty()
             && form.answers.iter().filter(|a| !a.trim().is_empty()).count() >= 2;
-        let post = button(
-            text(if busy { "Posting…" } else { "Post" })
-                .size(14)
-                .font(BOLD),
-        )
-        .padding([10, 18])
-        .style(primary)
-        .on_press_maybe(ready.then_some(Msg::Poll(Input::Post)));
+        let label = match (editing, busy) {
+            (false, false) => "Post",
+            (false, true) => "Posting…",
+            (true, false) => "Save",
+            (true, true) => "Saving…",
+        };
+        let post = button(text(label).size(14).font(BOLD))
+            .padding([10, 18])
+            .style(primary)
+            .on_press_maybe(ready.then_some(Msg::Poll(Input::Post)));
         let cancel = button(text("Cancel").size(14))
             .padding([10, 16])
             .style(plain(BODY, Color::WHITE))

@@ -11,6 +11,7 @@
 use super::{
     Delivery, Event, Failure, Kind, Message, Reply, TimelineSnapshot, Unreadable,
     media::Sources,
+    polls::{Names, Stable},
     upgrades::{self, Above, Seam},
 };
 use async_channel::Sender;
@@ -203,7 +204,14 @@ impl Timelines {
             return Ok(existing.clone());
         }
         let room = self.client.get_room(id).ok_or(Failure::Unavailable)?;
-        let timeline = Arc::new(room.timeline().await.map_err(|_| Failure::Failed)?);
+        // Stable-name polls aren't the SDK's; let their events in (polls.rs).
+        let timeline = Arc::new(
+            room.timeline_builder()
+                .event_filter(super::polls::event_filter)
+                .build()
+                .await
+                .map_err(|_| Failure::Failed)?,
+        );
         let (items, stream) = timeline.subscribe().await;
         let shared = Arc::new(Mirror {
             items: Shared::new(items),
@@ -663,16 +671,53 @@ impl Timelines {
             .map_err(|_| Failure::Failed)
     }
 
-    /// Vote in the poll at `event`: `answers` replace an earlier vote, and
-    /// none takes it back.
-    pub async fn vote(&self, room: &str, event: &str, answers: Vec<String>) -> Result<(), Failure> {
+    /// The poll at `event`: its Timeline, the names its events go under
+    /// and how it stands.
+    async fn poll_at(&self, room: &str, event: &str) -> Result<FoundPoll, Failure> {
         let item = Self::item(event)?;
         let TimelineEventItemId::EventId(id) = &item else {
             return Err(Failure::Unavailable);
         };
-        self.owner(room, &item)
-            .await?
-            .send(super::polls::response(id.clone(), answers))
+        let id = id.clone();
+        let timeline = self.owner(room, &item).await?;
+        let found = timeline
+            .item_by_event_id(&id)
+            .await
+            .ok_or(Failure::Unavailable)?;
+        let names = Names::of(found.content()).ok_or(Failure::Unavailable)?;
+        let poll = match found.content() {
+            TimelineItemContent::MsgLike(content) => match &content.kind {
+                MsgLikeKind::Poll(state) => Some(super::polls::Poll::read(state)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let poll = match poll {
+            Some(poll) => poll,
+            None => {
+                let items = timeline.items().await;
+                super::polls::Stable::read(items.iter().filter_map(|i| i.as_event()))
+                    .poll(&id)
+                    .cloned()
+                    .ok_or(Failure::Unavailable)?
+            }
+        };
+        Ok(FoundPoll {
+            timeline,
+            item,
+            id,
+            names,
+            poll,
+        })
+    }
+
+    /// Vote in the poll at `event`: `answers` replace an earlier vote, and
+    /// none takes it back.
+    pub async fn vote(&self, room: &str, event: &str, answers: Vec<String>) -> Result<(), Failure> {
+        let found = self.poll_at(room, event).await?;
+        found
+            .timeline
+            .send(super::polls::response(found.names, found.id, answers))
             .await
             .map(|_| ())
             .map_err(|_| Failure::Failed)
@@ -680,26 +725,39 @@ impl Timelines {
 
     /// End the poll at `event`, with its result in the fallback text.
     pub async fn end_poll(&self, room: &str, event: &str) -> Result<(), Failure> {
-        let item = Self::item(event)?;
-        let TimelineEventItemId::EventId(id) = &item else {
-            return Err(Failure::Unavailable);
-        };
-        let timeline = self.owner(room, &item).await?;
-        let found = timeline
-            .item_by_event_id(id)
-            .await
-            .ok_or(Failure::Unavailable)?;
-        let TimelineItemContent::MsgLike(content) = found.content() else {
-            return Err(Failure::Unavailable);
-        };
-        let MsgLikeKind::Poll(state) = &content.kind else {
-            return Err(Failure::Unavailable);
-        };
-        timeline
-            .send(super::polls::end(id.clone(), state))
+        let found = self.poll_at(room, event).await?;
+        found
+            .timeline
+            .send(super::polls::end(found.names, found.id, &found.poll))
             .await
             .map(|_| ())
             .map_err(|_| Failure::Failed)
+    }
+
+    /// Edit the poll at `event` into `draft`, while nobody has voted.
+    pub async fn edit_poll(
+        &self,
+        room: &str,
+        event: &str,
+        draft: &super::polls::Draft,
+    ) -> Result<(), Failure> {
+        let found = self.poll_at(room, event).await?;
+        if found.poll.ended || found.poll.voters() > 0 {
+            return Err(Failure::Failed);
+        }
+        match found.names {
+            Names::Unstable => found
+                .timeline
+                .edit(&found.item, draft.unstable_edit(&found.poll.answers)?)
+                .await
+                .map_err(|_| Failure::Failed),
+            Names::Stable => found
+                .timeline
+                .send(draft.stable_edit(found.id, &found.poll.answers)?)
+                .await
+                .map(|_| ())
+                .map_err(|_| Failure::Failed),
+        }
     }
 
     pub async fn edit(
@@ -725,6 +783,15 @@ impl Timelines {
     pub async fn shown(&self) -> std::collections::HashSet<OwnedRoomId> {
         self.segments.lock().await.keys().cloned().collect()
     }
+}
+
+/// A poll found by its event (`Timelines::poll_at`).
+struct FoundPoll {
+    timeline: Arc<Timeline>,
+    item: TimelineEventItemId,
+    id: OwnedEventId,
+    names: Names,
+    poll: super::polls::Poll,
 }
 
 /// What the SDK guesses about an undecryptable message.
@@ -1015,14 +1082,26 @@ fn snapshot(
                         .iter()
                         .any(|i| i.is_timeline_start() && &i.unique_id().0 == marker)
                 });
-            let messages = items
-                .iter()
-                .filter_map(|item| {
-                    let event = item.as_event()?;
-                    let key = format!("{}\n{}", segment.room, item.unique_id().0);
-                    message(event, rows.get(&key), me, sources)
-                })
-                .collect();
+            let stable = Stable::read(items.iter().filter_map(|i| i.as_event()));
+            let mut messages: Vec<Message> = Vec::new();
+            for item in &items {
+                let Some(event) = item.as_event() else {
+                    continue;
+                };
+                let key = format!("{}\n{}", segment.room, item.unique_id().0);
+                match message(event, rows.get(&key), me, sources, &stable) {
+                    Some(m) => messages.push(m),
+                    // A stable poll's vote, end or edit has no row: who read
+                    // it has read the message above, as with the events the
+                    // SDK keeps out of the timeline itself.
+                    None if stable.hides(event) => {
+                        if let Some(above) = messages.last_mut() {
+                            above.receipts.extend(receipts(event));
+                        }
+                    }
+                    None => {}
+                }
+            }
             Part {
                 room: segment.room.to_string(),
                 messages,
@@ -1086,7 +1165,26 @@ fn assemble(
     (messages, joins, whole && complete)
 }
 
-fn message(item: &EventTimelineItem, row: i64, me: &str, sources: &Sources) -> Option<Message> {
+/// Who has read up to `item`, and when.
+fn receipts(item: &EventTimelineItem) -> Vec<(String, i64)> {
+    item.read_receipts()
+        .iter()
+        .map(|(user, receipt)| {
+            (
+                user.to_string(),
+                receipt.ts.map_or(0, |t| u64::from(t.0) as i64),
+            )
+        })
+        .collect()
+}
+
+fn message(
+    item: &EventTimelineItem,
+    row: i64,
+    me: &str,
+    sources: &Sources,
+    stable: &Stable,
+) -> Option<Message> {
     let TimelineItemContent::MsgLike(content) = item.content() else {
         return None;
     };
@@ -1139,6 +1237,15 @@ fn message(item: &EventTimelineItem, row: i64, me: &str, sources: &Sources) -> O
         // The question stands for the poll wherever text does (ROADMAP M9).
         MsgLikeKind::Poll(state) => {
             let read = super::polls::Poll::read(state);
+            let question = read.question.clone();
+            let edited = read.edited;
+            poll = Some(read);
+            (Kind::Poll, question, edited)
+        }
+        // A poll under the stable names, which the SDK reads as some other
+        // event (engine/polls.rs).
+        MsgLikeKind::Other(_) => {
+            let read = stable.poll(item.event_id()?)?.clone();
             let question = read.question.clone();
             let edited = read.edited;
             poll = Some(read);
@@ -1203,16 +1310,7 @@ fn message(item: &EventTimelineItem, row: i64, me: &str, sources: &Sources) -> O
         edit_time: item
             .latest_edit_json()
             .and_then(|raw| raw.get_field::<i64>("origin_server_ts").ok().flatten()),
-        receipts: item
-            .read_receipts()
-            .iter()
-            .map(|(user, receipt)| {
-                (
-                    user.to_string(),
-                    receipt.ts.map_or(0, |t| u64::from(t.0) as i64),
-                )
-            })
-            .collect(),
+        receipts: receipts(item),
         media,
         from: None,
         poll,

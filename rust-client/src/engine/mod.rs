@@ -225,6 +225,13 @@ pub enum Command {
         room: String,
         event: String,
     },
+    /// Edit your poll at `event` into `draft`, while nobody has voted.
+    EditPoll {
+        id: i64,
+        room: String,
+        event: String,
+        draft: polls::Draft,
+    },
     /// Use a room's image pack in every room, or stop (ROADMAP M11).
     UsePack {
         id: i64,
@@ -1645,6 +1652,17 @@ impl Engine {
             Command::EndPoll { id, room, event } => {
                 self.job(id, move |_, timelines, _| async move {
                     timelines.end_poll(&room, &event).await
+                })
+                .await
+            }
+            Command::EditPoll {
+                id,
+                room,
+                event,
+                draft,
+            } => {
+                self.job(id, move |_, timelines, _| async move {
+                    timelines.edit_poll(&room, &event, &draft).await
                 })
                 .await
             }

@@ -630,7 +630,14 @@ impl App {
                     .reaction_picker
                     .as_ref()
                     .is_some_and(|picker| &picker.target == id);
-            tools = tools.push(tool(glyph, hint, open, item.msg));
+            // Named for fixtures as the menu's entries are ("toolbar-edit").
+            let name = format!("toolbar-{}", hint.to_lowercase().replace(' ', "-"));
+            tools = tools.push(crate::qa_layout::tag(
+                name,
+                "",
+                hint,
+                tool(glyph, hint, open, item.msg),
+            ));
         }
         Some(toolbar(tools))
     }
