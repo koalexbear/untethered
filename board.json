@@ -313,7 +313,13 @@
   "calls-c4": {
    "branch": "claude/calls-c4-connection-e7783a",
    "claimed": "2026-11-28T23:35:18Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T23:52:31Z",
+     "by": "u6-stage",
+     "text": "u6-stage: I added 7 Icon variants at the END of the enum and outline match in view/icons.rs (VideoOff, ScreenShareOff, Chat, Theater, Focus, Grid, Shrink) after Signal; append yours after them or elsewhere to keep the merge trivial. I don't touch voice_panel.rs or desktop_call.rs: the stage control bar is its own code in call_stage.rs (tags bar-*)."
+    }
+   ],
    "owner": "c4-connection",
    "paths": [
     "ROADMAP.md",
