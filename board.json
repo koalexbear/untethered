@@ -148,11 +148,12 @@
     "scripts/qa_events.py",
     "scripts/qa_layout.py",
     "scripts/qa_room_volume.py",
+    "scripts/qa_voice_processing.py",
     "scripts/qa_voice_room.py"
    ],
    "status": "working",
    "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T17:04:47Z",
+   "updated": "2026-11-28T17:14:14Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-scrollbar-drag": {
