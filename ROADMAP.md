@@ -173,7 +173,7 @@ loopback with a level meter), Voice Activity or Push to Talk with a recorded
 key and release delay, input sensitivity, the processing switches, and the
 camera with a preview that publishes nothing. Every choice applies to the
 call at once and to every later call, and is saved on this computer across
-restarts. The panel's Voice Settings popup keeps only shared audio. U5 is done: an incoming DM call shows a card over the
+restarts. U5 is done: an incoming DM call shows a card over the
 whole window (the caller's avatar in a pulsing ring, their display name,
 Decline, Accept and Accept with video), the DM's header says Calling… while
 it rings, and an unfocused window gets a desktop notification with the same
@@ -182,9 +182,17 @@ participants show under it with their avatars, a green ring while they speak,
 and red MicOff and HeadphonesOff, a camera and a red LIVE pill (which opens
 the stage on their share) at the right; right-clicking them there, on the
 stage or anywhere else their user menu opens adds User Volume, Mute (for you
-only) and Disable Video. Next come U4 and U6: Go Live and Watch Stream, and
-stage polish. Stream quality is a choice, up to 60 fps at the
-source's resolution, with no tier to pay for.
+only) and Disable Video. U4 is done: **Screen** opens a Go Live sheet with
+the source (the desktop's picker, or the last screen or window again without
+asking, through the portal's restore token), the resolution (720p, 1080p or
+Source up to 1440p), the frame rate (15, 30 or 60) and the app whose sound
+goes with it; while live, your own tile has Stream settings (the same sheet,
+applied without a new portal prompt) and Stop streaming. In voice rooms a
+share reaches only those who click **Watch Stream** (or the LIVE pill), and
+**Stop watching** stops it and its sound; DMs watch at once. Stream quality
+is a choice, up to 60 fps at the source's resolution, with no tier to pay
+for. Next comes U6: stage polish. The panel's Voice Settings popup keeps
+only whether shared audio plays.
 
 ### Phase 6 — community management
 

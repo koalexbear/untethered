@@ -32,6 +32,7 @@ mod audio;
 mod cameras;
 mod channel;
 mod device_test;
+mod go_live;
 mod recovery;
 mod room_video;
 mod roster;
@@ -40,9 +41,10 @@ mod voice;
 use audio::{AudioIo, Kind, Mixer};
 pub(crate) use cameras::{CameraChoice, list_cameras};
 pub(crate) use device_test::mic_test;
+pub(super) use go_live::{GoLive, GoLiveMsg, Pick};
 use recovery::{LeaseWatch, Lost, Rejoin, Step, close, encrypted_tracks, select_key, select_one};
 pub(super) use room_video::{Feed, Layer, Previews, VideoInput};
-pub(crate) use room_video::{Preview, preview};
+pub(crate) use room_video::{Preview, Resolution, ShareSettings, Watching, preview};
 pub(crate) use roster::{Participant, Peer, Roster};
 pub(crate) use voice::InputLevel;
 use voice::Voice;
@@ -105,6 +107,14 @@ pub struct AudioMode {
     pub video: [Option<uuid::Uuid>; 2],
     /// Microphone processing and the voice-activity gate (call_settings.rs).
     pub voice: crate::call_settings::Voice,
+    /// Go Live's size and frame rate for the screen share (calls plan U4);
+    /// a change while it's live reads the same source again.
+    pub share: ShareSettings,
+    /// The desktop's token for sharing the last screen or window again
+    /// without its picker, for the next share request.
+    pub restore: Option<String>,
+    /// Whose screen shares we receive (Watch Stream).
+    pub watching: Watching,
 }
 impl AudioMode {
     pub(super) fn volume(&self, user: &str) -> u8 {
@@ -192,6 +202,8 @@ pub struct LocalAudio {
     pub cameras: Vec<CameraChoice>,
     pub camera_listing: bool,
     pub camera_note: Option<&'static str>,
+    /// The Go Live sheet's choices and what it remembers between shares.
+    pub go_live: GoLive,
 }
 impl LocalAudio {
     pub fn route(&self, port: Port) -> Route {
@@ -212,9 +224,12 @@ pub enum VoiceMenu {
     Input,
     /// Deafen's chevron: output devices.
     Output,
-    /// The call's settings that have no other home yet: shared audio (U4),
-    /// with a link to the page. Each participant's volume is in their menu.
+    /// The call's settings that have no other home yet (whether shared
+    /// audio plays), with a link to the page. Each participant's volume is
+    /// in their menu.
     Settings,
+    /// Go Live, or Stream settings while sharing (calls plan U4).
+    GoLive,
     /// The page's input and output device lists.
     PageInput,
     PageOutput,
@@ -279,6 +294,13 @@ pub struct Controls {
     cancel: Receiver<()>,
     audio: watch::Receiver<AudioMode>,
     views: GroupViews,
+}
+#[cfg(test)]
+impl Controls {
+    /// What the call says about its participants, for tests of the views.
+    pub(crate) fn roster(&self) -> &watch::Sender<Roster> {
+        &self.views.roster
+    }
 }
 impl crate::App {
     /// Build the window's view, noting which call video it draws: video
@@ -395,6 +417,9 @@ impl crate::App {
             talk: TalkGate::from_ptt(self.push_to_talk()),
             voice: self.voice.voice,
             camera: CameraChoice::saved(self.voice.camera.as_ref()),
+            // DMs watch the other person's screen share; voice rooms wait
+            // for Watch Stream, as on Discord.
+            watching: Watching::new(!matches!(target, Target::Channel)),
             // Muted, deafened or on another device before joining: the
             // call starts that way.
             muted: self.local_audio.muted,
@@ -961,6 +986,7 @@ pub async fn run_with<S: CallSignal>(
                         mode: audio,
                         video,
                         previews: views.previews,
+                        roster: views.roster,
                         level: views.level,
                     },
                 )
@@ -994,6 +1020,9 @@ struct DmMedia<'a> {
     mode: watch::Receiver<AudioMode>,
     video: bool,
     previews: Previews,
+    /// The other person's camera and screen share, for the stage's
+    /// Watch Stream tile once you stop watching.
+    roster: watch::Sender<Roster>,
     level: watch::Sender<InputLevel>,
 }
 /// Our sender key for this DM, and the provider holding both devices' keys.
@@ -1311,7 +1340,7 @@ async fn talk<S: CallSignal>(
             connected = true;
             status(events, w.room, "Connected").await;
         }
-        let (requested, route, hide_camera) = {
+        let (requested, source, hide_camera, watch) = {
             let state = mode.borrow_and_update();
             (
                 if recovering.is_some() {
@@ -1319,19 +1348,16 @@ async fn talk<S: CallSignal>(
                 } else {
                     state.video
                 },
-                state.camera.clone(),
+                room_video::Source::of(&state),
                 state.camera_off(dm_peer),
+                state.watching.watches(dm_peer),
             )
         };
         camera
-            .select(requested[VideoInput::Camera as usize], lk, route)
+            .select(requested[VideoInput::Camera as usize], lk, source.clone())
             .await?;
         share
-            .select(
-                requested[VideoInput::Window as usize],
-                lk,
-                CameraChoice::default(),
-            )
+            .select(requested[VideoInput::Window as usize], lk, source)
             .await?;
         sound
             .sync(
@@ -1345,18 +1371,26 @@ async fn talk<S: CallSignal>(
             .await?;
         let mut live = std::collections::BTreeSet::new();
         let shown = sight.borrow_and_update().clone();
+        let mut people = Roster::new();
         if recovering.is_none()
             && let Some(p) = lk.remote_participants().get(&peer_id.clone().into())
         {
+            people = roster::merge([(
+                dm_peer.to_owned(),
+                roster::device(p, false, &Default::default()),
+            )]);
             for pubn in p.track_publications().into_values() {
-                // Disable Video in their menu unsubscribes from their camera.
-                if pubn.source() == TrackSource::Camera && pubn.is_desired() == hide_camera {
-                    pubn.set_subscribed(!hide_camera);
+                // Disable Video in their menu unsubscribes from their camera;
+                // Stop watching from their screen share and its sound.
+                let hidden = match pubn.source() {
+                    TrackSource::Camera => hide_camera,
+                    TrackSource::Screenshare | TrackSource::ScreenshareAudio => !watch,
+                    _ => false,
+                };
+                if pubn.is_desired() == hidden {
+                    pubn.set_subscribed(!hidden);
                 }
-                if pubn.encryption_type() != EncryptionType::Gcm
-                    || pubn.is_muted()
-                    || pubn.source() == TrackSource::Camera && hide_camera
-                {
+                if pubn.encryption_type() != EncryptionType::Gcm || pubn.is_muted() || hidden {
                     continue;
                 }
                 let sid = pubn.sid().to_string();
@@ -1406,6 +1440,13 @@ async fn talk<S: CallSignal>(
             }
         });
         viewer.retain(|sid| live.contains(sid.as_str()));
+        if dm.roster.send_if_modified(|shown| {
+            let changed = *shown != people;
+            *shown = people;
+            changed
+        }) {
+            let _ = events.send(json!({"command":"voice_redraw"})).await;
+        }
         let interrupted = tokio::select! {
             changed=mode.changed()=>{changed.map_err(|_|ENDED)?;false}
             changed=sight.changed()=>{changed.map_err(|_|ENDED)?;false}

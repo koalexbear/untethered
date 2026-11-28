@@ -200,10 +200,13 @@ def pattern_window(stack,sender):
     kde.command("kdotool","windowactivate",sender.win)
     return source
 
-def pw_nodes(kde):
+def pw_nodes(kde,classes=False):
+    """The video nodes in the private PipeWire graph: id → name, or id →
+    (name, media class) with `classes`."""
     graph=json.loads(kde.command("pw-dump").stdout)
-    return {x["id"]: x["info"]["props"].get("node.name","") for x in graph
-            if x.get("type")=="PipeWire:Interface:Node" and "Video" in x["info"]["props"].get("media.class","")}
+    props=lambda x:x["info"]["props"]
+    return {x["id"]:(props(x).get("node.name",""),props(x).get("media.class","")) if classes else props(x).get("node.name","")
+            for x in graph if x.get("type")=="PipeWire:Interface:Node" and "Video" in props(x).get("media.class","")}
 def sessions(kde):
     tree=kde.command("busctl","--address="+kde.env["DBUS_SESSION_BUS_ADDRESS"],"--list",
                      "tree","org.freedesktop.portal.Desktop").stdout
@@ -211,15 +214,53 @@ def sessions(kde):
 FIRST=[(235,36,119),(14,204,153)]
 SECOND=[(24,79,234),(245,132,33)]
 
+def open_sheet(desk):
+    """Open the Go Live sheet from the Voice Connected panel's Screen button,
+    or Stream settings from the panel's link while sharing (calls plan U4)."""
+    layout=desk.layout
+    if layout.get("go-live"):return
+    if layout.state("screen")=="off":desk.click("share")
+    else:
+        desk.close_popups("stream-settings-panel")
+        desk.press(*layout.wait("stream-settings-panel"))
+    wait_for("Go Live sheet",lambda:layout.get("go-live"),8)
+
+def sheet_choose(desk,*names):
+    """Choose `go-live-…` options in the open sheet (each a control name)."""
+    layout=desk.layout
+    for name in names:
+        if layout.state(name)=="selected":continue
+        desk.press(*layout.wait(name))
+        wait_for(name+" chosen",lambda:layout.state(name)=="selected",6)
+
+def confirm_sheet(desk):
+    """Press Go Live (Apply in Stream settings); the sheet closes."""
+    layout=desk.layout
+    desk.press(*layout.wait("go-live-confirm"))
+    wait_for("Go Live sheet closed",lambda:not layout.get("go-live"),6)
+
+def go_live(desk,res="1080p",fps=30,pick="picker"):
+    """Go Live with these settings, from the desktop's picker or the last
+    selection. Nothing to do while a share is starting or live already."""
+    if desk.layout.state("screen") not in (None,"off"):return
+    open_sheet(desk)
+    sheet_choose(desk,f"go-live-pick-{pick}",f"go-live-res-{res}",f"go-live-fps-{fps}")
+    evidence([desk],f"go-live-{pick}")
+    confirm_sheet(desk)
+
+def picker_window(kde):
+    return kde.window("^Screen Sharing Requested")
+
 def choose_window(sender,*,cancel=False):
     kde=sender.kde
-    def picker():return kde.window("^Screen Sharing Requested")
+    def picker():return picker_window(kde)
     def request():
         if wid:=picker():return wid
-        sender.click("share")
-        try:return wait_for("portal opening",picker,3)
+        # The Screen button opens Go Live; Go Live hands off to the picker.
+        go_live(sender)
+        try:return wait_for("portal opening",picker,4)
         except RuntimeError:return None
-    wid=wait_for("KDE window picker",request,18)
+    wid=wait_for("KDE window picker",request,24)
     kde.command("kdotool","windowactivate",wid)
     if not cancel:
         # The picker lists screens ("Share “Virtual-0”") above the windows, and
@@ -246,8 +287,54 @@ def choose_window(sender,*,cancel=False):
     wait_for("cancelled picker closed",lambda:not picker())
     wait_for("desktop acknowledged cancellation",lambda:any(w in ("cancelled","denied") for w,_,_ in sender.words()))
 
-def window_share(stack,desks,secret,original,publications):
+def inbound_screen(desk,sid=None):
+    """The newest inbound screen-share sample in a debug client's log (of
+    track `sid`, if given), or None. Release clients log none."""
+    if not desk.stats:return None
+    found=None
+    for m in STAT.finditer(desk.stats.read_text(errors="replace")):
+        if m[1]=="inbound" and m[3]=="screenshare" and (sid is None or m[2]==sid):
+            found={"sid":m[2],"width":int(m[5]),"height":int(m[6]),"fps":float(m[7])}
+    return found
+
+def unwatched(peers,palette,seconds=4,since=None):
+    """For `seconds`, none of `peers` shows the pattern or (debug clients)
+    logs an inbound screen-share sample after `since` (a log offset)."""
+    since=since or {}
+    end=time.monotonic()+seconds
+    while time.monotonic()<end:
+        for p in peers:
+            assert not area(p,palette),f"desktop {p.i+1} shows the share before watching it"
+            if p.stats:
+                log=p.stats.read_text(errors="replace")[since.get(p.i,0):]
+                assert not any(m[1]=="inbound" and m[3]=="screenshare" for m in STAT.finditer(log)),\
+                    f"desktop {p.i+1} receives the screen share before watching it"
+        time.sleep(.5)
+
+def log_offsets(desks):
+    return {d.i:len(d.stats.read_text(errors="replace")) for d in desks if d.stats}
+
+def stream_settings(sender,res,fps):
+    """Change the live share's settings from Stream settings on the
+    sharer's own tile; the desktop's picker must not open."""
+    kde=sender.kde;layout=sender.layout
+    if not layout.get("go-live"):
+        sender.close_popups("stream-settings")
+        sender.press(*layout.wait("stream-settings"))
+        wait_for("Stream settings",lambda:layout.state("go-live")=="live",8)
+    sheet_choose(sender,f"go-live-res-{res}",f"go-live-fps-{fps}")
+    evidence([sender],"stream-settings")
+    confirm_sheet(sender)
+    assert not picker_window(kde),"Stream settings opened the desktop's picker"
+
+def watch(desk,user,name="watch-stream"):
+    desk.close_popups(f"{name}:{user}")
+    desk.press(*desk.layout.wait(f"{name}:{user}",timeout=15))
+
+def window_share(stack,desks,secret,original,publications,users):
     sender,*peers=desks
+    bruno,clara=peers
+    alice=users[0]
     kde=sender.kde
     source=pattern_window(stack,sender)
     def video():
@@ -261,43 +348,115 @@ def window_share(stack,desks,secret,original,publications):
     choose_window(sender,cancel=True)
     assert not video()
     wait_for("cancelled capture released",lambda:pw_nodes(kde)==before and sessions(kde)==before_sessions)
-    print("Cancelled chooser: no screen publication, portal session or video nodes left.",flush=True)
+    print("Cancelled chooser (opened from the Go Live sheet): no screen publication, portal session or video nodes left.",flush=True)
+    marks=log_offsets(peers)
     choose_window(sender)
     share=wait_for("GCM screen publication",video,25)
     assert len(share)==1 and share[0][1]["source"]=="SCREEN_SHARE" and share[0][1]["encryption"]=="GCM",share
-    during=pw_nodes(kde);capture_nodes=set(during)-set(before)
+    during=pw_nodes(kde,True);capture_nodes=set(during)-set(before)
     assert capture_nodes, "expected a new capture source or PipeWire reader"
+    # KWin's screencast stream is an output node; our GStreamer reader an input.
+    streams={i for i in capture_nodes if "Output" in during[i][1]}
     active=sessions(kde)-before_sessions
     assert len(active)==1,active
-    try:wait_for("both receivers render Prism",lambda:all(area(p,FIRST) for p in peers),20)
+    # (1) Voice rooms don't watch a share until asked (calls plan U4).
+    for p in peers:p.layout.wait(f"watch-stream:{alice}",timeout=20)
+    evidence(desks,"watch-stream")
+    unwatched(peers,FIRST,5,marks)
+    print("Before anyone clicked Watch Stream: both peers' tiles offered Watch Stream; for 5 s neither "
+          "showed Prism's pixels"+(" nor logged an inbound screen track." if bruno.stats else "."),flush=True)
+    # (2) Only the watcher receives the share.
+    marks=log_offsets([clara])
+    watch(bruno,alice)
+    try:wait_for("Bruno renders Prism after Watch Stream",lambda:area(bruno,FIRST),20)
     except RuntimeError:
         if sender.stats:print("Video stats:",[(video_stats(d,"outbound"),video_stats(d,"inbound"),video_stats(d,"render")) for d in desks],flush=True)
-        try:sender.open_stage();time.sleep(2)
-        finally:evidence(desks,"receivers-failed")
-        raise
-    print("Both peers rendered the selected pink/teal Prism window on one GCM screen track.",flush=True)
+        evidence(desks,"watch-failed");raise
+    unwatched([clara],FIRST,4,marks)
+    evidence(peers,"watching")
+    if bruno.stats:
+        got=wait_for("Bruno's inbound share at 1080p30",lambda:(i:=inbound_screen(bruno,share[0][1]["sid"]))
+                     and 1280<=i["width"]<=1920 and i["height"]<=1080 and i["fps"]>=24 and i,30)
+        print(f"Bruno watches: inbound {got['width']}x{got['height']} at {got['fps']:.1f} fps; Clara still received nothing.",flush=True)
+    else:print("Bruno watches and renders Prism; Clara still shows nothing.",flush=True)
     own_share(desks,sender)
-    steady(desks)
-    if sender.stats:check_video_rate(sender,peers,[("KWin",kde.kw.pid),("pattern window",source.pid)])
+    steady([sender,bruno])
+    if sender.stats:check_video_rate(sender,[bruno],[("KWin",kde.kw.pid),("pattern window",source.pid)])
+    # (3) Stream settings: 1080p30 to 720p15 on the same portal session.
+    marks=log_offsets([bruno])
+    stream_settings(sender,"720p",15)
+    def republished():
+        now=video()
+        return now if len(now)==1 and now[0][1]["sid"]!=share[0][1]["sid"] else None
+    end=time.monotonic()+20
+    resized=None
+    while time.monotonic()<end and not resized:
+        assert not picker_window(kde),"Stream settings opened the desktop's picker"
+        resized=republished();time.sleep(.3)
+    assert resized,("no new screen track after Stream settings",video())
+    assert resized[0][1]["encryption"]=="GCM"
+    after=pw_nodes(kde,True)
+    assert sessions(kde)-before_sessions==active,("a new portal session",sessions(kde)-before_sessions,active)
+    assert streams<=set(after),("KWin's screencast node went away",streams,after)
+    readers_now={i for i in set(after)-set(before) if "Input" in after[i][1]}
+    wait_for("Bruno renders Prism at the new settings",lambda:area(bruno,FIRST),20)
+    if bruno.stats:
+        def small():
+            i=inbound_screen(bruno,resized[0][1]["sid"])
+            return i if i and i["width"]<=1280 and i["height"]<=720 and 10<=i["fps"]<=18 else None
+        try:got=wait_for("Bruno's inbound share at 720p15",small,30)
+        except RuntimeError:
+            print("Bruno inbound:",inbound_screen(bruno),"sender outbound:",video_stats(sender,"outbound","screenshare"),flush=True);raise
+        print(f"Stream settings 1080p30 → 720p15: same portal session and KWin node {sorted(streams)}, "
+              f"reader node(s) now {sorted(readers_now)}; Bruno's inbound {got['width']}x{got['height']} at {got['fps']:.1f} fps "
+              "on the new track; no picker.",flush=True)
+    else:print(f"Stream settings 720p15: same portal session and KWin node {sorted(streams)}; new GCM track; no picker.",flush=True)
+    share=resized
+    # (4) Clara watches from her LIVE pill; the sharer browses another room.
     sender.click("media-proof")
     wait_for("sharer is browsing another room",lambda:kde.window("Untethered.*media-proof"))
     desks[0].tone=3;desks[1].tone=4
     fresh=[{830,1030},{530,1030},{530,830}]
     source.stdin.write(b"change\n");source.stdin.flush()
-    wait_for("both receivers render new Prism pixels after navigation",lambda:all(area(p,SECOND) for p in peers),18)
+    wait_for("Bruno renders new Prism pixels after navigation",lambda:area(bruno,SECOND),18)
+    watch(clara,alice,"voice-live")
+    wait_for("Clara's LIVE pill watches and shows the share",lambda:area(clara,SECOND),20)
     wait_for("new audio tones while sharing from another channel",lambda:all(d.hears(h) for d,h in zip(desks,fresh)))
     current=video()
     assert publications(3)==original and len(current)==1 and current[0][1]["sid"]==share[0][1]["sid"] and current[0][1]["encryption"]=="GCM"
-    print("Sharer browsed media-proof; both receivers rendered Prism's new blue/orange pattern. Speakers decoded [830,1030], [530,1030], [530,830] Hz on the original audio tracks.",flush=True)
+    print("Sharer browsed media-proof; Bruno rendered Prism's new blue/orange pattern; Clara's LIVE pill started "
+          "watching and showed it. Speakers decoded [830,1030], [530,1030], [530,830] Hz on the original audio tracks.",flush=True)
+    # Bruno stops watching; Clara keeps it.
+    watch(bruno,alice,"stop-watching")
+    wait_for("Bruno's tile offers Watch Stream again",lambda:bruno.layout.get(f"watch-stream:{alice}") and not area(bruno,SECOND),12)
+    assert area(clara,SECOND)
+    print("Bruno's Stop watching cleared his tile back to Watch Stream; Clara kept the share.",flush=True)
+    # (5) Stop streaming.
     sender.click("stop")
     wait_for("screen track unpublished",lambda:not video(),12)
     wait_for("private video graph returned to baseline",lambda:pw_nodes(kde)==before,12)
     wait_for("portal session removed",lambda:sessions(kde)==before_sessions,10)
-    wait_for("remote tiles cleared",lambda:all(not area(p,SECOND) and
+    wait_for("remote tiles cleared",lambda:all(not area(p,SECOND) and not p.layout.get(f"watch-stream:{alice}") and
              not any(w=="shared" for w,_,_ in p.words()) for p in peers),10)
     assert all(d.hears(h) for d,h in zip(desks,fresh)) and publications(3)==original
-    desks[0].tone=0;desks[1].tone=1
     print(f"Stop sharing: portal session gone, {len(capture_nodes)} PipeWire video node(s) removed, 0 screen tracks and both remote tiles cleared; original microphones still live.",flush=True)
+    # (6) Share last selection: the portal's restore token, no picker.
+    go_live(sender,"1080p",30,"last")
+    end=time.monotonic()+20
+    again=None
+    while time.monotonic()<end and not again:
+        assert not picker_window(kde),"Share last selection opened the desktop's picker"
+        again=video() or None;time.sleep(.3)
+    assert again and len(again)==1 and again[0][1]["encryption"]=="GCM",again
+    assert len(sessions(kde)-before_sessions)==1
+    # Clara's choice went with the share that ended: she asks again.
+    watch(clara,alice)
+    wait_for("Clara renders the restored share",lambda:area(clara,SECOND),20)
+    print("Share last selection: the restore token reshared Prism with no picker; Clara watched it again.",flush=True)
+    sender.click("stop")
+    wait_for("restored share unpublished",lambda:not video(),12)
+    wait_for("restored share's portal session removed",lambda:sessions(kde)==before_sessions,10)
+    desks[0].tone=0;desks[1].tone=1
 
 def dm_share(stack,sender,user,tracks,readers,picture,audio,share_sound=None):
     """The two cameras and two microphones are already live in this DM."""

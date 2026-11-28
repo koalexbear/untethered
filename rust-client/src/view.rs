@@ -14,6 +14,8 @@ mod emotes;
 mod explore;
 mod forward;
 mod gallery;
+#[cfg(target_os = "linux")]
+mod go_live;
 mod hover;
 mod icons;
 #[cfg(target_os = "linux")]

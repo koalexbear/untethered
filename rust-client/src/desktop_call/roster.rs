@@ -141,8 +141,11 @@ pub enum Peer {
     Mute(bool),
     /// Receive their camera, or stop receiving it (Disable Video).
     Video(bool),
-    /// Open the stage on their screen share: its track (their LIVE pill).
+    /// Watch their screen share and open the stage on it: its track (their
+    /// LIVE pill, Watch Stream on its tile; calls plan U4).
     Watch(String),
+    /// Stop receiving their screen share and its sound.
+    StopWatching,
 }
 
 impl crate::App {
@@ -200,11 +203,32 @@ impl crate::App {
                 call.audio.send_if_modified(|s| s.set_camera(user, on));
             }
             Peer::Watch(sid) => {
+                call.audio.send_if_modified(|s| s.watching.set(user, true));
                 call.previews.focus_soon(sid);
                 return self.update(crate::Msg::ReturnToCall(id));
             }
+            Peer::StopWatching => {
+                call.audio.send_if_modified(|s| s.watching.set(user, false));
+            }
         }
         iced::Task::none()
+    }
+    /// The call's participants changed: forget Watch Stream choices about
+    /// shares that ended, so the next share someone starts asks again (a
+    /// DM's starts watched again). An empty roster (the call reconnecting,
+    /// or nobody else in it) says nothing about anyone's share.
+    pub(crate) fn roster_changed(&mut self) {
+        let Some(call) = self.call.as_ref().filter(|c| !c.cancel.is_closed()) else {
+            return;
+        };
+        let roster = call.roster.borrow().clone();
+        if roster.is_empty() {
+            return;
+        }
+        call.audio.send_if_modified(|s| {
+            s.watching
+                .retain(|user| roster.get(user).is_some_and(|p| p.screen.is_some()))
+        });
     }
 }
 

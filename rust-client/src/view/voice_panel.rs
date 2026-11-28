@@ -7,19 +7,20 @@
 //! Devices, input mode, processing and the camera are on the Voice & Video
 //! settings page (U2, user_settings.rs), which the device menus open. Each
 //! participant's volume is in their right-click menu (U3, context_menu.rs).
-//! Until the Go Live sheet (U4), a Voice Settings popup from the panel's
-//! gear keeps shared audio reachable, with a link to the page.
+//! Screen opens the Go Live sheet (U4, go_live.rs), which also picks the
+//! sound sent with the share. A Voice Settings popup from the panel's gear
+//! links to the page and says whether shared audio plays.
 //!
 //! Every control is tagged for the QA control map (qa_layout.rs).
 use super::{
-    ACTIVE, BOLD, El, FLOAT, GREEN, LINE, MUTED, Msg, RED, TEXT, TRAY, label, nav, popover,
-    surface, user_settings::Page,
+    ACTIVE, BOLD, El, FLOAT, GREEN, LINE, MUTED, Msg, RED, TEXT, TRAY, label, popover, surface,
+    user_settings::Page,
 };
 use crate::hotkeys;
 use crate::{
     App,
     call_devices::Port,
-    desktop_call::{ActiveCall, TalkGate, VideoInput, VoiceMenu},
+    desktop_call::{ActiveCall, GoLiveMsg, TalkGate, VideoInput, VoiceMenu},
     qa_layout::tag,
 };
 use iced::{
@@ -28,6 +29,7 @@ use iced::{
     widget::{Column, Space, button, checkbox, column, container, row, scrollable, text, tooltip},
 };
 
+use super::go_live::SHEET_WIDTH;
 use super::icons::{ICON, Icon, hover_icon, icon, with_tip};
 
 /// "Connecting" and "Reconnecting" on Discord.
@@ -171,6 +173,12 @@ impl App {
                 _ => IDLE,
             };
             let tip = input.control(requested, live);
+            // Screen opens Go Live; while sharing (or starting), it stops.
+            let action = if input == VideoInput::Window && !requested {
+                Msg::GoLive(GoLiveMsg::Open)
+            } else {
+                Msg::ToggleVideo(input)
+            };
             let control = button(
                 container(icon(glyph, 20., TEXT))
                     .center_x(Fill)
@@ -195,7 +203,7 @@ impl App {
                     ..Default::default()
                 }
             })
-            .on_press_maybe(active.then_some(Msg::ToggleVideo(input)));
+            .on_press_maybe(active.then_some(action));
             let state = match (requested, live) {
                 (true, true) => "live",
                 (true, false) => "starting",
@@ -257,10 +265,38 @@ impl App {
         let screen = VideoInput::Window as usize;
         if call.video_status[screen].live && mode.video[screen].is_some() {
             notes = notes.push(note(if call.app_note.is_empty() {
-                "Window audio is off · choose it in Voice Settings.".into()
+                "No stream audio · choose it in Stream settings.".into()
             } else {
                 call.app_note.clone()
             }));
+        }
+        // While sharing, Stream settings is at hand here too, as Discord's
+        // panel has it, not only on your own tile on the stage.
+        if mode.video[screen].is_some() {
+            let open = self.voice_popup == Some(VoiceMenu::GoLive);
+            let link = button(text("Stream settings").size(12))
+                .padding(0)
+                .style(move |_, s| button::Style {
+                    text_color: if open || s == button::Status::Hovered {
+                        TEXT
+                    } else {
+                        super::LINK
+                    },
+                    ..Default::default()
+                })
+                .on_press_maybe(running(call).then(|| {
+                    if open {
+                        Msg::VoiceMenu(None)
+                    } else {
+                        Msg::GoLive(GoLiveMsg::Open)
+                    }
+                }));
+            notes = notes.push(tag(
+                "stream-settings-panel",
+                if open { "on" } else { "off" },
+                "Stream settings",
+                link,
+            ));
         }
         // Someone shares their screen: whether its sound plays, at hand.
         if call.previews.remote_share() {
@@ -497,18 +533,22 @@ impl App {
         self.with_voice_settings(corner)
     }
 
-    /// `anchor` with the voice settings popup beside it while it's open:
-    /// right of it, at the window's foot, so the voice roster and Mute and
-    /// Deafen stay in sight.
+    /// `anchor` with the voice settings popup or the Go Live sheet beside
+    /// it while one is open: right of it, at the window's foot, so the
+    /// voice roster and Mute and Deafen stay in sight.
     pub(super) fn with_voice_settings<'a>(&'a self, anchor: impl Into<El<'a>>) -> El<'a> {
-        let open = self.voice_popup == Some(VoiceMenu::Settings);
+        let (popup, width) = match self.voice_popup {
+            Some(VoiceMenu::Settings) => (Some(self.voice_settings()), SETTINGS_WIDTH),
+            Some(VoiceMenu::GoLive) => (self.go_live_sheet(), SHEET_WIDTH),
+            _ => (None, SETTINGS_WIDTH),
+        };
         popover::popover(
             anchor,
-            open.then(|| self.voice_settings()),
-            // The popup is SETTINGS_WIDTH wide: its left edge 8 px right of
-            // the anchor's. Dropped far below, it's moved up to fit.
+            popup,
+            // The popup is `width` wide: its left edge 8 px right of the
+            // anchor's. Dropped far below, it's moved up to fit.
             popover::Place::UnderCorner {
-                inset: -(SETTINGS_WIDTH + 8.),
+                inset: -(width + 8.),
                 drop: 10_000.,
             },
             Msg::VoiceMenu(None),
@@ -607,78 +647,34 @@ impl App {
         )
     }
 
-    /// The window share's app audio, and whether shared audio plays.
+    /// Whether shared audio plays. The sound you send with your own share
+    /// is chosen in the Go Live sheet.
     fn share_settings<'a>(&'a self, call: &'a ActiveCall) -> El<'a> {
         let mode = call.audio.borrow();
         let id = call.id;
-        let mut share = column![label("SCREEN SHARE AUDIO")].spacing(5);
-        let screen = VideoInput::Window as usize;
-        if call.video_status[screen].live
-            && let Some(window) = mode.video[screen]
-        {
-            let streams = &self.local_audio.devices.streams;
-            if streams.is_empty() {
-                share = share.push(
-                    text("Play sound in the app, then refresh devices.")
-                        .size(12)
-                        .color(MUTED),
-                );
-            } else {
-                // Each app playing, the one sent ticked.
-                let mut list = column![text("Send sound from").size(12).color(MUTED)].spacing(1);
-                for (i, stream) in streams.iter().enumerate() {
-                    let sent = mode.send_app.as_ref().is_some_and(|(_, s)| s == stream);
-                    list = list.push(tag(
-                        format!("app-audio-{i}"),
-                        if sent { "selected" } else { "" },
-                        "",
-                        choice_item(
-                            stream.to_string(),
-                            sent,
-                            (!sent).then(|| Msg::ShareApp(id, window, Some(stream.clone()))),
-                        ),
-                    ));
-                }
-                share = share.push(list);
-            }
-            let mut buttons = row![tag(
-                "devices-refresh",
-                "",
-                "",
-                button(text("Refresh devices").size(13))
-                    .style(nav(false))
-                    .on_press_maybe((!self.local_audio.loading).then_some(Msg::RefreshDevices)),
-            )]
-            .spacing(6);
-            if mode.send_app.is_some() {
-                buttons = buttons.push(tag(
-                    "app-audio-stop",
-                    "",
-                    "",
-                    button(text("Stop app audio").size(13))
-                        .style(nav(false))
-                        .on_press(Msg::ShareApp(id, window, None)),
-                ));
-            }
-            share = share.push(buttons);
-        }
-        share
-            .push(tag(
-                "share-sound",
-                if mode.share_silent { "off" } else { "on" },
-                "",
-                checkbox(!mode.share_silent)
-                    .label("Play shared audio")
-                    .size(16)
-                    .text_size(13)
-                    .on_toggle(move |enabled| Msg::SetShareSound(id, enabled)),
-            ))
-            .into()
+        column![
+            label("SCREEN SHARE AUDIO"),
+            text("The sound you stream: Stream settings, while you share.")
+                .size(12)
+                .color(MUTED),
+        ]
+        .spacing(5)
+        .push(tag(
+            "share-sound",
+            if mode.share_silent { "off" } else { "on" },
+            "",
+            checkbox(!mode.share_silent)
+                .label("Play shared audio")
+                .size(16)
+                .text_size(13)
+                .on_toggle(move |enabled| Msg::SetShareSound(id, enabled)),
+        ))
+        .into()
     }
 }
 
 /// A choice in a list: its label, ticked when chosen.
-fn choice_item(label: String, chosen: bool, action: Option<Msg>) -> El<'static> {
+pub(super) fn choice_item(label: String, chosen: bool, action: Option<Msg>) -> El<'static> {
     let line = row![
         text(label)
             .size(13)
@@ -727,7 +723,7 @@ fn hovered(_: &iced::Theme, s: button::Status) -> button::Style {
     }
 }
 
-fn menu_item(_: &iced::Theme, s: button::Status) -> button::Style {
+pub(super) fn menu_item(_: &iced::Theme, s: button::Status) -> button::Style {
     let hovered = matches!(s, button::Status::Hovered | button::Status::Pressed);
     button::Style {
         background: hovered.then(|| PICK.into()),

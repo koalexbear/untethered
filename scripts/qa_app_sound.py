@@ -1,14 +1,16 @@
 """Publish one real application's Pulse stream in an already active window share.
 
-The apps playing are listed in Voice Settings → Screen share audio while the
-window share is live, each a control `app-audio-N` in the QA control map
-(qa_layout.py), with `app-audio-stop` and `devices-refresh` beside them."""
+The apps playing are listed under Audio in Stream settings (the Go Live sheet
+while sharing, calls plan U4), each a control `go-live-audio-N` in the QA
+control map (qa_layout.py), with `go-live-audio-none` (no sound),
+`go-live-apps-refresh` and `go-live-confirm` (Apply)."""
 import array
 import json
 import math
 import subprocess as sp
 import threading
 from qa_native_paste import wait_for
+from qa_window_share import confirm_sheet, open_sheet, sheet_choose
 
 def app_sound(stack,desk,w,tracks,user,baseline):
     kde=desk.kde
@@ -42,22 +44,23 @@ def app_sound(stack,desk,w,tracks,user,baseline):
     assert not recorders()
     layout=desk.layout
     def choose():
-        # Voice Settings reads the apps playing as it opens; Refresh devices
-        # reads them again.
-        desk.settings()
+        # Stream settings reads the apps playing as it opens; Refresh apps
+        # reads them again. Apply sends the chosen one's sound.
         def option():
             if key in tracks():return True
-            name=layout.item("app-audio-","prism")
-            if name and layout.state(name)!="selected":
-                desk.press(*desk.reveal(name))
-                try:return wait_for("selected audio started",lambda:key in tracks(),2)
+            open_sheet(desk)
+            name=layout.item("go-live-audio-","prism")
+            if name:
+                sheet_choose(desk,name)
+                confirm_sheet(desk)
+                try:return wait_for("selected audio started",lambda:key in tracks(),3)
                 except RuntimeError:pass
-            elif not name and layout.get("devices-refresh"):
-                desk.press(*desk.reveal("devices-refresh"))
+            elif layout.get("go-live-apps-refresh"):
+                desk.press(*layout.find("go-live-apps-refresh"))
             return False
-        try:wait_for("Prism publication from Voice Settings",option,18)
+        try:wait_for("Prism publication from Stream settings",option,24)
         except RuntimeError:
-            print("Apps listed:",[c["text"] for _,c in layout.items("app-audio-")],layout.missing(),flush=True);raise
+            print("Apps listed:",[c["text"] for _,c in layout.items("go-live-audio-")],layout.missing(),flush=True);raise
     choose()
     def measured(hz):
         meters=w.evaluate("window.qaAudioMix()")
@@ -71,10 +74,11 @@ def app_sound(stack,desk,w,tracks,user,baseline):
     assert tracks()==published and len(recorders())==1
     def stop_audio():
         if tracks()==baseline and not recorders():return True
-        desk.settings()
-        if layout.get("app-audio-stop"):desk.press(*desk.reveal("app-audio-stop"))
+        open_sheet(desk)
+        sheet_choose(desk,"go-live-audio-none")
+        confirm_sheet(desk)
         return False
-    wait_for("Stop app audio closes only app sound",stop_audio,15)
+    wait_for("No audio in Stream settings closes only app sound",stop_audio,15)
     choose()
     wait_for("explicit restart of selection",lambda:measured(830),15)
     end()
@@ -84,11 +88,11 @@ def app_sound(stack,desk,w,tracks,user,baseline):
     # second stream running must close its recording and publication too.
     play("Prism",730)
     wait_for("replacement playing alongside decoy",both)
-    desk.settings()
-    desk.press(*desk.reveal("devices-refresh"))
+    open_sheet(desk)
+    desk.press(*layout.wait("go-live-apps-refresh"))
     choose()
     wait_for("fresh Prism selected again",lambda:measured(730),15)
-    desk.settings(False)
-    print("Element decoded Prism 730→830 Hz alongside 410 Hz voice; Decoy 1030 Hz on the same sink absent. "
-          "App exit removed only its GCM sound track; manually selected its replacement.",flush=True)
+    if layout.get("go-live"):desk.press(*layout.wait("go-live-cancel"))
+    print("Element decoded Prism 730→830 Hz alongside 410 Hz voice, chosen in Stream settings; Decoy 1030 Hz on the "
+          "same sink absent. No audio stopped only its GCM sound track; app exit removed it; manually selected its replacement.",flush=True)
     return lambda:not recorders()

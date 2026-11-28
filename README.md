@@ -730,10 +730,27 @@ right-click it for that person's menu, with their volume. Turning the
 camera off keeps the conversation going; **Disconnect** releases capture.
 [Two-way Linux video test](experiments/rtc-audio/README.md#verify-dm-video).
 
-**To watch your own share:** click **Screen** (**Share screen**), choose a screen or window
-in the desktop picker, then look for **Your screen · LIVE**. It opens on the stage.
+**To go live:** click **Screen** (**Share screen**). The **Go Live** sheet
+asks where the share comes from (**Screen or window**, which opens your
+desktop's picker, or **Share last selection** once you've shared something:
+the desktop shares it again without asking), the **Resolution** (720p,
+1080p, or **Source**, your screen's own size up to 1440p) and **Frame rate**
+(15, 30 or 60 fps; 60 is encoded in software for now and costs a lot of CPU),
+and the **Audio** sent with it: none, or one app that's playing (entire-system
+sound isn't offered yet). Then **Go Live**. Quality is free: there are no tiers.
+Your own tile, **Your screen · LIVE**, opens on the stage with **Stream
+settings** and **Stop streaming**; **Stream settings** (also a link in the
+Voice Connected panel) changes the resolution, frame rate or sound while you
+stream, without asking the desktop again, and viewers keep watching.
 If you switch to someone’s camera, click **Your screen** in the strip to watch
 it again. Your choice of view doesn’t change what anyone else receives.
+
+**Watching someone's stream:** in a voice room, a share isn't sent to you
+until you ask: its tile shows the sharer's picture, **LIVE** and **Watch
+Stream**. Click it (or their **LIVE** pill under the voice room) to watch;
+**Stop watching** on the stream's tile stops receiving it and its sound. When
+they stop and later go live again, you're asked again. In a DM call you watch
+the other person's share at once, as on Discord.
 **Theater** hides the sidebars and keeps the Voice Connected panel and your
 Mute and Deafen in its corner; **Open chat** returns to the docked preview.
 [Live screen-share test and screenshots](experiments/rtc-audio/README.md#verify-the-call-stage).
@@ -743,13 +760,14 @@ the tab alongside their microphone. Uncheck **Play shared audio** to hear
 just the conversation; this changes only your playback. **Deafen** silences
 both and restores your previous choice when turned off.
 
-**To send an app’s sound with your window:** start **Share screen**, play
-audio in the app, then open **Voice Settings → Screen share audio** and choose
-its playback stream under **Send sound from…**. If it just started playing,
-click **Refresh devices**. Only the selected stream is shared, even if other apps are
-using the same speakers. **Stop app audio** leaves the video and microphone
-running. Stopping the window share also stops the app recording. This
-works with PulseAudio and PipeWire-Pulse and uses `pactl` and `parec`.
+**To send an app’s sound with your share:** play audio in the app, then
+choose its playback stream under **Audio** in the Go Live sheet (or in
+**Stream settings** while you share). If it just started playing, click
+**Refresh apps**. Only the selected stream is shared, even if other apps are
+using the same speakers. **No audio** in Stream settings stops only the sound,
+leaving the video and microphone running. Stopping the share also stops the
+app recording. This works with PulseAudio and PipeWire-Pulse and uses `pactl`
+and `parec`.
 
 ![Untethered showing the user's own shared playtest board during a call](experiments/rtc-audio/evidence/own-share-stage.png)
 
@@ -853,7 +871,8 @@ avatar, which clears when their microphone goes quiet. At the right of each
 row a red microphone shows whoever is muted, a red headset whoever is
 deafened (you, and other Untethered users: Element doesn't say), a camera
 whoever has theirs on, and a red **LIVE** pill whoever shares their screen;
-click **LIVE** to watch it on the stage. Joining never rings the other
+click **LIVE** to watch it on the stage (shares in voice rooms are sent only
+to those who watch). Joining never rings the other
 members. **Disconnect** leaves with only your device; the others can keep
 talking. The [three-person test](experiments/rtc-audio/README.md#verify-three-person-voice-rooms)
 uses three Linux clients on the same MatrixRTC LiveKit service.
@@ -911,11 +930,15 @@ page, written as the desktop shortcut format writes it (`Pause`, `F9`,
 it accepts modifier keys, Pause, Scroll_Lock, Insert, Menu, F1 to F35 and
 single characters.
 
-In the Voice Connected panel, click **Screen** (**Share screen**) and pick a screen or a
-window in your desktop's chooser. Other participants see it live; **Open call
-view** puts it on the stage. Shares keep their source size up to 1920×1080 and
-send up to 30 fps (2.5 Mbps cap); the pointer is included when the portal
-offers it. Cameras send 1280×720 at up to 30 fps (1.7 Mbps cap), in three
+In the Voice Connected panel, click **Screen** (**Share screen**), choose the
+settings in **Go Live** and pick a screen or a window in your desktop's
+chooser. Participants who watch see it live; **Open call view** puts it on
+the stage. Shares keep their source size up to the chosen resolution (720p,
+1080p, or Source up to 2560×1440) and send at the chosen frame rate, with a
+bitrate cap for each pair (1080p at 30 fps: 2.5 Mbps, the default; 720p at
+15 fps: 1 Mbps; Source at 60 fps: 6 Mbps); the pointer is included when the
+portal offers it. The desktop is asked to remember the choice
+(`PersistMode::ExplicitlyRevoked`), which is what **Share last selection** uses. Cameras send 1280×720 at up to 30 fps (1.7 Mbps cap), in three
 simulcast layers (320×180, 640×360 and 1280×720, all at 30 fps). A 1600×900
 test window arrived at 1600×928 and 30 fps on both receivers
 ([measurements](experiments/rtc-audio/README.md#verify-portal-window-sharing)).
