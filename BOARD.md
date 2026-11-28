@@ -6,10 +6,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | J5 | Sign-in everywhere | codex-j5 | `main` | working | 2026-11-27T22:26:13Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/worker.rs`, `rust-client/src/view/sdk_account.rs`, `rust-client/web/auth.js`, `rust-client/web/engine.js`, `rust-client/web/index.html`, `scripts/qa_matrix_sdk.py`, `scripts/qa_web_login.py` |
 | fix-context-menus-qa | --context-menus fixture fails on main | u3-call-roster | `claude/fix-context-menus-qa` | review | 2026-11-28T18:03:44Z | `scripts/qa_context_menus.py` |
-| timeline-drift | Scrolled-up timeline stays put as messages arrive | fix-scrollbar-drag | `claude/fix-scrollbar-drag-5a366d` | review | 2026-11-28T17:56:19Z | `README.md`, `ROADMAP.md`, `rust-client/src/view.rs`, `rust-client/src/view/anchored.rs`, `scripts/qa_scrollbar_drag.py` |
 
 ## Done
 
+- 2026-11-28 **timeline-drift** Scrolled-up timeline stays put as messages arrive (fix-scrollbar-drag): merged as 267bf71 (main 1a76af2)
 - 2026-11-28 **fix-scrollbar-drag** Timeline scrollbar drag snaps back (fix-scrollbar-drag): merged as 267bf71 (main 1a76af2): no client bug, fixture added
 - 2026-11-28 **S1** Settings pages (s1-settings): merged as d7765bf (main 1a76af2)
 - 2026-11-28 **C3** Moderation history and join links (c3-moderation): merged as c0e4a6e (main 1a76af2)
@@ -39,4 +39,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-27 **N4** Presence and custom status (n4-presence): merged as 2e2da02
 - 2026-11-27 **N9** Sounds and shortcuts (n9-sounds): merged as 1a44b88
 - 2026-11-27 **J4** Explore public rooms and spaces (j4-explore): merged as 45a60c3
-- 2026-11-27 **M9** Polls (MSC3381): show, vote, end, create (main-session): merged as 76cfdc8

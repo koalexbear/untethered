@@ -39,29 +39,6 @@
    "title": "--context-menus fixture fails on main",
    "updated": "2026-11-28T18:03:44Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
-  },
-  "timeline-drift": {
-   "branch": "claude/fix-scrollbar-drag-5a366d",
-   "claimed": "2026-11-28T17:47:31Z",
-   "notes": [
-    {
-     "at": "2026-11-28T17:56:19Z",
-     "by": "fix-scrollbar-drag",
-     "text": "Ready for review: 222ef3b (on top of 4ead137) on claude/fix-scrollbar-drag-5a366d, base main 0a09e1c (unchanged). New rust-client/src/view/anchored.rs keeps a scrolled-up live timeline still as new messages arrive; at the newest message nothing changes. view.rs: 'mod anchored;' plus 4 lines after the anchor_bottom/on_scroll block; message rows untouched (S1). README: one sentence in History. ROADMAP: a paragraph in the scrollbar checkpoint entry. The tightened qa_scrollbar_drag.py FAILS on main (204-230 -> 208-233) and PASSES with the change; qa_remember_place, qa_selection and qa_composer_details pass. Five checks pass (434 tests, clippy clean). Notes: side-session-notes/.../fix-scrollbar-drag.md"
-    }
-   ],
-   "owner": "fix-scrollbar-drag",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/anchored.rs",
-    "scripts/qa_scrollbar_drag.py"
-   ],
-   "status": "review",
-   "title": "Scrolled-up timeline stays put as messages arrive",
-   "updated": "2026-11-28T17:56:19Z",
-   "worktree": ".claude/worktrees/fix-scrollbar-drag-5a366d"
   }
  },
  "done": [
@@ -640,6 +617,15 @@
    "owner": "fix-scrollbar-drag",
    "result": "merged as 267bf71 (main 1a76af2): no client bug, fixture added",
    "title": "Timeline scrollbar drag snaps back"
+  },
+  {
+   "branch": "claude/fix-scrollbar-drag-5a366d",
+   "claimed": "2026-11-28T17:47:31Z",
+   "finished": "2026-11-28T18:44:03Z",
+   "id": "timeline-drift",
+   "owner": "fix-scrollbar-drag",
+   "result": "merged as 267bf71 (main 1a76af2)",
+   "title": "Scrolled-up timeline stays put as messages arrive"
   }
  ]
 }
