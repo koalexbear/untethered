@@ -262,9 +262,9 @@
     "rust-client/src/view/anchored.rs",
     "scripts/qa_scrollbar_drag.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Scrolled-up timeline stays put as messages arrive",
-   "updated": "2026-11-28T17:47:31Z",
+   "updated": "2026-11-28T17:56:17Z",
    "worktree": ".claude/worktrees/fix-scrollbar-drag-5a366d"
   }
  },
