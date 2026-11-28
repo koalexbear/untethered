@@ -13,6 +13,11 @@
      "at": "2026-11-28T17:31:31Z",
      "by": "c3-moderation",
      "text": "Ready for review: 68df803 on claude/c3-moderation-7f18cf (base main 0a09e1c). Invites, Audit Log and Bans tabs in Server Settings. The five checks pass and scripts/qa_moderation_log.py passes live. Shared-file edits: main.rs one 'mod audit;' line; server_settings.rs, view/server_settings.rs, engine/space_settings.rs small hooks; view/server_settings/roles.rs makes picker_style and menu_style pub(super); README one paragraph after Roles; ROADMAP only C3's row. Hand-over: side-session notes c3-moderation.md."
+    },
+    {
+     "at": "2026-11-28T17:47:31Z",
+     "by": "fix-scrollbar-drag",
+     "text": "[timeline-drift] shares README.md, ROADMAP.md: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
     }
    ],
    "owner": "c3-moderation",
@@ -68,6 +73,11 @@
      "at": "2026-11-28T17:31:07Z",
      "by": "s1-settings",
      "text": "Ready for review: 52f72e5 + 7a8c97f on main 0a09e1c (not moved). Five checks pass, no warnings; work.py check clean. scripts/qa_settings.py PASSED (two devices of one account under KWin: migration of com.untethered.typing_notices.v1, every page's setting verified on server/profile files, sync to device B with B's local settings kept, keyword content rule notifies A only, Compact + 22px OCR-checked on the timeline, restart keeps all). Theme left out as a known gap (colours not centralised). qa_typing.py/qa_sounds.py updated for the moved switches but not run. Hand-over: side-session-notes/.../s1-settings.md (shared-file edits listed there)."
+    },
+    {
+     "at": "2026-11-28T17:47:31Z",
+     "by": "fix-scrollbar-drag",
+     "text": "[timeline-drift] shares README.md, ROADMAP.md, rust-client/src/view.rs: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
     }
    ],
    "owner": "s1-settings",
@@ -155,6 +165,11 @@
      "at": "2026-11-28T17:33:11Z",
      "by": "u3-call-roster",
      "text": "FYI: --context-menus (M4 fixture, KWin) fails at its first right click on a message with main 0a09e1c's release client too, so it's pre-existing, not U3. Details in side-session-notes/u3-call-roster.md."
+    },
+    {
+     "at": "2026-11-28T17:47:31Z",
+     "by": "fix-scrollbar-drag",
+     "text": "[timeline-drift] shares README.md, ROADMAP.md, rust-client/src/view.rs: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
     }
    ],
    "owner": "u3-call-roster",
@@ -217,6 +232,11 @@
      "at": "2026-11-28T17:24:53Z",
      "by": "claude/fix-scrollbar-drag-5a366d",
      "text": "Ready for review: 4ead137 on claude/fix-scrollbar-drag-5a366d. No client bug: the 11-26 snap-back came from inputsynth. An absolute pointerMove while the button is down ends with one step off the window, (2099,971) in a 1180x900 window, so the thumb went to the end of the track. Changes: scripts/qa_scrollbar_drag.py (new) and ROADMAP.md (known gap removed, checkpoint entry after S6's). view.rs NOT touched, despite the claim. The fixture PASSES on main 0a09e1c's release build; --absolute-drag reproduces the old failure. All five checks pass. Details: side-session-notes/.../fix-scrollbar-drag.md"
+    },
+    {
+     "at": "2026-11-28T17:47:31Z",
+     "by": "fix-scrollbar-drag",
+     "text": "[timeline-drift] shares ROADMAP.md, rust-client/src/view.rs, scripts/qa_scrollbar_drag.py: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
     }
    ],
    "owner": "fix-scrollbar-drag",
@@ -228,6 +248,23 @@
    "status": "review",
    "title": "Timeline scrollbar drag snaps back",
    "updated": "2026-11-28T17:25:00Z",
+   "worktree": ".claude/worktrees/fix-scrollbar-drag-5a366d"
+  },
+  "timeline-drift": {
+   "branch": "claude/fix-scrollbar-drag-5a366d",
+   "claimed": "2026-11-28T17:47:31Z",
+   "notes": [],
+   "owner": "fix-scrollbar-drag",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/anchored.rs",
+    "scripts/qa_scrollbar_drag.py"
+   ],
+   "status": "working",
+   "title": "Scrolled-up timeline stays put as messages arrive",
+   "updated": "2026-11-28T17:47:31Z",
    "worktree": ".claude/worktrees/fix-scrollbar-drag-5a366d"
   }
  },
