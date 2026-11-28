@@ -202,7 +202,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 2 | **U2** Voice & Video settings page (persisted) · done | Devices, volume, VAD/PTT, keybind, processing toggles, mic test, camera preview | 4, 6 |
 | 2 | **U3** Participant rows and right-click user menu | Avatars, speaking ring, state icons, LIVE, User Volume | 7 |
 | 2 | **U4** Go Live sheet and Watch Stream | Source/quality/fps/audio sheet, opt-in viewing, restore token | 5 |
-| 2 | **U5** Incoming call card and desktop notification | Name/avatar, accept with video, ring when unfocused | 9 |
+| 2 | **U5** Incoming call card and desktop notification · done | Name/avatar, accept with video, ring when unfocused | 9 |
 | 2 | **U6** Stage polish | Tile hover actions, badges, fullscreen, stage control bar | 10 |
 | 3 | **C1** Hardware encoding and codec selection | VAAPI/NVENC, 1080p60 option | 11 |
 | 3 | **C2** Whole-system stream audio | "Everything except this call" | 14 |
@@ -731,6 +731,55 @@ re-driven through the sheet with the same tone assertions (730→830 Hz present,
 1030 Hz absent).
 
 ### U5 — Incoming call card and desktop notification (Phase 2, S)
+
+> **Done** on branch `claude/u5-incoming-call-bece3a` (2026-11-28), on main
+> 1c45a60, not merged yet. `view/incoming.rs` replaces `incoming_banner`
+> with a card in its own top layer of `view`'s stack, so it shows over
+> whatever is open (chat, the stage, mentions, User Settings) and no longer
+> shifts the timeline: the caller's avatar (their member picture, else the
+> DM's) in a pulse ring (a small widget that asks for its own frames, about
+> 30 a second, only while it's on screen), the display name taken from the
+> DM's state when the ring is checked (`Offer::name`; the tray uses it too),
+> "Incoming voice/video call", and **Decline** (`RED`, `PhoneOff`),
+> **Accept** (`GREEN`, `Phone`) and, for video invites, **Accept with video**
+> (`Answer::AcceptVideo`: the call starts with the camera requested, as the
+> panel's Camera button would). The chat header got a fixed strip slot:
+> "Calling…" while the DM rings either way (incoming, or our call's
+> "Ringing"), then "Call answered/declined on another device." with
+> Dismiss. While the window is unfocused (or closed to the tray) one
+> `org.freedesktop.Notifications` notification per ring offers Decline,
+> Accept and Accept with video (`notifications/desktop.rs::call`, category
+> `call.incoming`, no sound: Untethered rings itself); clicking it opens the
+> window, and an Accept from it opens the window as the tray's Answer does.
+> It isn't sent under Do Not Disturb, DND turning on takes it down, and it
+> closes with the ring however that ends (answered or declined here or on
+> another device, cancelled, expired). Controls are tagged `incoming-card`,
+> `incoming-decline`, `incoming-accept`, `incoming-video`, `call-strip`,
+> `call-strip-dismiss`; `qa_layout.WORDS` maps accept/decline/accept-video
+> to them, so the fixtures' old labels keep working.
+>
+> Verified 2026-11-28 (debug client on X11 unless noted): `--incoming-dm`
+> passes (32 s): Element, named *Marlow Quill*, rings twice; the card names
+> it by the control map and by OCR of the card, never the MXID, and the
+> header strip reads "Calling… Marlow Quill · incoming voice call";
+> **Decline** sends the encrypted decline with 0 microphone streams created,
+> **Accept** opens one. `--ring-notification` passes (27 s): with focus on
+> another window each ring shows one Dunst notification (*Marlow Quill*,
+> *Incoming voice call*); its **Decline** action (Dunst's context menu)
+> sends the encrypted decline with 0 microphone streams and the
+> notification closes; its **Accept** answers and reopens the window.
+> `--ring-notification --dnd-ring` passes (32 s): DND during the first ring
+> takes its notification down, and the second ring, under DND, sends no
+> `Notify` while its card answers. `--multi-device-ring` passes (35 s): the
+> second device declines from its card and the first shows "Call declined
+> on another device." in the strip; the answer on the first leaves the
+> second with "Call answered on another device." and no microphone.
+> `--element-video --incoming-dm` (release client under KWin) passes
+> (63 s, twice): **Accept with video** publishes the desktop camera with the
+> answer and both clients render each other's patterns; a first run timed
+> out when Element Call joined without publishing anything (its
+> device-list race). `--call-controls` passes (47 s).
+> [Screenshot](../../experiments/rtc-audio/evidence/u5-incoming-video-card.png).
 
 **Files:** `view.rs` (`incoming_banner` becomes a centered card), `incoming.rs` (a
 display name from room state, `accept_video`), `notifications.rs` (a call

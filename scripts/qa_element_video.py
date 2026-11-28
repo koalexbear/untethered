@@ -94,6 +94,10 @@ def verify(stack,tmp,root,backend,page,room,alice,bob,secret,incoming,switch_cam
                     return desk.layout.state("incoming-card")=="video" and desk.layout.find("incoming-video")
                 wait_for("native incoming video card",ringing,25)
                 assert "Incoming video call" in desk.layout.text("incoming-card") and desk.layout.find("incoming-accept")
+                if dest:=os.environ.get("RTC_QA_SCREENSHOTS"):
+                    import pathlib
+                    pathlib.Path(dest).mkdir(parents=True,exist_ok=True)
+                    kde.capture().save(pathlib.Path(dest)/"u5-incoming-video-card.png")
                 assert not readers();desk.click("accept-video")
             else:
                 desk.click("video")

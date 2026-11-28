@@ -250,7 +250,7 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
     live=True
     try:
         if incoming:
-            card=Card(layout,card_words,notify,reopened)
+            card=Card(layout,card_words,notify,reopened,evidence)
             reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chime,received,env,cmd,check_relay,sibling,set_dnd,lambda:speakers[0],muted_peer,card)
             return
         ring_started=threading.Event()
@@ -742,8 +742,9 @@ class Card:
     # The caller's display name in the DM, which the card shows instead of the MXID.
     NAME="Marlow Quill"
 
-    def __init__(self,layout,words,notify,reopened):
-        self.layout,self.words,self.notify,self.reopened=layout,words,notify,reopened
+    def __init__(self,layout,words,notify,reopened,evidence):
+        self.layout,self.words,self.notify,self.reopened,self.evidence=layout,words,notify,reopened,evidence
+        self.shots=0
 
     def name_caller(self,page,room,bob):
         page.evaluate("n=>window.mxMatrixClientPeg.get().setDisplayName(n)",self.NAME)
@@ -763,6 +764,8 @@ class Card:
         words=wait_for("caller's display name on the card (OCR)",lambda:(w:=self.words())>={"marlow","quill"} and w,8)
         strip=layout.text("call-strip")
         assert layout.state("call-strip")=="ringing" and "Calling" in strip and self.NAME in strip,strip
+        self.shots+=1
+        self.evidence(f"u5-incoming-card-{self.shots}")
         line=f"Card: {self.NAME!r} (OCR: {' '.join(sorted(words & {'marlow','quill','incoming','voice','call','accept','decline'}))}); header strip {strip!r}"
         if self.notify:
             if quiet:
@@ -854,11 +857,17 @@ def reverse_call(stack,page,room,alice,bob,secret,find,click,roster,streams,chim
             .map(e=>e.getWireType())""",[room,ring,alice])
     wait_for("Element received correlated encrypted decline",lambda:declined()==["m.room.encrypted"],12)
     wait_for("caller stopped after decline",lambda:roster()==[],15)
-    assert not find("Accept") and not streams("source-outputs") and not streams("sink-inputs") and capture_starts()==0
-    assert not card.layout.get("incoming-card") and (not card.notify or card.notify.displayed()==0)
     if sibling:
+        # This desktop learns of the other's decline through sync, a moment
+        # after Element does.
         wait_for("first desktop saw sibling's decline",lambda:"declined on another device" in card.layout.text("call-strip")
                  and card.layout.state("call-strip")=="handled")
+    # The ringtone's stream ends just after the ring does.
+    wait_for("no ring and no audio stream after decline",lambda:not find("Accept") and not streams("source-outputs")
+             and not streams("sink-inputs"),5)
+    assert capture_starts()==0
+    assert not card.layout.get("incoming-card") and (not card.notify or card.notify.displayed()==0)
+    if sibling:
         sibling.quiet()
         print(f"{sibling.other_id} declined {ring}; {sibling.main_id} showed 'declined on another device'.",flush=True)
     print("First Element call: audible 440/620 Hz desktop ring; Decline received for that invite; 0 microphone streams created.",flush=True)
