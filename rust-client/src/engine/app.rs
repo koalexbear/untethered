@@ -336,6 +336,7 @@ impl App {
             Event::ProfileDirect { id, result } => self.profile_direct(id, result),
             Event::ProfileFields { id, result } => self.profile_fields_reply(id, result),
             Event::Packs(packs) => self.set_packs(packs),
+            Event::SpaceState(change) => self.space_state_synced(change),
             Event::Folders(folders) => self.folders_synced(folders),
             Event::Rooms(list) => {
                 let left = self.live.apply_engine(list);

@@ -1368,6 +1368,30 @@ impl App {
         }
     }
 
+    /// A space's banner or role names changed in sync: the channel list's
+    /// banner, the badges and an open settings page follow.
+    pub fn space_state_synced(&mut self, change: engine::Synced) {
+        let page = self.server_settings.page.as_mut();
+        let snap = |space: &str| {
+            page.filter(|p| p.space == space)
+                .and_then(|p| p.snapshot.as_mut())
+        };
+        match change {
+            engine::Synced::Banner { space, url } => {
+                if let Some(snap) = snap(&space) {
+                    snap.banner.clone_from(&url);
+                }
+                self.server_settings.banners.insert(space, url);
+            }
+            engine::Synced::Roles { space, content } => {
+                if let Some(snap) = snap(&space) {
+                    snap.roles.clone_from(&content);
+                }
+                self.titles_loaded(&space, content.as_ref());
+            }
+        }
+    }
+
     /// Forget channel values saved here once sync changes them: to ours,
     /// or to someone else's since.
     pub fn settings_synced(&mut self) {
@@ -2074,5 +2098,39 @@ mod tests {
         app.settings_page = crate::view::user_settings::Page::Privacy;
         let _ = app.schedule_settings_pictures();
         assert!(app.server_settings.personal.docs.is_none());
+    }
+
+    #[test]
+    fn a_banner_and_role_names_follow_sync() {
+        let (mut app, rx) = app(0);
+        let _ = app.server_settings(Input::Open("!space:h".into()));
+        answer(&mut app, &rx, Ok(Reply::Loaded(loaded())));
+        app.section = crate::Section::Space("!space:h".into());
+        app.space_state_synced(engine::Synced::Banner {
+            space: "!space:h".into(),
+            url: Some("mxc://h/banner".into()),
+        });
+        let page = app.server_settings.page.as_ref().unwrap();
+        assert_eq!(
+            page.snapshot.as_ref().unwrap().banner.as_deref(),
+            Some("mxc://h/banner")
+        );
+        // Known from sync: not asked for.
+        let _ = app.schedule_settings_pictures();
+        while let Ok(Command::SpaceSettings { request, .. }) = rx.try_recv() {
+            assert!(!matches!(request, engine::Request::Banner { .. }));
+        }
+        app.space_state_synced(engine::Synced::Roles {
+            space: "!space:h".into(),
+            content: Some(json!({"roles": {"25": {"name": "Helper"}}})),
+        });
+        // Its channels' badges take them.
+        let titles = |app: &App| app.live.list["!general:h"].titles.clone();
+        assert!(titles(&app).is_some_and(|t| !t.is_empty()));
+        app.space_state_synced(engine::Synced::Roles {
+            space: "!space:h".into(),
+            content: None,
+        });
+        assert!(titles(&app).is_none());
     }
 }

@@ -15,6 +15,10 @@
 //! is patched onto each room's current `m.room.power_levels`, read from the
 //! homeserver just before it's written.
 //!
+//! Neither the banner nor the role names is in sliding sync's required
+//! state, so the App asks for them once; a change after that arrives in the
+//! space's timeline, and [`watch`] passes it on.
+//!
 //! Moderation history, bans and join links (ROADMAP C3) are read and
 //! changed in [`audit`].
 pub mod audit;
@@ -28,6 +32,7 @@ use crate::{
     permissions::{POWER, Posting, StateDoc},
     roles::{self, Change, TitleEdit},
 };
+use async_channel::Sender;
 use matrix_sdk::{
     Client,
     ruma::{
@@ -36,7 +41,7 @@ use matrix_sdk::{
             client::state::{get_state_event_for_key, get_state_events},
             error::ErrorKind,
         },
-        events::{GlobalAccountDataEventType, StateEventType},
+        events::{AnySyncStateEvent, GlobalAccountDataEventType, StateEventType},
         serde::Raw,
     },
 };
@@ -265,6 +270,62 @@ pub enum Reply {
 /// A room's answer to a power levels change: the content written and its
 /// event ID, or None where there was nothing to change.
 pub type PowerWritten = Result<Option<(String, Value)>, Failure>;
+
+/// A space's banner or custom role names as sync brought them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Synced {
+    Banner {
+        space: String,
+        url: Option<String>,
+    },
+    Roles {
+        space: String,
+        content: Option<Value>,
+    },
+}
+
+/// A state event of a space, as [`Synced`] if it's its banner or role
+/// names. A redacted or emptied one removes them.
+fn synced(space: &str, event: &Value) -> Option<Synced> {
+    if event["state_key"] != "" {
+        return None;
+    }
+    let content = &event["content"];
+    let space = space.to_owned();
+    Some(match event["type"].as_str()? {
+        BANNER => Synced::Banner {
+            space,
+            url: content["url"]
+                .as_str()
+                .filter(|u| u.starts_with("mxc://"))
+                .map(str::to_owned),
+        },
+        ROLES => Synced::Roles {
+            space,
+            content: Some(content.clone()).filter(|c| c.as_object().is_some_and(|o| !o.is_empty())),
+        },
+        _ => return None,
+    })
+}
+
+/// Pass on spaces' banner and role name changes as they sync.
+pub fn watch(client: &Client, events: Sender<super::Event>) {
+    client.add_event_handler(move |raw: Raw<AnySyncStateEvent>, room: matrix_sdk::Room| {
+        let events = events.clone();
+        async move {
+            let kind = raw.get_field::<String>("type").ok().flatten();
+            if !matches!(kind.as_deref(), Some(BANNER | ROLES)) || !room.is_space() {
+                return;
+            }
+            let Ok(event) = raw.deserialize_as::<Value>() else {
+                return;
+            };
+            if let Some(change) = synced(room.room_id().as_str(), &event) {
+                let _ = events.send(super::Event::SpaceState(change)).await;
+            }
+        }
+    });
+}
 
 /// A shortcode Discord would take: 2 to 32 letters, digits, `_` or `-`.
 /// MSC2545 only forbids whitespace and `:`; this keeps `:code:` readable
@@ -860,6 +921,43 @@ mod tests {
         let pack = super::super::packs::parse(&made, None, "", false).unwrap();
         assert_eq!(pack.images.len(), 1);
         assert!(pack.images[0].emoticon && pack.images[0].sticker);
+    }
+
+    #[test]
+    fn a_synced_banner_or_role_names_reach_the_app_and_others_dont() {
+        let event = |kind: &str, key: &str, content: Value| json!({"type": kind, "state_key": key, "content": content});
+        assert_eq!(
+            synced("!s:h", &event(BANNER, "", json!({"url": "mxc://h/b"}))),
+            Some(Synced::Banner {
+                space: "!s:h".into(),
+                url: Some("mxc://h/b".into())
+            })
+        );
+        // Removed (or redacted): none.
+        assert_eq!(
+            synced("!s:h", &event(BANNER, "", json!({}))),
+            Some(Synced::Banner {
+                space: "!s:h".into(),
+                url: None
+            })
+        );
+        let roles = json!({"roles": {"25": {"name": "Helper"}}});
+        assert_eq!(
+            synced("!s:h", &event(ROLES, "", roles.clone())),
+            Some(Synced::Roles {
+                space: "!s:h".into(),
+                content: Some(roles)
+            })
+        );
+        assert_eq!(
+            synced("!s:h", &event(ROLES, "", json!({}))),
+            Some(Synced::Roles {
+                space: "!s:h".into(),
+                content: None
+            })
+        );
+        assert_eq!(synced("!s:h", &event(BANNER, "x", json!({}))), None);
+        assert_eq!(synced("!s:h", &event("m.room.name", "", json!({}))), None);
     }
 
     #[test]
