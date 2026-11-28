@@ -562,8 +562,10 @@ source's resolution, with no tier to pay for.
   (297 MB cold). The first launch with an empty GPU shader cache settles
   65 MB higher. `--regress` (200 MB of
   ballast and 3 s of CPU at startup, from perf.rs's hooks) failed all 11
-  memory budgets (heap 288 MB after the room list); it ran at load 300–380,
-  so its timings weren't judged.
+  memory budgets in two runs (heap 288 MB after the room list). Both ran at
+  load 200–380, so their timings weren't judged; the warm-up launch at load
+  19–22 showed the room list after 3.7 s with 3.7 s of CPU, against budgets
+  of 1.0 s and 0.7 s.
 
 ## What parity means
 
