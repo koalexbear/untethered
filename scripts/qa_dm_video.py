@@ -49,7 +49,9 @@ def check_video(stack,tmp,root,backend,room,users,secret,sidechat,share=False):
                 peer.kde.actions("pointer",[{"type":"pointerMove","x":x,"y":y},{"type":"pause","duration":300},
                                            {"type":"pointerDown","button":0},{"type":"pause","duration":130},{"type":"pointerUp","button":0}])
             return False
-        wait_for("expand call from sidebar dock",opened,15)
+        # Under heavy load, OCR, the click and the stage's first frame can
+        # take longer than 15 s (U5's run of 2026-11-28 timed out here).
+        wait_for("expand call from sidebar dock",opened,30)
     def dock_control(peer,slot):
         # Mute (user panel), Camera, Screen and Disconnect (Voice Connected
         # panel), through the control map (qa_layout.py).
@@ -65,7 +67,11 @@ def check_video(stack,tmp,root,backend,room,users,secret,sidechat,share=False):
     try:wait_for("incoming video call card",lambda:b.layout.state("incoming-card")=="video"
                  and b.layout.find("incoming-accept") and b.layout.find("incoming-video"),15)
     except RuntimeError:print("Caller labels:",a.words(),"callee labels:",b.words(),flush=True);raise
-    # The callee's device decrypted exactly one ring, a video one.
+    # The callee's device decrypted exactly one ring, a video one. Only debug
+    # builds write the QA event log this reads (engine/qa.rs).
+    if not qa_events.log(tmp/"peer/seed").exists():
+        raise RuntimeError("--dm-video reads the callee's QA event log, which only debug builds write: "
+                           "run it with a debug client (UNTETHERED_QA_CLIENT, not UNTETHERED_QA_UI_CLIENT)")
     def rings():
         return {e["event_id"]:e["content"] for e in qa_events.entries(tmp/"peer/seed") if e["room_id"]==room
                 and e["encrypted"] and e["type"]=="org.matrix.msc4075.rtc.notification"}
