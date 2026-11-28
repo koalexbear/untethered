@@ -53,7 +53,13 @@
   "S1": {
    "branch": "claude/s1-settings-909073",
    "claimed": "2026-11-28T17:00:00Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T17:16:32Z",
+     "by": "s1-settings",
+     "text": "Progress: pages implemented and committed (52f72e5): Appearance (compact synced, font size local), Notifications (desktop switch, group default via .m.rule.message/.encrypted actions, keyword content rules, sounds, DND link), Keybinds (PTT + list), Privacy (receipts, typing, link preview default, indexing, blocked). Five checks pass. Next: live fixture scripts/qa_settings.py, then fixture updates for qa_typing/qa_sounds, docs."
+    }
+   ],
    "owner": "s1-settings",
    "paths": [
     "README.md",
@@ -92,7 +98,7 @@
    ],
    "status": "working",
    "title": "Settings pages",
-   "updated": "2026-11-28T17:16:24Z",
+   "updated": "2026-11-28T17:16:32Z",
    "worktree": ".claude/worktrees/s1-settings-909073"
   },
   "U3": {
