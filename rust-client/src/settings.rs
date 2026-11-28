@@ -713,6 +713,7 @@ mod tests {
             Page::Privacy,
             Page::Appearance,
             Page::Keybinds,
+            Page::Emoji,
         ];
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         pages.push(Page::Notifications);

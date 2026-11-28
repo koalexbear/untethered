@@ -2133,4 +2133,27 @@ mod tests {
         });
         assert!(titles(&app).is_none());
     }
+
+    #[test]
+    fn a_channels_pack_and_your_own_pack_draw() {
+        let (mut app, rx) = app(100);
+        let _ = app.server_settings(Input::Open("!space:h".into()));
+        answer(&mut app, &rx, Ok(Reply::Loaded(loaded())));
+        let _ = app.server_settings(Input::Tab(Tab::Channels));
+        drop(app.view());
+        let _ = app.server_settings(Input::ChannelPacks(Some("!general:h".into())));
+        drop(app.view());
+        answer(&mut app, &rx, Ok(Reply::Packs(loaded().packs)));
+        let _ = app.server_settings(Input::Rename(general_pack(), "wave".into()));
+        drop(app.view());
+        app.server_settings.page = None;
+        app.account = true;
+        app.settings_page = crate::view::user_settings::Page::Emoji;
+        drop(app.view());
+        let _ = app.schedule_settings_pictures();
+        answer(&mut app, &rx, Ok(Reply::Packs(loaded().packs)));
+        let _ = app.server_settings(Input::Rename(PackAt::Account, "wave".into()));
+        drop(app.view());
+    }
+
 }
