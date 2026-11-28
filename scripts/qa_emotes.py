@@ -372,8 +372,19 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
               "both names), sends from elsewhere", flush=True)
 
         # Enzo's animated :party: plays inline, and stops costing CPU once
-        # it's scrolled away.
+        # it's scrolled away. A 22 px emoji costs little, so what the client
+        # spends anyway (the composer's caret, sync) is measured first.
+        def busy(seconds=4):
+            start = cpu(kde.native.pid)
+            time.sleep(seconds)
+            return cpu(kde.native.pid) - start
+
+        def quiet():
+            return min(busy() for _ in range(2))
+
         open_room("general")
+        time.sleep(3)
+        idle = quiet()
         party = (f'<img data-mx-emoticon src="{urls["party"]}" alt=":party:" title=":party:" '
                  f'height="32">')
         peer.rpc("send_event", {"room_id": rooms["general"], "type": "m.room.message", "content": {
@@ -392,11 +403,6 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
                 time.sleep(0.05)
             return seen == set(wanted)
 
-        def busy(seconds=4):
-            start = cpu(kde.native.pid)
-            time.sleep(seconds)
-            return cpu(kde.native.pid) - start
-
         at = wait_for(":party: inline", moving, 60)
         time.sleep(1)
         at = moving() or at
@@ -410,11 +416,11 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
                                     "content": {"msgtype": "m.text", "body": f"chatter {n}"}})
         wait_for("the chatter", lambda: word("chatter") and not moving(), 90)
         time.sleep(3)
-        away = busy()
+        away = quiet()
         shot("emote-animated-away")
-        print(f"UI: :party: played inline, costing {playing} CPU ticks in 4 s; scrolled away it cost {away}",
-              flush=True)
-        assert away * 3 < playing, (away, playing)
+        print(f"UI: :party: played inline, costing {playing} CPU ticks in 4 s against {idle} without it; "
+              f"scrolled away the client spent {away}", flush=True)
+        assert playing - idle >= 8 and (away - idle) * 3 < playing - idle, (idle, playing, away)
 
         # Your own pack, on User Settings' Emoji page.
         def phrase(*parts, rect=WINDOW, gap=200):
