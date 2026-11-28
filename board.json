@@ -507,21 +507,6 @@
    "title": "Polls: stable names and editing",
    "updated": "2026-11-28T22:57:28Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
-  },
-  "ringtone-egg": {
-   "branch": "ringtone-egg",
-   "claimed": "2026-11-28T23:09:44Z",
-   "notes": [],
-   "owner": "ringtone-egg",
-   "paths": [
-    "rust-client/assets/german-ringtone.s16le",
-    "rust-client/src/incoming.rs",
-    "scripts/qa_native_paste.py"
-   ],
-   "status": "review",
-   "title": "Secret incoming ringtone (one in ten calls)",
-   "updated": "2026-11-28T23:11:24Z",
-   "worktree": ".opencode/worktrees/ringtone-egg"
   }
  },
  "done": [
@@ -1118,6 +1103,15 @@
    "owner": "u3-call-roster",
    "result": "merged as 1a76af2",
    "title": "--context-menus fixture fails on main"
+  },
+  {
+   "branch": "ringtone-egg",
+   "claimed": "2026-11-28T23:09:44Z",
+   "finished": "2026-11-28T23:38:27Z",
+   "id": "ringtone-egg",
+   "owner": "ringtone-egg",
+   "result": "merged as 30b7661 and pushed to origin/main",
+   "title": "Secret incoming ringtone (one in ten calls)"
   }
  ]
 }
