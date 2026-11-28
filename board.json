@@ -407,6 +407,11 @@
      "at": "2026-11-28T23:35:30Z",
      "by": "packs-m11",
      "text": "packs-m11: ready for review on claude/m11-packs-206511 (13 commits on main 1a76af2, 89c11b8..ac0cd1c). Done: a channel's own pack edited from its Server Settings Channels card (read-only without power); your personal pack on User Settings > Emoji (Cinny's im.ponies.user_emotes, says Element doesn't show it); animated custom emoji in messages, reactions, pickers, autocomplete (pausing off screen); every joined room's unstable pack read at startup/join; banner and role names follow sync (item 5, done). Live: qa_server_settings.py PASS (load 7-10, incl. a second account's client), qa_emotes.py PASS (load 10-17). fmt, clippy (no warnings), 469 tests, wasm32 and windows checks clean; work.py check clean. Shared edits: main.rs (SettingsPage batch, one Escape branch), engine/mod.rs (Event::SpaceState + watch call), engine/app.rs, settings_pages.rs, settings.rs test, README, ROADMAP (M11/C1/C2 rows; M11+banner+roles gaps merged into one bullet), qa_layout.py docstring. Notes: side-session-notes/m11-packs.md"
+    },
+    {
+     "at": "2026-11-28T23:46:53Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep (known-gaps): one README edit, the Server rail paragraph's folder sentence (open state per device, spring-open)."
     }
    ],
    "owner": "packs-m11",
