@@ -57,6 +57,22 @@
    "title": "Emoji packs: channel and personal packs, animation",
    "updated": "2026-11-28T22:26:43Z",
    "worktree": ".claude/worktrees/m11-packs-206511"
+  },
+  "m9-polls": {
+   "branch": "claude/m9-polls-ad0a7f",
+   "claimed": "2026-11-28T22:26:46Z",
+   "notes": [],
+   "owner": "polls-m9",
+   "paths": [
+    "rust-client/src/engine/polls.rs",
+    "rust-client/src/polls.rs",
+    "rust-client/src/view/polls.rs",
+    "scripts/qa_polls.py"
+   ],
+   "status": "working",
+   "title": "Polls: stable names and editing",
+   "updated": "2026-11-28T22:26:46Z",
+   "worktree": ".claude/worktrees/m9-polls-ad0a7f"
   }
  },
  "done": [
