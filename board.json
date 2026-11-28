@@ -20,6 +20,28 @@
    "title": "Sign-in everywhere",
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
+  },
+  "m11-packs": {
+   "branch": "claude/m11-packs-206511",
+   "claimed": "2026-11-28T22:26:43Z",
+   "notes": [],
+   "owner": "packs-m11",
+   "paths": [
+    "rust-client/src/emotes.rs",
+    "rust-client/src/engine/packs.rs",
+    "rust-client/src/engine/space_settings.rs",
+    "rust-client/src/server_settings.rs",
+    "rust-client/src/view/emoji_picker.rs",
+    "rust-client/src/view/emotes.rs",
+    "rust-client/src/view/server_settings.rs",
+    "rust-client/src/view/user_settings.rs",
+    "scripts/qa_emotes.py",
+    "scripts/qa_server_settings.py"
+   ],
+   "status": "working",
+   "title": "Emoji packs: channel and personal packs, animation",
+   "updated": "2026-11-28T22:26:43Z",
+   "worktree": ".claude/worktrees/m11-packs-206511"
   }
  },
  "done": [
