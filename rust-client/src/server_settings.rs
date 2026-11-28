@@ -2158,5 +2158,4 @@ mod tests {
         let _ = app.server_settings(Input::Rename(PackAt::Account, "wave".into()));
         drop(app.view());
     }
-
 }
