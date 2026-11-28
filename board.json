@@ -196,15 +196,24 @@
    "owner": "c2-system-audio",
    "paths": [
     "PKGBUILD",
+    "README.md",
+    "ROADMAP.md",
+    "experiments/rtc-audio/README.md",
     "rust-client/Cargo.toml",
+    "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/bin/untethered-system-audio.rs",
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/cameras.rs",
     "rust-client/src/desktop_call/go_live.rs",
     "rust-client/src/desktop_call/share_audio.rs",
-    "rust-client/src/view/go_live.rs"
+    "rust-client/src/view/go_live.rs",
+    "scripts/qa_element_video.py",
+    "scripts/qa_rtc_pcm.js",
+    "scripts/qa_system_audio.py"
    ],
    "status": "working",
    "title": "Whole-system stream audio",
-   "updated": "2026-11-28T23:33:02Z",
+   "updated": "2026-11-28T23:53:00Z",
    "worktree": ".claude/worktrees/calls-c2-system-audio-a522f8"
   },
   "calls-c3": {
