@@ -7,11 +7,11 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | J5 | Sign-in everywhere | codex-j5 | `main` | working | 2026-11-27T22:26:13Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/worker.rs`, `rust-client/src/view/sdk_account.rs`, `rust-client/web/auth.js`, `rust-client/web/engine.js`, `rust-client/web/index.html`, `scripts/qa_matrix_sdk.py`, `scripts/qa_web_login.py` |
 | M14 | Selection across messages | m14-selection | `claude/m14-selection-b651f0` | review | 2026-11-28T14:45:19Z | `README.md`, `ROADMAP.md`, `rust-client/src/main.rs`, `rust-client/src/rich.rs`, `rust-client/src/selection.rs`, `rust-client/src/view.rs`, `rust-client/src/view/rich.rs`, `rust-client/src/view/selectable.rs`, `rust-client/src/view/selection.rs`, `scripts/qa_selection.py` |
 | S6 | Performance budgets | s6-perf-budgets | `claude/s6-perf-budgets-7291bd` | review | 2026-11-28T15:58:57Z | `README.md`, `ROADMAP.md`, `rust-client/src/engine/app.rs`, `rust-client/src/main.rs`, `rust-client/src/perf.rs`, `scripts/perf_budgets.json`, `scripts/qa_performance.py` |
-| U5 | Incoming call card and desktop notification | u5-incoming-call | `claude/u5-incoming-call-bece3a` | review | 2026-11-28T15:08:50Z | `README.md`, `ROADMAP.md`, `experiments/rtc-audio/README.md`, `experiments/rtc-audio/evidence/u5-incoming-video-card.png`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/incoming.rs`, `rust-client/src/main.rs`, `rust-client/src/notifications.rs`, `rust-client/src/notifications/desktop.rs`, `rust-client/src/tray.rs`, `rust-client/src/view.rs`, `rust-client/src/view/incoming.rs`, `rust-client/src/view/user_settings.rs`, `scripts/qa_desktop_dm.py`, `scripts/qa_dm_video.py`, `scripts/qa_element_video.py`, `scripts/qa_layout.py`, `scripts/qa_multi_device_ring.py`, `scripts/qa_native_dm.py`, `scripts/qa_ring_notice.py`, `scripts/qa_room_alerts.py`, `scripts/qa_rtc_audio.py`, `scripts/test-media-interop.py` |
 | n7-index | Index encrypted rooms in the background for search | n7-index | `claude/n7-index-4c3db0` | review | 2026-11-28T15:14:20Z | `README.md`, `ROADMAP.md`, `rust-client/src/engine/app.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/search.rs`, `rust-client/src/engine/search_index.rs`, `rust-client/src/engine/timeline.rs`, `rust-client/src/main.rs`, `rust-client/src/search.rs`, `rust-client/src/search/*`, `rust-client/src/view/room_search.rs`, `scripts/qa_search_index.py`, `scripts/qa_space_search.py` |
 
 ## Done
 
+- 2026-11-28 **U5** Incoming call card and desktop notification (u5-incoming-call): merged as 399ad50 (main e49f710)
 - 2026-11-28 **U2** Voice & Video settings page (u2-voice-settings): merged as 1c45a60
 - 2026-11-28 **M15** Profile customization (m15-profiles): merged as 8e2c625 (main 1c45a60)
 - 2026-11-28 **M10** Voice messages (m10-voice-messages): merged as 07ab79e (main 1c45a60); recorder's voice_subscription renamed recorder_subscription in the U2 merge
@@ -41,4 +41,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-27 **P2** Inline players (main-session): merged as 0c7f452
 - 2026-11-27 **P1** Animated images (with P2, P4 browser, P5 on this branch) (main-session): merged as 0c7f452
 - 2026-11-27 **P3** Viewer polish: preloading, thumbnail strip, gallery, sharper zoom (main-session): merged as 1b74b10
-- 2026-11-27 **copy-image-zoom** Copy Image, and zoom in the viewer (part of P3) (main-session): merged as 372e13d

@@ -99,57 +99,6 @@
    "updated": "2026-11-28T15:58:57Z",
    "worktree": ".claude/worktrees/s6-perf-budgets-7291bd"
   },
-  "U5": {
-   "branch": "claude/u5-incoming-call-bece3a",
-   "claimed": "2026-11-28T14:23:13Z",
-   "notes": [
-    {
-     "at": "2026-11-28T14:28:22Z",
-     "by": "m14-selection",
-     "text": "[M14] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: view.rs: wrap the timeline feed Column in selection::area inside its scrollable (one spot in conversation()) and add 'mod selection;'. main.rs: 'mod selection;' and one Msg::ScrollTimeline(f32) variant + arm next to Msg::PageScroll. README/ROADMAP: only M14's row, its known-gap line and a short paragraph near the selection notes."
-    },
-    {
-     "at": "2026-11-28T14:37:24Z",
-     "by": "main-session",
-     "text": "main-session: main moved to 1c45a60 (U2, C2, M10, M15 merged and pushed). Merge main into your branch before handing back. Notes: U2's User Settings sidebar and Voice & Video page are in; M10's recorder subscription is now App::recorder_subscription (U2 kept voice_subscription); C2 adds Posting::can_react and a Roles tab; M15 renamed SetNickname/FollowNickname to SetServerProfile/FollowServerProfile."
-    },
-    {
-     "at": "2026-11-28T15:08:50Z",
-     "by": "u5-incoming-call",
-     "text": "[U5] Ready for review: 8b961ad (card, strip, notification, fixtures) + e7f1b7e (docs, results, fixture timing) on claude/u5-incoming-call-bece3a, on main 1c45a60. Five checks pass (fmt, clippy no warnings, 416 tests, wasm32, windows-gnu). Fixtures pass: --incoming-dm, --ring-notification (Decline/Accept from a private Dunst; Decline sends the encrypted decline with 0 mic streams), --ring-notification --dnd-ring, --multi-device-ring, --call-controls, --element-video --incoming-dm (release/KWin; Accept with video publishes the camera). Shared files: main.rs DecideRing takes incoming::Answer, new RingNotice Msg, tail calls ring_tasks(); view.rs overlay layer + chat strip slot, banner removed; tray.rs maps to Answer. --dm-video still fails after U5's part (release: debug-only QA event log; debug: expand after chat). Hand-over: side-session notes u5-incoming-call.md."
-    }
-   ],
-   "owner": "u5-incoming-call",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "experiments/rtc-audio/evidence/u5-incoming-video-card.png",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/incoming.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/notifications.rs",
-    "rust-client/src/notifications/desktop.rs",
-    "rust-client/src/tray.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/incoming.rs",
-    "rust-client/src/view/user_settings.rs",
-    "scripts/qa_desktop_dm.py",
-    "scripts/qa_dm_video.py",
-    "scripts/qa_element_video.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_multi_device_ring.py",
-    "scripts/qa_native_dm.py",
-    "scripts/qa_ring_notice.py",
-    "scripts/qa_room_alerts.py",
-    "scripts/qa_rtc_audio.py",
-    "scripts/test-media-interop.py"
-   ],
-   "status": "review",
-   "title": "Incoming call card and desktop notification",
-   "updated": "2026-11-28T15:08:50Z",
-   "worktree": ".claude/worktrees/u5-incoming-call-bece3a"
-  },
   "n7-index": {
    "branch": "claude/n7-index-4c3db0",
    "claimed": "2026-11-28T14:22:14Z",
@@ -692,6 +641,15 @@
    "owner": "u2-voice-settings",
    "result": "merged as 1c45a60",
    "title": "Voice & Video settings page"
+  },
+  {
+   "branch": "claude/u5-incoming-call-bece3a",
+   "claimed": "2026-11-28T14:23:13Z",
+   "finished": "2026-11-28T16:11:15Z",
+   "id": "U5",
+   "owner": "u5-incoming-call",
+   "result": "merged as 399ad50 (main e49f710)",
+   "title": "Incoming call card and desktop notification"
   }
  ]
 }
