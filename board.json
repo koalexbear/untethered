@@ -245,6 +245,11 @@
      "at": "2026-11-28T23:34:39Z",
      "by": "gaps-sweep",
      "text": "[known-gaps] shares ROADMAP.md, rust-client/src/engine/rooms.rs: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
+    },
+    {
+     "at": "2026-11-28T23:35:10Z",
+     "by": "c4-connection",
+     "text": "c4-connection: calls-c4 builds on overnight, where C3 is merged: a stats tick in channel.rs's loop and desktop_call.rs's DM loop; run_element.sh/test-media-interop.py get a --call-quality mode."
     }
    ],
    "owner": "c3-group-calls",
