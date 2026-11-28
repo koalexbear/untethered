@@ -371,11 +371,12 @@
     "scripts/qa_layout.py",
     "scripts/qa_rtc_audio.py",
     "scripts/qa_rtc_link.py",
+    "scripts/qa_voice_room.py",
     "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Call connection info",
-   "updated": "2026-11-28T23:54:52Z",
+   "updated": "2026-11-28T23:56:18Z",
    "worktree": ".claude/worktrees/calls-c4-connection-e7783a"
   },
   "known-gaps": {
