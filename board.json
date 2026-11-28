@@ -142,6 +142,11 @@
      "at": "2026-11-28T23:30:36Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (aa7d87b, from main 1a76af2) with U4, calls-c3 and m9-polls; five checks pass there (480 tests). Not on main yet: waiting for the user's go to land and push. Overnight batches start from 'overnight'."
+    },
+    {
+     "at": "2026-11-28T23:32:50Z",
+     "by": "claude/u6-stage-polish-d9765f",
+     "text": "u6-stage: U6 builds on overnight; small edits in main.rs/view.rs (stage header, fullscreen) and the calls plan U6 row."
     }
    ],
    "owner": "c3-group-calls",
