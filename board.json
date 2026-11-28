@@ -84,6 +84,11 @@
      "at": "2026-11-28T23:34:24Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): builds on overnight, where this work is merged; small edits only (ROADMAP Known gaps / N8 row; engine/rooms.rs or engine/timeline.rs only if member pictures or old-room keys need it)."
+    },
+    {
+     "at": "2026-11-28T23:34:39Z",
+     "by": "gaps-sweep",
+     "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
     }
    ],
    "owner": "u4-go-live",
@@ -127,6 +132,11 @@
      "at": "2026-11-28T23:34:30Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): I'll only remove closed entries from ROADMAP's Known gaps list and adjust the N8 row."
+    },
+    {
+     "at": "2026-11-28T23:34:39Z",
+     "by": "gaps-sweep",
+     "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
     }
    ],
    "owner": "u6-stage",
@@ -220,6 +230,11 @@
      "at": "2026-11-28T23:34:26Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): builds on overnight, where this work is merged; small edits only (ROADMAP Known gaps / N8 row; engine/rooms.rs or engine/timeline.rs only if member pictures or old-room keys need it)."
+    },
+    {
+     "at": "2026-11-28T23:34:39Z",
+     "by": "gaps-sweep",
+     "text": "[known-gaps] shares ROADMAP.md, rust-client/src/engine/rooms.rs: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
     }
    ],
    "owner": "c3-group-calls",
@@ -245,6 +260,36 @@
    "updated": "2026-11-28T23:23:22Z",
    "worktree": ".claude/worktrees/calls-c3-group-dm-0745b2"
   },
+  "known-gaps": {
+   "branch": "claude/known-gaps-sweep-9d52e0",
+   "claimed": "2026-11-28T23:34:39Z",
+   "notes": [],
+   "owner": "gaps-sweep",
+   "paths": [
+    "ROADMAP.md",
+    "rust-client/src/avatars.rs",
+    "rust-client/src/engine/names.rs",
+    "rust-client/src/engine/rooms.rs",
+    "rust-client/src/engine/timeline.rs",
+    "rust-client/src/engine/upgrades.rs",
+    "rust-client/src/places.rs",
+    "rust-client/src/rail_order.rs",
+    "rust-client/src/view/room_people.rs",
+    "rust-client/src/view/server_rail.rs",
+    "rust-client/src/view/viewer.rs",
+    "rust-client/src/view/zoom.rs",
+    "rust-client/src/viewer.rs",
+    "scripts/qa_names.py",
+    "scripts/qa_profiles.py",
+    "scripts/qa_room_upgrades.py",
+    "scripts/qa_server_rail.py",
+    "scripts/qa_viewer_polish.py"
+   ],
+   "status": "working",
+   "title": "Known gaps: rail folders, viewer line, member pictures, old room keys",
+   "updated": "2026-11-28T23:34:39Z",
+   "worktree": ".claude/worktrees/known-gaps-sweep-9d52e0"
+  },
   "m11-packs": {
    "branch": "claude/m11-packs-206511",
    "claimed": "2026-11-28T22:26:43Z",
@@ -263,6 +308,11 @@
      "at": "2026-11-28T23:34:32Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): I'll only remove closed entries from ROADMAP's Known gaps list (viewer line, member pictures, old-room keys) and adjust the N8 row; I won't touch the image-packs gap."
+    },
+    {
+     "at": "2026-11-28T23:34:39Z",
+     "by": "gaps-sweep",
+     "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
     }
    ],
    "owner": "packs-m11",
@@ -345,6 +395,11 @@
      "at": "2026-11-28T23:34:28Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): builds on overnight, where this work is merged; small edits only (ROADMAP Known gaps / N8 row; engine/rooms.rs or engine/timeline.rs only if member pictures or old-room keys need it)."
+    },
+    {
+     "at": "2026-11-28T23:34:39Z",
+     "by": "gaps-sweep",
+     "text": "[known-gaps] shares ROADMAP.md, rust-client/src/engine/timeline.rs: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
     }
    ],
    "owner": "polls-m9",
