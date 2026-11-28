@@ -19,9 +19,9 @@ qa_kwin.py needs) must:
 - send the sticker from the composer's sticker picker as `m.sticker`;
 - not offer Workshop's emoji in elsewhere, and offer lounge's there once
   "Use everywhere" is ticked, saved under both names;
-- play Enzo's animated :party: (yellow and purple) inline, and cost far less
+- play Enzo's animated :party: (teal and purple) inline, and cost far less
   CPU once it's scrolled away (as P1's check does for a GIF);
-- make your own pack on User Settings' Emoji page (a brown :brownie: picked
+- make your own pack on User Settings' Emoji page (an azure :brownie: picked
   in KDE's file dialog, then offered as both, then renamed :cocoa:), stored
   as Cinny stores it (`im.ponies.user_emotes` account data), and offer it in
   the picker of rooms without packs and of Workshop's rooms alike.
@@ -56,9 +56,11 @@ GREEN = (40, 220, 60)
 ORANGE = (250, 140, 20)
 CYAN = (20, 220, 230)
 MAGENTA = (225, 30, 190)
-YELLOW = (240, 220, 30)
+# Colours nothing else on screen has: the gold of an OWNER badge and name
+# passes for yellow, and the picker's Unicode emoji for yellow and brown.
+TEAL = (20, 130, 110)
 PURPLE = (150, 50, 230)
-BROWN = (150, 90, 40)
+AZURE = (0, 160, 255)
 
 
 def near(pixel, colour, slack=40):
@@ -126,7 +128,7 @@ def main():
             "hammer": upload(png(ORANGE, 64), "hammer.png"),
             "bigblob": upload(png(MAGENTA, 256), "bigblob.png"),
             "cat": upload(png(CYAN, 64), "cat.png"),
-            "party": upload(gif([YELLOW, PURPLE] * 2, 64, 40), "party.gif", "image/gif"),
+            "party": upload(gif([TEAL, PURPLE] * 2, 64, 40), "party.gif", "image/gif"),
         }
         state(workshop, "m.room.image_pack", "", {
             "pack": {"display_name": "Workshop emoji"},
@@ -379,7 +381,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
             "formatted_body": f"party {party}"}})
 
         def moving():
-            return (blobs(YELLOW) or blobs(PURPLE) or [None])[-1]
+            return (blobs(TEAL) or blobs(PURPLE) or [None])[-1]
 
         def colours_seen(at, wanted, seconds=3):
             seen = set()
@@ -399,7 +401,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         time.sleep(1)
         at = moving() or at
         try:
-            assert colours_seen(at, [YELLOW, PURPLE]), ":party: isn't playing"
+            assert colours_seen(at, [TEAL, PURPLE]), ":party: isn't playing"
         finally:
             shot("emote-animated")
         playing = busy()
@@ -447,7 +449,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         finally:
             shot("emote-personal-page")
         brownie = tmp / "brownie.png"
-        brownie.write_bytes(png(BROWN, 64))
+        brownie.write_bytes(png(AZURE, 64))
         tap(kde, *phrase("upload", "emoji", rect=page))
         dialog = wait_for("the 'Upload an emoji' dialog", lambda: kde.window("Upload an emoji"), 30)
         kde.command("kdotool", "windowactivate", dialog)
@@ -460,7 +462,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         assert image["url"].startswith("mxc://") and image["usage"] == ["emoticon"], image
         assert (image["info"]["w"], image["info"]["h"], image["info"]["mimetype"]) == (64, 64, "image/png"), image
         try:
-            wait_for(":brownie: listed", lambda: word("brownie", page) and blobs(BROWN, page), 20)
+            wait_for(":brownie: listed", lambda: word("brownie", page) and blobs(AZURE, page), 20)
         finally:
             shot("emote-personal-uploaded")
         print("Matrix: :brownie: went into im.ponies.user_emotes as Cinny stores it (url, usage, info)",
@@ -487,7 +489,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
             picker = (330, 300, 1180, 840)
             try:
                 wait_for(f"your emoji in {name}'s picker", lambda: word("your", picker)
-                         and blobs(BROWN, WINDOW), 30)
+                         and blobs(AZURE, WINDOW), 30)
             finally:
                 shot(f"emote-personal-{name}")
             chord(ESCAPE)
