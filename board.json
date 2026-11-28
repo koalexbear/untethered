@@ -117,6 +117,11 @@
      "at": "2026-11-28T23:09:16Z",
      "by": "ringtone-egg",
      "text": "ringtone-egg: changing only the audio sample selection within ringtone() in incoming.rs; no changes to invite handling or group call logic."
+    },
+    {
+     "at": "2026-11-28T23:09:44Z",
+     "by": "ringtone-egg",
+     "text": "[ringtone-egg] shares rust-client/src/incoming.rs: Only the ringtone playback samples in incoming.rs; coordinated with calls-c3."
     }
    ],
    "owner": "c3-group-calls",
@@ -226,6 +231,21 @@
    "title": "Polls: stable names and editing",
    "updated": "2026-11-28T22:57:28Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
+  },
+  "ringtone-egg": {
+   "branch": "ringtone-egg",
+   "claimed": "2026-11-28T23:09:44Z",
+   "notes": [],
+   "owner": "ringtone-egg",
+   "paths": [
+    "rust-client/assets/german-ringtone.s16le",
+    "rust-client/src/incoming.rs",
+    "scripts/qa_native_paste.py"
+   ],
+   "status": "working",
+   "title": "Secret incoming ringtone (one in ten calls)",
+   "updated": "2026-11-28T23:09:44Z",
+   "worktree": ".opencode/worktrees/ringtone-egg"
   }
  },
  "done": [
