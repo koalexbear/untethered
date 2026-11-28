@@ -170,6 +170,11 @@
      "at": "2026-11-28T17:47:31Z",
      "by": "fix-scrollbar-drag",
      "text": "[timeline-drift] shares README.md, ROADMAP.md, rust-client/src/view.rs: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
+    },
+    {
+     "at": "2026-11-28T18:03:46Z",
+     "by": "u3-call-roster",
+     "text": "--context-menus is fixed on claude/fix-context-menus-qa (fixture timing, not the client); it passes with U3's release client too."
     }
    ],
    "owner": "u3-call-roster",
@@ -201,7 +206,7 @@
    ],
    "status": "review",
    "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T17:33:11Z",
+   "updated": "2026-11-28T18:03:46Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-context-menus-qa": {
