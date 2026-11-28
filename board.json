@@ -44,6 +44,11 @@
      "at": "2026-11-28T22:55:49Z",
      "by": "packs-m11",
      "text": "packs-m11: README.md too, only the 'Custom emoji and stickers' paragraph (its last sentences) and two sentences after 'Channels renames channels\u2026' in the 'Server settings' paragraph. Nowhere near calls."
+    },
+    {
+     "at": "2026-11-28T22:59:04Z",
+     "by": "packs-m11",
+     "text": "packs-m11: scripts/qa_layout.py: I added four docstring lines only, at the very end of the control list (after the 'incoming call' block): an 'emoji packs (M11)' block naming settings-emoji and channel-emoji:<room ID>. No code."
     }
    ],
    "owner": "u4-go-live",
