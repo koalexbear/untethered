@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from qa_matrix_sdk import Gomuks, http, register  # noqa: E402
 from qa_media_previews import homeserver, interop, tap  # noqa: E402
-from qa_ui import Ui, clean  # noqa: E402
+from qa_ui import Ui, clean, read  # noqa: E402
 
 WINDOW = (0, 0, 1180, 900)
 TITLE_BAR = 28
@@ -440,6 +440,12 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
                     return x, y
             return None
 
+        def grey(rect):
+            """Words in `rect`, grey ones too (read at four times their size)."""
+            x0, y0, x1, y1 = rect
+            return [(clean(w), x, y) for w, x, y in read(grab(), sidebar=True, dialogs=False)
+                    if x0 <= x < x1 and y0 <= y < y1]
+
         def mine():
             got = http("GET", f"{hs}/_matrix/client/v3/user/{quote(me, safe='')}/account_data/"
                        "im.ponies.user_emotes", headers=hdr)
@@ -474,7 +480,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         print("Matrix: :brownie: went into im.ponies.user_emotes as Cinny stores it (url, usage, info)",
               flush=True)
         row = wait_for(":brownie:'s row", lambda: word("brownie", page), 10)
-        tap(kde, *wait_for("Both", lambda: next(((x, y) for w, x, y in words(page)
+        tap(kde, *wait_for("Both", lambda: next(((x, y) for w, x, y in grey(page)
                                                  if w == "both" and abs(y - row[1]) < 12), None), 10))
         wait_for(":brownie: as both", lambda: (mine() or {}).get("brownie", {}).get("usage")
                  == ["emoticon", "sticker"], 20)
