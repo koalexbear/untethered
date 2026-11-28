@@ -27,15 +27,30 @@
    "notes": [],
    "owner": "u4-go-live",
    "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/channel.rs",
     "rust-client/src/desktop_call/room_video.rs",
+    "rust-client/src/desktop_call/roster.rs",
     "rust-client/src/desktop_call/share_audio.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/qa_layout.rs",
     "rust-client/src/view/call_stage.rs",
     "rust-client/src/view/go_live.rs",
-    "rust-client/src/view/voice_panel.rs"
+    "rust-client/src/view/voice_panel.rs",
+    "rust-client/src/view/voice_roster.rs",
+    "scripts/qa_app_sound.py",
+    "scripts/qa_dm_video.py",
+    "scripts/qa_element_video.py",
+    "scripts/qa_layout.py",
+    "scripts/qa_voice_room.py",
+    "scripts/qa_window_share.py"
    ],
    "status": "working",
    "title": "Go Live sheet and Watch Stream",
-   "updated": "2026-11-28T22:26:53Z",
+   "updated": "2026-11-28T22:33:20Z",
    "worktree": ".claude/worktrees/u4-go-live-5fc653"
   },
   "calls-c3": {
