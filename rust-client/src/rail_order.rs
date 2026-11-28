@@ -1,7 +1,9 @@
 //! The server rail's order and folders (ROADMAP N8), arranged as on
 //! Discord: drag a server to move it, drop it on another to make a folder,
 //! drag it out of a folder to take it out again; click a folder to open or
-//! close it, right-click it for its name and colour.
+//! close it, right-click it for its name and colour. Holding a server over
+//! a closed folder's middle for a moment opens it, so the server can go
+//! anywhere in it. Which folders are open is kept per device (places.rs).
 //!
 //! The order is Element's, MSC3230: each space's room account data
 //! `org.matrix.msc3230.space_order` holds an `order` of at most 50
@@ -51,6 +53,8 @@ pub const COLORS: [u32; 11] = [
 pub const NAME: usize = 100;
 /// Folder Settings' name field.
 pub const FIELD: &str = "folder-name";
+/// How long a server held over a closed folder's middle takes to open it.
+pub const SPRING: std::time::Duration = std::time::Duration::from_millis(700);
 
 /// A rail entry under Direct Messages and All Rooms.
 #[derive(Clone, Debug, PartialEq)]
@@ -375,6 +379,9 @@ pub enum Input {
     Drop,
     /// A folder was clicked: open or close it.
     Toggle(String),
+    /// A server has been held over a closed folder's middle for `SPRING`:
+    /// the folder, and which hover this was.
+    Spring(String, u64),
     /// Open a folder's right-click menu, or close it.
     Menu(Option<String>),
     /// Open Folder Settings for a folder, or close it.
@@ -408,8 +415,9 @@ pub struct Rail {
     writing: Option<Writing>,
     /// Orders written here.
     written: Vec<Written>,
-    /// Folders open in the rail, on this device.
-    pub open: BTreeSet<String>,
+    /// Hovers over closed folders while dragging, counted: a folder opens
+    /// if the latest is still over it when its timer ends.
+    springs: u64,
     pub drag: Drag,
     /// The folder whose right-click menu is open.
     pub menu: Option<String>,
@@ -459,6 +467,26 @@ impl App {
     /// The rail can be rearranged: the order and folders are account data.
     pub fn may_rearrange(&self) -> bool {
         self.logged_in && self.verified && self.connected && self.sdk.is_some()
+    }
+
+    /// The folders open in the rail on this device (places.rs).
+    pub fn rail_open(&self) -> &BTreeSet<String> {
+        &self.places.folders
+    }
+
+    fn set_folder_open(&mut self, id: String, open: bool) {
+        let changed = if open {
+            self.places.folders.insert(id)
+        } else {
+            self.places.folders.remove(&id)
+        };
+        if changed {
+            // Saved at once: a click is rare, and the app may be ended
+            // before the places' next save.
+            self.places_changed();
+            self.persist_places();
+            self.note_rail();
+        }
     }
 
     /// The folders, with what's being written here.
@@ -518,7 +546,15 @@ impl App {
         let (spot, zone) = self.rail.drag.over.as_ref()?;
         let entries = self.rail_entries();
         let folders = self.rail_folders();
-        let plan = plan(&entries, folders, &self.rail.open, held, spot, *zone, fresh)?;
+        let plan = plan(
+            &entries,
+            folders,
+            self.rail_open(),
+            held,
+            spot,
+            *zone,
+            fresh,
+        )?;
         (plan.order != flat(&entries) || plan.folders != folders).then_some(plan)
     }
 
@@ -534,7 +570,23 @@ impl App {
                 }
             }
             Input::Over(spot, zone) if self.rail.drag.held.is_some() => {
-                self.rail.drag.over = Some((spot, zone));
+                let over = Some((spot, zone));
+                if self.rail.drag.over == over {
+                    return Task::none();
+                }
+                self.rail.drag.over = over;
+                // A server held over a closed folder's middle: open it in
+                // a moment, as Discord does.
+                if let (Some(Held::Server(_)), Some((Spot::Folder(id), Zone::Into))) =
+                    (&self.rail.drag.held, &self.rail.drag.over)
+                    && !self.rail_open().contains(id)
+                {
+                    self.rail.springs += 1;
+                    let (id, hover) = (id.clone(), self.rail.springs);
+                    return Task::perform(crate::engine::rt::sleep(SPRING), move |()| {
+                        Msg::Rail(Input::Spring(id.clone(), hover))
+                    });
+                }
             }
             Input::Over(..) => {}
             Input::Leave(spot) => {
@@ -558,10 +610,17 @@ impl App {
                 }
             }
             Input::Toggle(id) => {
-                if !self.rail.open.remove(&id) {
-                    self.rail.open.insert(id);
+                let open = !self.rail_open().contains(&id);
+                self.set_folder_open(id, open);
+            }
+            Input::Spring(id, hover) => {
+                let still = hover == self.rail.springs
+                    && matches!(self.rail.drag.held, Some(Held::Server(_)))
+                    && matches!(&self.rail.drag.over,
+                        Some((Spot::Folder(f), Zone::Into)) if *f == id);
+                if still {
+                    self.set_folder_open(id, true);
                 }
-                self.note_rail();
             }
             Input::Menu(folder) => self.rail.menu = folder,
             Input::Settings(Some(id)) => {
@@ -729,6 +788,19 @@ impl App {
         {
             self.rail.writing = None;
         }
+        // Folders that went no longer need remembering as open.
+        let gone: Vec<String> = self
+            .rail
+            .synced
+            .iter()
+            .filter(|f| !folders.iter().any(|g| g.id == f.id))
+            .map(|f| f.id.clone())
+            .collect();
+        for id in gone {
+            if self.places.folders.remove(&id) {
+                self.places_changed();
+            }
+        }
         self.rail.synced = folders;
         // Settings for a folder that's gone close.
         if let Some(s) = &self.rail.settings
@@ -783,7 +855,7 @@ impl App {
                             "folder": id,
                             "name": f.map_or("", |f| f.name.as_str()),
                             "color": format!("#{:06x}", f.map_or(DEFAULT_COLOR, |f| f.color)),
-                            "open": self.rail.open.contains(id),
+                            "open": self.rail_open().contains(id),
                             "servers": servers.iter().map(server).collect::<Vec<_>>(),
                         })
                     }
@@ -1146,6 +1218,7 @@ mod tests {
 
     mod live {
         use super::super::*;
+        use super::folder;
         use crate::engine::{Event, RoomList, RoomSummary};
 
         /// Three servers as Element leaves them (no orders) and a channel.
@@ -1323,6 +1396,64 @@ mod tests {
             );
             assert!(written(&rx).is_none());
             assert_eq!(shown(&app), [server("!a"), server("!b"), server("!c")]);
+        }
+
+        #[test]
+        fn open_folders_are_remembered_on_this_device() {
+            let (mut app, _rx) = app();
+            app.engine_event(Event::Folders(vec![folder("f", &["!b", "!c"])]));
+            let _ = app.update(Msg::Rail(Input::Toggle("f".into())));
+            // Kept with the places, which are saved per account and device.
+            assert!(app.rail_open().contains("f") && app.places.folders.contains("f"));
+            let saved = serde_json::to_string(&app.places).unwrap();
+            let back: crate::places::Places = serde_json::from_str(&saved).unwrap();
+            assert!(back.folders.contains("f"));
+            // A places file from before folders were kept still reads.
+            let old: crate::places::Places = serde_json::from_str(r#"{"rooms":{}}"#).unwrap();
+            assert!(old.folders.is_empty());
+            // Closed again, and a folder that goes is forgotten.
+            let _ = app.update(Msg::Rail(Input::Toggle("f".into())));
+            assert!(app.rail_open().is_empty());
+            let _ = app.update(Msg::Rail(Input::Toggle("f".into())));
+            app.engine_event(Event::Folders(Vec::new()));
+            assert!(app.rail_open().is_empty());
+        }
+
+        #[test]
+        fn a_server_held_over_a_closed_folder_opens_it() {
+            let (mut app, rx) = app();
+            app.engine_event(Event::Folders(vec![folder("f", &["!b", "!c"])]));
+            let middle = || Msg::Rail(Input::Over(Spot::Folder("f".into()), Zone::Into));
+            let _ = app.update(Msg::Rail(Input::Lift(Held::Server("!a".into()))));
+            let _ = app.update(middle());
+            let first = app.rail.springs;
+            // Moved off its middle before the moment's up: it stays closed,
+            // and coming back starts the wait again.
+            let _ = app.update(Msg::Rail(Input::Over(
+                Spot::Folder("f".into()),
+                Zone::Below,
+            )));
+            let _ = app.update(Msg::Rail(Input::Spring("f".into(), first)));
+            assert!(!app.rail_open().contains("f"));
+            let _ = app.update(middle());
+            let _ = app.update(Msg::Rail(Input::Spring("f".into(), first)));
+            assert!(!app.rail_open().contains("f"));
+            let _ = app.update(Msg::Rail(Input::Spring("f".into(), app.rail.springs)));
+            assert!(app.rail_open().contains("f"));
+            // Dropped there, the server goes in it.
+            let _ = app.update(Msg::Rail(Input::Drop));
+            let (_, _, folders) = written(&rx).unwrap();
+            assert_eq!(folders.unwrap()[0].spaces, ["!b", "!c", "!a"]);
+            // A folder held over another doesn't open it.
+            let _ = app.update(Msg::Rail(Input::Toggle("f".into())));
+            app.engine_event(Event::Folders(vec![
+                folder("f", &["!b", "!c"]),
+                folder("g", &["!a"]),
+            ]));
+            let springs = app.rail.springs;
+            let _ = app.update(Msg::Rail(Input::Lift(Held::Folder("g".into()))));
+            let _ = app.update(middle());
+            assert_eq!(app.rail.springs, springs);
         }
     }
 

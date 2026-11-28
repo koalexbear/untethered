@@ -19,8 +19,13 @@ needs), driven with drags as qa_channel_order.py does them, must:
   other in Element's order; drop a third on the folder, open the folder,
   drag that one out again; name and colour the folder in Folder Settings;
 - follow an order another client writes over the API, at once;
-- show the same order and folder after a restart and on the second device;
-- there, drag both servers out of the folder: an empty folder goes, from
+- show the same order and folder after a restart, the folder still open
+  (open folders are kept per device, places.rs);
+- close the folder, then hold a server over its middle: it springs open
+  before the drop, and the drop puts the server in it; closed again, it's
+  still closed after another restart;
+- show the same order and folder on the second device, closed there;
+- there, drag every server out of the folder: an empty folder goes, from
   the rail and from the account data.
 The rail's layout comes from the client's QA event log (`{"kind":"rail"}`
 entries, rail_order.rs), since server icons are initials OCR reads badly.
@@ -126,7 +131,8 @@ def main():
         look(tmp, args.shots, names, roots, orders, folders, set_order)
         print("PASS: servers dragged in the rail and folders made there are written as Element reads them "
               "(MSC3230) and in our own account data, picked up live, and the same after a restart and on a "
-              "second device", flush=True)
+              "second device; folders stay open or closed across restarts on this device and spring open "
+              "while a server is held over them", flush=True)
     finally:
         if synapse:
             synapse.terminate()
@@ -202,18 +208,18 @@ def look(tmp, shots, names, roots, orders, folders, set_order):
         def away():
             kde.actions("pointer", [{"type": "pointerMove", "x": 700, "y": 600}])
 
-        def drag(entries_, held, target, part):
+        def drag(entries_, held, target, part, hold=400):
             """Press `held`'s icon and drop it on the top, middle or bottom
-            of `target`'s, as kde.drag does: while a button is down,
-            inputsynth moves the pointer reliably only by one relative move
-            with a duration."""
+            of `target`'s after `hold` ms there, as kde.drag does: while a
+            button is down, inputsynth moves the pointer reliably only by one
+            relative move with a duration."""
             sy = y(entries_, *held)
             ty = y(entries_, *target) + {"top": -17, "middle": 0, "bottom": 17}[part]
             kde.actions("pointer", [
                 {"type": "pointerMove", "x": RAIL, "y": sy}, {"type": "pause", "duration": 300},
                 {"type": "pointerDown", "button": 0}, {"type": "pause", "duration": 250},
                 {"type": "pointerMove", "origin": "pointer", "x": 0, "y": ty - sy, "duration": 900},
-                {"type": "pause", "duration": 400}, {"type": "pointerUp", "button": 0}])
+                {"type": "pause", "duration": hold}, {"type": "pointerUp", "button": 0}])
             time.sleep(0.5)
             away()
 
@@ -343,15 +349,61 @@ def look(tmp, shots, names, roots, orders, folders, set_order):
         print(f"UI: another client's order for {names[top]} moves it to the top at once: {shape(now)}", flush=True)
         expected = shape(now)
 
-        # 7. After a restart, and on the second device: the same rail.
-        mark = len(layouts())
-        kde.restart_native()
-        place()
-        again = wait_for("the rail after a restart", lambda: layout(mark), 120)
-        again = wait_for("the folder after a restart", lambda: (lambda l: l if l and shape(l) == expected
-                                                                else None)(layout(mark)), 60)
+        def is_open(entries_):
+            return next(e for e in entries_ if e.get("folder") == folder)["open"]
+
+        def restarted(what):
+            mark = len(layouts())
+            kde.restart_native()
+            place()
+            wait_for(f"the rail after a restart ({what})", lambda: layout(mark), 120)
+            return wait_for(f"the folder after a restart ({what})",
+                            lambda: (lambda l: l if l and shape(l) == expected else None)(layout(mark)), 60)
+
+        # 7. After a restart: the same rail, the folder still open (step 4).
+        assert is_open(now), now
+        again = restarted("open")
         shot("restarted")
-        print(f"UI: after a restart the rail is the same: {shape(again)}", flush=True)
+        assert is_open(again), f"the folder opened before the restart is closed after it: {again}"
+        print(f"UI: after a restart the rail is the same and the folder still open: {shape(again)}", flush=True)
+
+        # 7b. Closed, then a server held over its middle: it springs open
+        # before the drop, and the server lands in it.
+        mark = len(layouts())
+        tap(kde, RAIL, y(again, "folder", folder))
+        away()
+        now = changed(mark, lambda l: not is_open(l), "the folder closed")
+        held = next(e["space"] for e in reversed(now) if "space" in e)
+        mark = len(layouts())
+        drag(now, ("server", held), ("folder", folder), "middle", hold=2000)
+        try:
+            now = changed(mark, lambda l: any(e.get("folder") == folder and held in
+                                              [s["space"] for s in e["servers"]] for e in l),
+                          f"{names[held]} in the folder after holding it there")
+            sprang = [l for l in layouts()[mark:] if is_open(l) and held in flat(l) and not any(
+                e.get("folder") == folder and held in [s["space"] for s in e["servers"]] for e in l)]
+            assert sprang, "the folder didn't open while the server was held over it"
+            inside = [s["space"] for s in next(e for e in now if e.get("folder") == folder)["servers"]]
+            assert inside[-1] == held and is_open(now), now
+            wait_for("the server in the folder's account data",
+                     lambda: any(held in f["spaces"] for f in folders()), 30)
+            wait_for("Element's order to match", lambda: element_matches(layout(mark)), 30)
+        finally:
+            shot("sprang-open")
+        print(f"UI: holding {names[held]} over the closed folder opened it before the drop, which put it "
+              f"last in the folder: {shape(now)}", flush=True)
+        expected = shape(now)
+        mark = len(layouts())
+        tap(kde, RAIL, y(now, "folder", folder))
+        away()
+        now = changed(mark, lambda l: not is_open(l), "the folder closed again")
+        again = restarted("closed")
+        shot("restarted-closed")
+        assert not is_open(again), f"the folder closed before the restart is open after it: {again}"
+        print(f"UI: closed, the folder stays closed after another restart: {shape(again)}", flush=True)
+
+        # On the second device: the same rail, the folder closed (open
+        # folders are per device).
         profile[0] = tmp / "seed2"
         args, native_env, stderr = kde.native_args
         native_env = use_profile(dict(native_env), profile[0])
@@ -361,27 +413,31 @@ def look(tmp, shots, names, roots, orders, folders, set_order):
         second = wait_for("the rail on the second device", lambda: (lambda l: l if l and shape(l) == expected
                                                                     else None)(layout()), 150)
         shot("second-device")
-        print(f"UI: the second device shows the same rail: {shape(second)}", flush=True)
+        assert not is_open(second), second
+        print(f"UI: the second device shows the same rail, the folder closed there: {shape(second)}",
+              flush=True)
 
-        # 8. There, both servers dragged out of the folder: it goes.
+        # 8. There, every server dragged out of the folder: it goes.
         mark = len(layouts())
         tap(kde, RAIL, y(second, "folder", folder))
         away()
         now = changed(mark, lambda l: any(e.get("folder") == folder and e["open"] for e in l), "the folder open")
-        for i in range(2):
+        for i in range(len(next(e for e in now if e.get("folder") == folder)["servers"])):
             mark = len(layouts())
             inside = next(e for e in now if e.get("folder") == folder)["servers"]
             held = inside[-1]["space"]
-            drag(now, ("server", held), rows(now)[-1], "bottom")
+            # Above the first icon: a server (step 6 put one there), and
+            # the folder may be last in the rail.
+            drag(now, ("server", held), rows(now)[0], "top")
             try:
-                now = changed(mark, lambda l: flat(l)[-1] == held and "space" in l[-1],
+                now = changed(mark, lambda l: flat(l)[0] == held and "space" in l[0],
                               f"{names[held]} out of the folder")
             finally:
                 shot(f"out-{i + 1}")
         assert not any("folder" in e for e in now), now
         wait_for("no folder in account data", lambda: folders() == [], 30)
         wait_for("Element's order to match", lambda: element_matches(layout()), 30)
-        print(f"UI: with both servers dragged out the folder is gone, here and in account data: {shape(now)}",
+        print(f"UI: with every server dragged out the folder is gone, here and in account data: {shape(now)}",
               flush=True)
 
 

@@ -9,10 +9,13 @@
 //! (paging.rs), so older pages load until that message is there again; then
 //! the shown window moves to it and the timeline scrolls it back into place.
 //! Back at the newest messages, the room forgets its place.
+//!
+//! The server rail's folders open on this device are kept here too
+//! (rail_order.rs): Discord keeps them per device, and so does Untethered.
 use crate::{App, Msg, Section, search::bookmark};
 use iced::{Task, widget::Id};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// How many older pages coming back may load to find the message.
 const PAGES: u32 = 15;
@@ -43,6 +46,9 @@ pub struct Places {
     pub section: Option<String>,
     #[serde(default)]
     pub open: Option<String>,
+    /// The server rail's folders open here, by ID (rail_order.rs).
+    #[serde(default)]
+    pub folders: BTreeSet<String>,
 }
 
 /// Coming back to a room with a place: older pages load until it's there.
@@ -283,7 +289,8 @@ impl App {
     }
 
     pub(crate) fn persist_places(&mut self) {
-        if !std::mem::take(&mut self.places_dirty) {
+        // Tests never write the user's profile.
+        if !std::mem::take(&mut self.places_dirty) || cfg!(test) {
             return;
         }
         #[cfg(not(target_arch = "wasm32"))]

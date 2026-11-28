@@ -265,7 +265,7 @@ impl App {
         servers: Vec<String>,
         mark: Option<&rail_order::Mark>,
     ) -> El<'a> {
-        let open = self.rail.open.contains(&id);
+        let open = self.rail_open().contains(&id);
         let folder = self.rail_folders().iter().find(|f| f.id == id);
         let color = rgb(folder.map_or(crate::engine::rail::DEFAULT_COLOR, |f| f.color));
         let store = self.rooms();
