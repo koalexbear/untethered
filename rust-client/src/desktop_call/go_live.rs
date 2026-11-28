@@ -248,7 +248,10 @@ mod tests {
         assert_eq!(app.voice_popup, None);
         assert!(app.sharing());
         let call = app.call.as_ref().unwrap();
-        assert_eq!(call.video_status[screen].label, VideoInput::Window.starting());
+        assert_eq!(
+            call.video_status[screen].label,
+            VideoInput::Window.starting()
+        );
         assert_eq!(app.local_audio.go_live.last, chosen);
 
         // Stream settings open on the share's own settings and sound.
@@ -274,9 +277,11 @@ mod tests {
         assert!(quiet.send_app.is_none());
 
         // The desktop gave a token with the share; Stop streaming.
-        app.frame(serde_json::json!({"command":"room_video","data":{"room":"!lounge",
+        app.frame(
+            serde_json::json!({"command":"room_video","data":{"room":"!lounge",
             "source":"Shared window","request":request.to_string(),"live":true,
-            "label":"Sharing your screen · 1080p, 15 fps","restore":"token-1"}}));
+            "label":"Sharing your screen · 1080p, 15 fps","restore":"token-1"}}),
+        );
         assert!(app.call.as_ref().unwrap().video_status[screen].live);
         assert_eq!(app.local_audio.go_live.token.as_deref(), Some("token-1"));
         go(&mut app, GoLiveMsg::Stop);
@@ -319,7 +324,11 @@ mod tests {
         app.roster_changed();
         // Voice rooms don't watch until asked.
         assert!(!mode(&app).watching.watches("@bo:x"));
-        let _ = app.update(Msg::Participant(id, "@bo:x".into(), Peer::Watch("TR_a".into())));
+        let _ = app.update(Msg::Participant(
+            id,
+            "@bo:x".into(),
+            Peer::Watch("TR_a".into()),
+        ));
         assert!(mode(&app).watching.watches("@bo:x"));
         assert!(app.call.as_ref().unwrap().stage_open);
         // Their new track after Stream settings: still watched.
@@ -334,7 +343,11 @@ mod tests {
         // Stop watching, then watch again.
         let _ = app.update(Msg::Participant(id, "@bo:x".into(), Peer::StopWatching));
         assert!(!mode(&app).watching.watches("@bo:x"));
-        let _ = app.update(Msg::Participant(id, "@bo:x".into(), Peer::Watch("TR_b".into())));
+        let _ = app.update(Msg::Participant(
+            id,
+            "@bo:x".into(),
+            Peer::Watch("TR_b".into()),
+        ));
         assert!(mode(&app).watching.watches("@bo:x"));
         // Their share ended: the next one asks again.
         controls.views.roster.send_replace(sharing(None));

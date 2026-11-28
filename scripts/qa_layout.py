@@ -7,7 +7,7 @@ a state ("on", "off", "live", "selected"…), its tooltip and the text inside
 it. The call fixtures click through it instead of hovering icons and reading
 their tooltips with OCR.
 
-The call's controls (calls plan U1, U2, U3):
+The call's controls (calls plan U1, U2, U3, U4):
   user panel        mute (off/on/deafened), mute-menu, deafen (off/on), deafen-menu,
                     user-settings (the gear: User Settings)
   device menus      input-menu, input-device-N (text: the device, state
@@ -15,18 +15,30 @@ The call's controls (calls plan U1, U2, U3):
                     Voice & Video page); output-… alike
   Voice Connected   call-status (text; state "connected"), call-room,
                     voice-settings-open, disconnect, camera and screen
-                    (off/starting/live), call-notes (text), share-sound-panel
-                    (Play shared audio, while someone shares)
+                    (off/starting/live; screen opens Go Live while off),
+                    call-notes (text), share-sound-panel (Play shared audio,
+                    while someone shares), stream-settings-panel (while
+                    sharing: opens Stream settings)
   Voice Settings    voice-settings, voice-settings-page (opens the page),
-                    app-audio-N (text: the app; state "selected"),
-                    app-audio-stop, devices-refresh, share-sound
+                    share-sound
+  Go Live (U4)      go-live (the sheet; state "live" while it's Stream
+                    settings), go-live-close, go-live-pick-picker and
+                    go-live-pick-last (Share last selection, once the desktop
+                    gave a restore token), go-live-res-720p, -1080p, -source,
+                    go-live-fps-15, -30, -60 (state "selected"),
+                    go-live-fps-warning, go-live-audio-none and go-live-audio-N
+                    (text: the app; state "selected"), go-live-audio-system
+                    (state "disabled"), go-live-apps-refresh, go-live-cancel,
+                    go-live-confirm (text: Go Live or Apply), go-live-stop
   voice roster      voice-user:<user ID> (a row under the voice channel;
    (U3)             state "speaking"; text: the name), voice-avatar:<user ID>
                     (the avatar and its 2 px ring; state "speaking"), and
                     while shown voice-muted:, voice-deafened:, voice-video:
                     and voice-live: (the LIVE pill) with the same ID
   stage tiles       stage-tile:<user ID> (camera or picture; state
-                    "speaking"), stage-screen:<user ID>
+                    "speaking"), stage-screen:<user ID>; on a share's tile
+                    (U4) watch-stream:<user ID>, stop-watching:<user ID>, and
+                    on your own stream-settings and stream-stop
   right-click menu  context-menu (the open menu), each entry as menu-<label>
    (M4, U3)         ("menu-copy-user-id"; ticked ones state on/off); in a
                     call, menu-user-volume (text: "User Volume" and the

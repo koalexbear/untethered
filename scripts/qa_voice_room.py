@@ -233,7 +233,7 @@ class Desktop:
         `name` isn't in before clicking it. The control that opened one
         closes it anyway."""
         if name in ("voice-settings-open","mute-menu","deafen-menu","settings-input","settings-output"):return
-        for popup in ("voice-settings","input-menu","output-menu","settings-input-menu","settings-output-menu","context-menu"):
+        for popup in ("voice-settings","go-live","input-menu","output-menu","settings-input-menu","settings-output-menu","context-menu"):
             if self.layout.get(popup) and not self.layout.inside(name,popup):
                 self.press(*self.layout.find(name))
                 wait_for(popup+" closed",lambda:not self.layout.get(popup),6)
@@ -667,7 +667,7 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
                 http("POST",hs+"/_matrix/client/v3/createRoom",headers=credentials[0][1],
                      json={"name":"media-proof","preset":"private_chat"})
                 from qa_window_share import window_share
-                window_share(stack,desks,secret,tracks,publications)
+                window_share(stack,desks,secret,tracks,publications,users)
             if camera:
                 from qa_room_camera import room_camera
                 preview=room_camera(stack,desks,secret,tracks,publications)

@@ -71,7 +71,10 @@ fn grid_layer(cards: usize) -> Layer {
 struct Card {
     /// Whose it is, for their menu (calls plan U3).
     user: String,
+    /// The tile's caption ("Alice’s screen"), and the person's own name
+    /// for their picture's initials.
     name: String,
+    person: String,
     picture: Option<Handle>,
     live: bool,
     speaking: bool,
@@ -162,7 +165,7 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
             .into()
     } else {
         let mut middle = column![face(
-            &c.name,
+            &c.person,
             c.picture.as_ref(),
             if small { 40. } else { 76. },
         )]
@@ -348,6 +351,7 @@ fn cards(
             out.push(Card {
                 user: u.to_owned(),
                 name: if live { screen_name() } else { name.into() },
+                person: name.into(),
                 picture: picture.clone(),
                 local,
                 live,
@@ -364,6 +368,7 @@ fn cards(
             out.push(Card {
                 user: u.to_owned(),
                 name: screen_name(),
+                person: name.into(),
                 picture: picture.clone(),
                 local,
                 live: true,
@@ -376,6 +381,7 @@ fn cards(
             out.push(Card {
                 user: u.to_owned(),
                 name: name.into(),
+                person: name.into(),
                 picture,
                 local,
                 live: false,
