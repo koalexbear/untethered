@@ -9,7 +9,9 @@ use crate::{App, search::index, settings::Input};
 use iced::{
     Alignment::Center,
     Fill,
-    widget::{Column, Space, column, container, pick_list, radio, row, slider, text, toggler},
+    widget::{
+        Column, Space, column, container, mouse_area, pick_list, radio, row, slider, text, toggler,
+    },
 };
 #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 use iced::{
@@ -24,6 +26,17 @@ fn tagged<'a>(name: impl Into<String>, state: &'static str, content: impl Into<E
 }
 #[cfg(not(target_os = "linux"))]
 fn tagged<'a>(_: impl Into<String>, _: &'static str, content: impl Into<El<'a>>) -> El<'a> {
+    content.into()
+}
+
+/// `content` as a control of the QA control map with a tooltip, such as a
+/// slider's value.
+#[cfg(target_os = "linux")]
+fn tagged_tip<'a>(name: &'static str, tip: String, content: impl Into<El<'a>>) -> El<'a> {
+    crate::qa_layout::tag(name, "", tip, content)
+}
+#[cfg(not(target_os = "linux"))]
+fn tagged_tip<'a>(_: &'static str, _: String, content: impl Into<El<'a>>) -> El<'a> {
     content.into()
 }
 
@@ -95,7 +108,8 @@ fn secondary(_: &Theme, s: button::Status) -> button::Style {
     }
 }
 
-/// A radio choice tagged for the fixtures, `selected` when chosen.
+/// A radio choice tagged for the fixtures, `selected` when chosen. Its
+/// description picks it too.
 fn choice<V: Copy + Eq + 'static>(
     name: &'static str,
     title: &'static str,
@@ -104,6 +118,7 @@ fn choice<V: Copy + Eq + 'static>(
     chosen: Option<V>,
     pick: impl Fn(V) -> Msg + 'static,
 ) -> El<'static> {
+    let picked = pick(value);
     tagged(
         name,
         if chosen == Some(value) {
@@ -111,17 +126,21 @@ fn choice<V: Copy + Eq + 'static>(
         } else {
             ""
         },
-        column![
-            radio(title, value, chosen, pick)
-                .size(18)
-                .text_size(15)
-                .spacing(10),
-            container(text(detail).size(13).color(MUTED)).padding(iced::Padding {
-                left: 28.,
-                ..iced::Padding::ZERO
-            }),
-        ]
-        .spacing(2),
+        mouse_area(
+            column![
+                radio(title, value, chosen, pick)
+                    .size(18)
+                    .text_size(15)
+                    .spacing(10),
+                container(text(detail).size(13).color(MUTED)).padding(iced::Padding {
+                    left: 28.,
+                    ..iced::Padding::ZERO
+                }),
+            ]
+            .spacing(2),
+        )
+        .on_press(picked)
+        .interaction(iced::mouse::Interaction::Pointer),
     )
 }
 
@@ -176,9 +195,9 @@ impl App {
                 text(format!("{px}px")).size(14).color(CHANNEL),
             ]
             .align_y(Center),
-            tagged(
+            tagged_tip(
                 "font-size",
-                "",
+                format!("{px}px"),
                 slider(crate::settings::FONT_SIZES, px, |px| {
                     Msg::Settings(Input::FontSize(px))
                 })

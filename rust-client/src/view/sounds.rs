@@ -1,5 +1,5 @@
-//! User Settings' sound switches (sounds.rs): one per sound, kept on this
-//! computer.
+//! User Settings' sound switches (sounds.rs), on the Notifications page:
+//! one per sound, kept on this computer.
 use super::{El, MUTED, Msg};
 use crate::{
     App,
@@ -15,12 +15,24 @@ impl App {
         let mut rows: Vec<El<'static>> = Switch::ALL
             .into_iter()
             .map(|switch| {
-                let control = toggler(s.settings.on(switch))
-                    .size(22)
-                    .on_toggle_maybe(
+                let on = s.settings.on(switch);
+                let name = match switch {
+                    Switch::Messages => "sound-messages",
+                    Switch::Mentions => "sound-mentions",
+                    Switch::Join => "sound-join",
+                    Switch::Leave => "sound-leave",
+                    Switch::Mute => "sound-mute",
+                    Switch::Deafen => "sound-deafen",
+                };
+                // Tagged for the fixtures (User Settings → Notifications).
+                let control = crate::qa_layout::tag(
+                    name,
+                    if on { "on" } else { "off" },
+                    "",
+                    toggler(on).size(22).on_toggle_maybe(
                         (!s.saving).then_some(move |on| Msg::Sound(Event::Set(switch, on))),
-                    )
-                    .into();
+                    ),
+                );
                 setting(switch.label(), switch.about().into(), control)
             })
             .collect();

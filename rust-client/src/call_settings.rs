@@ -687,6 +687,27 @@ mod tests {
     }
 
     #[test]
+    fn the_keybinds_page_records_the_push_to_talk_key_too() {
+        use crate::view::user_settings::Page;
+        let (mut app, _backend) = app();
+        (app.account, app.logged_in, app.verified) = (true, true, true);
+        for (page, binds) in [
+            (Page::Voice, true),
+            (Page::Keybinds, true),
+            (Page::Appearance, false),
+        ] {
+            app.settings_page = page;
+            assert_eq!(app.key_binding_open(), binds, "{page:?}");
+        }
+        app.settings_page = Page::Keybinds;
+        let _ = app.voice_event(Event::RecordKey(true));
+        assert!(app.voice.recording);
+        // Escape closes the binding dialog, not User Settings.
+        let _ = app.update(crate::Msg::Escape);
+        assert!(!app.voice.recording && app.account);
+    }
+
+    #[test]
     fn the_binding_dialog_takes_a_key_with_modifiers_or_a_modifier_alone() {
         use iced::keyboard::Modifiers;
         let (mut app, _backend) = app();

@@ -22,9 +22,23 @@ The call's controls (calls plan U1, U2):
                     app-audio-stop, devices-refresh, share-sound, volume-N
                     (text: name and percent), volume-slider-N, volume-reset-N
   voice header      ptt-header (Push-to-talk beside Join voice)
-  User Settings     settings-account and settings-voice (the sidebar; state
-                    "selected"), settings-page (the scrolling page),
-                    settings-close
+  User Settings     settings-account, settings-privacy, settings-appearance,
+                    settings-voice, settings-notifications, settings-keybinds
+                    (the sidebar; state "selected"), settings-page (the
+                    scrolling page), settings-close
+  Appearance (S1)   display-cozy and display-compact (state "selected");
+                    font-size (the slider; tip "16px")
+  Notifications     desktop-notifications (on/off); notify-all and
+   (S1)             notify-mentions (state "selected"); keyword-N (text: the
+                    keyword; state "saving" while added), keyword-remove-N,
+                    keyword-field, keyword-add; sound-messages,
+                    sound-mentions, sound-join, sound-leave, sound-mute,
+                    sound-deafen (on/off); dnd-link (state on/off: Do Not
+                    Disturb; opens the status menu)
+  Keybinds (S1)     ptt-key, ptt-key-record and the binding dialog as on
+                    Voice & Video; keybinds-voice-link (while Voice Activity)
+  Privacy (S1)      read-receipts, typing-notices, link-previews,
+                    search-indexing (on/off)
   Voice & Video     settings-input (text: the device; state on while its list
                     is open), settings-input-menu, settings-input-N (state
                     "selected"), settings-input-refresh; settings-output-… alike;
