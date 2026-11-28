@@ -14,8 +14,9 @@ use std::collections::{BTreeMap, HashMap};
 /// doesn't carry. Its payload is a JSON object: `{"deafened": bool}`.
 ///
 /// Not a participant attribute: those need the `canUpdateOwnMetadata`
-/// grant, which lk-jwt-service leaves off by default. Like the mute flag,
-/// it reaches the SFU unencrypted, and says no more than that flag does.
+/// grant, which lk-jwt-service leaves off by default. LiveKit encrypts data
+/// packets with the call's keys, as it does the media (`seal_with_ours` in
+/// channel.rs), so the SFU doesn't read it.
 pub(crate) const STATE_TOPIC: &str = "io.untethered.call.state";
 /// A state packet is a few bytes; ignore anything much larger.
 const STATE_LIMIT: usize = 256;

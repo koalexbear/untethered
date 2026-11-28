@@ -9,6 +9,7 @@ use super::{
     line_rule, plain, surface,
 };
 use crate::context_menu::{Entry, Event as Menu, Item, Open, Slider, Target};
+#[cfg(target_os = "linux")]
 use crate::qa_layout::tag;
 use iced::{
     Alignment::Center,
@@ -239,6 +240,19 @@ fn glyph(entry: Entry) -> Option<Icon> {
         Entry::Notifications => Some(Icon::Bell),
         _ => None,
     }
+}
+
+/// The QA control map is Linux's (calls only exist there). Like its `tag`,
+/// this wraps `content` in a container, so the menu's layout (`Floating::
+/// rows`) is the same on every platform.
+#[cfg(not(target_os = "linux"))]
+fn tag<'a>(
+    _: impl Into<String>,
+    _: &'static str,
+    _: impl Into<String>,
+    content: impl Into<El<'a>>,
+) -> El<'a> {
+    container(content).into()
 }
 
 /// The QA control map's name for an entry: `menu-` and its label in

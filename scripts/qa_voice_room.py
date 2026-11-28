@@ -439,6 +439,19 @@ def check_speaking(desks,names,users):
     print(f"Mute: Clara's MicOff showed on all 3 rosters {took:.2f} s after her click (cleared {cleared:.2f} s after "
           "unmute), and her ring went out with her input still active; unmute restored it.",flush=True)
     stage(set())
+    # Deafen isn't in MatrixRTC: Untethered peers tell one another in a
+    # LiveKit data packet (io.untethered.call.state), so every roster here
+    # shows Bruno's HeadphonesOff, and his MicOff with it.
+    bruno=users[1]
+    def deafened(on):
+        return all(bool(d.layout.get(f"voice-deafened:{bruno}"))==on and bool(d.layout.get(f"voice-muted:{bruno}"))==on
+                   for d in desks)
+    desks[1].click("deafen")
+    wait_for("Bruno's HeadphonesOff and MicOff on all 3 rosters",lambda:deafened(True),6)
+    wait_for("Bruno's HeadphonesOff drawn red on all 3 rosters",lambda:all(red_mark(d,f"voice-deafened:{bruno}") for d in desks),4)
+    desks[1].click("undeafen")
+    wait_for("Bruno's HeadphonesOff gone from all 3 rosters",lambda:deafened(False),6)
+    print("Deafen: Bruno's red HeadphonesOff and MicOff showed on all 3 rosters and cleared when he undeafened.",flush=True)
 
 
 def check_theater(desks):

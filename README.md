@@ -809,7 +809,7 @@ Right-click someone in the call (their row under the voice room, their tile
 on the stage, or their name in the chat) for Discord's call entries in their
 menu, in a voice room or a DM call. **User Volume** changes how loud they
 sound to you for this call, from **0%** (silent for you) to **200%**; ctrl-click
-the slider for **100%**, or use the arrow keys. **Mute** silences them for you
+the slider for **100%**, or move it with Left and Right. **Mute** silences them for you
 only, and unticking it gives back the volume they had. **Disable Video**
 stops receiving their camera until you untick it. Other listeners keep their
 own mixes and video.

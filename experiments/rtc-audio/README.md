@@ -261,7 +261,9 @@ while the participants and microphone track IDs stay the same. An overlapping
 pair must show two rings; when only one falls silent the other ring must
 remain. Muting the remaining speaker while her test input is still loud must
 show her red MicOff on all three rosters within a second and clear the last
-ring, and unmuting must restore it. Each step checks the tones
+ring, and unmuting must restore it. When Bruno deafens, all three rosters must show his red
+HeadphonesOff (told between Untethered clients in a LiveKit data packet) and
+MicOff, both gone when he undeafens. Each step checks the tones
 received by all three clients.
 After one leaves, the remaining two must exchange newly injected tones on
 their original participant and track IDs. Final leave must clear call

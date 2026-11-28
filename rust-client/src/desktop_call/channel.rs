@@ -110,6 +110,16 @@ impl GroupKeys {
     fn next_index(&self) -> u8 {
         (self.outbound.index + 1) % 255
     }
+    /// LiveKit encrypts data packets under the key index the provider was
+    /// last given, which may be a peer's index. Give it ours again, so a
+    /// packet goes out under our current key, which every member holds.
+    fn seal_with_ours(&self) {
+        self.provider.set_key(
+            &self.local.clone().into(),
+            self.outbound.index.into(),
+            self.outbound.bytes.to_vec(),
+        );
+    }
     async fn reconcile<S: CallSignal>(
         &mut self,
         w: &mut Wire<'_, S>,
@@ -441,10 +451,13 @@ async fn live<S: CallSignal>(
     // Between the SDK's Reconnecting and Reconnected.
     let mut online = true;
     // Deafen, which only Untethered peers tell one another (roster.rs):
-    // theirs as they last said, and what we last told everyone. Peers
-    // start out taking nobody for deafened.
+    // theirs as they last said, and ours as we last said it. Peers start
+    // out taking nobody for deafened. A packet can miss a peer (one that
+    // hasn't seen our membership or our newest key yet), so we say it
+    // again with every heartbeat while deafened, and with the next two
+    // after a change.
     let mut deafened = Deafened::default();
-    let mut told = Some(false);
+    let (mut told, mut repeats, mut due) = (false, 0u8, false);
     w.roster_dirty = true;
     loop {
         if lease.lost() {
@@ -489,10 +502,14 @@ async fn live<S: CallSignal>(
                 people.entry(s.user.clone()).or_default().speaking = true;
             }
             let deaf = mode.borrow().deafened;
-            if told != Some(deaf) {
-                let packet = roster::state_packet(deaf, vec![]);
+            if deaf != told {
+                (told, repeats, due) = (deaf, 2, true);
+            }
+            if due {
+                keys.seal_with_ours();
+                let packet = roster::state_packet(told, vec![]);
                 let sent = time::timeout(SECOND, lk.local_participant().publish_data(packet)).await;
-                told = matches!(sent, Ok(Ok(()))).then_some(deaf);
+                due = !matches!(sent, Ok(Ok(())));
             }
         }
         if views.roster.send_if_modified(|shown| {
@@ -556,6 +573,10 @@ async fn live<S: CallSignal>(
                 lease.keep(w, m).await;
                 if online {keys.flush(w, s).await;}
                 w.roster_dirty=true;
+                if told || repeats>0 {
+                    repeats=repeats.saturating_sub(1);
+                    due=true;
+                }
             }
             e=rtc.recv()=>match e {
                 Some(RoomEvent::Reconnecting)=>{
@@ -564,7 +585,7 @@ async fn live<S: CallSignal>(
                     online=false;
                     subscriptions.stop();
                     label.clear();
-                    told=None;
+                    due=true;
                     status(events,w.room,"Reconnecting…").await;
                 }
                 Some(RoomEvent::Reconnected)=>{
@@ -594,7 +615,8 @@ async fn live<S: CallSignal>(
                 // A resubscribed track replaces the one a playback job holds.
                 Some(RoomEvent::TrackSubscribed{publication,..})=>subscriptions.forget(&publication.sid()),
                 // A newcomer hears that we're deafened from us, not from the SFU.
-                Some(RoomEvent::ParticipantConnected(p))=>if online && told==Some(true) {
+                Some(RoomEvent::ParticipantConnected(p))=>if online && told {
+                    keys.seal_with_ours();
                     let packet=roster::state_packet(true,vec![p.identity()]);
                     let _=time::timeout(SECOND,lk.local_participant().publish_data(packet)).await;
                 }

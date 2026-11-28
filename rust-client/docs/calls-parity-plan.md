@@ -682,11 +682,14 @@ camera preview must show the virtual camera pattern without any SFU publication
 > `canUpdateOwnMetadata` grant, which lk-jwt-service leaves off by default
 > (`LIVEKIT_CAN_UPDATE_OWN_METADATA`). So Untethered peers tell one another
 > in a reliable LiveKit data packet on the topic **`io.untethered.call.state`**,
-> payload `{"deafened": bool}`: sent when it changes, to each newcomer while
-> deafened, and again after a reconnect; accepted only from admitted
-> members' devices, at most 256 bytes. Like the mute flag it reaches the SFU
-> unencrypted and says no more than that flag. Element users show no
-> deafen icon. `view/voice_roster.rs` draws the rows under each voice
+> payload `{"deafened": bool}`: sent when it changes (and with the next two
+> 4 s heartbeats), to each newcomer and with every heartbeat while deafened,
+> and again after a reconnect; accepted only from admitted members'
+> devices, at most 256 bytes. LiveKit encrypts data packets with the call's
+> keys, but under the index its key provider was given last, which can be a
+> peer's: the sender sets its own current key again first
+> (`GroupKeys::seal_with_ours`), or a member who joined after that index
+> can't read it. Element users show no deafen icon. `view/voice_roster.rs` draws the rows under each voice
 > channel: a 24 px avatar with a 2 px green ring a pixel off it while they
 > speak, the name, then right-aligned red `MicOff`, red `HeadphonesOff`,
 > `Video` and a red **LIVE** pill that opens the stage focused on their
