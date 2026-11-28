@@ -79,6 +79,11 @@
      "at": "2026-11-28T23:33:02Z",
      "by": "c2-system-audio",
      "text": "[calls-c2] shares rust-client/src/desktop_call/go_live.rs, rust-client/src/desktop_call/share_audio.rs, rust-client/src/view/go_live.rs: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-28T23:34:24Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep (known-gaps): builds on overnight, where this work is merged; small edits only (ROADMAP Known gaps / N8 row; engine/rooms.rs or engine/timeline.rs only if member pictures or old-room keys need it)."
     }
    ],
    "owner": "u4-go-live",
