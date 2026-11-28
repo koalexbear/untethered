@@ -20,19 +20,6 @@
    "title": "Sign-in everywhere",
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
-  },
-  "fix-dm-video": {
-   "branch": "claude/fix-dm-video",
-   "claimed": "2026-11-28T16:39:37Z",
-   "notes": [],
-   "owner": "main-session",
-   "paths": [
-    "scripts/qa_dm_video.py"
-   ],
-   "status": "review",
-   "title": "--dm-video: clear error with a release client, longer expand wait",
-   "updated": "2026-11-28T16:41:10Z",
-   "worktree": "."
   }
  },
  "done": [
@@ -566,6 +553,15 @@
    "owner": "n7-index",
    "result": "merged as e49f710",
    "title": "Index encrypted rooms in the background for search"
+  },
+  {
+   "branch": "claude/fix-dm-video",
+   "claimed": "2026-11-28T16:39:37Z",
+   "finished": "2026-11-28T16:42:36Z",
+   "id": "fix-dm-video",
+   "owner": "main-session",
+   "result": "merged as 0a09e1c",
+   "title": "--dm-video: clear error with a release client, longer expand wait"
   }
  ]
 }
