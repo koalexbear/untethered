@@ -446,6 +446,11 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
             return [(clean(w), x, y) for w, x, y in read(grab(), sidebar=True, dialogs=False)
                     if x0 <= x < x1 and y0 <= y < y1]
 
+        def listed(name):
+            """`name`'s row: the lowest place it reads (a note above says it too)."""
+            found = [(x, y) for w, x, y in grey(page) if w == name]
+            return max(found, key=lambda p: p[1]) if found else None
+
         def mine():
             got = http("GET", f"{hs}/_matrix/client/v3/user/{quote(me, safe='')}/account_data/"
                        "im.ponies.user_emotes", headers=hdr)
@@ -474,17 +479,17 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         assert image["url"].startswith("mxc://") and image["usage"] == ["emoticon"], image
         assert (image["info"]["w"], image["info"]["h"], image["info"]["mimetype"]) == (64, 64, "image/png"), image
         try:
-            wait_for(":brownie: listed", lambda: word("brownie", page) and blobs(AZURE, page), 20)
+            wait_for(":brownie: listed", lambda: listed("brownie") and blobs(AZURE, page), 20)
         finally:
             shot("emote-personal-uploaded")
         print("Matrix: :brownie: went into im.ponies.user_emotes as Cinny stores it (url, usage, info)",
               flush=True)
-        row = wait_for(":brownie:'s row", lambda: word("brownie", page), 10)
+        row = wait_for(":brownie:'s row", lambda: listed("brownie"), 10)
         tap(kde, *wait_for("Both", lambda: next(((x, y) for w, x, y in grey(page)
                                                  if w == "both" and abs(y - row[1]) < 12), None), 10))
         wait_for(":brownie: as both", lambda: (mine() or {}).get("brownie", {}).get("usage")
                  == ["emoticon", "sticker"], 20)
-        tap(kde, *wait_for(":brownie:'s name", lambda: word("brownie", page), 10))
+        tap(kde, *wait_for(":brownie:'s name", lambda: listed("brownie"), 10))
         time.sleep(0.5)
         kde.select_all()
         kde.type("cocoa")
