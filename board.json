@@ -20,6 +20,34 @@
    "title": "Sign-in everywhere",
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
+  },
+  "U3": {
+   "branch": "claude/u3-call-roster-12d945",
+   "claimed": "2026-11-28T16:57:04Z",
+   "notes": [],
+   "owner": "u3-call-roster",
+   "paths": [
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/context_menu.rs",
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/desktop_call/roster.rs",
+    "rust-client/src/qa_layout.rs",
+    "rust-client/src/view/call_stage.rs",
+    "rust-client/src/view/context_menu.rs",
+    "rust-client/src/view/icons.rs",
+    "rust-client/src/view/voice_panel.rs",
+    "rust-client/src/view/voice_roster.rs",
+    "scripts/qa_desktop_dm.py",
+    "scripts/qa_events.py",
+    "scripts/qa_layout.py",
+    "scripts/qa_room_volume.py",
+    "scripts/qa_voice_room.py"
+   ],
+   "status": "working",
+   "title": "Call participant rows and user menu",
+   "updated": "2026-11-28T16:57:04Z",
+   "worktree": ".claude/worktrees/u3-call-roster-12d945"
   }
  },
  "done": [

@@ -5,6 +5,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | J5 | Sign-in everywhere | codex-j5 | `main` | working | 2026-11-27T22:26:13Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/worker.rs`, `rust-client/src/view/sdk_account.rs`, `rust-client/web/auth.js`, `rust-client/web/engine.js`, `rust-client/web/index.html`, `scripts/qa_matrix_sdk.py`, `scripts/qa_web_login.py` |
+| U3 | Call participant rows and user menu | u3-call-roster | `claude/u3-call-roster-12d945` | working | 2026-11-28T16:57:04Z | `rust-client/docs/calls-parity-plan.md`, `rust-client/src/context_menu.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/desktop_call/roster.rs`, `rust-client/src/qa_layout.rs`, `rust-client/src/view/call_stage.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/icons.rs`, `rust-client/src/view/voice_panel.rs`, `rust-client/src/view/voice_roster.rs`, `scripts/qa_desktop_dm.py`, `scripts/qa_events.py`, `scripts/qa_layout.py`, `scripts/qa_room_volume.py`, `scripts/qa_voice_room.py` |
 
 ## Done
 
