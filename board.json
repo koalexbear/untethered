@@ -102,9 +102,9 @@
     "scripts/qa_sounds.py",
     "scripts/qa_typing.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Settings pages",
-   "updated": "2026-11-28T17:31:07Z",
+   "updated": "2026-11-28T17:31:09Z",
    "worktree": ".claude/worktrees/s1-settings-909073"
   },
   "U3": {
