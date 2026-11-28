@@ -160,7 +160,7 @@
    ],
    "status": "working",
    "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T17:16:36Z",
+   "updated": "2026-11-28T17:18:59Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-scrollbar-drag": {
