@@ -201,7 +201,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 2 | **U1** Voice Connected panel and user-panel Mute/Deafen · done | Discord sidebar layout | 4 |
 | 2 | **U2** Voice & Video settings page (persisted) · done | Devices, volume, VAD/PTT, keybind, processing toggles, mic test, camera preview | 4, 6 |
 | 2 | **U3** Participant rows and right-click user menu · done | Avatars, speaking ring, state icons, LIVE, User Volume | 7 |
-| 2 | **U4** Go Live sheet and Watch Stream | Source/quality/fps/audio sheet, opt-in viewing, restore token | 5 |
+| 2 | **U4** Go Live sheet and Watch Stream · done | Source/quality/fps/audio sheet, opt-in viewing, restore token | 5 |
 | 2 | **U5** Incoming call card and desktop notification · done | Name/avatar, accept with video, ring when unfocused | 9 |
 | 2 | **U6** Stage polish | Tile hover actions, badges, fullscreen, stage control bar | 10 |
 | 3 | **C1** Hardware encoding and codec selection | VAAPI/NVENC, 1080p60 option | 11 |
@@ -756,6 +756,66 @@ overlapping-speaker and mute cases. When Clara mutes, all three sidebars show he
 
 ### U4 — Go Live sheet and Watch Stream (Phase 2, M)
 
+> **Done** on branch `claude/u4-go-live-5fc653` (2026-11-28), not merged
+> yet. The panel's **Screen** button opens the Go Live sheet
+> (`view/go_live.rs`; its state and actions are `desktop_call/go_live.rs`),
+> floating beside the sidebar's foot like Voice Settings, on the device
+> menus' surface: **Source** (*Screen or window*, which hands off to the
+> portal picker, and *Share last selection* once the portal gave a restore
+> token: shares now ask for `PersistMode::ExplicitlyRevoked`, and KDE's
+> picker ticks "Allow … without asking next time" by default),
+> **Resolution** 720p / 1080p / Source (cap 2560×1440), **Frame rate**
+> 15 / 30 / 60 (60 shows a note: software encoding, heavy CPU), and
+> **Audio**: no audio or one of the apps playing (read when the sheet
+> opens, Refresh apps), with *Entire system* shown disabled (C2). Each
+> resolution and rate pair has its own bitrate cap (`ShareSettings::quality`:
+> 720p15 1 Mbps … 1080p30 2.5 Mbps, the default … Source60 6 Mbps).
+> While sharing, your own tile has **Stream settings** and **Stop
+> streaming**, and the panel a *Stream settings* link: the same sheet,
+> with Apply. A new size or rate reads the **same portal session** again
+> (`Capture::reopen`: a fresh PipeWire remote from the open session, so no
+> prompt and KWin's node stays), and the share's sound keeps going (its
+> lifetime follows the portal session, not the reader). App audio moved
+> here from Voice Settings, which keeps only *Play shared audio*.
+> **Changed from the plan:** LiveKit 0.12 keeps the `RtpSender` private, so
+> a new bitrate cap can't be set on a published track: Stream settings
+> publishes a new track with the new encoding *before* unpublishing the
+> old one. Watching is a choice per person, not per track, so viewers keep
+> watching across it. Receivers redraw a share at up to 60 fps (cameras 30).
+>
+> **Watch Stream:** a voice room subscribes to nobody's screen share or its
+> sound until you watch it (`Watching` in `AudioMode`: a default per call
+> plus choices per user; `channel.rs` and the DM loop gate `Screenshare`
+> and `ScreenshareAudio` on it). The share's tile shows the sharer's
+> picture, LIVE and **Watch Stream** (a thumbnail watches on click); a
+> watched stream's tile has **Stop watching**. U3's LIVE pill watches too.
+> DMs watch at once, as Discord does; the 1:1 DM loop now publishes the
+> other person's state to the roster, so a DM share you stopped watching
+> still has its tile. A choice lasts while that person shares: when the
+> roster shows their share gone (`App::roster_changed`, on `voice_redraw`),
+> it's forgotten, so their next share asks again (a DM's is watched again);
+> an empty roster (reconnecting) changes nothing. Viewer counts stay
+> deferred (Risks); quality is free, no tiers. Tagged for the QA control
+> map: `go-live` and its controls (`go-live-pick-…`, `-res-…`, `-fps-…`,
+> `-audio-…`, `-confirm`, `-stop`…), `stream-settings-panel`,
+> `watch-stream:`, `stop-watching:`, `stream-settings`, `stream-stop`.
+>
+> Verified 2026-11-28 (debug clients, load 11–31): `--window-share` passes
+> end to end. Cancelling the picker from the sheet leaves nothing behind;
+> after Go Live (1080p30) both peers' tiles offered Watch Stream and for
+> 5 s neither showed Prism nor logged an inbound screen track; after
+> Bruno's Watch Stream only he received it (1596×928 at 30.0 fps, the
+> sender encoding 1596×928 at 30.0 fps) while Clara still logged nothing;
+> Stream settings 1080p30 → 720p15 kept the portal session and KWin's
+> node (only the reader node changed) and opened no picker, and Bruno's
+> inbound went to 1236×720 at 15–17 fps on the new track; Clara's LIVE
+> pill watched and showed the share while the sharer browsed another
+> room (all six tones on the original microphones); Bruno's Stop watching
+> took his tile back to Watch Stream; Stop streaming removed the session,
+> the nodes and both tiles; and **Share last selection** reshared Prism
+> with no picker, which Clara watched again (her choice had gone with the
+> earlier share).
+
 **Files:** a new `view/go_live.rs`, plus `room_video.rs` (quality/fps parameters
 from V1, `PersistMode::ExplicitlyRevoked` restore token), `share_audio.rs`, and
 `call_stage.rs` (own preview, viewers, watch state).
@@ -946,7 +1006,7 @@ pattern checks.
 | **GlobalShortcuts portal UX**: a compositor dialog, binding may swallow the key (one user report about Discord), GNOME support only since 48 | K1 | X11 grab fallback. In-window fallback. README note. Test KDE in the private KWin with kglobalaccel; it currently runs with `--no-global-shortcuts` |
 | **Simulcast + E2EE + Element** | V2 | livekit-client supports E2EE simulcast. `--element-video` must pass before shipping. If it fails, keep simulcast between native peers only and gate by peer |
 | **Hardware encoders in the prebuilt webrtc-sys** (VAAPI/NVENC may not be compiled in; H.264 with E2EE needs NAL-aware encryption) | C1 | Read the backend from stats. Fall back to software. Test H.264 E2EE against Element before offering it |
-| **Viewer counts / who is watching**: no MatrixRTC or LiveKit primitive. Participant attributes need `canUpdateOwnMetadata`, which lk-jwt-service may not grant. Data packets would need their own encryption | U4 | Defer. Spike: inspect lk-jwt-service grants. Otherwise count only Untethered viewers through Olm to-device "watching" notices |
+| **Viewer counts / who is watching**: no MatrixRTC or LiveKit primitive. Participant attributes need `canUpdateOwnMetadata`, which lk-jwt-service may not grant. Data packets would need their own encryption | U4 | Still deferred after U4. lk-jwt-service leaves `canUpdateOwnMetadata` off (U3). U3's encrypted `io.untethered.call.state` data packet could carry a "watching" flag between Untethered peers; Element viewers would stay uncounted |
 | **Remote deafen state** is not part of MatrixRTC | U3 | Done in U3: mute from LiveKit; deafen between Untethered peers in a LiveKit data packet on `io.untethered.call.state` (attributes need a grant lk-jwt-service leaves off). Element users show mute only |
 | **Rejoin after expiry** could duplicate a user or race the delayed leave | R1 | Always a fresh `created_ts` and fresh key. Assert no duplicate roster entries in `--room-reconnect` (c) |
 | **Engine migration mid-plan** | R1 onwards | The `CallSignal` trait isolates signaling. Confirm matrix-rust-sdk delayed events, encrypted raw to-device and OpenID in the spike before porting |

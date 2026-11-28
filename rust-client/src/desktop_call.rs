@@ -412,7 +412,7 @@ impl crate::App {
             camera: CameraChoice::saved(self.voice.camera.as_ref()),
             // DMs watch the other person's screen share; voice rooms wait
             // for Watch Stream, as on Discord.
-            watching: Watching::new(!group),
+            watching: Watching::new(!matches!(target, Target::Channel)),
             // Muted, deafened or on another device before joining: the
             // call starts that way.
             muted: self.local_audio.muted,

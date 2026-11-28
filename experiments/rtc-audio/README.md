@@ -382,7 +382,8 @@ Web archive is needed. Only the sharer runs on KWin; the receivers each have
 a private X display. The virtual compositor, PipeWire server and session bus
 are local to the fixture.
 
-The test cancels a real KDE picker, then selects **Prism** from a fresh picker
+The test opens the picker from the **Go Live** sheet (calls plan U4), cancels
+it, then selects **Prism** from a fresh picker
 that lists the virtual screen and every window, with both Prism and a decoy
 window visible. Prism is 1600×900 with a bar sweeping its bottom band at 60 Hz,
 because KWin only sends frames when the window changes. The receivers open
@@ -421,6 +422,20 @@ receivers, all six decoded audio paths, the original microphone IDs and a GCM
 `SCREEN_SHARE` publication. **Stop sharing** must remove the portal session,
 restore the PipeWire video graph to baseline, unpublish the video and clear
 both receiver tiles while the voice room stays connected.
+
+Watch Stream and Stream settings (U4) run in the same test. A voice room
+receives a share only when asked: until Bruno clicks **Watch Stream**, both
+receivers' tiles must offer it and for 5 s show no Prism pixels and log no
+inbound screen track; after it, only Bruno receives the share (at 1080p30)
+while Clara still logs none. **Stream settings** on Alice's own tile then
+switches to 720p at 15 fps: no picker opens, the portal session and KWin's
+screencast node stay (only the GStreamer reader is new), a new GCM track
+replaces the old one and Bruno's inbound drops to at most 1280×720 at 10–18
+fps. Clara then watches from her **LIVE** pill under the voice room, Bruno
+clicks **Stop watching** (his tile must offer Watch Stream again while Clara
+keeps the picture), and after **Stop sharing** Alice goes live again with
+**Share last selection**: the portal's restore token reshares Prism without
+any picker, and Clara must click Watch Stream again to see it.
 
 ### Verify voice-room camera video
 
