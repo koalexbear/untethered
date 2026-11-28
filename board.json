@@ -40,52 +40,6 @@
    "updated": "2026-11-28T18:03:44Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
-  "fix-scrollbar-drag": {
-   "branch": "claude/fix-scrollbar-drag-5a366d",
-   "claimed": "2026-11-28T16:57:55Z",
-   "notes": [
-    {
-     "at": "2026-11-28T16:59:26Z",
-     "by": "claude/c3-moderation-7f18cf",
-     "text": "c3-moderation: in ROADMAP.md I change only C3's row."
-    },
-    {
-     "at": "2026-11-28T16:59:28Z",
-     "by": "c3-moderation",
-     "text": "[C3] shares ROADMAP.md: main.rs: one 'mod audit;' line; README/ROADMAP: only C3's row and lines"
-    },
-    {
-     "at": "2026-11-28T17:00:32Z",
-     "by": "s1-settings",
-     "text": "[S1] shares view.rs, main.rs, engine/app.rs, engine/mod.rs, README.md, ROADMAP.md. view.rs: settings_view (My Account groups move to new pages), and in conversation() the message row's header/gutter/top padding for compact mode + font scale (I'll move that block into a helper in view/settings_pages or a new view file and call it, ~10 changed lines). main.rs: Msg variants + arms for the new settings, App fields + init, boot load. engine/mod.rs + engine/app.rs: a Command for synced appearance account data, push-rule actions/content rules, Event arms. README/ROADMAP: only S1's row and lines."
-    },
-    {
-     "at": "2026-11-28T17:00:34Z",
-     "by": "s1-settings",
-     "text": "[S1] Detail for the timeline: compact mode/font scale change only how a message row is built inside conversation() (the 'block = block.push(if group {...})' header, the 56px gutter, and the 14px group top padding), not the scrollable or its scrolling. If you need to restructure the row loop, tell me and I'll rebase onto yours."
-    },
-    {
-     "at": "2026-11-28T17:24:53Z",
-     "by": "claude/fix-scrollbar-drag-5a366d",
-     "text": "Ready for review: 4ead137 on claude/fix-scrollbar-drag-5a366d. No client bug: the 11-26 snap-back came from inputsynth. An absolute pointerMove while the button is down ends with one step off the window, (2099,971) in a 1180x900 window, so the thumb went to the end of the track. Changes: scripts/qa_scrollbar_drag.py (new) and ROADMAP.md (known gap removed, checkpoint entry after S6's). view.rs NOT touched, despite the claim. The fixture PASSES on main 0a09e1c's release build; --absolute-drag reproduces the old failure. All five checks pass. Details: side-session-notes/.../fix-scrollbar-drag.md"
-    },
-    {
-     "at": "2026-11-28T17:47:31Z",
-     "by": "fix-scrollbar-drag",
-     "text": "[timeline-drift] shares ROADMAP.md, rust-client/src/view.rs, scripts/qa_scrollbar_drag.py: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
-    }
-   ],
-   "owner": "fix-scrollbar-drag",
-   "paths": [
-    "ROADMAP.md",
-    "rust-client/src/view.rs",
-    "scripts/qa_scrollbar_drag.py"
-   ],
-   "status": "review",
-   "title": "Timeline scrollbar drag snaps back",
-   "updated": "2026-11-28T17:25:00Z",
-   "worktree": ".claude/worktrees/fix-scrollbar-drag-5a366d"
-  },
   "timeline-drift": {
    "branch": "claude/fix-scrollbar-drag-5a366d",
    "claimed": "2026-11-28T17:47:31Z",
@@ -677,6 +631,15 @@
    "owner": "s1-settings",
    "result": "merged as d7765bf (main 1a76af2)",
    "title": "Settings pages"
+  },
+  {
+   "branch": "claude/fix-scrollbar-drag-5a366d",
+   "claimed": "2026-11-28T16:57:55Z",
+   "finished": "2026-11-28T18:44:01Z",
+   "id": "fix-scrollbar-drag",
+   "owner": "fix-scrollbar-drag",
+   "result": "merged as 267bf71 (main 1a76af2): no client bug, fixture added",
+   "title": "Timeline scrollbar drag snaps back"
   }
  ]
 }
