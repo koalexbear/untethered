@@ -800,21 +800,29 @@ overlapping-speaker and mute cases. When Clara mutes, all three sidebars show he
 > `-audio-…`, `-confirm`, `-stop`…), `stream-settings-panel`,
 > `watch-stream:`, `stop-watching:`, `stream-settings`, `stream-stop`.
 >
-> Verified 2026-11-28 (debug clients, load 11–31): `--window-share` passes
-> end to end. Cancelling the picker from the sheet leaves nothing behind;
+> Verified 2026-11-28 (debug clients, load 6–31): `--window-share` passes
+> end to end, twice. Cancelling the picker from the sheet leaves nothing behind;
 > after Go Live (1080p30) both peers' tiles offered Watch Stream and for
 > 5 s neither showed Prism nor logged an inbound screen track; after
 > Bruno's Watch Stream only he received it (1596×928 at 30.0 fps, the
 > sender encoding 1596×928 at 30.0 fps) while Clara still logged nothing;
 > Stream settings 1080p30 → 720p15 kept the portal session and KWin's
 > node (only the reader node changed) and opened no picker, and Bruno's
-> inbound went to 1236×720 at 15–17 fps on the new track; Clara's LIVE
+> inbound went to 1236×720 at 15.0–17.0 fps on the new track; Clara's LIVE
 > pill watched and showed the share while the sharer browsed another
 > room (all six tones on the original microphones); Bruno's Stop watching
 > took his tile back to Watch Stream; Stop streaming removed the session,
 > the nodes and both tiles; and **Share last selection** reshared Prism
 > with no picker, which Clara watched again (her choice had gone with the
-> earlier share).
+> earlier share). `--element-video --dm-window` passes with the app's
+> sound chosen in Stream settings (Element hears Prism's 730 → 830 Hz with
+> the voice, never Decoy's 1030 Hz; No audio stops only the sound track)
+> and Element decoding our share; `--dm-window`, `--dm-video`,
+> `--voice-room` and `--room-layout` pass unchanged.
+> Screenshots: [Go Live](../../experiments/rtc-audio/evidence/u4-go-live-sheet.png),
+> [Stream settings](../../experiments/rtc-audio/evidence/u4-stream-settings.png),
+> [Watch Stream](../../experiments/rtc-audio/evidence/u4-watch-stream.png),
+> [watching](../../experiments/rtc-audio/evidence/u4-watching.png).
 
 **Files:** a new `view/go_live.rs`, plus `room_video.rs` (quality/fps parameters
 from V1, `PersistMode::ExplicitlyRevoked` restore token), `share_audio.rs`, and
