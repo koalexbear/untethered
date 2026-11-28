@@ -64,6 +64,11 @@
      "at": "2026-11-28T23:32:48Z",
      "by": "claude/u6-stage-polish-d9765f",
      "text": "u6-stage: U6 builds on overnight where U4 is merged; I'll edit call_stage.rs (tile toolbar, control bar), main.rs (fullscreen/Esc), view.rs (stage header), qa_layout tags."
+    },
+    {
+     "at": "2026-11-28T23:32:56Z",
+     "by": "u6-stage",
+     "text": "[U6] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, rust-client/src/view.rs, rust-client/src/view/call_stage.rs, scripts/qa_layout.py: builds on overnight, where that work is merged; U6 stage polish: call_stage tiles/toolbar/control bar, stage header, fullscreen in main.rs, new QA tags"
     }
    ],
    "owner": "u4-go-live",
@@ -98,6 +103,25 @@
    "title": "Go Live sheet and Watch Stream",
    "updated": "2026-11-28T23:04:00Z",
    "worktree": ".claude/worktrees/u4-go-live-5fc653"
+  },
+  "U6": {
+   "branch": "claude/u6-stage-polish-d9765f",
+   "claimed": "2026-11-28T23:32:56Z",
+   "notes": [],
+   "owner": "u6-stage",
+   "paths": [
+    "ROADMAP.md",
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/main.rs",
+    "rust-client/src/qa_layout.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/call_stage.rs",
+    "scripts/qa_layout.py"
+   ],
+   "status": "working",
+   "title": "Call stage polish",
+   "updated": "2026-11-28T23:32:56Z",
+   "worktree": ".claude/worktrees/u6-stage-polish-d9765f"
   },
   "calls-c3": {
    "branch": "claude/calls-c3-group-dm-0745b2",
@@ -147,6 +171,11 @@
      "at": "2026-11-28T23:32:50Z",
      "by": "claude/u6-stage-polish-d9765f",
      "text": "u6-stage: U6 builds on overnight; small edits in main.rs/view.rs (stage header, fullscreen) and the calls plan U6 row."
+    },
+    {
+     "at": "2026-11-28T23:32:56Z",
+     "by": "u6-stage",
+     "text": "[U6] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged; U6 stage polish: call_stage tiles/toolbar/control bar, stage header, fullscreen in main.rs, new QA tags"
     }
    ],
    "owner": "c3-group-calls",
@@ -180,6 +209,11 @@
      "at": "2026-11-28T23:32:52Z",
      "by": "claude/u6-stage-polish-d9765f",
      "text": "u6-stage: U6 (stage polish) will make small edits in main.rs (fullscreen msgs, Esc handling), ROADMAP Phase 5 paragraph, and scripts/qa_layout.py (new stage tags) - separate places from packs."
+    },
+    {
+     "at": "2026-11-28T23:32:56Z",
+     "by": "u6-stage",
+     "text": "[U6] shares ROADMAP.md, rust-client/src/main.rs, scripts/qa_layout.py: builds on overnight, where that work is merged; U6 stage polish: call_stage tiles/toolbar/control bar, stage header, fullscreen in main.rs, new QA tags"
     }
    ],
    "owner": "packs-m11",
@@ -252,6 +286,11 @@
      "at": "2026-11-28T23:32:54Z",
      "by": "claude/u6-stage-polish-d9765f",
      "text": "u6-stage: U6 builds on overnight; small edits in view.rs (call stage header) and ROADMAP Phase 5."
+    },
+    {
+     "at": "2026-11-28T23:32:56Z",
+     "by": "u6-stage",
+     "text": "[U6] shares ROADMAP.md, rust-client/src/view.rs: builds on overnight, where that work is merged; U6 stage polish: call_stage tiles/toolbar/control bar, stage header, fullscreen in main.rs, new QA tags"
     }
    ],
    "owner": "polls-m9",
