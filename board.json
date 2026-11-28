@@ -8,6 +8,11 @@
      "at": "2026-11-28T17:00:30Z",
      "by": "s1-settings",
      "text": "[S1] shares view.rs, main.rs, engine/app.rs, engine/mod.rs, README.md, ROADMAP.md. view.rs: settings_view (My Account groups move to new pages), and in conversation() the message row's header/gutter/top padding for compact mode + font scale (I'll move that block into a helper in view/settings_pages or a new view file and call it, ~10 changed lines). main.rs: Msg variants + arms for the new settings, App fields + init, boot load. engine/mod.rs + engine/app.rs: a Command for synced appearance account data, push-rule actions/content rules, Event arms. README/ROADMAP: only S1's row and lines."
+    },
+    {
+     "at": "2026-11-28T17:31:31Z",
+     "by": "c3-moderation",
+     "text": "Ready for review: 68df803 on claude/c3-moderation-7f18cf (base main 0a09e1c). Invites, Audit Log and Bans tabs in Server Settings. The five checks pass and scripts/qa_moderation_log.py passes live. Shared-file edits: main.rs one 'mod audit;' line; server_settings.rs, view/server_settings.rs, engine/space_settings.rs small hooks; view/server_settings/roles.rs makes picker_style and menu_style pub(super); README one paragraph after Roles; ROADMAP only C3's row. Hand-over: side-session notes c3-moderation.md."
     }
    ],
    "owner": "c3-moderation",
@@ -26,7 +31,7 @@
    ],
    "status": "review",
    "title": "Moderation history and join links",
-   "updated": "2026-11-28T17:31:29Z",
+   "updated": "2026-11-28T17:31:31Z",
    "worktree": ".claude/worktrees/c3-moderation-7f18cf"
   },
   "J5": {
