@@ -558,8 +558,8 @@ mod tests {
     }
 
     fn entries(app: &App) -> Vec<Entry> {
-        let post = app.poll_post("!general:h", "$poll").unwrap().clone();
-        app.message_items("!general:h", &post)
+        let post = app.poll_post("!general:h", "$poll").unwrap();
+        app.message_items("!general:h", post)
             .iter()
             .map(|i| i.entry)
             .collect()
