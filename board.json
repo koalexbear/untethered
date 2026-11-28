@@ -137,6 +137,11 @@
      "at": "2026-11-28T23:34:39Z",
      "by": "gaps-sweep",
      "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
+    },
+    {
+     "at": "2026-11-28T23:35:02Z",
+     "by": "c4-connection",
+     "text": "c4-connection: calls-c4 adds a connection (signal) button + popover and a noise-suppression toggle to view/voice_panel.rs's Voice Connected panel header; main.rs gets a Msg arm or two (VoiceMenu::Connection reuse), qa_layout.rs/qa_layout.py only new tags (connection, noise-suppression). Not touching call_stage.rs or view.rs. calls plan/ROADMAP: only C4's own lines."
     }
    ],
    "owner": "u6-stage",
