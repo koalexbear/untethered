@@ -492,6 +492,7 @@ impl App {
                     self.search_found(result);
                 }
             }
+            Event::SearchIndex(report) => self.search_indexing(report),
             Event::Mentions { id, result } => match (self.pending.remove(&id), result) {
                 (Some(Request::Mentions), Ok(found)) => self.mentions_found(found),
                 (Some(Request::Mentions), Err(_)) => self.mentions_failed(),

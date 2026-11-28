@@ -3,9 +3,11 @@
 //! Unencrypted rooms are searched on the homeserver, so their whole history
 //! counts, also what this device never loaded: its full-text search for
 //! words, and its history with a sender and attachment filter for a search
-//! by filters alone. Encrypted rooms are searched on this device, over what
-//! the event cache keeps (every event it synced or paginated, decrypted);
-//! `index` loads their older history into it.
+//! by filters alone. Neither takes a date, so `before:` and `after:` filter
+//! what they return. Encrypted rooms are searched on this device, over what
+//! the event cache keeps (every event it synced or paginated, decrypted):
+//! search_index.rs pages their history into it in the background, and
+//! `index` loads more at once when asked.
 use super::{Failure, Found, messaging::http};
 use matrix_sdk::cross_process_lock::MappedCrossProcessLockState;
 use matrix_sdk::{
@@ -80,6 +82,9 @@ pub struct RoomsFound {
     pub nobody: Vec<String>,
     /// More matched than `found` holds.
     pub more: bool,
+    /// `before:` narrowed the homeserver's newest results only: it had more
+    /// than were read, and can't be asked by date.
+    pub undated: bool,
 }
 
 /// How a room was searched.
@@ -88,8 +93,10 @@ pub struct Reach {
     pub room: String,
     /// On the homeserver, all its history; otherwise on this device.
     pub server: bool,
-    /// On this device: the oldest message there was to search.
+    /// On this device: how far back it was searched, with no gap since.
     pub oldest: Option<i64>,
+    /// On this device: all its history (and its older rooms') was there.
+    pub complete: bool,
 }
 
 /// Matches a search returns.
@@ -453,31 +460,36 @@ pub async fn search_rooms(client: &Client, query: SearchQuery) -> Result<RoomsFo
     let mut found = Vec::new();
     let mut reach = Vec::new();
     let mut more = false;
+    let mut server_more = false;
     if !plain.is_empty() {
         if test.phrase.is_empty() {
             for r in &plain {
                 let (hits, rest) = server_history(r, &test).await?;
                 found.extend(hits);
-                more |= rest;
+                server_more |= rest;
             }
         } else {
             let ids: Vec<OwnedRoomId> = plain.iter().map(|r| r.room_id().to_owned()).collect();
             let (hits, rest) = server_words(client, &ids, &test).await?;
             found.extend(hits);
-            more |= rest;
+            server_more |= rest;
         }
+        more |= server_more;
         reach.extend(plain.iter().map(|r| Reach {
             room: r.room_id().to_string(),
             server: true,
             oldest: None,
+            complete: true,
         }));
     }
     for id in &encrypted {
         let all = history(client, id).await?;
+        let (oldest, complete) = depth(client, id, &all).await;
         reach.push(Reach {
             room: id.clone(),
             server: false,
-            oldest: all.last().map(|s| s.found.time),
+            oldest,
+            complete,
         });
         found.extend(all.into_iter().filter(|s| test.passes(s, true)));
     }
@@ -495,7 +507,28 @@ pub async fn search_rooms(client: &Client, query: SearchQuery) -> Result<RoomsFo
         reach,
         nobody,
         more,
+        // Newest first, so `after:` ends a page early; `before:` can't.
+        undated: server_more && query.before.is_some(),
     })
+}
+
+/// How far back an encrypted room was searched here: to its newest gap,
+/// in the room or in an older room it was upgraded from (the event cache's
+/// own record, search_index.rs), and whether there's none at all.
+async fn depth(client: &Client, room: &str, all: &[Stored]) -> (Option<i64>, bool) {
+    let messages = all.last().map(|s| s.found.time);
+    let mut oldest = None;
+    for id in super::upgrades::lineage(client, room).await {
+        let Ok(id) = RoomId::parse(&id) else {
+            return (messages, false);
+        };
+        match super::search_index::coverage(client, &id, true).await {
+            Some(c) if c.complete => oldest = c.back_to.or(oldest),
+            Some(c) => return (c.back_to.or(oldest), false),
+            None => return (messages, false),
+        }
+    }
+    (messages.or(oldest), true)
 }
 
 /// Load older history of the encrypted ones among `rooms` into this
@@ -510,6 +543,9 @@ pub async fn index(client: &Client, rooms: &[String]) -> Result<(), Failure> {
             .room(r.room_id())
             .await
             .map_err(|_| Failure::Unavailable)?;
+        // Listening meanwhile lets the SDK drop what this loaded from memory
+        // afterwards, unless the room is open; it stays on disk.
+        let _listening = cache.subscribe().await.map_err(|_| Failure::Failed)?;
         cache
             .pagination()
             .run_backwards_until(INDEX)

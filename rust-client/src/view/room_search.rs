@@ -1,15 +1,21 @@
-//! Search (search.rs) on screen: the scope, the query with its filters, what
-//! was searched and how far back, and the hits, each opening at its message.
+//! Search (search.rs) on screen: the scope, the query with its filters, the
+//! background indexing switch (search/index.rs), what was searched and how
+//! far back, and the hits, each opening at its message.
 use super::{
     ACTIVE, App, BODY, BOLD, CHANNEL, El, Icon, LINK, MUTED, Msg, Room, SIDE, TEXT, face, icon,
     input_style, plain, primary, scroll_style, thin_scrollbar,
 };
-use crate::search::{Scope, Search};
+use crate::search::{
+    Scope, Search,
+    index::{self, Back},
+};
 use chrono::{DateTime, Local};
 use iced::{
     Alignment::Center,
     Border, Color, Fill, color,
-    widget::{Column, button, column, container, row, scrollable, text, text_input},
+    widget::{
+        Column, button, column, container, pick_list, row, scrollable, text, text_input, toggler,
+    },
 };
 
 const WARN: Color = color!(0xffc785);
@@ -100,6 +106,8 @@ impl App {
             )
             .size(13)
             .color(MUTED),
+            // Always here, so the widgets after it keep their state.
+            self.search_index_row(),
         ]
         .spacing(12);
         for bad in &s.unknown {
@@ -227,6 +235,30 @@ impl App {
         .into()
     }
 
+    /// Background indexing: its switch, how far back, and what it does.
+    fn search_index_row(&self) -> El<'_> {
+        let index = &self.search_index;
+        let mut summary = index.summary(self.verified).to_owned();
+        if let Some(note) = index.note {
+            summary = format!("{summary} {note}");
+        }
+        row![
+            toggler(index.settings.on)
+                .label("Index encrypted rooms in the background")
+                .size(18)
+                .text_size(13)
+                .on_toggle(index::switch),
+            text("back to").size(13).color(MUTED),
+            pick_list(Back::ALL, Some(Back::of(index.settings.days)), index::back)
+                .text_size(13)
+                .padding([3, 8]),
+            text(summary).size(13).color(MUTED).width(Fill),
+        ]
+        .spacing(10)
+        .align_y(Center)
+        .into()
+    }
+
     /// Which rooms were searched where, and how far back on this device.
     fn search_reach<'a>(&'a self, s: &'a Search) -> El<'a> {
         let rooms = &self.rooms().list;
@@ -259,15 +291,27 @@ impl App {
                 .color(MUTED),
             );
         }
+        if s.undated {
+            lines = lines.push(
+                text(
+                    "The homeserver can't search by date, so before: narrowed only its newest \
+                     matches; older ones may be missing.",
+                )
+                .size(13)
+                .color(WARN),
+            );
+        }
         let local: Vec<String> = s
             .reach
             .iter()
             .filter(|r| !r.server)
             .map(|r| match r.oldest {
+                _ if r.complete => format!("{} from its start", name(&r.room)),
                 Some(t) => format!("{} back to {}", name(&r.room), date(t)),
                 None => format!("{} (nothing loaded yet)", name(&r.room)),
             })
             .collect();
+        let partial = s.reach.iter().any(|r| !r.server && !r.complete);
         if !local.is_empty() {
             lines = lines.push(
                 row![
@@ -280,9 +324,14 @@ impl App {
                     .width(Fill),
                     button(text("Load older history").size(13))
                         .padding([2, 8])
-                        .style(plain(LINK, color!(0x5fc5ff)))
+                        // Dimmed with nothing older to load.
+                        .style(if partial {
+                            plain(LINK, color!(0x5fc5ff))
+                        } else {
+                            plain(MUTED, MUTED)
+                        })
                         .on_press_maybe(
-                            (self.connected && !s.indexing).then_some(Msg::IndexSearch)
+                            (self.connected && !s.indexing && partial).then_some(Msg::IndexSearch)
                         ),
                 ]
                 .spacing(8)
