@@ -20,6 +20,19 @@
    "title": "Sign-in everywhere",
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
+  },
+  "fix-dm-video": {
+   "branch": "claude/fix-dm-video",
+   "claimed": "2026-11-28T16:39:37Z",
+   "notes": [],
+   "owner": "main-session",
+   "paths": [
+    "scripts/qa_dm_video.py"
+   ],
+   "status": "working",
+   "title": "--dm-video: clear error with a release client, longer expand wait",
+   "updated": "2026-11-28T16:39:37Z",
+   "worktree": "."
   }
  },
  "done": [
