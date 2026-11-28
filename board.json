@@ -29,9 +29,9 @@
    "paths": [
     "scripts/qa_dm_video.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "--dm-video: clear error with a release client, longer expand wait",
-   "updated": "2026-11-28T16:39:37Z",
+   "updated": "2026-11-28T16:41:10Z",
    "worktree": "."
   }
  },
