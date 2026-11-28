@@ -177,12 +177,13 @@
     "rust-client/src/polls.rs",
     "rust-client/src/view.rs",
     "rust-client/src/view/context_menu.rs",
+    "rust-client/src/view/hover.rs",
     "rust-client/src/view/polls.rs",
     "scripts/qa_polls.py"
    ],
    "status": "working",
    "title": "Polls: stable names and editing",
-   "updated": "2026-11-28T22:44:24Z",
+   "updated": "2026-11-28T22:52:59Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
   }
  },
