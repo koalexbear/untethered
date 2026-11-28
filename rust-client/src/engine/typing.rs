@@ -11,16 +11,14 @@ use matrix_sdk::{
 };
 use serde_json::{Value, json};
 
-/// Account data holding the switch. Missing means on, as in Element.
-pub const SHARING: &str = "com.untethered.typing_notices.v1";
-
-/// Whether the switch's account data content says to send notices.
+/// Whether the switch's account data content says to send notices; missing
+/// means on, as in Element.
 pub fn sends(content: &Value) -> bool {
     content["send"] != false
 }
 
 pub async fn share(client: &Client, send: bool) -> Result<(), Failure> {
-    messaging::set_preference(client, SHARING, json!({ "send": send })).await
+    messaging::set_preference(client, super::settings::TYPING, json!({ "send": send })).await
 }
 
 /// Send the App's typing notices in order. Once some queue up (a slow

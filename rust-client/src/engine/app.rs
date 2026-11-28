@@ -132,10 +132,6 @@ impl App {
                 let (room, event) = (room.clone(), event.clone());
                 self.command(|id| Command::Context { id, room, event }, request);
             }
-            Request::ShareReads(public, _) => {
-                let public = *public;
-                self.command(|id| Command::ShareReads { id, public }, request);
-            }
             Request::MediaConfig => self.command(|id| Command::UploadLimit { id }, request),
             Request::Members(room) => {
                 let room = room.clone();
@@ -432,6 +428,7 @@ impl App {
                 messages,
             } => self.engine_context(room, event, messages),
             Event::ReadSharing(public) => self.read_sharing.set_from_engine(public),
+            Event::Setting(value) => self.settings.synced(value),
             Event::Typing { room, users } => self.typing_seen(room, users),
             Event::TypingSharing(send) => self.typing_shared(send),
             Event::Presence(changes) => self.presence_seen(changes),
@@ -669,6 +666,7 @@ impl App {
                     "Could not save your read receipt preference. Try again.".into();
             }
             (Request::LinkPreviews(room, on), Err(_)) => self.link_previews_failed(&room, on),
+            (Request::Setting(saving), result) => self.setting_saved(saving, result.is_ok()),
             (Request::ShareTyping(send, revision), result) => {
                 self.typing_saved(send, revision, result.is_ok())
             }

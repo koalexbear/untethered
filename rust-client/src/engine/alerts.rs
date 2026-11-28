@@ -99,11 +99,17 @@ pub async fn push_rule(
     use crate::notifications::{RuleChange, RuleKind};
     use matrix_sdk::ruma::{
         RoomId,
-        api::client::push::{delete_pushrule, set_pushrule, set_pushrule_enabled},
-        push::{NewConditionalPushRule, NewPushRule, NewSimplePushRule, PushCondition},
+        api::client::push::{
+            delete_pushrule, set_pushrule, set_pushrule_actions, set_pushrule_enabled,
+        },
+        push::{
+            NewConditionalPushRule, NewPatternedPushRule, NewPushRule, NewSimplePushRule,
+            PushCondition,
+        },
     };
     let wire = match kind {
         RuleKind::Override => matrix_sdk::ruma::push::RuleKind::Override,
+        RuleKind::Content => matrix_sdk::ruma::push::RuleKind::Content,
         RuleKind::Room => matrix_sdk::ruma::push::RuleKind::Room,
         RuleKind::Underride => matrix_sdk::ruma::push::RuleKind::Underride,
     };
@@ -117,6 +123,25 @@ pub async fn push_rule(
             .send(delete_pushrule::v3::Request::new(wire, rule_id))
             .await
             .map(drop),
+        RuleChange::Actions(actions) => {
+            let actions: Vec<Action> =
+                serde_json::from_value(actions).map_err(|_| Failure::Failed)?;
+            client
+                .send(set_pushrule_actions::v3::Request::new(
+                    wire, rule_id, actions,
+                ))
+                .await
+                .map(drop)
+        }
+        RuleChange::Keyword { pattern, actions } => {
+            let actions: Vec<Action> =
+                serde_json::from_value(actions).map_err(|_| Failure::Failed)?;
+            let rule = NewPushRule::Content(NewPatternedPushRule::new(rule_id, pattern, actions));
+            client
+                .send(set_pushrule::v3::Request::new(rule))
+                .await
+                .map(drop)
+        }
         RuleChange::Put {
             actions,
             conditions,
@@ -138,6 +163,7 @@ pub async fn push_rule(
                 RuleKind::Underride => NewPushRule::Underride(NewConditionalPushRule::new(
                     rule_id, conditions, actions,
                 )),
+                RuleKind::Content => return Err(Failure::Failed),
             };
             client
                 .send(set_pushrule::v3::Request::new(rule))

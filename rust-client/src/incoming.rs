@@ -335,13 +335,15 @@ impl App {
         Task::batch([self.start_ringtone(), self.ring_notice()])
     }
     /// One desktop notification per ring, sent when the window is
-    /// unfocused (or closed to the tray), never under Do Not Disturb.
+    /// unfocused (or closed to the tray), never under Do Not Disturb or
+    /// with this device's desktop notifications off (settings.rs).
     fn ring_notice(&mut self) -> Task<Msg> {
         let Some((i, _)) = &self.inbox.ringing else {
             return Task::none();
         };
         if self.focused
             || self.quiet_alerts()
+            || !self.desktop_notifications()
             || self.closing
             || self.inbox.noticed.as_ref() == Some(&i.event)
         {

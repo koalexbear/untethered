@@ -76,6 +76,10 @@ pub fn subscription() -> Subscription<Msg> {
 /// joined with `+`; a row with several has each way of doing it.
 pub type Row = (&'static str, &'static [&'static str]);
 
+/// The push-to-talk row, which the views show with the key it's set to.
+#[cfg(target_os = "linux")]
+pub const PUSH_TO_TALK: &str = "Push to talk, in this window";
+
 /// What Ctrl+/ lists, in headed groups.
 pub fn list() -> Vec<(&'static str, Vec<Row>)> {
     vec![
@@ -118,7 +122,7 @@ pub fn list() -> Vec<(&'static str, Vec<Row>)> {
         (
             "CALLS",
             vec![
-                ("Push to talk, in this window", &["Right Ctrl"][..]),
+                (PUSH_TO_TALK, &["Right Ctrl"][..]),
                 ("Toggle mute, anywhere", &["Ctrl+Shift+M"]),
                 ("Toggle deafen, anywhere", &["Ctrl+Shift+D"]),
             ],

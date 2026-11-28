@@ -1,5 +1,6 @@
 //! Ctrl+/'s list of keyboard shortcuts (shortcuts.rs), shaped like
-//! Discord's: each thing you can do, with its keys drawn as keycaps.
+//! Discord's: each thing you can do, with its keys drawn as keycaps. User
+//! Settings' Keybinds page shows the same list (view/settings_pages.rs).
 use super::{
     BOLD, CHANNEL, CHAT, El, FIELD, Icon, MUTED, Msg, SIDE, TEXT, icon_button, scroll_style,
     surface, thin_scrollbar,
@@ -47,7 +48,69 @@ fn combos(ways: &'static [&'static str]) -> El<'static> {
     line.into()
 }
 
+/// One key, named at run time, as a keycap.
+#[cfg(target_os = "linux")]
+fn keycap_owned(key: String) -> El<'static> {
+    container(text(key).size(13).font(BOLD).color(TEXT))
+        .padding([3, 8])
+        .style(|_| container::Style {
+            background: Some(FIELD.into()),
+            border: Border {
+                color: Color::from_rgba8(0, 0, 0, 0.5),
+                width: 1.,
+                radius: 4.0.into(),
+            },
+            ..Default::default()
+        })
+        .into()
+}
+
 impl App {
+    /// Every shortcut by group, push to talk on the key it's set to. On
+    /// the Keybinds page (`page`) the rows sit on the page's card.
+    fn shortcut_list(&self, page: bool) -> Column<'static, Msg> {
+        #[cfg(target_os = "linux")]
+        let talk =
+            crate::hotkeys::label(&crate::hotkeys::window_key(self.voice.talk_key.as_deref()));
+        let row_color = if page { super::RAIL } else { CHAT };
+        let mut groups = Column::new().spacing(18);
+        for (heading, rows) in list() {
+            let mut group = Column::new()
+                .spacing(6)
+                .push(text(heading).size(12).font(BOLD).color(CHANNEL));
+            for (what, ways) in rows {
+                #[cfg(target_os = "linux")]
+                let keys = if what == crate::shortcuts::PUSH_TO_TALK {
+                    let mut line = Row::new().spacing(4).align_y(Center);
+                    for key in talk.split('+') {
+                        line = line.push(keycap_owned(key.to_owned()));
+                    }
+                    line.into()
+                } else {
+                    combos(ways)
+                };
+                #[cfg(not(target_os = "linux"))]
+                let keys = combos(ways);
+                group = group.push(
+                    container(
+                        row![text(what).size(15).color(MUTED).width(Fill), keys]
+                            .spacing(12)
+                            .align_y(Center),
+                    )
+                    .padding([6, 10])
+                    .style(move |_| surface(row_color, 4.)),
+                );
+            }
+            groups = groups.push(group);
+        }
+        groups
+    }
+
+    /// The Keybinds page's list.
+    pub(super) fn shortcut_rows(&self, page: bool) -> El<'static> {
+        self.shortcut_list(page).into()
+    }
+
     pub(super) fn shortcuts_view(&self) -> Option<El<'_>> {
         if !self.shortcuts.open {
             return None;
@@ -68,24 +131,7 @@ impl App {
             close
         ]
         .align_y(Center);
-        let mut groups = Column::new().spacing(18);
-        for (heading, rows) in list() {
-            let mut group = Column::new()
-                .spacing(6)
-                .push(text(heading).size(12).font(BOLD).color(CHANNEL));
-            for (what, ways) in rows {
-                group = group.push(
-                    container(
-                        row![text(what).size(15).color(MUTED).width(Fill), combos(ways)]
-                            .spacing(12)
-                            .align_y(Center),
-                    )
-                    .padding([6, 10])
-                    .style(|_| surface(CHAT, 4.)),
-                );
-            }
-            groups = groups.push(group);
-        }
+        let groups = self.shortcut_list(false);
         let dialog = container(
             column![
                 title,
