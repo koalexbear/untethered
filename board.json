@@ -419,9 +419,9 @@
     "scripts/qa_layout.py",
     "scripts/qa_server_settings.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Emoji packs: channel and personal packs, animation",
-   "updated": "2026-11-28T22:59:23Z",
+   "updated": "2026-11-28T23:35:28Z",
    "worktree": ".claude/worktrees/m11-packs-206511"
   },
   "m9-polls": {
