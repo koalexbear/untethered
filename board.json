@@ -73,7 +73,13 @@
   "fix-scrollbar-drag": {
    "branch": "claude/fix-scrollbar-drag-5a366d",
    "claimed": "2026-11-28T16:57:55Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T16:59:26Z",
+     "by": "claude/c3-moderation-7f18cf",
+     "text": "c3-moderation: in ROADMAP.md I change only C3's row."
+    }
+   ],
    "owner": "fix-scrollbar-drag",
    "paths": [
     "ROADMAP.md",
