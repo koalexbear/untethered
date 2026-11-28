@@ -122,93 +122,6 @@
    "updated": "2026-11-28T17:31:09Z",
    "worktree": ".claude/worktrees/s1-settings-909073"
   },
-  "U3": {
-   "branch": "claude/u3-call-roster-12d945",
-   "claimed": "2026-11-28T16:57:04Z",
-   "notes": [
-    {
-     "at": "2026-11-28T16:57:23Z",
-     "by": "claude/u3-call-roster-12d945",
-     "text": "Shared files, small edits only: view.rs (voice_people under channels -> calls view/voice_roster.rs; user_panel untouched), main.rs (a few Msg variants + arms for participant menu: local mute, disable video), rooms.rs (maybe nothing), README calls section + ROADMAP U3 line only."
-    },
-    {
-     "at": "2026-11-28T16:57:55Z",
-     "by": "fix-scrollbar-drag",
-     "text": "[fix-scrollbar-drag] shares ROADMAP.md, rust-client/src/view.rs: view.rs: only the timeline scrollable in conversation() (around anchor_bottom/on_scroll). ROADMAP.md: remove the scrollbar-drag known gap and add one checkpoint-log line."
-    },
-    {
-     "at": "2026-11-28T16:59:24Z",
-     "by": "claude/c3-moderation-7f18cf",
-     "text": "c3-moderation: I'll touch main.rs only to add 'mod audit;' (one line in the mod list), and in README/ROADMAP only C3's row and lines."
-    },
-    {
-     "at": "2026-11-28T16:59:28Z",
-     "by": "c3-moderation",
-     "text": "[C3] shares README.md, ROADMAP.md, rust-client/src/main.rs: main.rs: one 'mod audit;' line; README/ROADMAP: only C3's row and lines"
-    },
-    {
-     "at": "2026-11-28T17:00:28Z",
-     "by": "s1-settings",
-     "text": "[S1] shares view.rs, main.rs, engine/app.rs, engine/mod.rs, README.md, ROADMAP.md. view.rs: settings_view (My Account groups move to new pages), and in conversation() the message row's header/gutter/top padding for compact mode + font scale (I'll move that block into a helper in view/settings_pages or a new view file and call it, ~10 changed lines). main.rs: Msg variants + arms for the new settings, App fields + init, boot load. engine/mod.rs + engine/app.rs: a Command for synced appearance account data, push-rule actions/content rules, Event arms. README/ROADMAP: only S1's row and lines."
-    },
-    {
-     "at": "2026-11-28T17:29:25Z",
-     "by": "s1-settings",
-     "text": "[S1] shares scripts/qa_layout.py: docstring only. I replaced the 'User Settings' line of the control list with the new sidebar names and added Appearance/Notifications/Keybinds/Privacy (S1) blocks right after it; no code changes there."
-    },
-    {
-     "at": "2026-11-28T17:29:53Z",
-     "by": "u3-call-roster",
-     "text": "Ready for review at 2e8f518 on claude/u3-call-roster-12d945 (main 0a09e1c, no merge needed). Five checks pass (clippy clean, 436 tests). Fixtures pass: --voice-room (menu volume 25/150/Mute/0/ctrl-click, ring pixels, MicOff on all 3 rosters in 0.18 s, deafen on all 3), --call-controls (DM volume from stage tile menu), --room-camera, --room-layout. Shared-file edits: main.rs (Msg::Participant + arm; PeerVolume arm -> self.peer_volume), view.rs (mod voice_roster; voice_people moved out; stage gets a menu closure), README calls paragraphs, ROADMAP Phase 5 prose. Hand-over: side-session-notes/u3-call-roster.md"
-    },
-    {
-     "at": "2026-11-28T17:33:11Z",
-     "by": "u3-call-roster",
-     "text": "FYI: --context-menus (M4 fixture, KWin) fails at its first right click on a message with main 0a09e1c's release client too, so it's pre-existing, not U3. Details in side-session-notes/u3-call-roster.md."
-    },
-    {
-     "at": "2026-11-28T17:47:31Z",
-     "by": "fix-scrollbar-drag",
-     "text": "[timeline-drift] shares README.md, ROADMAP.md, rust-client/src/view.rs: view.rs: one 'mod anchored;' line, plus wrapping the timeline's scrollable in conversation() (next to anchor_bottom/on_scroll) in a new view/anchored.rs widget. Message rows untouched. README: one sentence in the timeline/scrolling text. ROADMAP: one checkpoint-log line."
-    },
-    {
-     "at": "2026-11-28T18:03:46Z",
-     "by": "u3-call-roster",
-     "text": "--context-menus is fixed on claude/fix-context-menus-qa (fixture timing, not the client); it passes with U3's release client too."
-    }
-   ],
-   "owner": "u3-call-roster",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/context_menu.rs",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/channel.rs",
-    "rust-client/src/desktop_call/room_video.rs",
-    "rust-client/src/desktop_call/roster.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/qa_layout.rs",
-    "rust-client/src/rooms.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/call_stage.rs",
-    "rust-client/src/view/context_menu.rs",
-    "rust-client/src/view/icons.rs",
-    "rust-client/src/view/voice_panel.rs",
-    "rust-client/src/view/voice_roster.rs",
-    "scripts/qa_desktop_dm.py",
-    "scripts/qa_events.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_room_volume.py",
-    "scripts/qa_voice_processing.py",
-    "scripts/qa_voice_room.py"
-   ],
-   "status": "review",
-   "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T18:03:46Z",
-   "worktree": ".claude/worktrees/u3-call-roster-12d945"
-  },
   "fix-context-menus-qa": {
    "branch": "claude/fix-context-menus-qa",
    "claimed": "2026-11-28T17:59:14Z",
@@ -838,6 +751,15 @@
    "owner": "main-session",
    "result": "merged as 0a09e1c",
    "title": "--dm-video: clear error with a release client, longer expand wait"
+  },
+  {
+   "branch": "claude/u3-call-roster-12d945",
+   "claimed": "2026-11-28T16:57:04Z",
+   "finished": "2026-11-28T18:43:54Z",
+   "id": "U3",
+   "owner": "u3-call-roster",
+   "result": "merged as 19bc876 (main 1a76af2)",
+   "title": "Call participant rows and user menu"
   }
  ]
 }
