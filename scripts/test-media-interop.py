@@ -179,6 +179,7 @@ def main():
     args.add_argument("--call-reconnect",nargs="?",const=6.5,type=float,metavar="SECONDS",help="Cut the Linux desktop's private network link during an encrypted Element call (6.5 s by default), then verify automatic two-way recovery; past the 16 s delayed leave, the rejoin rule")
     args.add_argument("--call-turn",action="store_true",help="Block direct ICE from both clients and verify selected TURN routes and encrypted audio")
     args.add_argument("--voice-room",action="store_true",help="Join a silent encrypted voice room with three native Linux clients and measure every audio path")
+    args.add_argument("--group-dm",nargs="?",const="native",choices=("native","element"),help="Call an encrypted three-person group DM from a native Linux client: both others ring, one declines, the other answers, and the decliner joins later from the header (element: Element Web rings, answers and hangs up)")
     args.add_argument("--room-reconnect",action="store_true",help="Cut one voice-room client's link (6.5 s, SFU ports only, then 25 s); verify the others' audio, recovery and a rejoin with a fresh membership")
     args.add_argument("--window-share",action="store_true",help="Share a selected test window through KDE's ScreenCast portal to two encrypted voice peers")
     args.add_argument("--room-camera",action="store_true",help="Toggle a portal-authorized virtual camera and measure the changing decoded frames at both voice-room peers")
@@ -217,7 +218,8 @@ def main():
     if args.ring_notification:args.incoming_dm=True
     if args.tray:args.incoming_dm=True
     if args.account_dnd or args.read_state or args.space_alerts=="web":args.browser_alerts=True
-    if args.desktop_dm or args.incoming_dm or args.voice_room: args.rtc_audio=True
+    if args.group_dm and (args.voice_room or args.desktop_dm or args.incoming_dm):args.error("run --group-dm separately")
+    if args.desktop_dm or args.incoming_dm or args.voice_room or args.group_dm: args.rtc_audio=True
     assert BACKEND.is_file(), "Run scripts/rust-client.sh once or set UNTETHERED_BACKEND"
     if args.federated_ban:
         from qa_ban_federation import federated_ban
@@ -293,6 +295,16 @@ federation_domain_whitelist: []
                         test_replies(tmp,hs,ROOT,BACKEND,seed,http,gateway_port,report=args.message_report,mentions=args.mentions_inbox,setup=args.community_setup,typing=args.typing,client_web=f"http://127.0.0.1:{wp}")
                     return
                 test_replies(tmp,hs,ROOT,BACKEND,seed,http,gateway_port,rich=args.rich_text,reactions=args.reactions,room_search=args.room_search,alerts=args.room_alerts,permissions=args.room_permissions,ban=args.room_ban,kick=args.room_kick,report=args.message_report,mentions=args.mentions_inbox,spaces=args.space_alerts=="native",setup=args.community_setup,composer=args.composer_mentions,typing=args.typing)
+                return
+            if args.group_dm=="element":
+                from qa_group_call import test_group_dm_element
+                test_group_dm_element(tmp,hs,server_name,rtc_service,ROOT,BACKEND,seed,http,service)
+                return
+            if args.group_dm:
+                from qa_rtc_audio import call_services
+                from qa_group_call import test_group_dm
+                with call_services(tmp,server_name,rtc_service,service) as secret:
+                    test_group_dm(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret)
                 return
             if args.rtc_audio:
                 audio_test(tmp,hs,server_name,rtc_service,ROOT,BACKEND,seed,http,service,desktop=args.desktop_dm or args.incoming_dm,incoming=args.incoming_dm,controls=args.call_controls,devices=args.call_devices,reconnect=args.call_reconnect,turn=args.call_turn,group=args.voice_room,share=args.window_share,camera=args.room_camera,ptt=args.room_ptt and (args.ptt_global or "window"),layout=args.room_layout,room_reconnect=args.room_reconnect,processing=args.voice_processing,multi_ring=args.multi_device_ring,dnd_ring=args.dnd_ring,notify=args.ring_notification,muted_peer=args.muted_peer,native_dm=args.native_dm,unsupported_dm=args.unsupported_dm,dm_video=args.dm_video,element_video=args.element_video,switch_camera=args.switch_camera,tray=args.tray)

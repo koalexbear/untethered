@@ -3,6 +3,7 @@
 //! display name, the kind of call, and Decline, Accept and (for a video
 //! invite) Accept with video. Under the DM's header a strip says "Calling…"
 //! while the DM rings, either way, and then how a ring ended elsewhere.
+//! A group DM's ring (calls plan C3) names its caller and the group.
 //!
 //! The ring itself, its desktop notification and the answers are in
 //! incoming.rs. Every control is tagged for the QA control map (qa_layout.rs).
@@ -70,6 +71,12 @@ impl App {
             "Incoming video call"
         } else {
             "Incoming voice call"
+        };
+        // A group DM's ring says which group is calling.
+        let kind = if i.group {
+            format!("{kind} · {}", room.name)
+        } else {
+            kind.to_owned()
         };
         let avatar = match self.user_picture(room, &i.peer) {
             Some(_) => self.user_face(room, &i.peer, &i.name, AVATAR),
@@ -167,7 +174,7 @@ impl App {
     /// widget state (iced keeps state by position).
     pub(super) fn call_strip(&self, room: Option<&Room>) -> El<'_> {
         let empty = || -> El<'_> { Space::new().width(Fill).height(0).into() };
-        let Some(r) = room.filter(|r| r.dm_peer.is_some()) else {
+        let Some(r) = room.filter(|r| r.dm_peer.is_some() || r.group_dm()) else {
             return empty();
         };
         let ringing = self
@@ -176,9 +183,11 @@ impl App {
             .as_ref()
             .map(|(i, _)| i)
             .filter(|i| i.room == self.selected);
-        let calling = self.call.as_ref().filter(|c| {
-            c.room == self.selected && !c.group && !c.cancel.is_closed() && c.label == "Ringing"
-        });
+        // Our call rings: a DM's, or a group DM's until someone answers.
+        let calling = self
+            .call
+            .as_ref()
+            .filter(|c| c.room == self.selected && !c.cancel.is_closed() && c.label == "Ringing");
         let line =
             |state: &'static str, glyph: Icon, lead: &'static str, detail: String| -> El<'static> {
                 tag(
@@ -209,12 +218,15 @@ impl App {
             );
         }
         if calling.is_some() {
-            let peer = r.dm_peer.as_deref().unwrap_or_default();
+            let whom = match r.dm_peer.as_deref() {
+                Some(peer) => r.display(peer),
+                None => r.name.as_str(),
+            };
             return line(
                 "calling",
                 Icon::Phone,
                 "Calling…",
-                format!("Ringing {}", r.display(peer)),
+                format!("Ringing {whom}"),
             );
         }
         match &self.inbox.handled {

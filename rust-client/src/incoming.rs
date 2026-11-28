@@ -4,9 +4,13 @@
 //! window is unfocused, a desktop notification with the same answers
 //! (calls plan U5). Both close when the ring ends: answered or declined here
 //! or on another device, cancelled by the caller, or expired.
+//!
+//! A group DM rings too (calls plan C3), from whichever member starts its
+//! call. Declining stops only your own ring; the call carries on for the
+//! others, and you can join it later from the DM's header.
 use crate::{
     App, Msg, Request,
-    desktop_call::{active_member, check_dm, now},
+    desktop_call::{active_member, check_dm, check_group_dm, now},
     notifications::{CallAction, CallNotice},
     rooms::items,
 };
@@ -42,6 +46,9 @@ pub struct Offer {
     caller_session: Option<(String, u64)>,
     pub expires: u64,
     room_mention: bool,
+    /// A group DM's ring (calls plan C3): answering joins its call on the
+    /// voice-room path, and `peer` is whoever started it.
+    pub group: bool,
 }
 fn redacted(e: &Value) -> bool {
     e["unsigned"]["redacted_because"].is_object()
@@ -91,6 +98,7 @@ impl Offer {
             caller_session: None,
             expires,
             room_mention: !direct,
+            group: false,
         })
     }
     pub fn matches_member(&self, e: &Value) -> bool {
@@ -102,8 +110,19 @@ impl Offer {
                 }))
     }
     pub fn valid_state(&self, state: &[Value], user: &str) -> bool {
+        let shape = if self.group {
+            check_group_dm(state, user).is_ok()
+                && self.peer != user
+                && state.iter().any(|e| {
+                    e["type"] == "m.room.member"
+                        && e["state_key"] == self.peer
+                        && e["content"]["membership"] == "join"
+                })
+        } else {
+            check_dm(state, user, &self.peer).is_ok()
+        };
         if self.expires <= now()
-            || check_dm(state, user, &self.peer).is_err()
+            || !shape
             || !state.iter().any(|e| self.matches_member(e))
             || state
                 .iter()
@@ -202,15 +221,21 @@ impl App {
     pub(super) fn call_activity(&mut self, room: &str, e: &Value) {
         let at = now();
         self.inbox.seen.retain(|_, t| *t > at);
-        let Some(peer) = self
-            .live
-            .list
-            .get(room)
-            .filter(|r| r.encrypted)
-            .and_then(|r| r.dm_peer.clone())
-        else {
+        let Some(r) = self.live.list.get(room).filter(|r| r.encrypted) else {
             return;
         };
+        let group = r.group_dm();
+        if r.dm_peer.is_none() && !group {
+            return;
+        }
+        // A 1:1 DM's peer, or in a group DM whoever sent this (calls plan
+        // C3): only they can ring. None for our own events in a group DM.
+        let peer = r.dm_peer.clone().or_else(|| {
+            e["sender"]
+                .as_str()
+                .filter(|s| *s != self.matrix_id)
+                .map(str::to_owned)
+        });
         let pending = self
             .inbox
             .ringing
@@ -249,12 +274,12 @@ impl App {
         }
         if let Some(i) = &pending
             && ((ty == EVENT_TYPE
-                && e["sender"] == peer
+                && e["sender"] == i.peer
                 && i.caller_session
                     .as_ref()
                     .map_or(!active_member(e), |(key, _)| e["state_key"] == *key)
                 && !i.matches_member(e))
-                || (ty == "m.room.member" && e["state_key"] == peer && c["membership"] != "join")
+                || (ty == "m.room.member" && e["state_key"] == i.peer && c["membership"] != "join")
                 || (ty == "m.room.redaction"
                     && [c.get("redacts"), e.get("redacts")]
                         .into_iter()
@@ -263,6 +288,9 @@ impl App {
         {
             self.clear_ring();
         }
+        let Some(peer) = peer else {
+            return;
+        };
         if self.call.is_some()
             || !self.verified
             || self.closing
@@ -281,7 +309,8 @@ impl App {
         {
             return;
         }
-        if let Some(i) = Offer::parse(e, room, &peer, &self.matrix_id, at) {
+        if let Some(mut i) = Offer::parse(e, room, &peer, &self.matrix_id, at) {
+            i.group = group;
             self.inbox.seen.insert(key, i.expires);
             self.check_ring(i);
         }
@@ -294,11 +323,14 @@ impl App {
         if !self.verified
             || self.closing
             || self.call.is_some()
-            || !self
-                .live
-                .list
-                .get(&i.room)
-                .is_some_and(|r| r.encrypted && r.dm_peer.as_ref() == Some(&i.peer))
+            || !self.live.list.get(&i.room).is_some_and(|r| {
+                r.encrypted
+                    && if i.group {
+                        r.group_dm()
+                    } else {
+                        r.dm_peer.as_ref() == Some(&i.peer)
+                    }
+            })
             || !state
                 .as_array()
                 .is_some_and(|s| i.valid_state(s, &self.matrix_id))
@@ -349,10 +381,20 @@ impl App {
         {
             return Task::none();
         }
+        // A group DM's ring names the group after its caller (calls plan C3).
+        let group = self
+            .live
+            .list
+            .get(&i.room)
+            .filter(|_| i.group)
+            .map(|r| r.name.as_str());
         let (id, notice) = (
             i.event.clone(),
             CallNotice {
-                caller: i.name.clone(),
+                caller: match group {
+                    Some(group) => format!("{} · {group}", i.name),
+                    None => i.name.clone(),
+                },
                 video: i.video,
             },
         );
@@ -419,14 +461,20 @@ impl App {
             return;
         }
         if answer != Answer::Decline {
-            self.start_voice(
-                i.room.clone(),
+            let room = i.room.clone();
+            let target = if i.group {
+                crate::desktop_call::Target::Group {
+                    video: i.video,
+                    incoming: Some(i),
+                }
+            } else {
                 crate::desktop_call::Target::Dm {
                     video: i.video,
                     peer: i.peer.clone(),
                     incoming: Some(i),
-                },
-            );
+                }
+            };
+            self.start_voice(room, target);
             if answer == Answer::AcceptVideo {
                 self.accept_video();
             }
@@ -739,5 +787,118 @@ mod tests {
             let call = a.call.as_ref().unwrap();
             assert_eq!(call.audio.borrow().video[Camera as usize].is_some(), camera);
         }
+    }
+
+    const GROUP: &str = "!group:example";
+    /// A group DM's state: us, the caller and a third member, the caller's
+    /// call membership, and room-mention power for `caller_power`.
+    fn group_state(t: u64, caller_power: i64) -> Vec<Value> {
+        let mut state = members(t);
+        state[0]["state_key"] = "".into();
+        state.push(json!({"type":"m.room.member","state_key":"@third:example",
+            "content":{"membership":"join"}}));
+        state.push(json!({"type":"m.room.power_levels","state_key":"",
+            "content":{"users":{PEER:caller_power},"notifications":{"room":50}}}));
+        state
+    }
+    #[test]
+    fn a_group_dm_rings_from_any_member_with_room_mention_power_and_answers_join_its_call() {
+        use crate::desktop_call::Target;
+        let (mut a, commands) = app(&[]);
+        a.live.list.insert(
+            GROUP.into(),
+            crate::rooms::Room {
+                encrypted: true,
+                dm: true,
+                name: "Huddle".into(),
+                ..Default::default()
+            },
+        );
+        let t = now();
+        // Element Web's ring for a group DM: the room mentioned, no users.
+        let mut e = ring(t);
+        e["room_id"] = GROUP.into();
+        // Our own ring (from another device) is no ring here.
+        let mut own = e.clone();
+        own["sender"] = ME.into();
+        a.call_activity(GROUP, &own);
+        assert!(a.inbox.checking.is_none() && commands.is_empty());
+
+        a.call_activity(GROUP, &e);
+        let invite = a.inbox.checking.clone().unwrap();
+        assert!(invite.group && invite.peer == PEER);
+        assert!(matches!(
+            commands.try_recv(),
+            Ok(crate::engine::Command::CallState { .. })
+        ));
+        // Without the power to mention the room, it doesn't ring.
+        assert!(!invite.valid_state(&group_state(t, 0), ME));
+        // Nor once the caller has left the group.
+        let mut left = group_state(t, 100);
+        left[2]["content"]["membership"] = "leave".into();
+        assert!(!invite.valid_state(&left, ME));
+        a.present_ring(invite.clone(), &json!(group_state(t, 100)));
+        assert!(a.inbox.ringing.is_some());
+
+        // Declining stops this ring and sends the decline; no call starts.
+        a.decide_ring(&invite.event, Answer::Decline);
+        assert!(matches!(
+            commands.try_recv(),
+            Ok(crate::engine::Command::DeclineRing { ring, .. }) if ring == invite.event
+        ));
+        assert!(a.inbox.ringing.is_none() && a.call.is_none());
+
+        // Accepting joins the group's call on the voice-room path.
+        let (backend, calls) = async_channel::bounded(2);
+        a.commands = backend;
+        a.inbox.seen.clear();
+        a.call_activity(GROUP, &e);
+        let invite = a.inbox.checking.clone().unwrap();
+        let _ = commands.try_recv();
+        a.present_ring(invite.clone(), &json!(group_state(t, 100)));
+        a.decide_ring(&invite.event, Answer::Accept);
+        assert!(matches!(
+            calls.try_recv(),
+            Ok(crate::backend::Command::Voice {
+                target: Target::Group {
+                    video: false,
+                    incoming: Some(_)
+                },
+                ..
+            })
+        ));
+        let call = a.call.as_ref().unwrap();
+        assert!(call.group && call.peer.is_none());
+    }
+    #[test]
+    fn another_member_joining_a_group_call_leaves_the_ring_but_the_callers_leaving_ends_it() {
+        let (mut a, commands) = app(&[]);
+        a.live.list.insert(
+            GROUP.into(),
+            crate::rooms::Room {
+                encrypted: true,
+                dm: true,
+                ..Default::default()
+            },
+        );
+        let t = now();
+        let mut e = ring(t);
+        e["room_id"] = GROUP.into();
+        a.call_activity(GROUP, &e);
+        let invite = a.inbox.checking.clone().unwrap();
+        let _ = commands.try_recv();
+        a.present_ring(invite, &json!(group_state(t, 100)));
+        // The third member answers: we keep ringing.
+        let third = json!({"type":EVENT_TYPE,"event_id":"$third","sender":"@third:example",
+            "state_key":"third_session","room_id":GROUP,"origin_server_ts":t,
+            "content":{"application":"m.call","call_id":"","scope":"m.room","device_id":"T",
+            "created_ts":t,"expires":90000}});
+        a.call_activity(GROUP, &third);
+        assert!(a.inbox.ringing.is_some());
+        // The caller hangs up: the ring ends.
+        let leave = json!({"type":EVENT_TYPE,"event_id":"$leave","state_key":"caller_session",
+            "sender":PEER,"room_id":GROUP,"content":{}});
+        a.call_activity(GROUP, &leave);
+        assert!(a.inbox.ringing.is_none());
     }
 }

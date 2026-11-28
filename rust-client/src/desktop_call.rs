@@ -59,7 +59,20 @@ pub enum Target {
         incoming: Option<crate::incoming::Offer>,
     },
     Channel,
+    /// A group DM's call (calls plan C3), on the voice-room media path.
+    /// Starting one rings the others, unless a call is running already
+    /// (then this joins it) or the DM has more than [`GROUP_RING_LIMIT`]
+    /// members; answering a ring joins it.
+    Group {
+        video: bool,
+        incoming: Option<crate::incoming::Offer>,
+    },
 }
+
+/// The most members a group DM can have and still ring, as on Discord,
+/// whose group DMs hold ten people. A larger one's call starts without
+/// ringing, and members join it from the DM's header, as in a voice room.
+pub(crate) const GROUP_RING_LIMIT: usize = 10;
 
 type Result<T> = std::result::Result<T, &'static str>;
 const SLOT: &str = "org.matrix.msc4143.rtc.slot";
@@ -359,10 +372,11 @@ impl crate::App {
     }
     pub(super) fn start_voice(&mut self, room: String, target: Target) {
         self.inbox.handled = None;
-        let group = matches!(target, Target::Channel);
+        // A group DM's call runs as a voice room's does.
+        let group = !matches!(target, Target::Dm { .. });
         let peer = match &target {
             Target::Dm { peer, .. } => Some(peer.clone()),
-            Target::Channel => None,
+            Target::Channel | Target::Group { .. } => None,
         };
         let video_peer = match &target {
             Target::Dm {
@@ -370,12 +384,21 @@ impl crate::App {
             } => Some(peer.clone()),
             _ => None,
         };
+        let running = self
+            .live
+            .list
+            .get(&room)
+            .is_some_and(|r| !r.voice_users().is_empty());
         let label = match &target {
             Target::Channel => "Joining voice…",
             Target::Dm {
                 incoming: Some(_), ..
+            }
+            | Target::Group {
+                incoming: Some(_), ..
             } => "Answering…",
-            Target::Dm { .. } => "Starting call…",
+            Target::Group { .. } if running => "Joining call…",
+            Target::Dm { .. } | Target::Group { .. } => "Starting call…",
         };
         let (cancel, rx) = async_channel::bounded(1);
         let (audio, mode) = watch::channel(AudioMode {
@@ -387,6 +410,9 @@ impl crate::App {
                         video: true,
                         incoming: None,
                         ..
+                    } | Target::Group {
+                        video: true,
+                        incoming: None,
                     }
                 )
                 .then(uuid::Uuid::new_v4),
@@ -623,7 +649,8 @@ struct Wire<'a, S> {
     dm_peer: Option<&'a str>,
     keys: Vec<(Instant, CallKey)>,
     roster_dirty: bool,
-    declines: VecDeque<String>,
+    /// Declines of our rings: who declined, and the ring they declined.
+    declines: VecDeque<(String, String)>,
 }
 impl<S: CallSignal> Wire<'_, S> {
     /// Wait for the next signal and note what it means for this call.
@@ -655,15 +682,20 @@ impl<S: CallSignal> Wire<'_, S> {
                     self.keys.push((Instant::now(), key));
                 }
                 CallUpdate::Decline { sender, refers_to } => {
-                    if self.dm_peer != Some(sender.as_str())
-                        || self.declines.iter().any(|t| *t == refers_to)
+                    // A DM's peer; in a group DM, anyone the ring rang
+                    // (channel.rs).
+                    if self.dm_peer.is_some_and(|peer| peer != sender)
+                        || self
+                            .declines
+                            .iter()
+                            .any(|(who, t)| *who == sender && *t == refers_to)
                     {
                         continue;
                     }
                     if self.declines.len() == 64 {
                         self.declines.pop_front();
                     }
-                    self.declines.push_back(refers_to);
+                    self.declines.push_back((sender, refers_to));
                 }
             }
         }
@@ -729,6 +761,45 @@ pub(super) fn check_dm(state: &[Value], user: &str, peer: &str) -> Result<()> {
     }
     Ok(())
 }
+/// A group DM's call (calls plan C3): an encrypted room you've joined that
+/// isn't a voice room. That it's a DM comes from `m.direct`, which the App
+/// reads; members join and leave the call as in a voice room.
+pub(super) fn check_group_dm(state: &[Value], user: &str) -> Result<()> {
+    let create = state
+        .iter()
+        .find(|e| e["type"] == "m.room.create" && e["state_key"] == "");
+    if create.is_some_and(|e| e["content"]["type"] == crate::rooms::VOICE_ROOM)
+        || !state.iter().any(|e| {
+            e["type"] == "m.room.encryption"
+                && e["state_key"] == ""
+                && e["content"]["algorithm"] == "m.megolm.v1.aes-sha2"
+        })
+        || !joined(state).any(|u| u == user)
+    {
+        return Err("Group calls require an encrypted DM you've joined.");
+    }
+    Ok(())
+}
+fn joined(state: &[Value]) -> impl Iterator<Item = &str> {
+    state
+        .iter()
+        .filter(|e| e["type"] == "m.room.member" && e["content"]["membership"] == "join")
+        .filter_map(|e| e["state_key"].as_str())
+}
+/// Whom starting a group DM's call rings: everyone else who has joined,
+/// unless a call is running already (starting one joins it) or the DM has
+/// more members than ring ([`GROUP_RING_LIMIT`]).
+pub(super) fn ring_targets(state: &[Value], user: &str) -> Vec<String> {
+    let members: Vec<&str> = joined(state).collect();
+    if state.iter().any(active_member) || members.len() > GROUP_RING_LIMIT {
+        return Vec::new();
+    }
+    members
+        .into_iter()
+        .filter(|u| *u != user)
+        .map(str::to_owned)
+        .collect()
+}
 pub(super) fn active_member(e: &Value) -> bool {
     let c = &e["content"];
     e["type"] == EVENT_TYPE
@@ -769,27 +840,51 @@ struct Media {
     live: Option<Room>,
     parked: Option<Room>,
 }
+/// Where a call runs: a 1:1 DM (`Wire::dm_peer`), a voice room, or a
+/// group DM (calls plan C3), whose call runs as a voice room's does.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Dm,
+    Room,
+    GroupDm,
+}
+/// A call's session, and whom a group DM call it starts rings.
 async fn prepare<S: CallSignal>(
     w: &mut Wire<'_, S>,
+    place: Place,
     incoming: Option<&crate::incoming::Offer>,
-) -> Result<Session> {
+) -> Result<(Session, Vec<String>)> {
     let identity = w.signal.identity().await?;
     if !identity.verified {
         return Err("Verify the Matrix device before calling.");
     }
     let (user, device) = (identity.user.as_str(), identity.device.as_str());
     let state = w.state(true).await?;
-    if let Some(peer) = w.dm_peer {
-        check_dm(&state, user, peer)?;
-        if let Some(i) = incoming {
-            if !i.valid_state(&state, user) {
-                return Err("The caller is no longer ringing.");
+    let mut ring = Vec::new();
+    match (place, w.dm_peer) {
+        (Place::Dm, Some(peer)) => {
+            check_dm(&state, user, peer)?;
+            if let Some(i) = incoming {
+                if !i.valid_state(&state, user) {
+                    return Err("The caller is no longer ringing.");
+                }
+            } else if state.iter().any(active_member) {
+                return Err("A call is already active in this DM.");
             }
-        } else if state.iter().any(active_member) {
-            return Err("A call is already active in this DM.");
         }
-    } else {
-        channel::check_room(&state, user)?;
+        (Place::Dm, None) => return Err("Missing DM recipient."),
+        (Place::Room, _) => channel::check_room(&state, user)?,
+        (Place::GroupDm, _) => {
+            check_group_dm(&state, user)?;
+            match incoming {
+                Some(i) if !i.valid_state(&state, user) => {
+                    return Err("The caller is no longer ringing.");
+                }
+                Some(_) => (),
+                // Before our own membership is in the state.
+                None => ring = ring_targets(&state, user),
+            }
+        }
     }
     let hs = Url::parse(&identity.homeserver).map_err(|_| "Unknown homeserver.")?;
     let local = matches!(hs.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
@@ -858,7 +953,7 @@ async fn prepare<S: CallSignal>(
     if incoming.is_none() {
         w.open_slot(&state).await?;
     }
-    Ok(session)
+    Ok((session, ring))
 }
 /// The SFU and a LiveKit token for it, from the call's focus. A rejoin needs
 /// a new one: the old token may be gone with the old session.
@@ -906,13 +1001,14 @@ pub async fn run_with<S: CallSignal>(
         audio,
         views,
     } = controls;
-    let (dm_peer, incoming, video) = match &target {
-        Target::Channel => (None, None, false),
+    let (place, dm_peer, incoming, video) = match &target {
+        Target::Channel => (Place::Room, None, None, false),
         Target::Dm {
             peer,
             incoming,
             video,
-        } => (Some(peer.as_str()), incoming.as_ref(), *video),
+        } => (Place::Dm, Some(peer.as_str()), incoming.as_ref(), *video),
+        Target::Group { incoming, video } => (Place::GroupDm, None, incoming.as_ref(), *video),
     };
     let mut w = Wire {
         signal,
@@ -922,8 +1018,7 @@ pub async fn run_with<S: CallSignal>(
         roster_dirty: true,
         declines: VecDeque::new(),
     };
-    let mut s =
-        tokio::select! {biased; _=cancel.recv()=>return Ok(ENDED),s=prepare(&mut w,incoming)=>s?};
+    let (mut s, ring) = tokio::select! {biased; _=cancel.recv()=>return Ok(ENDED),s=prepare(&mut w,place,incoming)=>s?};
     if cancel.is_closed() {
         return Ok(ENDED);
     }
@@ -948,8 +1043,8 @@ pub async fn run_with<S: CallSignal>(
     };
     let mut media = Media::default();
     let session = async {
-        match dm_peer {
-            Some(_) => {
+        match place {
+            Place::Dm => {
                 call(
                     &mut w,
                     &mut s,
@@ -966,7 +1061,8 @@ pub async fn run_with<S: CallSignal>(
                 )
                 .await
             }
-            None => {
+            Place::Room | Place::GroupDm => {
+                let dm = (place == Place::GroupDm).then_some(channel::GroupDm { ring, video });
                 channel::joined(
                     &mut w,
                     &mut s,
@@ -975,6 +1071,7 @@ pub async fn run_with<S: CallSignal>(
                     &mut media,
                     audio,
                     views,
+                    dm,
                 )
                 .await
             }
@@ -1142,7 +1239,7 @@ async fn answer<S: CallSignal>(
             }
             // Declines arrive alongside the answers to these requests.
             w.absorb();
-            if w.declines.iter().any(|id|notification.as_deref()==Some(id.as_str())){return Err("Call declined.")}
+            if w.declines.iter().any(|(_,id)|notification.as_deref()==Some(id.as_str())){return Err("Call declined.")}
         }
     }).await;
     match answer {
@@ -2008,5 +2105,69 @@ mod tests {
         assert!(check_dm(&state, "@a:chat", "@c:chat").is_err());
         state.push(member("@c:chat"));
         assert!(check_dm(&state, "@a:chat", "@b:chat").is_err());
+    }
+
+    #[test]
+    fn a_group_dm_call_rings_its_other_joined_members_unless_one_is_running_or_it_is_large() {
+        let member = |id: &str, membership: &str| json!({"type":"m.room.member","state_key":id,"content":{"membership":membership}});
+        let encryption = json!({"type":"m.room.encryption","state_key":"",
+            "content":{"algorithm":"m.megolm.v1.aes-sha2"}});
+        let mut state = vec![
+            member("@a:chat", "join"),
+            member("@b:chat", "join"),
+            member("@c:chat", "join"),
+            member("@d:chat", "invite"),
+        ];
+        assert!(check_group_dm(&state, "@a:chat").is_err(), "unencrypted");
+        state.push(encryption);
+        assert!(check_group_dm(&state, "@a:chat").is_ok());
+        assert!(check_group_dm(&state, "@d:chat").is_err(), "only invited");
+        // Invited people don't ring; nor do we.
+        assert_eq!(ring_targets(&state, "@a:chat"), ["@b:chat", "@c:chat"]);
+
+        // Someone's in its call already: starting one joins it, silently.
+        let call = json!({"type":EVENT_TYPE,"sender":"@b:chat","state_key":"_@b:chat_B_m.call",
+            "origin_server_ts":now(),"content":{"application":"m.call","scope":"m.room",
+            "call_id":"","device_id":"B","expires":60000}});
+        state.push(call);
+        assert!(ring_targets(&state, "@a:chat").is_empty());
+        state.pop();
+
+        // Ten members still ring; an eleventh makes it voice-room-like.
+        for n in 4..=GROUP_RING_LIMIT {
+            state.push(member(&format!("@m{n}:chat"), "join"));
+        }
+        assert_eq!(ring_targets(&state, "@a:chat").len(), GROUP_RING_LIMIT - 1);
+        state.push(member("@eleventh:chat", "join"));
+        assert!(ring_targets(&state, "@a:chat").is_empty());
+
+        // A voice room is never a group DM.
+        state.push(json!({"type":"m.room.create","state_key":"",
+            "content":{"type":crate::rooms::VOICE_ROOM}}));
+        assert!(check_group_dm(&state, "@a:chat").is_err());
+    }
+
+    #[test]
+    fn a_group_dm_call_runs_as_a_voice_room_and_starts_its_camera_for_video() {
+        let (commands, backend) = async_channel::bounded(8);
+        let mut app = crate::App::new(commands);
+        app.start_voice(
+            "!group".into(),
+            Target::Group {
+                video: true,
+                incoming: None,
+            },
+        );
+        let call = app.call.as_ref().unwrap();
+        assert!(call.group && call.peer.is_none() && call.video_peer.is_none());
+        assert_eq!(call.label, "Starting call…");
+        assert!(call.audio.borrow().video[VideoInput::Camera as usize].is_some());
+        assert!(matches!(
+            backend.try_recv(),
+            Ok(crate::backend::Command::Voice {
+                target: Target::Group { video: true, .. },
+                ..
+            })
+        ));
     }
 }

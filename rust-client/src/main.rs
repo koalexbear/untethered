@@ -1408,21 +1408,27 @@ impl App {
                     && self.verified
                     && self.connected =>
             {
-                if let Some(peer) = self
+                let room = self
                     .live
                     .list
                     .get(&self.selected)
-                    .filter(|r| r.encrypted && !r.voice)
-                    .and_then(|r| r.dm_peer.clone())
-                {
-                    self.start_voice(
-                        self.selected.clone(),
-                        desktop_call::Target::Dm {
-                            video,
-                            peer,
-                            incoming: None,
-                        },
-                    );
+                    .filter(|r| r.encrypted && !r.voice);
+                // A group DM's call rings everyone, or joins the running
+                // one (calls plan C3).
+                let target = match room {
+                    Some(r) if r.group_dm() => Some(desktop_call::Target::Group {
+                        video,
+                        incoming: None,
+                    }),
+                    Some(r) => r.dm_peer.clone().map(|peer| desktop_call::Target::Dm {
+                        video,
+                        peer,
+                        incoming: None,
+                    }),
+                    None => None,
+                };
+                if let Some(target) = target {
+                    self.start_voice(self.selected.clone(), target);
                 }
             }
             #[cfg(target_os = "linux")]

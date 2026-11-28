@@ -1318,8 +1318,9 @@ impl App {
                     continue;
                 }
                 list = list.push(self.channel_row(id, r));
+                // Who's in a voice room's call, or a group DM's (C3).
                 #[cfg(target_os = "linux")]
-                if r.voice {
+                if r.voice || r.group_dm() {
                     list = list.push(self.voice_people(id, r));
                 }
             }
@@ -1790,10 +1791,10 @@ impl App {
         {
             let header = row![
                 column![
-                    text(if c.group {
-                        "VOICE CHANNEL"
-                    } else {
-                        "DIRECT CALL"
+                    text(match (c.group, r.dm) {
+                        (true, true) => "GROUP CALL",
+                        (true, false) => "VOICE CHANNEL",
+                        (false, _) => "DIRECT CALL",
                     })
                     .size(11)
                     .color(MUTED)
@@ -1915,9 +1916,41 @@ impl App {
             && self.verified
             && self.connected
             && self.inbox.ringing.is_none()
-            && let Some(r) = room.filter(|r| r.encrypted && (r.voice || r.dm_peer.is_some()))
+            && let Some(r) =
+                room.filter(|r| r.encrypted && (r.voice || r.dm_peer.is_some() || r.group_dm()))
         {
-            if r.voice {
+            if r.group_dm() && !r.voice_users().is_empty() {
+                // A group DM's call is running without you: join it, as on
+                // Discord (calls plan C3).
+                tools = tools.push(crate::qa_layout::tag(
+                    "join-call",
+                    "",
+                    "Join call",
+                    button(
+                        row![
+                            icon(Icon::Phone, 16., Color::WHITE),
+                            text("Join call").size(14).font(BOLD)
+                        ]
+                        .spacing(6)
+                        .align_y(Center),
+                    )
+                    .padding([6, 14])
+                    .style(|_, s| button::Style {
+                        background: Some(
+                            if s == button::Status::Hovered {
+                                color!(0x1a8b4b)
+                            } else {
+                                color!(0x248046)
+                            }
+                            .into(),
+                        ),
+                        text_color: Color::WHITE,
+                        border: Border::default().rounded(4),
+                        ..Default::default()
+                    })
+                    .on_press(Msg::DialDm(false)),
+                ));
+            } else if r.voice {
                 tools = tools.push(self.ptt_control()).push(
                     button(text("Join voice").size(14).font(BOLD))
                         .padding([6, 14])

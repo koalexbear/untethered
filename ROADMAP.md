@@ -182,7 +182,11 @@ participants show under it with their avatars, a green ring while they speak,
 and red MicOff and HeadphonesOff, a camera and a red LIVE pill (which opens
 the stage on their share) at the right; right-clicking them there, on the
 stage or anywhere else their user menu opens adds User Volume, Mute (for you
-only) and Disable Video. Next come U4 and U6: Go Live and Watch Stream, and
+only) and Disable Video. The calls plan's C3 is done too: a group DM's header
+calls it over the voice-room path and rings everyone else, in Untethered and
+in Element; declining stops only your own ring, and while the call runs the
+header offers Join call to anyone not in it (above ten members it starts
+without ringing). Next come U4 and U6: Go Live and Watch Stream, and
 stage polish. Stream quality is a choice, up to 60 fps at the
 source's resolution, with no tier to pay for.
 

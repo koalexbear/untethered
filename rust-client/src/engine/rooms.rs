@@ -239,7 +239,8 @@ async fn summary(room: &Room) -> RoomSummary {
         dm,
         dm_peer: peer.map(|p| p.to_string()),
         voice,
-        call_members: if voice {
+        // A DM's too: a group DM's call shows who's in it (calls plan C3).
+        call_members: if voice || dm {
             call_members(room).await
         } else {
             Vec::new()

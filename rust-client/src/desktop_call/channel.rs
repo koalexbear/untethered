@@ -1,5 +1,11 @@
 //! The room-wide voice slot is entered explicitly, even by its first member.
 //! Its lifetime is local: a remote unpublish/leave stops only that peer's audio.
+//!
+//! A group DM's call (calls plan C3) runs here too. Starting one rings the
+//! DM's other members with a MatrixRTC ring notification that mentions the
+//! room, as Element Web's does: until the first of them joins, the call says
+//! "Ringing", and it ends when the ring runs out or everyone it rang
+//! declined. After that it's a voice room's call.
 use super::roster::{self, Deafened, Roster};
 use super::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -13,6 +19,57 @@ struct Recipient {
     created: u64,
 }
 type Recipients = BTreeMap<String, Recipient>;
+
+/// A group DM's call: whom starting it rings (nobody when it joins a
+/// running call), and whether it's a video call.
+pub(super) struct GroupDm {
+    pub ring: Vec<String>,
+    pub video: bool,
+}
+
+/// The ring a group DM's call sent, while nobody has answered it.
+struct Ringing {
+    event: String,
+    targets: BTreeSet<String>,
+    until: Instant,
+}
+impl Ringing {
+    /// Ring `targets` for the call `m` joined.
+    async fn send<S: CallSignal>(
+        w: &mut Wire<'_, S>,
+        m: &Membership,
+        dm: &GroupDm,
+        events: &Sender<Value>,
+    ) -> Result<Self> {
+        let until = Instant::now() + RING_LIFETIME;
+        // Element Web's ring for a call in a DM, whatever its size: the room
+        // mentioned (a power-level check on the receiving end, as for any
+        // room mention), and no user IDs.
+        let content = json!({
+            "slot_id":SLOT_ID,"notification_type":"ring","m.mentions":{"user_ids":[],"room":true},
+            "m.relates_to":{"rel_type":"m.reference","event_id":m.event_id},
+            "m.call.intent":if dm.video {"video"} else {"audio"},"sender_ts":now(),
+            "lifetime":RING_LIFETIME.as_millis() as u64,"msc4354_sticky_key":SLOT_ID});
+        let event = w.signal.send_event(w.room, RING, content).await?;
+        status(events, w.room, "Ringing").await;
+        Ok(Self {
+            event,
+            targets: dm.ring.iter().cloned().collect(),
+            until,
+        })
+    }
+    /// Everyone it rang declined it.
+    fn declined<S>(&self, w: &Wire<'_, S>) -> bool {
+        self.targets.iter().all(|t| {
+            w.declines
+                .iter()
+                .any(|(who, ring)| who == t && *ring == self.event)
+        })
+    }
+}
+
+/// The room check a call runs on each roster change and rejoin.
+type Check = fn(&[Value], &str) -> Result<()>;
 
 pub(super) fn check_room(state: &[Value], user: &str) -> Result<()> {
     let has = |kind: &str| {
@@ -324,6 +381,9 @@ impl Subscriptions {
 
 /// The voice room's lifetime: one LiveKit session after another, rejoining
 /// whenever one is lost, until the user leaves.
+/// `dm` is a group DM's call (calls plan C3); otherwise it's a voice
+/// room's.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn joined<S: CallSignal>(
     w: &mut Wire<'_, S>,
     s: &mut Session,
@@ -332,7 +392,18 @@ pub(super) async fn joined<S: CallSignal>(
     media: &mut Media,
     mode: watch::Receiver<AudioMode>,
     views: GroupViews,
+    dm: Option<GroupDm>,
 ) -> Result<&'static str> {
+    let check: Check = if dm.is_some() {
+        check_group_dm
+    } else {
+        check_room
+    };
+    let video = dm.as_ref().is_some_and(|d| d.video);
+    let mut ringing = match &dm {
+        Some(d) if !d.ring.is_empty() => Some(Ringing::send(w, m, d, events).await?),
+        _ => None,
+    };
     let mut keys = GroupKeys::new(s, 0)?;
     let mut lease = LeaseWatch::new();
     let mut rejoin: Option<Rejoin> = None;
@@ -343,7 +414,7 @@ pub(super) async fn joined<S: CallSignal>(
                 .map_err(|_| "Could not reconnect to the voice room.")?;
             let user = s.user.clone();
             let step = r
-                .attempt(w, s, m, &mut lease, false, |state| check_room(state, &user))
+                .attempt(w, s, m, &mut lease, video, |state| check(state, &user))
                 .await?;
             if let Step::Ready { fresh } = step {
                 recovery::trace(format_args!("RTC call rejoined fresh={fresh}"));
@@ -351,7 +422,11 @@ pub(super) async fn joined<S: CallSignal>(
             match step {
                 Step::Retry => continue,
                 // Peers see a new member, rotate, and send us their keys.
-                Step::Ready { fresh: true } => keys = GroupKeys::new(s, keys.next_index())?,
+                // Our ring was for the membership we lost: it rings no more.
+                Step::Ready { fresh: true } => {
+                    keys = GroupKeys::new(s, keys.next_index())?;
+                    ringing = None;
+                }
                 Step::Ready { fresh: false } => (),
             }
         }
@@ -365,8 +440,13 @@ pub(super) async fn joined<S: CallSignal>(
             }
         };
         let rejoined = rejoin.take().is_some();
+        let round = Round {
+            check,
+            ringing: &mut ringing,
+            rejoined,
+        };
         let lost = live(
-            w, s, m, events, link, &mut keys, &mut lease, &mode, &views, rejoined,
+            w, s, m, events, link, &mut keys, &mut lease, &mode, &views, round,
         )
         .await?;
         recovery::trace(format_args!("RTC call lost={lost:?}"));
@@ -381,6 +461,14 @@ pub(super) async fn joined<S: CallSignal>(
         status(events, w.room, "Reconnecting…").await;
         rejoin = Some(Rejoin::new(lost));
     }
+}
+
+/// What one LiveKit session of a call runs with besides its media.
+struct Round<'a> {
+    check: Check,
+    /// A group DM call's ring, until someone answers it.
+    ringing: &'a mut Option<Ringing>,
+    rejoined: bool,
 }
 
 /// One LiveKit session of a voice room. It rides out the SDK's own
@@ -401,8 +489,13 @@ async fn live<S: CallSignal>(
     lease: &mut LeaseWatch,
     mode: &watch::Receiver<AudioMode>,
     views: &GroupViews,
-    rejoined: bool,
+    round: Round<'_>,
 ) -> Result<Lost> {
+    let Round {
+        check,
+        ringing,
+        rejoined,
+    } = round;
     let (lk, mut rtc, src, mut mic) = link;
     let mut mode = mode.clone();
     // A rejoin's key is not at the cryptor's default index.
@@ -468,19 +561,36 @@ async fn live<S: CallSignal>(
         if online && std::mem::take(&mut w.roster_dirty) {
             // Offline, the next heartbeat asks again.
             if let Ok(Ok(state)) = time::timeout(SECOND * 5, w.state(false)).await {
-                check_room(&state, &s.user)?;
+                check(&state, &s.user)?;
                 if !recovery::ours(&state, &s.user, &m.event_id) {
                     return Ok(Lost::Lease);
                 }
                 keys.reconcile(w, s, roster(&state, &keys.local, &s.focus), lk, &mic)
                     .await?;
-                let next = format!("In voice · {} connected", keys.members.len() + 1);
+                // Someone joined: the ring is answered.
+                if !keys.members.is_empty() {
+                    *ringing = None;
+                }
+                let next = match ringing {
+                    Some(_) => "Ringing".to_owned(),
+                    None => format!("In voice · {} connected", keys.members.len() + 1),
+                };
                 if label != next {
                     status(events, w.room, &next).await;
                     label = next;
                 }
             }
         }
+        if let Some(r) = ringing.as_ref() {
+            if r.declined(w) {
+                return Err("Call declined.");
+            }
+            if Instant::now() >= r.until {
+                status(events, w.room, "No answer.").await;
+                return Err("No answer.");
+            }
+        }
+        let ring_ends = ringing.as_ref().map(|r| r.until);
         keys.receive(w)?;
         let mut people = Roster::new();
         if online {
@@ -565,6 +675,7 @@ async fn live<S: CallSignal>(
             _=subscriptions.viewer.settled()=>if online {subscriptions.viewer.repeat(lk)} else {subscriptions.viewer.clear()},
             // Notice the end of our lease as it happens, not at the next tick.
             _=time::sleep_until(lease.deadline())=>(),
+            _=time::sleep_until(ring_ends.unwrap_or_else(Instant::now)),if ring_ends.is_some()=>(),
             _=video_stats.tick(),if trace_video && online=>{
                 #[cfg(debug_assertions)]
                 room_video::trace_video_stats(lk).await;
@@ -636,6 +747,29 @@ async fn live<S: CallSignal>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_group_ring_counts_as_declined_once_everyone_it_rang_declined_it() {
+        let ring = Ringing {
+            event: "$ring".into(),
+            targets: ["@b:x", "@c:x"].map(String::from).into(),
+            until: Instant::now(),
+        };
+        let mut w = Wire {
+            signal: (),
+            room: "!group",
+            dm_peer: None,
+            keys: vec![],
+            roster_dirty: false,
+            declines: VecDeque::new(),
+        };
+        assert!(!ring.declined(&w));
+        w.declines.push_back(("@b:x".into(), "$ring".into()));
+        // Bruno declined, and Clara declined an older ring: still ringing.
+        w.declines.push_back(("@c:x".into(), "$older".into()));
+        assert!(!ring.declined(&w));
+        w.declines.push_back(("@c:x".into(), "$ring".into()));
+        assert!(ring.declined(&w));
+    }
     #[test]
     fn keys_only_go_to_joined_users_active_devices_in_this_slot() {
         let focus = Url::parse("https://rtc.example/").unwrap();
