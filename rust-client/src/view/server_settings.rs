@@ -933,20 +933,19 @@ impl App {
         } else {
             "View Emoji"
         };
+        let button = small_button(
+            open,
+            secondary,
+            Some(msg(Input::ChannelPacks(Some(room.to_owned())))),
+        );
+        // Its tip names the channel, for the fixtures.
+        #[cfg(target_os = "linux")]
+        let button = crate::qa_layout::tag("channel-emoji", "", room, button);
         row![
             column![label("CHANNEL EMOJI"), caption_owned(words)]
                 .spacing(6)
                 .width(Fill),
-            crate::qa_layout::tag(
-                "channel-emoji",
-                "",
-                room,
-                small_button(
-                    open,
-                    secondary,
-                    Some(msg(Input::ChannelPacks(Some(room.to_owned()))))
-                ),
-            ),
+            button,
         ]
         .spacing(12)
         .align_y(Center)
