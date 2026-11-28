@@ -166,17 +166,27 @@
    ],
    "owner": "u6-stage",
    "paths": [
+    "README.md",
     "ROADMAP.md",
+    "experiments/rtc-audio/README.md",
+    "experiments/rtc-audio/evidence/u6-*.png",
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/main.rs",
     "rust-client/src/qa_layout.rs",
+    "rust-client/src/stage.rs",
     "rust-client/src/view.rs",
     "rust-client/src/view/call_stage.rs",
-    "scripts/qa_layout.py"
+    "rust-client/src/view/icons.rs",
+    "scripts/qa_dm_video.py",
+    "scripts/qa_layout.py",
+    "scripts/qa_room_camera.py",
+    "scripts/qa_room_layout.py",
+    "scripts/qa_voice_room.py",
+    "scripts/qa_window_share.py"
    ],
    "status": "working",
    "title": "Call stage polish",
-   "updated": "2026-11-28T23:32:56Z",
+   "updated": "2026-11-28T23:52:20Z",
    "worktree": ".claude/worktrees/u6-stage-polish-d9765f"
   },
   "calls-c2": {
