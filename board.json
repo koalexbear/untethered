@@ -24,7 +24,13 @@
   "U4": {
    "branch": "claude/u4-go-live-5fc653",
    "claimed": "2026-11-28T22:26:53Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T22:34:14Z",
+     "by": "polls-m9",
+     "text": "polls-m9 here: I'll edit ROADMAP.md only in the M9 row of the table and the M9 poll entry under Known gaps (the 'Polls under MSC3381's stable names' bullet). Nothing else in ROADMAP."
+    }
+   ],
    "owner": "u4-go-live",
    "paths": [
     "README.md",
