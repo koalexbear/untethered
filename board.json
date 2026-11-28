@@ -34,6 +34,11 @@
      "at": "2026-11-28T16:57:55Z",
      "by": "fix-scrollbar-drag",
      "text": "[fix-scrollbar-drag] shares ROADMAP.md, rust-client/src/view.rs: view.rs: only the timeline scrollable in conversation() (around anchor_bottom/on_scroll). ROADMAP.md: remove the scrollbar-drag known gap and add one checkpoint-log line."
+    },
+    {
+     "at": "2026-11-28T16:59:24Z",
+     "by": "claude/c3-moderation-7f18cf",
+     "text": "c3-moderation: I'll touch main.rs only to add 'mod audit;' (one line in the mod list), and in README/ROADMAP only C3's row and lines."
     }
    ],
    "owner": "u3-call-roster",
