@@ -164,9 +164,9 @@
     "scripts/qa_voice_processing.py",
     "scripts/qa_voice_room.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Call participant rows and user menu",
-   "updated": "2026-11-28T17:18:59Z",
+   "updated": "2026-11-28T17:29:51Z",
    "worktree": ".claude/worktrees/u3-call-roster-12d945"
   },
   "fix-scrollbar-drag": {
