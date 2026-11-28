@@ -345,6 +345,7 @@
    ],
    "owner": "gaps-sweep",
    "paths": [
+    "README.md",
     "ROADMAP.md",
     "rust-client/src/avatars.rs",
     "rust-client/src/engine/names.rs",
@@ -366,7 +367,7 @@
    ],
    "status": "working",
    "title": "Known gaps: rail folders, viewer line, member pictures, old room keys",
-   "updated": "2026-11-28T23:34:39Z",
+   "updated": "2026-11-28T23:47:08Z",
    "worktree": ".claude/worktrees/known-gaps-sweep-9d52e0"
   },
   "m11-packs": {
