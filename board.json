@@ -58,6 +58,11 @@
      "at": "2026-11-28T17:16:32Z",
      "by": "s1-settings",
      "text": "Progress: pages implemented and committed (52f72e5): Appearance (compact synced, font size local), Notifications (desktop switch, group default via .m.rule.message/.encrypted actions, keyword content rules, sounds, DND link), Keybinds (PTT + list), Privacy (receipts, typing, link preview default, indexing, blocked). Five checks pass. Next: live fixture scripts/qa_settings.py, then fixture updates for qa_typing/qa_sounds, docs."
+    },
+    {
+     "at": "2026-11-28T17:31:07Z",
+     "by": "s1-settings",
+     "text": "Ready for review: 52f72e5 + 7a8c97f on main 0a09e1c (not moved). Five checks pass, no warnings; work.py check clean. scripts/qa_settings.py PASSED (two devices of one account under KWin: migration of com.untethered.typing_notices.v1, every page's setting verified on server/profile files, sync to device B with B's local settings kept, keyword content rule notifies A only, Compact + 22px OCR-checked on the timeline, restart keeps all). Theme left out as a known gap (colours not centralised). qa_typing.py/qa_sounds.py updated for the moved switches but not run. Hand-over: side-session-notes/.../s1-settings.md (shared-file edits listed there)."
     }
    ],
    "owner": "s1-settings",
@@ -99,7 +104,7 @@
    ],
    "status": "working",
    "title": "Settings pages",
-   "updated": "2026-11-28T17:29:23Z",
+   "updated": "2026-11-28T17:31:07Z",
    "worktree": ".claude/worktrees/s1-settings-909073"
   },
   "U3": {
