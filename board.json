@@ -39,6 +39,11 @@
      "at": "2026-11-28T22:40:33Z",
      "by": "packs-m11",
      "text": "packs-m11 here: in rust-client/src/main.rs I'll make two tiny edits, nowhere near calls: (1) the Msg::SettingsPage arm adds self.schedule_settings_pictures() to its returned batch (User Settings' new Emoji page loads your personal pack); (2) one 'else if' in the Msg::Escape chain, just before 'self.account && self.logged_in && self.verified', cancelling a personal-pack shortcode rename. ROADMAP.md: only the M11 row, the C1 and C2 rows, and the M11/banner/role-names bullets under Known gaps."
+    },
+    {
+     "at": "2026-11-28T22:55:49Z",
+     "by": "packs-m11",
+     "text": "packs-m11: README.md too, only the 'Custom emoji and stickers' paragraph (its last sentences) and two sentences after 'Channels renames channels\u2026' in the 'Server settings' paragraph. Nowhere near calls."
     }
    ],
    "owner": "u4-go-live",
