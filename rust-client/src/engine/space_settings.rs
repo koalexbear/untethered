@@ -6,7 +6,9 @@
 //! so it is our own state event ([`BANNER`]) that only Untethered shows.
 //! A pack edit reads the pack from the homeserver, changes the one image it
 //! names and writes the whole event back, keeping fields it doesn't know:
-//! two people editing the same pack lose as little as Matrix allows.
+//! two people editing the same pack lose as little as Matrix allows. The
+//! same edits serve a channel's own pack and your personal pack, which
+//! lives in account data under Cinny's unstable name ([`PackAt`]).
 //!
 //! Roles (ROADMAP C2, roles.rs) work the same way: custom role names are
 //! our own state event on the space ([`ROLES`]), and a power level change
@@ -20,7 +22,7 @@ pub mod audit;
 use super::{
     Failure,
     messaging::{http, room},
-    packs::{ROOM_PACK, ROOM_PACK_UNSTABLE},
+    packs::{ROOM_PACK, ROOM_PACK_UNSTABLE, USER_PACK},
 };
 use crate::{
     permissions::{POWER, Posting, StateDoc},
@@ -34,7 +36,8 @@ use matrix_sdk::{
             client::state::{get_state_event_for_key, get_state_events},
             error::ErrorKind,
         },
-        events::StateEventType,
+        events::{GlobalAccountDataEventType, StateEventType},
+        serde::Raw,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -76,18 +79,24 @@ pub enum Request {
     },
     /// Change one image of a pack, or create the pack.
     Pack {
-        room: String,
-        pack: PackRef,
+        at: PackAt,
         edit: Edit,
     },
     /// Upload a picture and add it to a pack.
     AddImage {
-        room: String,
-        pack: PackRef,
+        at: PackAt,
         shortcode: String,
         usage: Usage,
         bytes: Vec<u8>,
     },
+    /// A room's packs under either name (a channel's, say), from the
+    /// homeserver, as [`Reply::Packs`].
+    Packs {
+        room: String,
+    },
+    /// Your personal pack from the homeserver, as [`Reply::Packs`]: one
+    /// pack, or none.
+    AccountPack,
     /// The space's custom role names ([`ROLES`]), as [`Reply::Titles`].
     Titles {
         space: String,
@@ -137,6 +146,24 @@ impl PackRef {
             ROOM_PACK
         } else {
             ROOM_PACK_UNSTABLE
+        }
+    }
+}
+
+/// Where a pack lives: a room's state event (a space's or a channel's), or
+/// your account data, where Cinny keeps a personal pack under the unstable
+/// `im.ponies.user_emotes` (the spec dropped personal packs).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum PackAt {
+    Room { room: String, pack: PackRef },
+    Account,
+}
+
+impl PackAt {
+    pub fn room(&self) -> Option<&str> {
+        match self {
+            Self::Room { room, .. } => Some(room),
+            Self::Account => None,
         }
     }
 }
@@ -222,6 +249,8 @@ pub struct PackDoc {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Reply {
     Loaded(Snapshot),
+    /// A room's packs, or your personal one.
+    Packs(Vec<PackDoc>),
     Banner(Option<String>),
     /// The change's event ID.
     Written(String),
@@ -250,6 +279,12 @@ pub fn valid_shortcode(code: &str) -> bool {
 /// Apply `edit` to a pack's current content (None: no such pack). Only
 /// what the edit names changes; unknown fields stay.
 pub fn apply(content: Option<Value>, edit: &Edit) -> Result<Value, Failure> {
+    apply_at(content, edit, false)
+}
+
+/// [`apply`], where `implicit` lets a first image make the pack: your
+/// personal pack has nothing to create but its images.
+fn apply_at(content: Option<Value>, edit: &Edit, implicit: bool) -> Result<Value, Failure> {
     // A pack whose content was removed (`{}`) can be made again.
     let exists = content
         .as_ref()
@@ -260,10 +295,11 @@ pub fn apply(content: Option<Value>, edit: &Edit) -> Result<Value, Failure> {
         }
         return Ok(json!({"pack": {"display_name": name}, "images": {}}));
     }
-    let mut content = content
-        .filter(|_| exists)
-        .filter(Value::is_object)
-        .ok_or(Failure::Failed)?;
+    let content = match content.filter(|_| exists) {
+        None if implicit && matches!(edit, Edit::Add { .. }) => Some(json!({"images": {}})),
+        content => content,
+    };
+    let mut content = content.filter(Value::is_object).ok_or(Failure::Failed)?;
     if !content["images"].is_object() {
         content["images"] = json!({});
     }
@@ -351,10 +387,9 @@ pub async fn run(client: &Client, request: Request) -> Result<Reply, Failure> {
                 .map_err(|e| http(&e))?;
             Ok(Reply::Written(response.event_id.to_string()))
         }
-        Request::Pack { room, pack, edit } => write_pack(client, &room, &pack, &edit).await,
+        Request::Pack { at, edit } => write_pack(client, &at, &edit).await,
         Request::AddImage {
-            room,
-            pack,
+            at,
             shortcode,
             usage,
             bytes,
@@ -363,7 +398,9 @@ pub async fn run(client: &Client, request: Request) -> Result<Reply, Failure> {
                 return Err(Failure::Failed);
             }
             // The room must be known before anything is uploaded.
-            self::room(client, &room)?;
+            if let Some(room) = at.room() {
+                self::room(client, room)?;
+            }
             let (url, info) = upload(client, bytes).await?;
             let edit = Edit::Add {
                 shortcode,
@@ -371,8 +408,25 @@ pub async fn run(client: &Client, request: Request) -> Result<Reply, Failure> {
                 info,
                 usage,
             };
-            write_pack(client, &room, &pack, &edit).await
+            write_pack(client, &at, &edit).await
         }
+        Request::Packs { room } => Ok(Reply::Packs(
+            room_state(client, &room).await.map(snapshot)?.packs,
+        )),
+        Request::AccountPack => Ok(Reply::Packs(
+            account_pack(client)
+                .await?
+                .filter(|c| c.as_object().is_some_and(|o| !o.is_empty()))
+                .map(|content| PackDoc {
+                    pack: PackRef {
+                        stable: false,
+                        key: String::new(),
+                    },
+                    content,
+                })
+                .into_iter()
+                .collect(),
+        )),
         Request::Titles { space } => {
             let target = self::room(client, &space)?;
             Ok(Reply::Titles(state(client, &target, ROLES, "").await?))
@@ -432,7 +486,15 @@ async fn write_power(client: &Client, room: &str, change: &Change) -> PowerWritt
 /// The space's state from the homeserver (`/state`), not the store: the
 /// banner and unstable packs aren't in sliding sync's required state.
 async fn load(client: &Client, space: &str) -> Result<Snapshot, Failure> {
-    let id = RoomId::parse(space).map_err(|_| Failure::Unavailable)?;
+    room_state(client, space).await.map(snapshot)
+}
+
+/// A room's state events from the homeserver.
+async fn room_state(
+    client: &Client,
+    room: &str,
+) -> Result<impl Iterator<Item = Value> + use<>, Failure> {
+    let id = RoomId::parse(room).map_err(|_| Failure::Unavailable)?;
     let response = client
         .send(get_state_events::v3::Request::new(id))
         .await
@@ -443,11 +505,10 @@ async fn load(client: &Client, space: &str) -> Result<Snapshot, Failure> {
                 Failure::Unreachable
             }
         })?;
-    let events = response
+    Ok(response
         .room_state
-        .iter()
-        .filter_map(|raw| raw.deserialize_as::<Value>().ok());
-    Ok(snapshot(events))
+        .into_iter()
+        .filter_map(|raw| raw.deserialize_as::<Value>().ok()))
 }
 
 /// Read the settings out of a room's state events.
@@ -503,12 +564,21 @@ fn snapshot(events: impl Iterator<Item = Value>) -> Snapshot {
 }
 
 /// Read the pack, apply `edit`, write it back.
-async fn write_pack(
-    client: &Client,
-    room: &str,
-    pack: &PackRef,
-    edit: &Edit,
-) -> Result<Reply, Failure> {
+async fn write_pack(client: &Client, at: &PackAt, edit: &Edit) -> Result<Reply, Failure> {
+    let PackAt::Room { room, pack } = at else {
+        let current = account_pack(client).await?;
+        let content = apply_at(current, edit, true)?;
+        let raw = Raw::new(&content)
+            .map_err(|_| Failure::Failed)?
+            .cast_unchecked();
+        client
+            .account()
+            .set_account_data_raw(GlobalAccountDataEventType::from(USER_PACK), raw)
+            .await
+            .map_err(|e| http(&e))?;
+        // Account data has no event ID.
+        return Ok(Reply::Written(String::new()));
+    };
     let target = self::room(client, room)?;
     let current = state(client, &target, pack.event_type(), &pack.key).await?;
     let content = apply(current, edit)?;
@@ -517,6 +587,24 @@ async fn write_pack(
         .await
         .map_err(|e| http(&e))?;
     Ok(Reply::Written(response.event_id.to_string()))
+}
+
+/// Your personal pack as the homeserver has it now; None only where it
+/// has none, so an edit never writes over what it couldn't read.
+async fn account_pack(client: &Client) -> Result<Option<Value>, Failure> {
+    let raw = client
+        .account()
+        .fetch_account_data(GlobalAccountDataEventType::from(USER_PACK))
+        .await
+        .map_err(|e| {
+            if e.client_api_error_kind().is_some() {
+                Failure::Forbidden
+            } else {
+                Failure::Unreachable
+            }
+        })?;
+    raw.map(|raw| raw.deserialize_as::<Value>().map_err(|_| Failure::Failed))
+        .transpose()
 }
 
 /// A state event's content from the homeserver; None only where it says
@@ -741,6 +829,37 @@ mod tests {
         // A removed banner or icon is gone.
         let none = snapshot([event(BANNER, "", json!({}))].into_iter());
         assert_eq!(none.banner, None);
+    }
+
+    #[test]
+    fn a_first_image_makes_your_personal_pack_in_cinnys_format() {
+        let add = Edit::Add {
+            shortcode: "blobwave".into(),
+            url: "mxc://h/wave".into(),
+            info: json!({"w": 64, "h": 64, "mimetype": "image/gif", "size": 900}),
+            usage: Usage::Both,
+        };
+        // A room's pack must exist first; your own is made by its first image.
+        assert!(apply(None, &add).is_err());
+        let made = apply_at(None, &add, true).unwrap();
+        assert_eq!(
+            made,
+            json!({"images": {"blobwave": {
+                "url": "mxc://h/wave",
+                "usage": ["emoticon", "sticker"],
+                "info": {"w": 64, "h": 64, "mimetype": "image/gif", "size": 900},
+            }}})
+        );
+        assert!(apply_at(Some(json!({})), &add, true).is_ok());
+        // Nothing else makes it.
+        let delete = Edit::Delete {
+            shortcode: "blobwave".into(),
+        };
+        assert!(apply_at(None, &delete, true).is_err());
+        // Cinny reads it back as one emoji and sticker.
+        let pack = super::super::packs::parse(&made, None, "", false).unwrap();
+        assert_eq!(pack.images.len(), 1);
+        assert!(pack.images[0].emoticon && pack.images[0].sticker);
     }
 
     #[test]

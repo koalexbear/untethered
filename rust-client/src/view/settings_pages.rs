@@ -162,6 +162,7 @@ impl App {
             Page::Notifications => return None,
             Page::Keybinds => self.keybinds_page(),
             Page::Privacy => self.privacy_page(),
+            Page::Emoji => self.personal_emoji_page(),
         })
     }
 

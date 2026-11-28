@@ -4,7 +4,11 @@
 //! itself belongs to the timeline (`view/selection.rs`), which finds each
 //! paragraph's [`Part`] by walking the tree, so it can run from one
 //! paragraph or message into the next.
-use crate::selection::{Swap, Text};
+use super::animated::Clock;
+use crate::{
+    preview::Picture,
+    selection::{Swap, Text},
+};
 use iced::advanced::graphics::text::cosmic_text::{BidiParagraphs, Buffer, Cursor};
 use iced::advanced::layout;
 use iced::advanced::mouse;
@@ -16,6 +20,7 @@ use iced::advanced::widget::tree::{self, Tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget};
 use iced::{
     Color, Element, Event, Font, Length, Pixels, Point, Rectangle, Size, Theme, Vector, alignment,
+    window,
 };
 use std::hash::{Hash, Hasher};
 
@@ -51,8 +56,9 @@ pub struct Selectable<'a, Link: Clone + 'static, Message> {
     wrapping: Wrapping,
     hovered_link: Option<usize>,
     on_link_click: Option<Box<dyn Fn(Link) -> Message + 'a>>,
-    /// Pictures drawn over spans that make room for them: custom emoji.
-    images: Vec<(usize, iced::widget::image::Handle)>,
+    /// Pictures drawn over spans that make room for them: custom emoji,
+    /// animated ones playing while on screen (view/animated.rs).
+    images: Vec<(usize, Picture)>,
     /// What spans copy as instead of their text, by span.
     swaps: Vec<(usize, Swap)>,
 }
@@ -82,8 +88,8 @@ impl<'a, Link: Clone + 'static, Message> Selectable<'a, Link, Message> {
         self.on_link_click = Some(Box::new(on_link_click));
         self
     }
-    /// Draw `handle` over span `index`, whose text only makes room for it.
-    pub fn images(mut self, images: Vec<(usize, iced::widget::image::Handle)>) -> Self {
+    /// Draw `picture` over span `index`, whose text only makes room for it.
+    pub fn images(mut self, images: Vec<(usize, Picture)>) -> Self {
         self.images = images;
         self
     }
@@ -102,6 +108,8 @@ struct State<Link> {
     span_pressed: Option<usize>,
     swaps: Vec<(usize, Swap)>,
     part: Part,
+    /// Each animated picture's frame, by its place in `images`.
+    clocks: Vec<Option<Clock>>,
 }
 
 /// A paragraph as the timeline's selection sees it (`view/selection.rs`):
@@ -224,6 +232,7 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
             span_pressed: None,
             swaps: Vec::new(),
             part: Part::default(),
+            clocks: Vec::new(),
         })
     }
 
@@ -372,7 +381,14 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
             viewport,
         );
         // Each picture fills the square its span makes, centred on the line.
-        for (index, handle) in &self.images {
+        for (i, (index, picture)) in self.images.iter().enumerate() {
+            let handle = match picture {
+                Picture::Still(handle) => handle,
+                Picture::Moving(frames) => match state.clocks.get(i) {
+                    Some(Some(clock)) => clock.frame(frames),
+                    _ => &frames.frames[0].0,
+                },
+            };
             for bounds in state.part.paragraph.span_bounds(*index) {
                 let side = bounds.width.min(bounds.height);
                 if side < 1. {
@@ -404,10 +420,22 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
         _renderer: &Renderer,
         _clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        _viewport: &Rectangle,
+        viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
         let state = tree.state.downcast_mut::<State<Link>>();
+        if let Event::Window(window::Event::RedrawRequested(now)) = event {
+            let visible = viewport.intersects(&bounds);
+            state.clocks.resize_with(self.images.len(), || None);
+            for ((_, picture), clock) in self.images.iter().zip(&mut state.clocks) {
+                match picture {
+                    Picture::Moving(frames) => clock
+                        .get_or_insert_with(|| Clock::new(frames))
+                        .tick(frames, *now, visible, shell),
+                    Picture::Still(_) => *clock = None,
+                }
+            }
+        }
         let was_hovered = self.hovered_link.is_some();
         self.hovered_link = cursor.position_in(bounds).and_then(|at| {
             let span = state.part.paragraph.hit_span(at)?;

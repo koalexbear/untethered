@@ -7,8 +7,10 @@
 //!   stickers, rename a shortcode, choose what each image is offered as,
 //!   delete one, or create the pack. The pickers follow once the pack event
 //!   syncs (engine/packs.rs).
-//! - **Channels:** each channel's name and topic. Order stays with the drag
-//!   in the sidebar (channel_order.rs).
+//! - **Channels:** each channel's name and topic, and its own image packs,
+//!   edited as the server's are (Discord has no per-channel emoji; Matrix
+//!   rooms can hold packs, and Cinny and FluffyChat show them). Order stays
+//!   with the drag in the sidebar (channel_order.rs).
 //! - **Roles:** roles on power levels and each channel's own permissions
 //!   (ROADMAP C2, roles.rs).
 //! - **Invites, Audit Log and Bans:** the space's addresses and pending
@@ -18,6 +20,10 @@
 //! Every control asks the room's power levels first. What this account
 //! can't change shows as a value, not as a control that fails (ROADMAP's
 //! Matrix support rule 5).
+//!
+//! The same pack editor serves your personal pack on User Settings' Emoji
+//! page ([`Personal`]): Cinny's unstable `im.ponies.user_emotes` in your
+//! account data, the only personal pack Matrix clients share.
 use crate::{
     App, Msg, Request,
     backend::Command as Backend,
@@ -25,8 +31,8 @@ use crate::{
         Command, Failure,
         packs::{self, Pack},
         space_settings::{
-            self as engine, BANNER, Edit, PICTURE_LIMIT, PackRef, Picture as Kind, Reply, Snapshot,
-            Usage,
+            self as engine, BANNER, Edit, PICTURE_LIMIT, PackAt, PackDoc, PackRef, Picture as Kind,
+            Reply, Snapshot, Usage,
         },
     },
     media::{Fit, LocalFile, PreviewRef},
@@ -38,6 +44,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// `Msg::Files` from the file picker carries this, then the picker's ID.
 pub const PICKER: &str = "server-settings:";
 pub const RENAME_FIELD: &str = "server-emoji-rename";
+pub const PERSONAL_RENAME_FIELD: &str = "personal-emoji-rename";
 /// Discord's limits.
 pub const NAME_LIMIT: usize = 100;
 pub const TOPIC_LIMIT: usize = 1024;
@@ -95,11 +102,44 @@ pub struct State {
     banners: BTreeMap<String, Option<String>>,
     /// Spaces' custom roles, for badges (roles.rs).
     pub roles: crate::roles::Cache,
+    /// Your personal pack, for User Settings' Emoji page.
+    pub personal: Personal,
+}
+
+/// Your personal pack's editor (User Settings' Emoji page).
+#[derive(Default)]
+pub struct Personal {
+    /// The pack as the homeserver last gave it: None until it has, empty
+    /// while you have none.
+    pub docs: Option<Vec<PackDoc>>,
+    pub load_failed: bool,
+    /// Another device changed it since: read it again.
+    stale: bool,
+    pub rename: Option<Rename>,
+    picking: Option<(i64, Target)>,
+    pub note: Option<Note>,
+}
+
+/// Which pack editor an input is for: Server Settings' (a space's or a
+/// channel's packs) or your personal pack's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Editor {
+    Page,
+    Personal,
+}
+
+/// A channel's own packs, opened from the Channels tab.
+pub struct ChannelPacks {
+    pub room: String,
+    /// As the homeserver last gave them.
+    pub docs: Option<Vec<PackDoc>>,
+    pub load_failed: bool,
 }
 
 impl State {
-    pub fn picture(&self, url: &str) -> Option<&iced::widget::image::Handle> {
-        self.pictures.get(url)?.as_ref().map(Picture::still)
+    /// A fetched picture, still or animated.
+    pub fn picture(&self, url: &str) -> Option<&Picture> {
+        self.pictures.get(url)?.as_ref()
     }
 }
 
@@ -121,6 +161,8 @@ pub struct Page {
     pub rename: Option<Rename>,
     picking: Option<(i64, Target)>,
     pub note: Option<Note>,
+    /// The Channels tab's channel whose packs are open.
+    pub channel: Option<ChannelPacks>,
     /// The Roles tab (roles.rs).
     pub roles: crate::roles::Draft,
     /// The Invites, Audit Log and Bans tabs (audit.rs).
@@ -134,7 +176,7 @@ pub enum Field {
 }
 
 pub struct Rename {
-    pub pack: PackRef,
+    pub at: PackAt,
     pub from: String,
     pub input: String,
 }
@@ -149,7 +191,7 @@ pub struct Note {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
     Picture(Kind),
-    Image(PackRef, Usage),
+    Image(PackAt, Usage),
 }
 
 #[derive(Clone, Debug)]
@@ -169,12 +211,16 @@ pub enum Input {
     /// A picked file read (or not), with its name.
     Read(i64, Result<Vec<u8>, &'static str>, String),
     RemovePicture(Kind),
-    CreatePack,
-    Rename(PackRef, String),
-    Shortcode(String),
-    SaveRename,
-    Usage(PackRef, String, Usage),
-    Delete(PackRef, String),
+    /// Create a room's default pack (the space's or a channel's).
+    CreatePack(String),
+    Rename(PackAt, String),
+    Shortcode(Editor, String),
+    SaveRename(Editor),
+    Usage(PackAt, String, Usage),
+    Delete(PackAt, String),
+    /// Open a channel's own packs on the Channels tab, or go back to the
+    /// list.
+    ChannelPacks(Option<String>),
     /// Close the page to drag channels in the sidebar.
     Reorder,
     Fetched(String, Option<Picture>),
@@ -188,6 +234,11 @@ pub enum Input {
 #[derive(Clone, Debug)]
 pub enum Op {
     Load(String),
+    /// A channel's packs.
+    Packs(String),
+    /// Your personal pack, read or changed.
+    PersonalLoad,
+    PersonalWrite(Write),
     Banner(String),
     Write {
         space: String,
@@ -212,13 +263,20 @@ pub enum Write {
     Name(String, String),
     Topic(String, String),
     Picture(Kind, bool),
-    Pack(Edit),
-    Upload(String),
+    Pack(PackAt, Edit),
+    Upload(PackAt, String),
 }
 
 impl Write {
     fn is_pack(&self) -> bool {
-        matches!(self, Self::Pack(_) | Self::Upload(_))
+        matches!(self, Self::Pack(..) | Self::Upload(..))
+    }
+    /// The pack it changes.
+    fn pack(&self) -> Option<&PackAt> {
+        match self {
+            Self::Pack(at, _) | Self::Upload(at, _) => Some(at),
+            _ => None,
+        }
     }
     fn done(&self) -> String {
         match self {
@@ -228,11 +286,11 @@ impl Write {
             Self::Picture(Kind::Banner, true) => "Banner saved.".into(),
             Self::Picture(Kind::Icon, false) => "Server icon removed.".into(),
             Self::Picture(Kind::Banner, false) => "Banner removed.".into(),
-            Self::Pack(Edit::Create { .. }) => "Emoji pack created.".into(),
-            Self::Pack(Edit::Rename { to, .. }) => format!("Renamed to :{to}:."),
-            Self::Pack(Edit::Usage { shortcode, .. }) => format!(":{shortcode}: updated."),
-            Self::Pack(Edit::Delete { shortcode }) => format!(":{shortcode}: deleted."),
-            Self::Pack(Edit::Add { shortcode, .. }) | Self::Upload(shortcode) => {
+            Self::Pack(_, Edit::Create { .. }) => "Emoji pack created.".into(),
+            Self::Pack(_, Edit::Rename { to, .. }) => format!("Renamed to :{to}:."),
+            Self::Pack(_, Edit::Usage { shortcode, .. }) => format!(":{shortcode}: updated."),
+            Self::Pack(_, Edit::Delete { shortcode }) => format!(":{shortcode}: deleted."),
+            Self::Pack(_, Edit::Add { shortcode, .. }) | Self::Upload(_, shortcode) => {
                 format!(":{shortcode}: added.")
             }
         }
@@ -244,12 +302,12 @@ impl Write {
             Self::Picture(..) => {
                 "Couldn't save the picture. Use a PNG, JPEG, GIF or WebP image under 8 MiB."
             }
-            Self::Pack(Edit::Create { .. }) => "Couldn't create the emoji pack.",
-            Self::Pack(Edit::Rename { .. }) => {
+            Self::Pack(_, Edit::Create { .. }) => "Couldn't create the emoji pack.",
+            Self::Pack(_, Edit::Rename { .. }) => {
                 "Couldn't rename it. The shortcode may be taken; the list is reloaded."
             }
-            Self::Pack(_) => "Couldn't change the emoji pack. The list is reloaded.",
-            Self::Upload(_) => {
+            Self::Pack(..) => "Couldn't change the emoji pack. The list is reloaded.",
+            Self::Upload(..) => {
                 "Couldn't upload it. Use a PNG, JPEG, GIF or WebP image under 1 MiB."
             }
         }
@@ -287,10 +345,11 @@ pub fn shortcode_for(file: &str, taken: &BTreeSet<String>) -> String {
         .expect("a free shortcode")
 }
 
-/// A pack's images as the pickers read them, in shortcode order.
-pub fn pack_images(space: &str, doc: &engine::PackDoc) -> Pack {
-    packs::parse(&doc.content, Some(space), &doc.pack.key, doc.pack.stable).unwrap_or(Pack {
-        room: Some(space.to_owned()),
+/// A pack's images as the pickers read them, in shortcode order. `room` is
+/// None for your personal pack.
+pub fn pack_images(room: Option<&str>, doc: &PackDoc) -> Pack {
+    packs::parse(&doc.content, room, &doc.pack.key, doc.pack.stable).unwrap_or(Pack {
+        room: room.map(str::to_owned),
         key: doc.pack.key.clone(),
         stable: doc.pack.stable,
         name: String::new(),
@@ -330,22 +389,46 @@ impl App {
                 .is_some_and(|r| r.posting.can_send_state(&self.matrix_id, kind))
     }
 
-    pub fn may_edit_pack(&self, space: &str, pack: &PackRef) -> bool {
-        self.may_set(space, pack.event_type())
+    /// This account may change the pack now: a room's by its power levels,
+    /// your own whenever you're connected.
+    pub fn may_edit_pack(&self, at: &PackAt) -> bool {
+        match at {
+            PackAt::Room { room, pack } => self.may_set(room, pack.event_type()),
+            PackAt::Account => self.may_open_server_settings() && self.connected,
+        }
     }
 
-    /// The pack new images go to and Create makes: the space's first pack,
-    /// or its default one under the spec's name.
-    pub fn settings_pack(&self) -> Option<PackRef> {
+    /// A room's packs as the open page last read them: the space's, or the
+    /// open channel's.
+    pub fn room_pack_docs(&self, room: &str) -> Option<&[PackDoc]> {
         let page = self.server_settings.page.as_ref()?;
-        let snap = page.snapshot.as_ref()?;
-        Some(snap.packs.first().map_or(
-            PackRef {
-                stable: true,
-                key: String::new(),
-            },
-            |p| p.pack.clone(),
-        ))
+        if page.space == room {
+            return page.snapshot.as_ref().map(|s| s.packs.as_slice());
+        }
+        let channel = page.channel.as_ref().filter(|c| c.room == room)?;
+        channel.docs.as_deref()
+    }
+
+    /// The pack new images go to in `room` and Create makes: its first
+    /// pack, or its default one under the spec's name. None until its packs
+    /// are read.
+    pub fn new_image_pack(&self, room: &str) -> Option<PackAt> {
+        let docs = self.room_pack_docs(room)?;
+        Some(PackAt::Room {
+            room: room.to_owned(),
+            pack: docs.first().map_or(
+                PackRef {
+                    stable: true,
+                    key: String::new(),
+                },
+                |p| p.pack.clone(),
+            ),
+        })
+    }
+
+    /// The pack the Emoji tab's uploads go to.
+    pub fn settings_pack(&self) -> Option<PackAt> {
+        self.new_image_pack(&self.server_settings.page.as_ref()?.space)
     }
 
     /// A file picker is open, or its file is being read.
@@ -354,6 +437,11 @@ impl App {
             .page
             .as_ref()
             .is_some_and(|p| p.picking.is_some())
+    }
+
+    /// The personal pack's file picker is open, or its file being read.
+    pub fn personal_picking(&self) -> bool {
+        self.server_settings.personal.picking.is_some()
     }
 
     /// A space's channels at any depth, by name: the Channels tab's list
@@ -389,6 +477,13 @@ impl App {
     /// last one's result.
     pub fn pack_saving(&self) -> bool {
         self.settings_writes().any(Write::is_pack)
+    }
+
+    /// A change to your personal pack in flight.
+    pub fn personal_saving(&self) -> bool {
+        self.pending
+            .values()
+            .any(|r| matches!(r, Request::ServerSettings(Op::PersonalWrite(_))))
     }
 
     /// The space's name, topic and pictures as the page shows them: what
@@ -492,6 +587,23 @@ impl App {
                 }
                 return Task::none();
             }
+            // Your personal pack's editor works without the page.
+            Input::Pick(Target::Image(PackAt::Account, _))
+            | Input::Rename(PackAt::Account, _)
+            | Input::Usage(PackAt::Account, ..)
+            | Input::Delete(PackAt::Account, _)
+            | Input::Shortcode(Editor::Personal, _)
+            | Input::SaveRename(Editor::Personal) => return self.personal_input(input),
+            Input::Read(id, ..)
+                if self
+                    .server_settings
+                    .personal
+                    .picking
+                    .as_ref()
+                    .is_some_and(|(wanted, _)| *wanted == id) =>
+            {
+                return self.personal_input(input);
+            }
             _ => {}
         }
         let Some(space) = self.server_settings.page.as_ref().map(|p| p.space.clone()) else {
@@ -505,7 +617,10 @@ impl App {
             Input::Close | Input::Reorder => self.server_settings.page = None,
             Input::Escape => {
                 let page = self.page_mut();
-                if page.rename.take().is_none() && page.roles.form.take().is_none() {
+                if page.rename.take().is_none()
+                    && page.roles.form.take().is_none()
+                    && page.channel.take().is_none()
+                {
                     self.server_settings.page = None;
                 }
             }
@@ -517,7 +632,24 @@ impl App {
                 page.rename = None;
                 page.roles.form = None;
                 page.note = None;
+                page.channel = None;
                 self.audit_opened(space, tab);
+            }
+            Input::ChannelPacks(room) => {
+                let page = self.page_mut();
+                page.rename = None;
+                page.note = None;
+                page.channel = None;
+                if let Some(room) = room
+                    && self.settings_channels(&space).contains(&room.as_str())
+                {
+                    self.page_mut().channel = Some(ChannelPacks {
+                        room: room.clone(),
+                        docs: None,
+                        load_failed: false,
+                    });
+                    self.load_channel_packs(room);
+                }
             }
             Input::Name(v) if !saving && self.may_set(&space, "m.room.name") => {
                 let page = self.page_mut();
@@ -552,10 +684,10 @@ impl App {
             Input::Pick(target) if !picking => {
                 let allowed = match &target {
                     Target::Picture(kind) => !saving && self.may_set(&space, picture_type(*kind)),
-                    Target::Image(pack, _) => !pack_saving && self.may_edit_pack(&space, pack),
+                    Target::Image(at, _) => !pack_saving && self.may_edit_page_pack(at),
                 };
                 if allowed {
-                    return self.pick_settings_picture(target);
+                    return self.pick_settings_picture(Editor::Page, target);
                 }
             }
             Input::Read(id, result, name) => {
@@ -578,18 +710,25 @@ impl App {
                     Write::Picture(kind, false),
                 );
             }
-            Input::CreatePack if !pack_saving => {
-                let pack = PackRef {
-                    stable: true,
-                    key: String::new(),
+            Input::CreatePack(room) if !pack_saving => {
+                let at = PackAt::Room {
+                    room: room.clone(),
+                    pack: PackRef {
+                        stable: true,
+                        key: String::new(),
+                    },
                 };
-                let none = self
-                    .page_mut()
-                    .snapshot
-                    .as_ref()
-                    .is_some_and(|s| s.packs.is_empty());
-                if none && self.may_edit_pack(&space, &pack) {
-                    let name = self.settings_value(Field::Name);
+                let none = self.room_pack_docs(&room).is_some_and(<[_]>::is_empty);
+                if none && self.may_edit_pack(&at) {
+                    let name = if room == space {
+                        self.settings_value(Field::Name)
+                    } else {
+                        self.live
+                            .list
+                            .get(&room)
+                            .map(|r| r.name.clone())
+                            .unwrap_or_default()
+                    };
                     let name = if name.trim().is_empty() {
                         "Emoji".to_owned()
                     } else {
@@ -598,52 +737,47 @@ impl App {
                     let edit = Edit::Create { name };
                     self.settings_write(
                         engine::Request::Pack {
-                            room: space,
-                            pack,
+                            at: at.clone(),
                             edit: edit.clone(),
                         },
-                        Write::Pack(edit),
+                        Write::Pack(at, edit),
                     );
                 }
             }
-            Input::Rename(pack, from) if !pack_saving && self.may_edit_pack(&space, &pack) => {
+            Input::Rename(at, from) if !pack_saving && self.may_edit_page_pack(&at) => {
                 let page = self.page_mut();
                 page.rename = Some(Rename {
-                    pack,
+                    at,
                     input: from.clone(),
                     from,
                 });
                 page.note = None;
                 return operation::focus(RENAME_FIELD);
             }
-            Input::Shortcode(v) => {
+            Input::Shortcode(_, v) => {
                 if let Some(r) = &mut self.page_mut().rename {
                     r.input = v.trim_matches(':').chars().take(32).collect();
                 }
             }
-            Input::SaveRename if !pack_saving => return self.save_rename(space),
-            Input::Usage(pack, shortcode, usage)
-                if !pack_saving && self.may_edit_pack(&space, &pack) =>
-            {
+            Input::SaveRename(_) if !pack_saving => return self.save_rename(),
+            Input::Usage(at, shortcode, usage) if !pack_saving && self.may_edit_page_pack(&at) => {
                 let edit = Edit::Usage { shortcode, usage };
                 self.settings_write(
                     engine::Request::Pack {
-                        room: space,
-                        pack,
+                        at: at.clone(),
                         edit: edit.clone(),
                     },
-                    Write::Pack(edit),
+                    Write::Pack(at, edit),
                 );
             }
-            Input::Delete(pack, shortcode) if !pack_saving && self.may_edit_pack(&space, &pack) => {
+            Input::Delete(at, shortcode) if !pack_saving && self.may_edit_page_pack(&at) => {
                 let edit = Edit::Delete { shortcode };
                 self.settings_write(
                     engine::Request::Pack {
-                        room: space,
-                        pack,
+                        at: at.clone(),
                         edit: edit.clone(),
                     },
-                    Write::Pack(edit),
+                    Write::Pack(at, edit),
                 );
             }
             _ => {}
@@ -651,40 +785,157 @@ impl App {
         Task::none()
     }
 
-    fn save_rename(&mut self, space: String) -> Task<Msg> {
+    /// A pack on the open page (the space's, or the open channel's) that
+    /// this account may change.
+    fn may_edit_page_pack(&self, at: &PackAt) -> bool {
+        at.room()
+            .is_some_and(|room| self.room_pack_docs(room).is_some())
+            && self.may_edit_pack(at)
+    }
+
+    /// Your personal pack's editor (User Settings' Emoji page).
+    fn personal_input(&mut self, input: Input) -> Task<Msg> {
+        let at = PackAt::Account;
+        let busy = self.personal_saving();
+        let may = self.may_edit_pack(&at) && self.server_settings.personal.docs.is_some();
+        let personal = &mut self.server_settings.personal;
+        match input {
+            Input::Pick(target @ Target::Image(..))
+                if may && !busy && personal.picking.is_none() =>
+            {
+                return self.pick_settings_picture(Editor::Personal, target);
+            }
+            Input::Read(id, result, name) => {
+                let Some((_, target)) = personal.picking.take_if(|(wanted, _)| *wanted == id)
+                else {
+                    return Task::none();
+                };
+                match result {
+                    Ok(bytes) => self.send_picture(target, bytes, &name),
+                    Err(problem) => personal.note = Some(problem_note(problem)),
+                }
+            }
+            Input::Rename(at, from) if may && !busy => {
+                personal.rename = Some(Rename {
+                    at,
+                    input: from.clone(),
+                    from,
+                });
+                personal.note = None;
+                return operation::focus(PERSONAL_RENAME_FIELD);
+            }
+            Input::Shortcode(_, v) => {
+                if let Some(r) = &mut personal.rename {
+                    r.input = v.trim_matches(':').chars().take(32).collect();
+                }
+            }
+            Input::SaveRename(_) if !busy => {
+                let Some(r) = personal.rename.take() else {
+                    return Task::none();
+                };
+                match self.check_rename(&r) {
+                    Ok(None) => {}
+                    Ok(Some(edit)) => self.personal_write(
+                        engine::Request::Pack {
+                            at: at.clone(),
+                            edit: edit.clone(),
+                        },
+                        Write::Pack(at, edit),
+                    ),
+                    Err(text) => {
+                        let personal = &mut self.server_settings.personal;
+                        personal.note = Some(Note {
+                            text,
+                            problem: true,
+                        });
+                        personal.rename = Some(r);
+                        return operation::focus(PERSONAL_RENAME_FIELD);
+                    }
+                }
+            }
+            Input::Usage(at, shortcode, usage) if may && !busy => {
+                let edit = Edit::Usage { shortcode, usage };
+                self.personal_write(
+                    engine::Request::Pack {
+                        at: at.clone(),
+                        edit: edit.clone(),
+                    },
+                    Write::Pack(at, edit),
+                );
+            }
+            Input::Delete(at, shortcode) if may && !busy => {
+                let edit = Edit::Delete { shortcode };
+                self.personal_write(
+                    engine::Request::Pack {
+                        at: at.clone(),
+                        edit: edit.clone(),
+                    },
+                    Write::Pack(at, edit),
+                );
+            }
+            _ => {}
+        }
+        Task::none()
+    }
+
+    /// A rename's edit, None if nothing changes, or what's wrong with it.
+    fn check_rename(&self, r: &Rename) -> Result<Option<Edit>, String> {
+        let to = r.input.trim().to_owned();
+        if to == r.from {
+            return Ok(None);
+        }
+        if !engine::valid_shortcode(&to) {
+            return Err("Shortcodes are 2 to 32 letters, numbers, _ or -.".to_owned());
+        }
+        if self.pack_shortcodes(&r.at).contains(&to) {
+            let place = match &r.at {
+                PackAt::Account => "your pack",
+                PackAt::Room { room, .. }
+                    if self
+                        .server_settings
+                        .page
+                        .as_ref()
+                        .is_some_and(|p| &p.space == room) =>
+                {
+                    "this server"
+                }
+                PackAt::Room { .. } => "this channel",
+            };
+            return Err(format!(":{to}: is taken in {place}."));
+        }
+        Ok(Some(Edit::Rename {
+            from: r.from.clone(),
+            to,
+        }))
+    }
+
+    fn save_rename(&mut self) -> Task<Msg> {
         let Some(r) = self.page_mut().rename.take() else {
             return Task::none();
         };
-        let to = r.input.trim().to_owned();
-        if to == r.from {
-            return Task::none();
+        match self.check_rename(&r) {
+            Ok(None) => Task::none(),
+            Ok(Some(edit)) => {
+                let at = r.at;
+                self.settings_write(
+                    engine::Request::Pack {
+                        at: at.clone(),
+                        edit: edit.clone(),
+                    },
+                    Write::Pack(at, edit),
+                );
+                Task::none()
+            }
+            Err(text) => {
+                let page = self.page_mut();
+                page.note = Some(Note {
+                    text,
+                    problem: true,
+                });
+                page.rename = Some(r);
+                operation::focus(RENAME_FIELD)
+            }
         }
-        let problem = if !engine::valid_shortcode(&to) {
-            Some("Shortcodes are 2 to 32 letters, numbers, _ or -.".to_owned())
-        } else if self.settings_shortcodes().contains(&to) {
-            Some(format!(":{to}: is taken in this server."))
-        } else {
-            None
-        };
-        if let Some(text) = problem {
-            let page = self.page_mut();
-            page.note = Some(Note {
-                text,
-                problem: true,
-            });
-            page.rename = Some(r);
-            return operation::focus(RENAME_FIELD);
-        }
-        let edit = Edit::Rename { from: r.from, to };
-        self.settings_write(
-            engine::Request::Pack {
-                room: space,
-                pack: r.pack,
-                edit: edit.clone(),
-            },
-            Write::Pack(edit),
-        );
-        Task::none()
     }
 
     fn open_server_settings(&mut self, space: String) -> Task<Msg> {
@@ -706,6 +957,7 @@ impl App {
             rename: None,
             picking: None,
             note: None,
+            channel: None,
             roles: Default::default(),
             audit: Default::default(),
         });
@@ -723,6 +975,35 @@ impl App {
         );
     }
 
+    /// Read the open channel's packs (again).
+    fn load_channel_packs(&mut self, room: String) {
+        let open = self
+            .server_settings
+            .page
+            .as_ref()
+            .and_then(|p| p.channel.as_ref())
+            .is_some_and(|c| c.room == room);
+        if !open {
+            return;
+        }
+        let request = engine::Request::Packs { room: room.clone() };
+        self.command(
+            move |id| Command::SpaceSettings { id, request },
+            Request::ServerSettings(Op::Packs(room)),
+        );
+    }
+
+    fn load_personal(&mut self) {
+        self.server_settings.personal.stale = false;
+        self.command(
+            move |id| Command::SpaceSettings {
+                id,
+                request: engine::Request::AccountPack,
+            },
+            Request::ServerSettings(Op::PersonalLoad),
+        );
+    }
+
     fn settings_write(&mut self, request: engine::Request, write: Write) {
         let Some(page) = &mut self.server_settings.page else {
             return;
@@ -735,15 +1016,24 @@ impl App {
         );
     }
 
-    /// Every shortcode in the space's packs.
-    pub fn settings_shortcodes(&self) -> BTreeSet<String> {
-        let Some(page) = &self.server_settings.page else {
-            return BTreeSet::new();
+    fn personal_write(&mut self, request: engine::Request, write: Write) {
+        self.server_settings.personal.note = None;
+        self.command(
+            move |id| Command::SpaceSettings { id, request },
+            Request::ServerSettings(Op::PersonalWrite(write)),
+        );
+    }
+
+    /// Every shortcode in the packs of the room `at` names (a new one must
+    /// differ from all of them), or in your personal pack.
+    pub fn pack_shortcodes(&self, at: &PackAt) -> BTreeSet<String> {
+        let (room, docs) = match at {
+            PackAt::Room { room, .. } => (Some(room.as_str()), self.room_pack_docs(room)),
+            PackAt::Account => (None, self.server_settings.personal.docs.as_deref()),
         };
-        page.snapshot
-            .iter()
-            .flat_map(|s| &s.packs)
-            .flat_map(|doc| pack_images(&page.space, doc).images)
+        docs.into_iter()
+            .flatten()
+            .flat_map(|doc| pack_images(room, doc).images)
             .map(|i| i.shortcode)
             .collect()
     }
@@ -820,20 +1110,29 @@ impl App {
         }
     }
 
-    fn pick_settings_picture(&mut self, target: Target) -> Task<Msg> {
-        let Some(page) = &mut self.server_settings.page else {
-            return Task::none();
-        };
+    fn pick_settings_picture(&mut self, editor: Editor, target: Target) -> Task<Msg> {
         self.seq += 1;
         let id = self.seq;
+        let slot = match editor {
+            Editor::Page => match &mut self.server_settings.page {
+                Some(page) => {
+                    page.note = None;
+                    &mut page.picking
+                }
+                None => return Task::none(),
+            },
+            Editor::Personal => {
+                self.server_settings.personal.note = None;
+                &mut self.server_settings.personal.picking
+            }
+        };
         let title = match &target {
             Target::Picture(Kind::Icon) => "Choose a server icon",
             Target::Picture(Kind::Banner) => "Choose a server banner",
             Target::Image(_, Usage::Sticker) => "Upload a sticker",
             Target::Image(..) => "Upload an emoji",
         };
-        page.picking = Some((id, target));
-        page.note = None;
+        *slot = Some((id, target));
         let token = format!("{PICKER}{id}");
         #[cfg(target_arch = "wasm32")]
         {
@@ -859,21 +1158,29 @@ impl App {
         }
     }
 
-    /// The file picker's answer (`Msg::Files` with [`PICKER`]).
+    /// The file picker's answer (`Msg::Files` with [`PICKER`]), for the
+    /// page or your personal pack.
     pub fn server_settings_picked(&mut self, id: i64, file: Option<LocalFile>) -> Task<Msg> {
-        let Some(page) = &mut self.server_settings.page else {
-            return Task::none();
-        };
-        let Some((_, target)) = page.picking.as_ref().filter(|(wanted, _)| *wanted == id) else {
-            return Task::none();
+        let state = &mut self.server_settings;
+        let slot = match &mut state.page {
+            Some(page) if page.picking.as_ref().is_some_and(|(p, _)| *p == id) => &mut page.picking,
+            _ if state
+                .personal
+                .picking
+                .as_ref()
+                .is_some_and(|(p, _)| *p == id) =>
+            {
+                &mut state.personal.picking
+            }
+            _ => return Task::none(),
         };
         let Some(file) = file else {
-            page.picking = None;
+            *slot = None;
             return Task::none();
         };
-        let (limit, side) = match target {
-            Target::Picture(_) => (PICTURE_LIMIT, PICTURE_SIDE),
-            Target::Image(..) => (EMOTE_BYTES, EMOTE_SIDE),
+        let (limit, side) = match slot.as_ref().map(|(_, target)| target) {
+            Some(Target::Picture(_)) => (PICTURE_LIMIT, PICTURE_SIDE),
+            _ => (EMOTE_BYTES, EMOTE_SIDE),
         };
         let name = file.name.clone();
         Task::perform(read_picture(file, limit, side), move |result| {
@@ -882,31 +1189,34 @@ impl App {
     }
 
     fn send_picture(&mut self, target: Target, bytes: Vec<u8>, name: &str) {
-        let Some(page) = &self.server_settings.page else {
-            return;
-        };
-        let space = page.space.clone();
         match target {
-            Target::Picture(kind) => self.settings_write(
-                engine::Request::Picture {
-                    room: space,
-                    kind,
-                    bytes: Some(bytes),
-                },
-                Write::Picture(kind, true),
-            ),
-            Target::Image(pack, usage) => {
-                let shortcode = shortcode_for(name, &self.settings_shortcodes());
+            Target::Picture(kind) => {
+                let Some(page) = &self.server_settings.page else {
+                    return;
+                };
+                let space = page.space.clone();
                 self.settings_write(
-                    engine::Request::AddImage {
+                    engine::Request::Picture {
                         room: space,
-                        pack,
-                        shortcode: shortcode.clone(),
-                        usage,
-                        bytes,
+                        kind,
+                        bytes: Some(bytes),
                     },
-                    Write::Upload(shortcode),
-                );
+                    Write::Picture(kind, true),
+                )
+            }
+            Target::Image(at, usage) => {
+                let shortcode = shortcode_for(name, &self.pack_shortcodes(&at));
+                let request = engine::Request::AddImage {
+                    at: at.clone(),
+                    shortcode: shortcode.clone(),
+                    usage,
+                    bytes,
+                };
+                let write = Write::Upload(at.clone(), shortcode);
+                match at {
+                    PackAt::Account => self.personal_write(request, write),
+                    PackAt::Room { .. } => self.settings_write(request, write),
+                }
             }
         }
     }
@@ -926,6 +1236,46 @@ impl App {
                 self.server_settings.banners.insert(space, banner);
             }
             Op::Titles(space) => self.titles_answer(space, result),
+            Op::Packs(room) => {
+                let Some(channel) = self
+                    .server_settings
+                    .page
+                    .as_mut()
+                    .and_then(|p| p.channel.as_mut())
+                    .filter(|c| c.room == room)
+                else {
+                    return;
+                };
+                match result {
+                    Ok(Reply::Packs(docs)) => {
+                        channel.docs = Some(docs);
+                        channel.load_failed = false;
+                    }
+                    _ => channel.load_failed = channel.docs.is_none(),
+                }
+            }
+            Op::PersonalLoad => {
+                let personal = &mut self.server_settings.personal;
+                match result {
+                    Ok(Reply::Packs(docs)) => {
+                        personal.docs = Some(docs);
+                        personal.load_failed = false;
+                    }
+                    _ => personal.load_failed = personal.docs.is_none(),
+                }
+            }
+            Op::PersonalWrite(write) => {
+                let ok = result.is_ok();
+                self.server_settings.personal.note = Some(Note {
+                    text: if ok {
+                        write.done()
+                    } else {
+                        write.failed().into()
+                    },
+                    problem: !ok,
+                });
+                self.load_personal();
+            }
             Op::Roles { space, write } => self.roles_answer(space, write, result),
             Op::Audit { space, op } => self.audit_answer(space, op, result),
             Op::Load(space) => {
@@ -1010,7 +1360,10 @@ impl App {
                     }
                 }
                 // What the homeserver has now, after success or failure.
-                self.load_settings(space);
+                match write.pack().and_then(PackAt::room).filter(|r| *r != space) {
+                    Some(channel) => self.load_channel_packs(channel.to_owned()),
+                    None => self.load_settings(space),
+                }
             }
         }
     }
@@ -1041,7 +1394,7 @@ impl App {
             return None;
         };
         let url = self.server_settings.banners.get(space)?.as_deref()?;
-        self.server_settings.picture(url)
+        self.server_settings.picture(url).map(Picture::still)
     }
 
     /// Ask for the open space's banner once.
@@ -1070,14 +1423,59 @@ impl App {
         );
     }
 
-    /// The pictures on screen: the open space's banner, and the settings
-    /// page's banner and emoji.
+    /// User Settings shows your personal pack's page.
+    pub fn personal_pack_shown(&self) -> bool {
+        self.account && self.settings_page == crate::view::user_settings::Page::Emoji
+    }
+
+    /// Your personal pack changed in sync (another device, or Cinny): the
+    /// page reads it again.
+    pub fn personal_pack_synced(&mut self) {
+        self.server_settings.personal.stale = true;
+    }
+
+    /// Read your personal pack while its page shows: once, and again after
+    /// it changes elsewhere. Leaving the page forgets it, so coming back
+    /// reads it fresh.
+    fn ask_personal(&mut self) {
+        let loading = self
+            .pending
+            .values()
+            .any(|r| matches!(r, Request::ServerSettings(Op::PersonalLoad)));
+        let busy = loading || self.personal_saving() || self.personal_picking();
+        let shown = self.personal_pack_shown();
+        let personal = &mut self.server_settings.personal;
+        if !shown {
+            if !busy {
+                *personal = Personal::default();
+            }
+            return;
+        }
+        let wanted = (personal.docs.is_none() && !personal.load_failed) || personal.stale;
+        if wanted && !busy && self.may_open_server_settings() {
+            self.load_personal();
+        }
+    }
+
+    /// The pictures on screen: the open space's banner, the settings
+    /// page's banner and emoji, and your personal pack's.
     fn wanted_settings_pictures(&self) -> Vec<(String, Fit)> {
         let mut wanted = Vec::new();
         if let crate::Section::Space(space) = &self.section
             && let Some(Some(url)) = self.server_settings.banners.get(space)
         {
             wanted.push((url.clone(), Fit::Inline));
+        }
+        if self.personal_pack_shown() {
+            wanted.extend(
+                self.server_settings
+                    .personal
+                    .docs
+                    .iter()
+                    .flatten()
+                    .flat_map(|doc| pack_images(None, doc).images)
+                    .map(|i| (i.url, Fit::Emote)),
+            );
         }
         let Some(page) = &self.server_settings.page else {
             return wanted;
@@ -1094,10 +1492,21 @@ impl App {
             Tab::Emoji => snap
                 .packs
                 .iter()
-                .flat_map(|doc| pack_images(&page.space, doc).images)
+                .flat_map(|doc| pack_images(Some(&page.space), doc).images)
                 .map(|i| (i.url, Fit::Emote))
                 .collect(),
-            Tab::Channels | Tab::Roles | Tab::Invites | Tab::AuditLog | Tab::Bans => Vec::new(),
+            Tab::Channels => page
+                .channel
+                .iter()
+                .flat_map(|c| {
+                    c.docs
+                        .iter()
+                        .flatten()
+                        .flat_map(|doc| pack_images(Some(&c.room), doc).images)
+                })
+                .map(|i| (i.url, Fit::Emote))
+                .collect(),
+            Tab::Roles | Tab::Invites | Tab::AuditLog | Tab::Bans => Vec::new(),
         });
         wanted
     }
@@ -1108,6 +1517,7 @@ impl App {
         }
         self.ask_banner();
         self.ask_titles();
+        self.ask_personal();
         let wanted = self.wanted_settings_pictures();
         let mut tasks = Vec::new();
         for (url, fit) in wanted {
@@ -1246,6 +1656,11 @@ mod tests {
         });
         app.live.apply_engine(RoomList {
             rooms: rooms.into(),
+            children: [(
+                "!space:h".to_owned(),
+                BTreeSet::from(["!general:h".to_owned()]),
+            )]
+            .into(),
             ..Default::default()
         });
         (app, rx)
@@ -1378,12 +1793,15 @@ mod tests {
         let (mut app, rx) = app(0);
         let _ = app.server_settings(Input::Open("!space:h".into()));
         answer(&mut app, &rx, Ok(Reply::Loaded(loaded())));
-        let pack = PackRef {
-            stable: true,
-            key: String::new(),
+        let pack = PackAt::Room {
+            room: "!space:h".into(),
+            pack: PackRef {
+                stable: true,
+                key: String::new(),
+            },
         };
         assert!(!app.may_set("!space:h", "m.room.name"));
-        assert!(!app.may_edit_pack("!space:h", &pack));
+        assert!(!app.may_edit_pack(&pack));
         let _ = app.server_settings(Input::Name("Mine".into()));
         let _ = app.server_settings(Input::ChannelName("!general:h".into(), "mine".into()));
         let _ = app.server_settings(Input::Save);
@@ -1402,21 +1820,20 @@ mod tests {
         answer(&mut app, &rx, Ok(Reply::Loaded(loaded())));
         let pack = app.settings_pack().unwrap();
         let _ = app.server_settings(Input::Rename(pack.clone(), "wave".into()));
-        let _ = app.server_settings(Input::Shortcode(":x:".into()));
-        let _ = app.server_settings(Input::SaveRename);
+        let _ = app.server_settings(Input::Shortcode(Editor::Page, ":x:".into()));
+        let _ = app.server_settings(Input::SaveRename(Editor::Page));
         // Too short: the rename stays open with a note.
         assert!(app.server_settings.page.as_ref().unwrap().rename.is_some());
         assert!(rx.try_recv().is_err());
-        let _ = app.server_settings(Input::Shortcode("hello".into()));
-        let _ = app.server_settings(Input::SaveRename);
+        let _ = app.server_settings(Input::Shortcode(Editor::Page, "hello".into()));
+        let _ = app.server_settings(Input::SaveRename(Editor::Page));
         let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
             panic!("no rename");
         };
         assert_eq!(
             request,
             engine::Request::Pack {
-                room: "!space:h".into(),
-                pack: pack.clone(),
+                at: pack.clone(),
                 edit: Edit::Rename {
                     from: "wave".into(),
                     to: "hello".into()
@@ -1445,22 +1862,217 @@ mod tests {
         let mut snap = loaded();
         snap.packs.clear();
         answer(&mut app, &rx, Ok(Reply::Loaded(snap)));
-        let _ = app.server_settings(Input::CreatePack);
+        let _ = app.server_settings(Input::CreatePack("!space:h".into()));
         let Ok(Command::SpaceSettings { request, .. }) = rx.try_recv() else {
             panic!("no create");
         };
         assert_eq!(
             request,
             engine::Request::Pack {
-                room: "!space:h".into(),
-                pack: PackRef {
-                    stable: true,
-                    key: String::new()
+                at: PackAt::Room {
+                    room: "!space:h".into(),
+                    pack: PackRef {
+                        stable: true,
+                        key: String::new()
+                    }
                 },
                 edit: Edit::Create {
                     name: "Workshop".into()
                 }
             }
         );
+    }
+
+    fn general_pack() -> PackAt {
+        PackAt::Room {
+            room: "!general:h".into(),
+            pack: PackRef {
+                stable: true,
+                key: String::new(),
+            },
+        }
+    }
+
+    #[test]
+    fn a_channels_own_pack_is_edited_from_the_channels_tab() {
+        let (mut app, rx) = app(100);
+        let _ = app.server_settings(Input::Open("!space:h".into()));
+        answer(&mut app, &rx, Ok(Reply::Loaded(loaded())));
+        let _ = app.server_settings(Input::Tab(Tab::Channels));
+        let _ = app.server_settings(Input::ChannelPacks(Some("!general:h".into())));
+        let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
+            panic!("no packs request");
+        };
+        assert_eq!(
+            request,
+            engine::Request::Packs {
+                room: "!general:h".into()
+            }
+        );
+        // Nothing to edit until they're read.
+        assert!(app.new_image_pack("!general:h").is_none());
+        app.space_settings_answer(id, Ok(Reply::Packs(Vec::new())));
+        assert_eq!(app.new_image_pack("!general:h"), Some(general_pack()));
+        let _ = app.server_settings(Input::CreatePack("!general:h".into()));
+        let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
+            panic!("no create");
+        };
+        assert_eq!(
+            request,
+            engine::Request::Pack {
+                at: general_pack(),
+                edit: Edit::Create {
+                    name: "general".into()
+                }
+            }
+        );
+        // The channel's packs are read again, not the server's.
+        app.space_settings_answer(id, Ok(Reply::Written("$e".into())));
+        let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
+            panic!("no reload");
+        };
+        assert_eq!(
+            request,
+            engine::Request::Packs {
+                room: "!general:h".into()
+            }
+        );
+        app.space_settings_answer(
+            id,
+            Ok(Reply::Packs(vec![PackDoc {
+                pack: PackRef {
+                    stable: true,
+                    key: String::new(),
+                },
+                content: json!({"images": {"wave": {"url": "mxc://h/w"}}}),
+            }])),
+        );
+        // Its shortcodes are its own: the server's "wave" doesn't clash.
+        assert!(app.pack_shortcodes(&general_pack()).contains("wave"));
+        let _ = app.server_settings(Input::Rename(general_pack(), "wave".into()));
+        let _ = app.server_settings(Input::Shortcode(Editor::Page, "hello".into()));
+        let _ = app.server_settings(Input::SaveRename(Editor::Page));
+        assert!(matches!(
+            rx.try_recv(),
+            Ok(Command::SpaceSettings {
+                request: engine::Request::Pack { at, edit: Edit::Rename { .. } },
+                ..
+            }) if at == general_pack()
+        ));
+        // Escape goes back to the channel list before closing the page.
+        let _ = app.server_settings(Input::Escape);
+        let page = app.server_settings.page.as_ref().unwrap();
+        assert!(page.channel.is_none());
+    }
+
+    #[test]
+    fn a_member_without_permission_sees_a_channels_pack_read_only() {
+        let (mut app, rx) = app(0);
+        let _ = app.server_settings(Input::Open("!space:h".into()));
+        answer(&mut app, &rx, Ok(Reply::Loaded(loaded())));
+        let _ = app.server_settings(Input::ChannelPacks(Some("!general:h".into())));
+        answer(&mut app, &rx, Ok(Reply::Packs(Vec::new())));
+        assert!(!app.may_edit_pack(&general_pack()));
+        let _ = app.server_settings(Input::CreatePack("!general:h".into()));
+        let _ = app.server_settings(Input::Delete(general_pack(), "wave".into()));
+        let _ = app.server_settings(Input::Pick(Target::Image(general_pack(), Usage::Both)));
+        assert!(rx.try_recv().is_err());
+        // A channel outside the space isn't opened.
+        let _ = app.server_settings(Input::ChannelPacks(Some("!elsewhere:h".into())));
+        assert!(app.server_settings.page.as_ref().unwrap().channel.is_none());
+    }
+
+    #[test]
+    fn your_personal_pack_is_read_on_its_page_and_edited_in_account_data() {
+        let (mut app, rx) = app(0);
+        app.account = true;
+        let _ = app.schedule_settings_pictures();
+        let _ = rx.try_recv(); // Nothing asks for it off its page.
+        assert!(rx.try_recv().is_err());
+        app.settings_page = crate::view::user_settings::Page::Emoji;
+        let _ = app.schedule_settings_pictures();
+        let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
+            panic!("no personal pack request");
+        };
+        assert_eq!(request, engine::Request::AccountPack);
+        let _ = app.schedule_settings_pictures();
+        assert!(rx.try_recv().is_err(), "asked twice while waiting");
+        app.space_settings_answer(id, Ok(Reply::Packs(Vec::new())));
+        assert!(app.may_edit_pack(&PackAt::Account));
+        // A picked picture uploads into it, named by its file.
+        app.server_settings.personal.picking =
+            Some((7, Target::Image(PackAt::Account, Usage::Both)));
+        let _ = app.server_settings(Input::Read(7, Ok(vec![1, 2, 3]), "blob wave.png".into()));
+        let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
+            panic!("no upload");
+        };
+        assert_eq!(
+            request,
+            engine::Request::AddImage {
+                at: PackAt::Account,
+                shortcode: "blob_wave".into(),
+                usage: Usage::Both,
+                bytes: vec![1, 2, 3],
+            }
+        );
+        app.space_settings_answer(id, Ok(Reply::Written(String::new())));
+        let note = app.server_settings.personal.note.clone().unwrap();
+        assert_eq!(note.text, ":blob_wave: added.");
+        let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
+            panic!("no reload");
+        };
+        assert_eq!(request, engine::Request::AccountPack);
+        app.space_settings_answer(
+            id,
+            Ok(Reply::Packs(vec![PackDoc {
+                pack: PackRef {
+                    stable: false,
+                    key: String::new(),
+                },
+                content: json!({"images": {"blob_wave": {"url": "mxc://h/b"}}}),
+            }])),
+        );
+        let _ = app.server_settings(Input::Rename(PackAt::Account, "blob_wave".into()));
+        let _ = app.server_settings(Input::Shortcode(Editor::Personal, ":wave:".into()));
+        let _ = app.server_settings(Input::SaveRename(Editor::Personal));
+        let Ok(Command::SpaceSettings { id, request }) = rx.try_recv() else {
+            panic!("no rename");
+        };
+        assert_eq!(
+            request,
+            engine::Request::Pack {
+                at: PackAt::Account,
+                edit: Edit::Rename {
+                    from: "blob_wave".into(),
+                    to: "wave".into()
+                }
+            }
+        );
+        // Another change waits for this one.
+        let _ = app.server_settings(Input::Delete(PackAt::Account, "wave".into()));
+        assert!(rx.try_recv().is_err());
+        app.space_settings_answer(id, Ok(Reply::Written(String::new())));
+        answer(&mut app, &rx, Ok(Reply::Packs(Vec::new())));
+        // Another device changing it reads it again.
+        app.personal_pack_synced();
+        let _ = app.schedule_settings_pictures();
+        assert!(matches!(
+            rx.try_recv(),
+            Ok(Command::SpaceSettings {
+                request: engine::Request::AccountPack,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn leaving_the_emoji_page_forgets_your_pack() {
+        let (mut app, _rx) = app(0);
+        app.account = true;
+        app.settings_page = crate::view::user_settings::Page::Emoji;
+        app.server_settings.personal.docs = Some(Vec::new());
+        app.settings_page = crate::view::user_settings::Page::Privacy;
+        let _ = app.schedule_settings_pictures();
+        assert!(app.server_settings.personal.docs.is_none());
     }
 }
