@@ -9,10 +9,12 @@ The test account has a room with 300 numbered messages. The release client
 in a private KWin session (as qa_kwin.py needs) must:
 - after the thumb is dragged up the track (the pointer wandering off the
   bar onto the messages, as a hand's does) and let go, keep showing the old
-  messages it was dragged to, also once three new messages arrive;
+  messages it was dragged to, the same one at the top also once three new
+  messages arrive (a bottom-anchored timeline would move up by their height);
 - after the thumb is dragged back down to the end of the track, show the
   newest message again and follow the next one that arrives;
-- still scroll back with Page Up and forward with Page Down.
+- still scroll back with Page Up, keep the same message at the top there as
+  two more arrive, and come back to them with Page Down.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
 client build.
 
@@ -76,7 +78,7 @@ def main():
         print(f"Synapse at {hs}", flush=True)
         look(tmp, say, args.shots, args.absolute_drag)
         print("PASS: a thumb dragged up the timeline's scrollbar stays there through new messages, dragged "
-              "back down it follows them again, and Page Up/Down still scroll", flush=True)
+              "back down it follows them again, and Page Up/Down still scroll and stay put", flush=True)
     finally:
         if synapse:
             synapse.terminate()
@@ -224,7 +226,8 @@ def look(tmp, say, shots, absolute_drag=False):
         finally:
             shot("new-messages")
         assert not containing(FEED, "fresh"), "new messages pulled the timeline back to the newest"
-        assert set(later) & set(held), f"the timeline moved from {held} to {later} as new messages arrived"
+        assert later and abs(later[0] - held[0]) <= 1, \
+            f"the timeline moved from {held[0]}-{held[-1]} to {later[0]}-{later[-1]} as new messages arrived"
         print(f"UI: three new messages arrived and the timeline still shows {later[0]}-{later[-1]}", flush=True)
 
         # Back down past the end of the track: anchored at the newest again.
@@ -256,15 +259,24 @@ def look(tmp, say, shots, absolute_drag=False):
             f"Page Up didn't scroll back: {bottom} -> {up}"
         time.sleep(1.5)
         assert settled() == up, "the timeline moved on its own after Page Up"
+        for n in (1, 2):
+            say(f"Another note {n} after Page Up")
+        time.sleep(4)
+        try:
+            still = settled()
+        finally:
+            shot("page-up-new-messages")
+        assert still and abs(still[0] - up[0]) <= 1 and not containing(FEED, "another"), \
+            f"the timeline moved from {up[0]}-{up[-1]} to {still[0]}-{still[-1]} as new messages arrived"
         for _ in range(4):
             kde.keys(("Down", PAGE_DOWN), ("Up", PAGE_DOWN))
             time.sleep(0.8)
         try:
-            wait_for("the newest message after Page Down", lambda: containing(FEED, "latest"), 20)
+            wait_for("the newest message after Page Down", lambda: containing(FEED, "another"), 20)
         finally:
             shot("page-down")
-        print(f"UI: Page Up scrolled back to {up[0]}-{up[-1]} and stayed; Page Down returned to the newest",
-              flush=True)
+        print(f"UI: Page Up scrolled back to {up[0]}-{up[-1]} and stayed there as two messages arrived; Page Down "
+              "returned to the newest", flush=True)
 
 
 if __name__ == "__main__":

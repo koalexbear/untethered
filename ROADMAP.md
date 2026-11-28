@@ -584,6 +584,12 @@ source's resolution, with no tier to pay for.
   1180×900 window, below the track. Iced put the thumb under the pointer at the
   end of the track, which a bottom-anchored timeline shows as the newest
   message. `--absolute-drag` replays that drag and fails the same way.
+  Scrolled up, new messages used to move the view toward newer ones by their
+  height (204–230 became 208–233 after three arrived), as a bottom-anchored
+  scrollable keeps its distance from the bottom. `view/anchored.rs` now keeps
+  the top row showing where it was after each layout while away from the
+  newest message. The fixture checks for the same top entry after the drag
+  and after Page Up: it fails on main and passes with the change.
 
 ## What parity means
 
