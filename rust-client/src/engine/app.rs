@@ -343,6 +343,7 @@ impl App {
             Event::Folders(folders) => self.folders_synced(folders),
             Event::Rooms(list) => {
                 let left = self.live.apply_engine(list);
+                crate::perf::rooms(self.live.list.len());
                 self.hide_blocked_invites();
                 self.keep_link_preview_switches();
                 for left in left {
@@ -392,6 +393,7 @@ impl App {
                     r.apply_engine(t.messages, t.start_reached);
                     r.read.set_latest(t.latest_event);
                     r.seams = t.seams;
+                    crate::perf::timeline(&t.room, r.history.len(), r.end);
                 }
             }
             Event::Done { id, result } => self.engine_done(id, result),

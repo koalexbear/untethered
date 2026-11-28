@@ -199,7 +199,7 @@ source's resolution, with no tier to pay for.
 | **S3. Release** | Client | Accessibility names and keyboard paths, scaling, signed Windows builds with a runtime test, Flatpak, upgrade tests. | A new user installs, signs in, recovers history, shares a file, calls someone and upgrades without the terminal. |
 | **S4. macOS** | Client | A macOS build with its tray (menu bar), notifications, global shortcuts and calls. | A signed macOS build signs in, recovers history, shares a file and calls someone. |
 | **S5. Updates and push** | Spec (push gateways, e.g. Sygnal WebPush) | Windows builds that update themselves, and web push so a closed browser tab still notifies where the homeserver has a push gateway. | An update installs without the terminal; a mention reaches a closed tab. |
-| **S6. Performance budgets** | Client | A fixture account with a few hundred rooms, and memory and startup budgets the QA scripts check on every change, alongside the scrolling and media fixtures. | A change that pushes memory or startup past its budget fails the check. |
+| **S6. Performance budgets** · done | Client | A fixture account with a few hundred rooms, and memory and startup budgets the QA scripts check on every change, alongside the scrolling and media fixtures. `scripts/qa_performance.py` seeds a cached 300-room account (spaces, DMs, encrypted rooms, long histories with images and reactions, unread mentions) and measures the release build: cold and warm startup to the room list and the first timeline (wall clock and CPU time), memory after the room list, after scrolling 1,000 messages back and after opening 20 rooms, and each room's open time, against `scripts/perf_budgets.json`. Memory budgets are always judged, timings only while the load average stays at most half the CPU count. | A change that pushes memory or startup past its budget fails the check. |
 
 ### Known gaps
 
@@ -235,8 +235,6 @@ source's resolution, with no tier to pay for.
   history fetches more on request, but nothing indexes them in the
   background yet, and the homeserver's search has no `before:`/`after:`,
   so those filter what it returns (N7).
-- Memory on a large account hasn't been measured since the 2026-11-27
-  thread, arena and history changes (S6).
 
 ## Checkpoint log
 
@@ -549,6 +547,28 @@ source's resolution, with no tier to pay for.
   Linux device on the same account: exactly six visible popups on each.
   Clearing the space preference preserved the independent channel override
   and unrelated custom rules.
+
+- **Performance budgets (S6):** [`scripts/qa_performance.py`](scripts/qa_performance.py)
+  on a 300-room account (six spaces with 164 channels, 78 group rooms, 50
+  DMs of which 18 encrypted, an encrypted group room; 8,628 messages, 2,202
+  reactions), release build on wgpu (NVIDIA) in a private KWin, medians of
+  three samples at load 5–15 on 32 CPUs, main 1c45a60. Cold start, the
+  account's first sync: the room list in 0.51 s, the first timeline in
+  0.52 s (0.44 s CPU), all 300 rooms in 4.2 s (2.6 s CPU, four-fifths of it
+  on the engine's workers). Warm start: 0.26 s and 0.30 s (0.55 s CPU).
+  Memory after the room list 302 MB RSS, of which 86 MB heap; the rest is
+  81 MB of the binary, about 140 MB of the NVIDIA driver (66 MB its shader
+  compiler) and 30 MB of other libraries. After scrolling 1,000 messages
+  with images back 333 MB (114 MB heap); after opening 20 rooms in a row,
+  18 ms each and 51 ms at most, 337 MB (118 MB heap); warm 280 MB (72 MB
+  heap). Main 4532e28, before C2, M10, M15 and U2, measured within 1–2%
+  (297 MB cold). The first launch with an empty GPU shader cache settles
+  65 MB higher. `--regress` (200 MB of
+  ballast and 3 s of CPU at startup, from perf.rs's hooks) failed all 11
+  memory budgets in two runs (heap 288 MB after the room list). Both ran at
+  load 200–380, so their timings weren't judged; the warm-up launch at load
+  19–22 showed the room list after 3.7 s with 3.7 s of CPU, against budgets
+  of 1.0 s and 0.7 s.
 
 ## What parity means
 

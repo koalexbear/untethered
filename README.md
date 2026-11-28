@@ -899,6 +899,29 @@ Open `http://127.0.0.1:8080`. The engine, room model and Iced view are in
 unit tests; `scripts/qa_matrix_sdk.py` runs the live engine tests against a
 disposable Synapse, and its `UNTETHERED_QA_ONLY=web` mode the browser test.
 
+**Performance budgets:** `scripts/qa_performance.py` measures the release
+build on a 300-room account (spaces, DMs, encrypted rooms, long histories
+with images and reactions, unread mentions) in a private KWin session:
+startup to the room list and to the first timeline, cold (the account's
+first sync) and warm, memory after the room list loads, after scrolling
+1,000 messages back and after opening 20 rooms, and how long each room
+takes to open. It fails when a median passes
+[`scripts/perf_budgets.json`](scripts/perf_budgets.json). The account is
+seeded once (about four minutes) and cached in `~/.cache/untethered-qa`;
+three samples take about a quarter of an hour. Memory budgets are always
+judged; timings only over launches while the load average stays at most
+half the CPU count, since other fixtures can slow startup many times over.
+When no launch was quiet it exits with status 3 instead of passing. Its
+docstring explains the measurements; `--regress` proves the check fails on
+a deliberate regression.
+
+```sh
+cargo build --manifest-path rust-client/Cargo.toml          # signs the fixture in, once
+cargo build --release --manifest-path rust-client/Cargo.toml
+uv run --python 3.13 --with matrix-synapse --with requests --with websocket-client \
+  --with pillow python scripts/qa_performance.py
+```
+
 ## Arch Linux package (x86-64)
 
 Run `makepkg -s` in the checkout to build the **current local Git commit**.
