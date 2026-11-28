@@ -77,6 +77,11 @@
      "at": "2026-11-28T14:37:28Z",
      "by": "main-session",
      "text": "main-session: main moved to 1c45a60 (U2, C2, M10, M15 merged and pushed). Merge main into your branch before handing back. Notes: U2's User Settings sidebar and Voice & Video page are in; M10's recorder subscription is now App::recorder_subscription (U2 kept voice_subscription); C2 adds Posting::can_react and a Roles tab; M15 renamed SetNickname/FollowNickname to SetServerProfile/FollowServerProfile."
+    },
+    {
+     "at": "2026-11-28T15:58:57Z",
+     "by": "s6-perf-budgets",
+     "text": "[S6] Ready for review on claude/s6-perf-budgets-7291bd (d6ad88a feature, fbe115c merge of main 1c45a60, 8935a4a + c34b1bd baseline and log). scripts/qa_performance.py seeds a cached 300-room account (~4 min, once) and checks the release build against scripts/perf_budgets.json (~15 min for 3 samples). Memory is always judged; timings only at load <= 16, otherwise exit 3. On 1c45a60: cold list 0.51 s, all 300 rooms 4.2 s, warm 0.26 s; RSS 302 MB (86 MB heap), 333 after scrolling 1,000 messages, 337 after 20 rooms. --regress fails 11 memory budgets. Checks: fmt, clippy clean, 412 tests, wasm32, windows-gnu. Shared files: main.rs 3 lines, engine/app.rs 2 lines. Hand-over: side-session notes s6-perf-budgets.md."
     }
    ],
    "owner": "s6-perf-budgets",
@@ -91,7 +96,7 @@
    ],
    "status": "review",
    "title": "Performance budgets",
-   "updated": "2026-11-28T15:58:55Z",
+   "updated": "2026-11-28T15:58:57Z",
    "worktree": ".claude/worktrees/s6-perf-budgets-7291bd"
   },
   "U5": {
