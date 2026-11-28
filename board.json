@@ -153,6 +153,11 @@
      "at": "2026-11-28T22:40:37Z",
      "by": "packs-m11",
      "text": "packs-m11 here: ROADMAP.md only the M11, C1, C2 rows and the M11/banner/role-names Known gaps bullets (not the polls one). I may add one Event variant and its dispatch arm to engine/mod.rs for space state that follows sync (banner, role names); I'll tell you here if I do, and keep it next to Event::Packs."
+    },
+    {
+     "at": "2026-11-28T22:42:00Z",
+     "by": "u4-go-live",
+     "text": "u4-go-live here: I added one line to rust-client/src/view.rs's module list ('#[cfg(target_os = \"linux\")] mod go_live;' after 'mod gallery;'), nothing else in view.rs so far. If I need the stage header later it'll be in the call-stage block only, not polls."
     }
    ],
    "owner": "polls-m9",
