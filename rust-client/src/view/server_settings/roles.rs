@@ -33,7 +33,7 @@ fn rgb(c: u32) -> Color {
     Color::from_rgb8((c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
-fn picker_style(_: &Theme, status: pick_list::Status) -> pick_list::Style {
+pub(super) fn picker_style(_: &Theme, status: pick_list::Status) -> pick_list::Style {
     let open = !matches!(status, pick_list::Status::Active);
     pick_list::Style {
         text_color: TEXT,
@@ -48,7 +48,7 @@ fn picker_style(_: &Theme, status: pick_list::Status) -> pick_list::Style {
     }
 }
 
-fn menu_style(_: &Theme) -> menu::Style {
+pub(super) fn menu_style(_: &Theme) -> menu::Style {
     menu::Style {
         background: color!(0x111214).into(),
         border: Border {
