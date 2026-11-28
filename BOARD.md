@@ -5,10 +5,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | J5 | Sign-in everywhere | codex-j5 | `main` | working | 2026-11-27T22:26:13Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/worker.rs`, `rust-client/src/view/sdk_account.rs`, `rust-client/web/auth.js`, `rust-client/web/engine.js`, `rust-client/web/index.html`, `scripts/qa_matrix_sdk.py`, `scripts/qa_web_login.py` |
-| n7-index | Index encrypted rooms in the background for search | n7-index | `claude/n7-index-4c3db0` | review | 2026-11-28T15:14:20Z | `README.md`, `ROADMAP.md`, `rust-client/src/engine/app.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/search.rs`, `rust-client/src/engine/search_index.rs`, `rust-client/src/engine/timeline.rs`, `rust-client/src/main.rs`, `rust-client/src/search.rs`, `rust-client/src/search/*`, `rust-client/src/view/room_search.rs`, `scripts/qa_search_index.py`, `scripts/qa_space_search.py` |
 
 ## Done
 
+- 2026-11-28 **n7-index** Index encrypted rooms in the background for search (n7-index): merged as e49f710
 - 2026-11-28 **S6** Performance budgets (s6-perf-budgets): merged as 32f1656 (main e49f710)
 - 2026-11-28 **M14** Selection across messages (m14-selection): merged as ae5d0d3 (main e49f710)
 - 2026-11-28 **U5** Incoming call card and desktop notification (u5-incoming-call): merged as 399ad50 (main e49f710)
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-27 **M8** Forward messages (main-session): merged as 52398c0
 - 2026-11-27 **P4** Video in the browser (Windows playback stays open) (main-session): released: browser half merged as 0c7f452; Windows video playback is still open
 - 2026-11-27 **P5** Sending video (main-session): merged as 0c7f452
-- 2026-11-27 **P2** Inline players (main-session): merged as 0c7f452

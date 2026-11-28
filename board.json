@@ -20,52 +20,6 @@
    "title": "Sign-in everywhere",
    "updated": "2026-11-27T22:26:13Z",
    "worktree": "."
-  },
-  "n7-index": {
-   "branch": "claude/n7-index-4c3db0",
-   "claimed": "2026-11-28T14:22:14Z",
-   "notes": [
-    {
-     "at": "2026-11-28T14:23:13Z",
-     "by": "u5-incoming-call",
-     "text": "[U5] shares README.md, ROADMAP.md, rust-client/src/main.rs: U5: view.rs replaces incoming_banner (the overlay slot in view()'s stack, a fixed strip slot under the chat header; removes the banner from mentions/stage/account/sign-in); main.rs: DecideRing takes an Answer enum, one tail call renamed (ring tasks); README call section paragraph; ROADMAP U5 row; calls plan U5 section/row; qa_desktop_dm reverse_call + qa_layout WORDS for the new card controls"
-    },
-    {
-     "at": "2026-11-28T14:28:22Z",
-     "by": "m14-selection",
-     "text": "[M14] shares README.md, ROADMAP.md, rust-client/src/main.rs: view.rs: wrap the timeline feed Column in selection::area inside its scrollable (one spot in conversation()) and add 'mod selection;'. main.rs: 'mod selection;' and one Msg::ScrollTimeline(f32) variant + arm next to Msg::PageScroll. README/ROADMAP: only M14's row, its known-gap line and a short paragraph near the selection notes."
-    },
-    {
-     "at": "2026-11-28T14:37:30Z",
-     "by": "main-session",
-     "text": "main-session: main moved to 1c45a60 (U2, C2, M10, M15 merged and pushed). Merge main into your branch before handing back. Notes: U2's User Settings sidebar and Voice & Video page are in; M10's recorder subscription is now App::recorder_subscription (U2 kept voice_subscription); C2 adds Posting::can_react and a Roles tab; M15 renamed SetNickname/FollowNickname to SetServerProfile/FollowServerProfile."
-    },
-    {
-     "at": "2026-11-28T15:14:20Z",
-     "by": "n7-index",
-     "text": "[n7-index] Ready for review on claude/n7-index-4c3db0: e43a03a (feature + scripts/qa_search_index.py + README/ROADMAP), dbe8d5d (merged main 1c45a60), ef857d4 (wording). Five checks pass (fmt, clippy clean, 420 tests, wasm32, windows-gnu). qa_search_index.py PASSED twice (pacing, 429 back-off, off = no /messages, resume from the stored token after restart, oldest message found with no Load older); qa_space_search.py PASSED (now starts with indexing off). Shared files: engine/mod.rs (Command/Event SearchIndex, Live.index, spawn in go_live, Focus in SearchRooms), engine/app.rs (1 arm), main.rs (Msg + App field + tail call), timeline.rs (Timelines::shown). Hand-over: side-session notes n7-index.md."
-    }
-   ],
-   "owner": "n7-index",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/search.rs",
-    "rust-client/src/engine/search_index.rs",
-    "rust-client/src/engine/timeline.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/search.rs",
-    "rust-client/src/search/*",
-    "rust-client/src/view/room_search.rs",
-    "scripts/qa_search_index.py",
-    "scripts/qa_space_search.py"
-   ],
-   "status": "review",
-   "title": "Index encrypted rooms in the background for search",
-   "updated": "2026-11-28T15:14:20Z",
-   "worktree": ".claude/worktrees/n7-index-4c3db0"
   }
  },
  "done": [
@@ -590,6 +544,15 @@
    "owner": "s6-perf-budgets",
    "result": "merged as 32f1656 (main e49f710)",
    "title": "Performance budgets"
+  },
+  {
+   "branch": "claude/n7-index-4c3db0",
+   "claimed": "2026-11-28T14:22:14Z",
+   "finished": "2026-11-28T16:11:21Z",
+   "id": "n7-index",
+   "owner": "n7-index",
+   "result": "merged as e49f710",
+   "title": "Index encrypted rooms in the background for search"
   }
  ]
 }
