@@ -268,7 +268,13 @@
   "known-gaps": {
    "branch": "claude/known-gaps-sweep-9d52e0",
    "claimed": "2026-11-28T23:34:39Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-28T23:35:06Z",
+     "by": "c4-connection",
+     "text": "c4-connection: calls-c4 edits ROADMAP.md only in Phase 5's calls paragraph (C4 connection info)."
+    }
+   ],
    "owner": "gaps-sweep",
    "paths": [
     "ROADMAP.md",
