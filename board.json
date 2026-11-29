@@ -402,6 +402,11 @@
      "at": "2026-11-28T23:53:10Z",
      "by": "c2-system-audio",
      "text": "c2-system-audio (calls-c2): small, separate edits in shared files: desktop_call.rs (AudioMode.send_app's type \u2192 ShareSound, one re-export line), README (Entire system paragraph after app sound; package helpers line), ROADMAP Phase 5 (one sentence before 'Next comes U6'), calls plan (C2 row + Phase 3 C2 bullet), experiments/rtc-audio/README (dm-window section)."
+    },
+    {
+     "at": "2026-11-29T00:02:41Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep progress: 1) rail folders committed 872883d, qa_server_rail.py PASS live (load 19->9). 2) viewer: tiny-skia ignores an image's own clip (iced_tiny_skia 0.14.1), so Cover thumbnails (gallery, viewer strip) spill over; fixed with a layer wrapper (view/zoom.rs layered). qa_viewer_polish.py --tiny-skia (new wide/tall switch check) PASS; checking an old build for the stage line. 3) member pictures from the store in room summaries (DM people, call people), code + unit test done, fixture in qa_names.py pending. 4) vault (encrypted, keys only in backup) added to qa_room_upgrades / live test, not run yet."
     }
    ],
    "owner": "gaps-sweep",
@@ -432,7 +437,7 @@
    ],
    "status": "working",
    "title": "Known gaps: rail folders, viewer line, member pictures, old room keys",
-   "updated": "2026-11-28T23:57:26Z",
+   "updated": "2026-11-29T00:02:41Z",
    "worktree": ".claude/worktrees/known-gaps-sweep-9d52e0"
   },
   "m11-packs": {
