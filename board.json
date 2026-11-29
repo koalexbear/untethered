@@ -124,6 +124,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/desktop_call/go_live.rs, rust-client/src/desktop_call/room_video.rs, rust-client/src/view/go_live.rs, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "u4-go-live",
@@ -212,6 +217,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "u6-stage",
@@ -244,7 +254,13 @@
   "calls-c1": {
    "branch": "claude/calls-c1-encoding",
    "claimed": "2026-11-29T00:29:04Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    }
+   ],
    "owner": "c1-encoding",
    "paths": [
     "README.md",
@@ -290,6 +306,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/desktop_call/go_live.rs, rust-client/src/view/go_live.rs: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "c2-system-audio",
@@ -414,6 +435,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, experiments/rtc-audio/run_element.sh, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "c3-group-calls",
@@ -482,6 +508,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/desktop_call/connection.rs, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares ROADMAP.md, experiments/rtc-audio/run_element.sh, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "c4-connection",
@@ -525,6 +556,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "c5-popout",
@@ -546,6 +582,37 @@
    "title": "Popout stream window",
    "updated": "2026-11-29T00:28:47Z",
    "worktree": ".claude/worktrees/agent-a6ea67d8cb683986d"
+  },
+  "keybinds": {
+   "branch": "claude/keybinds",
+   "claimed": "2026-11-29T00:32:10Z",
+   "notes": [],
+   "owner": "keybinds",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "experiments/rtc-audio/run_element.sh",
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/call_settings.rs",
+    "rust-client/src/hotkeys",
+    "rust-client/src/hotkeys.rs",
+    "rust-client/src/keybinds.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/qa_layout.rs",
+    "rust-client/src/settings.rs",
+    "rust-client/src/shortcuts.rs",
+    "rust-client/src/view/settings_pages.rs",
+    "rust-client/src/view/shortcuts.rs",
+    "scripts/qa_keybinds.py",
+    "scripts/qa_layout.py",
+    "scripts/qa_ptt_decoy.py",
+    "scripts/qa_room_ptt.py",
+    "scripts/qa_settings.py"
+   ],
+   "status": "working",
+   "title": "Rebindable shortcuts, global mute and deafen",
+   "updated": "2026-11-29T00:32:10Z",
+   "worktree": ".claude/worktrees/agent-abdbf05d8c9f04491"
   },
   "known-gaps": {
    "branch": "claude/known-gaps-sweep-9d52e0",
@@ -600,6 +667,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "gaps-sweep",
@@ -707,6 +779,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/settings.rs, rust-client/src/view/settings_pages.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "packs-m11",
@@ -819,6 +896,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares ROADMAP.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares ROADMAP.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "polls-m9",
@@ -848,6 +930,11 @@
      "at": "2026-11-29T00:29:04Z",
      "by": "c1-encoding",
      "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:32:10Z",
+     "by": "keybinds",
+     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/call_settings.rs: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
     }
    ],
    "owner": "rnnoise",
