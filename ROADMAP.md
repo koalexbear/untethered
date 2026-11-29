@@ -219,8 +219,11 @@ ringing). Next comes U6: stage polish.
 
 ### Known gaps
 
-- With the tiny-skia renderer, switching images in the viewer can leave a
-  one-pixel line from the previous image (partial redraw); wgpu redraws fully.
+- The tiny-skia renderer ignores a picture's own clip (iced_tiny_skia
+  0.14), so a picture that covers its box is drawn in a layer of the box
+  (`view/zoom.rs`): galleries, the viewer's strip and profile banners are.
+  A space's banner (Server Settings, the channel list's header) isn't yet,
+  and spills past its box there.
 - Video plays on Linux, where it depends on the system's GStreamer codecs,
   and in the browser; not yet on Windows (P4).
 - Profile pictures of members who never posted come from their membership
