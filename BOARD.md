@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| m9-moderator-end | M9 follow-up: recognize authorized moderator end events for stable-name polls | opencode/m9-moderator-end | `opencode/m9-moderator-end` | working | 2026-11-29T14:40:22Z | `rust-client/src/engine/polls.rs`, `scripts/qa_polls.py` |
+| m9-moderator-end | M9 follow-up: recognize authorized moderator end events for stable-name polls | opencode/m9-moderator-end | `opencode/m9-moderator-end` | working | 2026-11-29T14:43:27Z | `ROADMAP.md`, `rust-client/src/engine/polls.rs`, `rust-client/src/engine/timeline.rs`, `scripts/qa_polls.py` |
 
 ## Done
 
