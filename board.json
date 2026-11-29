@@ -16,9 +16,9 @@
     "scripts/package-windows.ps1",
     "scripts/qa_windows_updates.ps1"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Package signed Windows builds with App Installer updates and upgrade QA",
-   "updated": "2026-11-29T19:49:52Z",
+   "updated": "2026-11-29T19:56:37Z",
    "worktree": ".opencode/worktrees/s5-windows-updates"
   },
   "upload-image-editor": {
