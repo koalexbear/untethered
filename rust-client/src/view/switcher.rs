@@ -1,14 +1,12 @@
 //! The quick switcher (switcher.rs) on screen, shaped like Discord's: a
 //! large search field, the rooms it matches with the highlighted one marked,
 //! and a tip about narrowing the list.
-use super::{
-    ACTIVE, App, BOLD, CHANNEL, El, HOVER, Icon, MUTED, Msg, SIDE, TEXT, badge, face, icon,
-    input_style, surface,
-};
+use super::{App, BOLD, El, Icon, Msg, badge, face, icon, input_style, surface};
+use crate::palette::pal;
 use crate::switcher::{Hit, Input, Kind, SEARCH};
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Padding,
+    Border, Fill, Padding,
     widget::{
         Column, Space, button, column, container, mouse_area, opaque, row, stack, text, text_input,
     },
@@ -31,7 +29,7 @@ impl App {
                 container(
                     text("No rooms, DMs or spaces by that name.")
                         .size(14)
-                        .color(CHANNEL),
+                        .color(pal().text_muted),
                 )
                 .padding([12, 8]),
             );
@@ -41,18 +39,18 @@ impl App {
         }
         let tip = text("Start with # for text channels, ! for voice, @ for DMs or * for spaces.")
             .size(12)
-            .color(CHANNEL);
+            .color(pal().text_muted);
         let body = column![search, list, tip].spacing(12);
         let dialog = container(body)
             .padding(16)
             .width(570)
-            .style(|_| surface(SIDE, 8.));
+            .style(|_| surface(pal().bg_secondary, 8.));
         // Named for the fixtures (scripts/qa_keybinds.py).
         #[cfg(target_os = "linux")]
         let dialog = crate::qa_layout::tag("switcher", "", "", dialog);
         let backdrop = mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
             container::Style {
-                background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                background: Some(pal().backdrop.into()),
                 ..Default::default()
             }
         }))
@@ -70,15 +68,19 @@ impl App {
         let picture = r.and_then(|r| self.avatars.get(r.avatar.as_deref()));
         let leading: El = match hit.kind {
             Kind::Dm | Kind::Space => face(hit.name, picture, 20.),
-            Kind::Voice => icon(Icon::Speaker, 18., MUTED),
-            Kind::Channel => icon(Icon::Hash, 18., MUTED),
+            Kind::Voice => icon(Icon::Speaker, 18., pal().text_secondary),
+            Kind::Channel => icon(Icon::Hash, 18., pal().text_secondary),
         };
         let mut line = row![
             leading,
             text(hit.name.to_owned())
                 .size(16)
                 .font_maybe(hit.unread.then_some(BOLD))
-                .color(if hit.unread || chosen { TEXT } else { MUTED })
+                .color(if hit.unread || chosen {
+                    pal().text_strong
+                } else {
+                    pal().text_secondary
+                })
                 .wrapping(text::Wrapping::None)
                 .width(Fill),
         ]
@@ -92,7 +94,7 @@ impl App {
                 text(place.to_uppercase())
                     .size(12)
                     .font(BOLD)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
             );
         }
         button(line)
@@ -101,9 +103,9 @@ impl App {
             .on_press(Msg::Switcher(Input::Go(Some(hit.id.to_owned()))))
             .style(move |_, s| button::Style {
                 background: if chosen {
-                    Some(ACTIVE.into())
+                    Some(pal().selected.into())
                 } else {
-                    (s == button::Status::Hovered).then(|| HOVER.into())
+                    (s == button::Status::Hovered).then(|| pal().hover.into())
                 },
                 border: Border::default().rounded(4),
                 ..Default::default()

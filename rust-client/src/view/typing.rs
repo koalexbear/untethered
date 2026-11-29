@@ -1,5 +1,6 @@
 //! The typing line under the composer and the Privacy switch (typing.rs).
-use super::{BODY, BOLD, CHANNEL, El, Msg};
+use super::{BOLD, El, Msg};
+use crate::palette::pal;
 use crate::{
     App,
     typing::{Input, Part},
@@ -19,8 +20,8 @@ impl App {
         let spans: Vec<Span<'_, Msg>> = parts
             .into_iter()
             .map(|part| match part {
-                Part::Name(name) => span(name).font(BOLD).color(BODY),
-                Part::Text(text) => span(text).color(CHANNEL),
+                Part::Name(name) => span(name).font(BOLD).color(pal().text_normal),
+                Part::Text(text) => span(text).color(pal().text_muted),
             })
             .collect();
         Some(rich_text(spans).size(12).into())

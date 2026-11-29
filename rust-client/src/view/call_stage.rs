@@ -12,22 +12,20 @@
 //! pops out into a window of its own (calls plan C5, popout.rs) from its
 //! toolbar's Pop Out, or the header's for the focused tile; the stage then
 //! shows "Popped out" in its place, with Bring back.
-use super::icons::{ICON, Icon, hover_icon, icon, with_tip};
-use super::{
-    ACTIVE, BOLD, El, HOVER, MUTED, Msg, RAIL, RED, Room, TEXT, TRAY, face, nav, primary, surface,
-    video_frame,
-};
+use super::icons::{Icon, hover_icon, icon, with_tip};
+use super::{BOLD, El, Msg, Room, face, nav, primary, surface, video_frame};
 use crate::avatars::Avatars;
 use crate::desktop_call::{
     ActiveCall, Feed, GoLiveMsg, Layer, Peer, Scroll, Scrolled, StageScroll, VideoInput,
 };
+use crate::palette::pal;
 use crate::popout::{Popout, PopoutMsg};
 use crate::qa_layout::tag;
 use crate::stage::StageMsg;
 use iced::widget::image::Handle;
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Length, color,
+    Border, Color, Fill, Length,
     widget::{
         Column, Row, Space, button, column, container, hover, row, scrollable, sensor, stack, text,
         tooltip,
@@ -229,8 +227,12 @@ pub(super) fn tool(
 }
 
 /// Toolbar buttons: neutral, and red for Stop streaming.
-pub(super) const TOOL: (Color, Color, f32) = (color!(0x1e1f22, 0.92), TEXT, 30.);
-const TOOL_STOP: (Color, Color, f32) = (color!(0xd83c3e), Color::WHITE, 30.);
+pub(super) fn tool_style() -> (Color, Color, f32) {
+    (pal().tool, pal().text_strong, 30.)
+}
+fn tool_stop_style() -> (Color, Color, f32) {
+    (pal().hang_up, Color::WHITE, 30.)
+}
 
 /// A big tile's hover toolbar, at its top-right corner: Stream settings and
 /// Stop streaming on your own share, Stop watching on someone's watched
@@ -251,7 +253,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
                 "",
                 "Stream settings",
                 Icon::Gear,
-                TOOL,
+                tool_style(),
                 Some(Msg::GoLive(GoLiveMsg::Open)),
             ))
             .push(tool(
@@ -259,7 +261,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
                 "",
                 "Stop streaming",
                 Icon::ScreenShareOff,
-                TOOL_STOP,
+                tool_stop_style(),
                 Some(Msg::GoLive(GoLiveMsg::Stop)),
             ));
     } else if c.live && c.feed.is_some() {
@@ -268,7 +270,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
             "",
             "Stop watching",
             Icon::ScreenShareOff,
-            TOOL,
+            tool_style(),
             Some(Msg::Participant(id, c.user.clone(), Peer::StopWatching)),
         ));
     }
@@ -287,7 +289,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
             "",
             "User Volume",
             Icon::Speaker,
-            TOOL,
+            tool_style(),
             Some(Msg::ContextMenu(open)),
         ));
     }
@@ -297,7 +299,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
             if focused { "on" } else { "off" },
             if focused { "Unfocus" } else { "Focus" },
             if focused { Icon::Grid } else { Icon::Focus },
-            TOOL,
+            tool_style(),
             Some(Msg::FocusVideo(id, (!focused).then(|| sid.clone()))),
         ));
     }
@@ -310,7 +312,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
             "",
             "Pop Out",
             Icon::PopOut,
-            TOOL,
+            tool_style(),
             Some(Msg::Popout(PopoutMsg::Open(id, c.user.clone(), c.source()))),
         ));
     }
@@ -327,7 +329,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
         } else {
             Icon::Expand
         },
-        TOOL,
+        tool_style(),
         Some(Msg::Stage(StageMsg::Fullscreen(
             !tools.fullscreen,
             c.sid().cloned(),
@@ -352,11 +354,15 @@ fn toolbar_at_corner(kind: &str, c: &Card, bar: Row<'static, Msg>) -> El<'static
 fn popped_out(c: &Card, window: iced::window::Id, small: bool) -> El<'static> {
     let kind = c.kind();
     let mut middle = column![
-        icon(Icon::PopOut, if small { 22. } else { 36. }, MUTED),
+        icon(
+            Icon::PopOut,
+            if small { 22. } else { 36. },
+            pal().text_secondary
+        ),
         text("Popped out")
             .size(if small { 12 } else { 15 })
             .font(BOLD)
-            .color(TEXT),
+            .color(pal().text_strong),
     ]
     .spacing(if small { 4 } else { 10 })
     .align_x(Center);
@@ -391,7 +397,7 @@ fn badge_mark(name: String, glyph: Icon, tip: &'static str, small: bool) -> El<'
         name,
         "",
         tip,
-        icon(glyph, if small { 13. } else { 16. }, RED),
+        icon(glyph, if small { 13. } else { 16. }, pal().danger),
     )
 }
 
@@ -425,7 +431,7 @@ fn tile(
                 ));
             }
             Some((_, true)) if !small => {
-                middle = middle.push(text("Joining stream…").size(13).color(MUTED));
+                middle = middle.push(text("Joining stream…").size(13).color(pal().text_secondary));
             }
             _ => (),
         }
@@ -435,7 +441,7 @@ fn tile(
         text(c.name.clone())
             .size(if small { 12 } else { 14 })
             .font(BOLD)
-            .color(TEXT)
+            .color(pal().text_strong)
     ]
     .align_y(Center)
     .spacing(6);
@@ -443,7 +449,7 @@ fn tile(
         badge = badge.push(
             container(text("LIVE").size(11).font(BOLD).color(iced::Color::WHITE))
                 .padding([2, 5])
-                .style(|_| surface(color!(0xb62941), 4.)),
+                .style(|_| surface(pal().live, 4.)),
         );
     }
     // A deafened person's microphone is off too, as U3's roster shows.
@@ -466,7 +472,7 @@ fn tile(
     let foot = row![
         container(badge)
             .padding([3, 7])
-            .style(|_| surface(color!(0x202125), 5.)),
+            .style(|_| surface(pal().tile_badge, 5.)),
         Space::new().width(Fill),
     ]
     .spacing(6)
@@ -484,18 +490,18 @@ fn tile(
         .style(move |_| {
             let mut s = surface(
                 if speaking {
-                    color!(0x202e28)
+                    pal().tile_speaking
                 } else {
-                    color!(0x25262b)
+                    pal().tile
                 },
                 10.,
             );
             s.border = Border::default()
                 .rounded(10)
                 .color(if speaking {
-                    color!(0x42bd79)
+                    pal().tile_ring
                 } else {
-                    color!(0x303136)
+                    pal().tile_edge
                 })
                 .width(if speaking { 2. } else { 1. });
             s
@@ -746,9 +752,13 @@ pub(super) fn view<'a>(
     };
     let (pinned, selected) = select(call, &cards, focus.as_ref());
     let content: El = if cards.is_empty() {
-        container(text("Nobody here has their video on").size(14).color(MUTED))
-            .center(Fill)
-            .into()
+        container(
+            text("Nobody here has their video on")
+                .size(14)
+                .color(pal().text_secondary),
+        )
+        .center(Fill)
+        .into()
     } else if let Some(index) = selected {
         let active = &cards[index];
         let mut stage = column![].spacing(8);
@@ -763,8 +773,8 @@ pub(super) fn view<'a>(
                 })
                 .font(BOLD)
                 .size(11)
-                .color(MUTED),
-                text(active.name.clone()).size(14).color(TEXT),
+                .color(pal().text_secondary),
+                text(active.name.clone()).size(14).color(pal().text_strong),
                 Space::new().width(Fill)
             ]
             .align_y(Center)
@@ -785,7 +795,11 @@ pub(super) fn view<'a>(
             && call.video_peer.is_some()
             && call.label == "Connected"
         {
-            stage = stage.push(text("No incoming video").size(13).color(MUTED));
+            stage = stage.push(
+                text("No incoming video")
+                    .size(13)
+                    .color(pal().text_secondary),
+            );
         }
         if let Some(f) = &active.feed {
             call.previews.draws(&f.sid, Layer::High);
@@ -875,12 +889,6 @@ pub(super) fn view<'a>(
     .into()
 }
 
-/// Off, starting and live, as the Voice Connected panel's Camera and
-/// Screen show them; and a muted or deafened toggle.
-const BAR_IDLE: Color = color!(0x2b2d31);
-const BAR_STARTING: Color = color!(0x515468);
-const BAR_LIVE: Color = color!(0x23764e);
-const BAR_OFF: Color = color!(0x3d2527);
 const BAR: f32 = 44.;
 
 /// The stage's control bar (calls plan U6), at its bottom centre: Camera,
@@ -905,9 +913,9 @@ pub(super) fn control_bar(
         let requested = mode.video[slot].is_some();
         let live = call.video_status[slot].live;
         let (state, fill) = match (requested, live) {
-            (true, true) => ("live", BAR_LIVE),
-            (true, false) => ("starting", BAR_STARTING),
-            _ => ("off", BAR_IDLE),
+            (true, true) => ("live", pal().go_live_on),
+            (true, false) => ("starting", pal().go_live_starting),
+            _ => ("off", pal().stage_button),
         };
         // Screen opens Go Live; while sharing (or starting), it stops.
         let action = if input == VideoInput::Window && !requested {
@@ -920,7 +928,7 @@ pub(super) fn control_bar(
             state,
             input.control(requested, live),
             glyph,
-            (fill, TEXT, BAR),
+            (fill, pal().text_strong, BAR),
             active.then_some(action),
         ));
     }
@@ -944,9 +952,9 @@ pub(super) fn control_bar(
             },
             if mic_off { Icon::MicOff } else { Icon::Mic },
             if mic_off {
-                (BAR_OFF, RED, BAR)
+                (pal().stage_button_off, pal().danger, BAR)
             } else {
-                (BAR_IDLE, TEXT, BAR)
+                (pal().stage_button, pal().text_strong, BAR)
             },
             (!deafened).then_some(Msg::ToggleMic),
         ))
@@ -960,9 +968,9 @@ pub(super) fn control_bar(
                 Icon::Headphones
             },
             if deafened {
-                (BAR_OFF, RED, BAR)
+                (pal().stage_button_off, pal().danger, BAR)
             } else {
-                (BAR_IDLE, TEXT, BAR)
+                (pal().stage_button, pal().text_strong, BAR)
             },
             Some(Msg::ToggleDeafen),
         ))
@@ -971,7 +979,7 @@ pub(super) fn control_bar(
             "",
             "Disconnect",
             Icon::PhoneOff,
-            (color!(0xd83c3e), Color::WHITE, BAR),
+            (pal().hang_up, Color::WHITE, BAR),
             active.then_some(Msg::EndCall),
         ))
         .push(Space::new().width(4))
@@ -988,7 +996,7 @@ pub(super) fn control_bar(
             } else {
                 Icon::Expand
             },
-            (BAR_IDLE, ICON, BAR),
+            (pal().stage_button, pal().icon, BAR),
             active.then_some(Msg::Stage(StageMsg::Fullscreen(!fullscreen, None))),
         ));
     tag(
@@ -997,7 +1005,7 @@ pub(super) fn control_bar(
         "",
         container(bar)
             .padding(8)
-            .style(|_| surface(color!(0x111214, 0.92), 14.)),
+            .style(|_| surface(pal().tool_bar, 14.)),
     )
 }
 
@@ -1023,7 +1031,7 @@ pub(super) fn popover(
             container(video_frame::frame(frame))
                 .width(Fill)
                 .height(56)
-                .style(|_| surface(RAIL, 5.)),
+                .style(|_| surface(pal().bg_tertiary, 5.)),
             hint
         ]
         .spacing(4)
@@ -1032,8 +1040,11 @@ pub(super) fn popover(
         row![
             face(&room.name, picture, 30.),
             column![
-                text(room.name.clone()).size(13).color(TEXT).height(17),
-                hint.color(MUTED),
+                text(room.name.clone())
+                    .size(13)
+                    .color(pal().text_strong)
+                    .height(17),
+                hint.color(pal().text_secondary),
             ]
             .spacing(2)
         ]
@@ -1048,18 +1059,18 @@ pub(super) fn popover(
         .style(|_, status| button::Style {
             background: Some(
                 if status == button::Status::Hovered {
-                    HOVER
+                    pal().hover
                 } else {
-                    TRAY
+                    pal().bg_secondary_alt
                 }
                 .into(),
             ),
             border: Border {
-                color: ACTIVE,
+                color: pal().selected,
                 width: 1.,
                 ..Border::default().rounded(10)
             },
-            text_color: TEXT,
+            text_color: pal().text_strong,
             ..Default::default()
         });
     let mut card = column![preview].spacing(2);

@@ -2,20 +2,19 @@
 //! your channels and DMs with the rooms picked in it, the message being
 //! forwarded, an optional message of your own, and Send.
 use super::{
-    App, BODY, BOLD, CHANNEL, CHAT, El, HOVER, Icon, MUTED, Msg, RAIL, SIDE, TEXT, face, icon,
-    icon_button, input_style, plain, primary, scroll_style, surface, thin_scrollbar,
+    App, BOLD, El, Icon, Msg, face, icon, icon_button, input_style, plain, primary, scroll_style,
+    surface, thin_scrollbar,
 };
 use crate::forward::{Input, MAX_ROOMS, SEARCH, Target};
+use crate::palette::pal;
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, color,
+    Border, Color, Fill,
     widget::{
         Column, Space, button, checkbox, column, container, mouse_area, opaque, row, scrollable,
         stack, text, text_input, tooltip,
     },
 };
-
-const WARN: Color = color!(0xffc785);
 
 impl App {
     pub(super) fn forward_dialog(&self) -> Option<El<'_>> {
@@ -31,8 +30,11 @@ impl App {
         };
         let header = row![
             column![
-                text("Forward To").size(20).font(BOLD).color(TEXT),
-                text(subtitle).size(12).color(MUTED)
+                text("Forward To")
+                    .size(20)
+                    .font(BOLD)
+                    .color(pal().text_strong),
+                text(subtitle).size(12).color(pal().text_secondary)
             ]
             .spacing(4)
             .width(Fill),
@@ -52,8 +54,8 @@ impl App {
             field = field.push(
                 button(
                     row![
-                        text(self.place_name(id)).size(13).color(TEXT),
-                        text("×").size(14).color(MUTED)
+                        text(self.place_name(id)).size(13).color(pal().text_strong),
+                        text("×").size(14).color(pal().text_secondary)
                     ]
                     .spacing(6)
                     .align_y(Center),
@@ -63,9 +65,9 @@ impl App {
                 .style(|_, s| button::Style {
                     background: Some(
                         if s == button::Status::Hovered {
-                            HOVER
+                            pal().hover
                         } else {
-                            CHAT
+                            pal().bg_primary
                         }
                         .into(),
                     ),
@@ -90,7 +92,7 @@ impl App {
         let field = container(field.wrap())
             .padding([4, 8])
             .width(Fill)
-            .style(|_| surface(RAIL, 4.));
+            .style(|_| surface(pal().bg_tertiary, 4.));
 
         let targets = self.forward_targets();
         let mut list = Column::new().spacing(2);
@@ -99,7 +101,7 @@ impl App {
                 container(
                     text("No channels or DMs by that name.")
                         .size(14)
-                        .color(CHANNEL),
+                        .color(pal().text_muted),
                 )
                 .padding([8, 8]),
             );
@@ -133,11 +135,11 @@ impl App {
                     "{names} {verb} end-to-end encrypted, so {whose} can read what you forward there."
                 ))
                 .size(13)
-                .color(WARN),
+                .color(pal().text_warning),
             );
         }
         if let Some(problem) = &form.problem {
-            body = body.push(text(problem.clone()).size(13).color(WARN));
+            body = body.push(text(problem.clone()).size(13).color(pal().text_warning));
         }
 
         let send = (self.connected && !busy && !form.picked.is_empty())
@@ -152,7 +154,7 @@ impl App {
         .on_press_maybe(send);
         let cancel = button(text("Cancel").size(14))
             .padding([10, 16])
-            .style(plain(BODY, Color::WHITE))
+            .style(plain(pal().text_normal, pal().text_active))
             .on_press_maybe(close.clone());
         let footer = container(
             row![Space::new().width(Fill), cancel, send]
@@ -162,16 +164,16 @@ impl App {
         .padding(16)
         .width(Fill)
         .style(|_| container::Style {
-            background: Some(SIDE.into()),
+            background: Some(pal().bg_secondary.into()),
             border: Border::default().rounded(iced::border::bottom(8)),
             ..Default::default()
         });
         let dialog = container(column![container(body).padding([20, 16]), footer])
             .width(500)
-            .style(|_| surface(CHAT, 8.));
+            .style(|_| surface(pal().bg_primary, 8.));
         let backdrop = mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
             container::Style {
-                background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                background: Some(pal().backdrop.into()),
                 ..Default::default()
             }
         }));
@@ -192,13 +194,19 @@ impl App {
                 24.,
             )
         } else {
-            container(icon(Icon::Hash, 18., MUTED)).center(24).into()
+            container(icon(Icon::Hash, 18., pal().text_secondary))
+                .center(24)
+                .into()
         };
         let mut line = row![
             leading,
             text(t.name.to_owned())
                 .size(15)
-                .color(if picked { TEXT } else { BODY })
+                .color(if picked {
+                    pal().text_strong
+                } else {
+                    pal().text_normal
+                })
                 .wrapping(text::Wrapping::None)
                 .width(Fill),
         ]
@@ -209,7 +217,7 @@ impl App {
                 text(place.to_uppercase())
                     .size(12)
                     .font(BOLD)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .wrapping(text::Wrapping::None),
             );
         }
@@ -223,7 +231,7 @@ impl App {
             .padding([6, 8])
             .on_press_maybe(toggle)
             .style(|_, s| button::Style {
-                background: (s == button::Status::Hovered).then(|| HOVER.into()),
+                background: (s == button::Status::Hovered).then(|| pal().hover.into()),
                 border: Border::default().rounded(4),
                 ..Default::default()
             })
@@ -244,7 +252,10 @@ impl App {
         let mut quote = column![
             row![
                 face(&who, self.user_picture(r, &post.sender), 16.),
-                text(who.clone()).size(13).font(BOLD).color(TEXT)
+                text(who.clone())
+                    .size(13)
+                    .font(BOLD)
+                    .color(pal().text_strong)
             ]
             .spacing(6)
             .align_y(Center)
@@ -254,26 +265,26 @@ impl App {
         if let Some(media) = &post.media {
             quote = quote.push(
                 row![
-                    icon(Icon::File, 16., MUTED),
+                    icon(Icon::File, 16., pal().text_secondary),
                     text(media.name.clone())
                         .size(14)
-                        .color(BODY)
+                        .color(pal().text_normal)
                         .wrapping(text::Wrapping::None)
                 ]
                 .spacing(6)
                 .align_y(Center),
             );
             if !excerpt.is_empty() && excerpt != media.name {
-                quote = quote.push(text(excerpt).size(14).color(BODY));
+                quote = quote.push(text(excerpt).size(14).color(pal().text_normal));
             }
         } else {
-            quote = quote.push(text(excerpt).size(14).color(BODY));
+            quote = quote.push(text(excerpt).size(14).color(pal().text_normal));
         }
         row![
             container(Space::new())
                 .width(4)
                 .height(iced::Length::Fixed(40.))
-                .style(|_| surface(color!(0x4e5058), 2.)),
+                .style(|_| surface(pal().quote_bar, 2.)),
             container(quote).clip(true).width(Fill)
         ]
         .spacing(10)

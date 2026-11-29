@@ -2,10 +2,10 @@
 //! shaped like Discord's, the Create a Poll dialog (also Edit Poll), and
 //! the composer's + menu that opens it.
 use super::{
-    App, BLURPLE, BODY, BOLD, CHANNEL, CHAT, El, FLOAT, GREEN, HOVER, Icon, LINE, LINK, MUTED, Msg,
-    SIDE, TEXT, icon, icon_button, input_style, plain, primary, scroll_style, surface,
-    thin_scrollbar,
+    App, BOLD, El, Icon, Msg, icon, icon_button, input_style, plain, primary, scroll_style,
+    surface, thin_scrollbar,
 };
+use crate::palette::pal;
 use crate::{
     context_menu::Event as Menu,
     polls::{ANSWER_LENGTH, Input, MAX_ANSWERS, Poll, QUESTION, answer_field},
@@ -13,14 +13,12 @@ use crate::{
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Theme, color,
+    Border, Color, Fill, Theme,
     widget::{
         Column, Space, button, checkbox, column, container, mouse_area, opaque, progress_bar, row,
         scrollable, stack, text, text_input, tooltip,
     },
 };
-
-const WARN: Color = color!(0xffc785);
 
 /// "1 vote", "3 votes".
 fn votes(n: usize) -> String {
@@ -42,9 +40,13 @@ fn mark<'a>(multiple: bool, on: bool) -> El<'a> {
     container(inner)
         .center(18)
         .style(move |_| container::Style {
-            background: on.then(|| BLURPLE.into()),
+            background: on.then(|| pal().accent.into()),
             border: Border {
-                color: if on { BLURPLE } else { MUTED },
+                color: if on {
+                    pal().accent
+                } else {
+                    pal().text_secondary
+                },
                 width: 2.,
                 radius: radius.into(),
             },
@@ -57,7 +59,7 @@ fn mark<'a>(multiple: bool, on: bool) -> El<'a> {
 fn footer_link<'a>(label: &'a str, msg: Option<Msg>) -> El<'a> {
     button(text(label).size(13))
         .padding(0)
-        .style(plain(LINK, color!(0x5fc5ff)))
+        .style(plain(pal().text_link, pal().text_link_hover))
         .on_press_maybe(msg)
         .into()
 }
@@ -94,8 +96,11 @@ impl App {
         }
         let mut card = Column::new().spacing(8).push(
             column![
-                text(&poll.question).size(16).font(BOLD).color(TEXT),
-                text(hint).size(12).color(CHANNEL),
+                text(&poll.question)
+                    .size(16)
+                    .font(BOLD)
+                    .color(pal().text_strong),
+                text(hint).size(12).color(pal().text_muted),
             ]
             .spacing(2),
         );
@@ -107,7 +112,11 @@ impl App {
                 text(&answer.text)
                     .size(15)
                     .font(if won { BOLD } else { iced::Font::default() })
-                    .color(if on || won { TEXT } else { BODY })
+                    .color(if on || won {
+                        pal().text_strong
+                    } else {
+                        pal().text_normal
+                    })
                     .width(Fill),
             ]
             .spacing(10)
@@ -120,24 +129,26 @@ impl App {
                 } else {
                     count as f32 / people as f32
                 };
-                line = line.push(text(votes(count)).size(12).color(CHANNEL)).push(
-                    text(format!("{}%", (share * 100.).round()))
-                        .size(14)
-                        .font(BOLD)
-                        .color(TEXT),
-                );
+                line = line
+                    .push(text(votes(count)).size(12).color(pal().text_muted))
+                    .push(
+                        text(format!("{}%", (share * 100.).round()))
+                            .size(14)
+                            .font(BOLD)
+                            .color(pal().text_strong),
+                    );
                 let fill = if won {
-                    GREEN
+                    pal().positive
                 } else if on {
-                    BLURPLE
+                    pal().accent
                 } else {
-                    MUTED
+                    pal().text_secondary
                 };
                 content = content
                     .push(line)
                     .push(progress_bar(0.0..=1.0, share).girth(4).style(move |_| {
                         progress_bar::Style {
-                            background: LINE.into(),
+                            background: pal().border.into(),
                             bar: fill.into(),
                             border: Border::default().rounded(2),
                         }
@@ -160,17 +171,20 @@ impl App {
                     .style(move |_: &Theme, s| button::Style {
                         background: Some(
                             if on {
-                                Color { a: 0.18, ..BLURPLE }
+                                Color {
+                                    a: 0.18,
+                                    ..pal().accent
+                                }
                             } else if s == button::Status::Hovered {
-                                HOVER
+                                pal().hover
                             } else {
-                                CHAT
+                                pal().bg_primary
                             }
                             .into(),
                         ),
-                        text_color: BODY,
+                        text_color: pal().text_normal,
                         border: Border {
-                            color: if on { BLURPLE } else { Color::TRANSPARENT },
+                            color: if on { pal().accent } else { Color::TRANSPARENT },
                             width: 1.,
                             radius: 6.0.into(),
                         },
@@ -185,7 +199,7 @@ impl App {
                 votes(people)
             })
             .size(13)
-            .color(CHANNEL)
+            .color(pal().text_muted)
         ]
         .spacing(6)
         .align_y(Center);
@@ -198,9 +212,11 @@ impl App {
         } else {
             None
         };
-        let dot = || text("·").size(13).color(CHANNEL);
+        let dot = || text("·").size(13).color(pal().text_muted);
         if let Some(state) = state {
-            footer = footer.push(dot()).push(text(state).size(13).color(CHANNEL));
+            footer = footer
+                .push(dot())
+                .push(text(state).size(13).color(pal().text_muted));
         }
         if can_vote && !mine.is_empty() {
             footer = footer.push(dot()).push(footer_link(
@@ -226,7 +242,7 @@ impl App {
         container(card)
             .padding([12, 14])
             .width(460)
-            .style(|_| surface(SIDE, 8.))
+            .style(|_| surface(pal().bg_secondary, 8.))
             .into()
     }
 
@@ -239,10 +255,20 @@ impl App {
             let enabled = msg.is_some();
             button(
                 row![
-                    icon(glyph, 18., if enabled { BODY } else { CHANNEL }),
-                    text(label)
-                        .size(14)
-                        .color(if enabled { BODY } else { CHANNEL })
+                    icon(
+                        glyph,
+                        18.,
+                        if enabled {
+                            pal().text_normal
+                        } else {
+                            pal().text_muted
+                        }
+                    ),
+                    text(label).size(14).color(if enabled {
+                        pal().text_normal
+                    } else {
+                        pal().text_muted
+                    })
                 ]
                 .spacing(10)
                 .align_y(Center),
@@ -252,8 +278,8 @@ impl App {
             .on_press_maybe(msg)
             .style(|_, s| button::Style {
                 background: (s == button::Status::Hovered || s == button::Status::Pressed)
-                    .then(|| BLURPLE.into()),
-                text_color: BODY,
+                    .then(|| pal().accent.into()),
+                text_color: pal().text_normal,
                 border: Border::default().rounded(4),
                 ..Default::default()
             })
@@ -275,11 +301,11 @@ impl App {
             .width(220)
             .style(|_| container::Style {
                 border: Border {
-                    color: LINE,
+                    color: pal().border,
                     width: 1.,
                     radius: 8.0.into(),
                 },
-                ..surface(FLOAT, 8.)
+                ..surface(pal().bg_floating, 8.)
             })
             .into(),
         )
@@ -310,8 +336,10 @@ impl App {
                 })
                 .size(20)
                 .font(BOLD)
-                .color(TEXT),
-                text(format!("In #{room}")).size(12).color(MUTED)
+                .color(pal().text_strong),
+                text(format!("In #{room}"))
+                    .size(12)
+                    .color(pal().text_secondary)
             ]
             .spacing(4)
             .width(Fill),
@@ -324,7 +352,7 @@ impl App {
             )
         ]
         .align_y(iced::alignment::Vertical::Top);
-        let label = |s: &'static str| text(s).size(12).font(BOLD).color(MUTED);
+        let label = |s: &'static str| text(s).size(12).font(BOLD).color(pal().text_secondary);
         let question = text_input("What question do you want to ask?", &form.question)
             .id(QUESTION)
             .size(15)
@@ -360,14 +388,14 @@ impl App {
             answers = answers.push(
                 button(
                     row![
-                        icon(Icon::Plus, 16., LINK),
+                        icon(Icon::Plus, 16., pal().text_link),
                         text("Add another answer").size(14)
                     ]
                     .spacing(6)
                     .align_y(Center),
                 )
                 .padding([4, 2])
-                .style(plain(LINK, color!(0x5fc5ff)))
+                .style(plain(pal().text_link, pal().text_link_hover))
                 .on_press_maybe((!busy).then_some(Msg::Poll(Input::AddAnswer))),
             );
         }
@@ -397,7 +425,7 @@ impl App {
         ]
         .spacing(16);
         if let Some(problem) = refused.or(form.problem) {
-            body = body.push(text(problem).size(13).color(WARN));
+            body = body.push(text(problem).size(13).color(pal().text_warning));
         }
         let ready = self.connected
             && !busy
@@ -416,13 +444,13 @@ impl App {
             .on_press_maybe(ready.then_some(Msg::Poll(Input::Post)));
         let cancel = button(text("Cancel").size(14))
             .padding([10, 16])
-            .style(plain(BODY, Color::WHITE))
+            .style(plain(pal().text_normal, pal().text_active))
             .on_press_maybe(close.clone());
         let footer = container(
             row![
                 text(format!("Answers up to {ANSWER_LENGTH} characters"))
                     .size(12)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .width(Fill),
                 cancel,
                 post
@@ -433,16 +461,16 @@ impl App {
         .padding(16)
         .width(Fill)
         .style(|_| container::Style {
-            background: Some(SIDE.into()),
+            background: Some(pal().bg_secondary.into()),
             border: Border::default().rounded(iced::border::bottom(8)),
             ..Default::default()
         });
         let dialog = container(column![container(body).padding([20, 16]), footer])
             .width(500)
-            .style(|_| surface(CHAT, 8.));
+            .style(|_| surface(pal().bg_primary, 8.));
         let backdrop = mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
             container::Style {
-                background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                background: Some(pal().backdrop.into()),
                 ..Default::default()
             }
         }));

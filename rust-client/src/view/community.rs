@@ -1,17 +1,15 @@
 //! Create a space or channel, or invite someone, in a Discord-style modal.
-use super::{
-    ACTIVE, App, BODY, BOLD, CHANNEL, CHAT, El, HOVER, Icon, MUTED, Msg, SIDE, TEXT, icon,
-    icon_button, input_style, plain, primary,
-};
+use super::{App, BOLD, El, Icon, Msg, icon, icon_button, input_style, plain, primary};
 use crate::community::{Form, Input, Kind};
+use crate::palette::pal;
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Padding, color,
+    Border, Color, Fill, Padding,
     widget::{button, column, container, row, text, text_input, tooltip},
 };
 
 fn field_label(s: &str) -> El<'_> {
-    text(s).size(12).font(BOLD).color(CHANNEL).into()
+    text(s).size(12).font(BOLD).color(pal().text_muted).into()
 }
 
 /// One of the radio cards for choosing a channel type.
@@ -29,7 +27,7 @@ fn kind_card<'a>(
             .style(move |_| {
                 super::surface(
                     if chosen {
-                        Color::WHITE
+                        pal().text_active
                     } else {
                         Color::TRANSPARENT
                     },
@@ -40,7 +38,11 @@ fn kind_card<'a>(
     .center(20)
     .style(move |_| container::Style {
         border: Border {
-            color: if chosen { Color::WHITE } else { super::ICON },
+            color: if chosen {
+                pal().text_active
+            } else {
+                pal().icon
+            },
             width: 2.,
             radius: 10.0.into(),
         },
@@ -48,10 +50,18 @@ fn kind_card<'a>(
     });
     button(
         row![
-            icon(glyph, 24., if chosen { TEXT } else { super::ICON }),
+            icon(
+                glyph,
+                24.,
+                if chosen {
+                    pal().text_strong
+                } else {
+                    pal().icon
+                }
+            ),
             column![
-                text(title).size(16).font(BOLD).color(TEXT),
-                text(detail).size(14).color(MUTED)
+                text(title).size(16).font(BOLD).color(pal().text_strong),
+                text(detail).size(14).color(pal().text_secondary)
             ]
             .spacing(2)
             .width(Fill),
@@ -66,11 +76,11 @@ fn kind_card<'a>(
     .style(move |_, s| button::Style {
         background: Some(
             if chosen {
-                ACTIVE
+                pal().selected
             } else if s == button::Status::Hovered {
-                HOVER
+                pal().hover
             } else {
-                SIDE
+                pal().bg_secondary
             }
             .into(),
         ),
@@ -112,8 +122,8 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
     let mut body = column![
         row![
             column![
-                text(title).size(20).font(BOLD).color(TEXT),
-                text(subtitle).size(12).color(MUTED)
+                text(title).size(20).font(BOLD).color(pal().text_strong),
+                text(subtitle).size(12).color(pal().text_secondary)
             ]
             .spacing(4)
             .width(Fill),
@@ -132,7 +142,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
         body = body.push(
             text("Once they join this space, they can join its members-only channels.")
                 .size(14)
-                .color(BODY),
+                .color(pal().text_normal),
         );
     } else if f.parent.is_some() {
         body = body.push(
@@ -180,7 +190,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
                             Icon::Hash
                         },
                         18.,
-                        super::ICON
+                        pal().icon
                     ),
                     input
                 ]
@@ -191,7 +201,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
                 left: 10.,
                 ..Padding::ZERO
             })
-            .style(|_| super::surface(super::RAIL, 4.))
+            .style(|_| super::surface(pal().bg_tertiary, 4.))
             .into()
         } else {
             input.into()
@@ -210,10 +220,10 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
         if f.parent.is_some() {
             body = body.push(
                 row![
-                    icon(Icon::Lock, 16., CHANNEL),
+                    icon(Icon::Lock, 16., pal().text_muted),
                     text("Encrypted. Space members can join; others need a separate invitation.")
                         .size(13)
-                        .color(CHANNEL)
+                        .color(pal().text_muted)
                 ]
                 .spacing(6)
                 .align_y(Center),
@@ -243,7 +253,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
                 .style(input_style),
                 text("Use the full ID, e.g. @alex:example.org.")
                     .size(12)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
             ]
             .spacing(8),
         );
@@ -269,20 +279,20 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
                 text("Have an invite already?")
                     .size(16)
                     .font(BOLD)
-                    .color(TEXT),
+                    .color(pal().text_strong),
                 row![address, join].spacing(8).align_y(Center),
                 text("A Matrix room link or address, like #room:example.org.")
                     .size(12)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
             ]
             .spacing(8),
         );
     }
     if !f.note.is_empty() {
-        body = body.push(text(&f.note).size(14).color(color!(0xffc785)));
+        body = body.push(text(&f.note).size(14).color(pal().text_warning));
     }
     if let Some(id) = &f.created {
-        body = body.push(text(id).size(12).color(CHANNEL));
+        body = body.push(text(id).size(12).color(pal().text_muted));
     }
     let submit = button(
         text(if f.kind == Kind::Invite {
@@ -312,7 +322,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
         .size(14),
     )
     .padding([10, 16])
-    .style(plain(BODY, Color::WHITE))
+    .style(plain(pal().text_normal, pal().text_active))
     .on_press_maybe(close);
     let footer = container(
         row![iced::widget::Space::new().width(Fill), cancel, submit]
@@ -322,12 +332,12 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
     .padding(16)
     .width(Fill)
     .style(|_| container::Style {
-        background: Some(SIDE.into()),
+        background: Some(pal().bg_secondary.into()),
         border: Border::default().rounded(iced::border::bottom(8)),
         ..Default::default()
     });
     container(column![container(body).padding([20, 16]), footer])
         .width(460)
-        .style(|_| super::surface(CHAT, 8.))
+        .style(|_| super::surface(pal().bg_primary, 8.))
         .into()
 }

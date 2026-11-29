@@ -5,6 +5,7 @@
 //! form sits above the lists that grow, so a text field never moves
 //! (Iced keeps state by position).
 use super::{caption, secondary, segment, small_button};
+use crate::palette::pal;
 use crate::{
     roles::{
         COLORS, Choice, FILTER_FIELD, Input, LEVEL_FIELD, MODERATOR, NAME_FIELD, Perm, Place,
@@ -12,22 +13,18 @@ use crate::{
     },
     server_settings::Page,
     view::{
-        App, BLURPLE, BODY, BOLD, CHANNEL, El, Icon, LINE, MUTED, RAIL, SIDE, TEXT, icon,
-        icon_button, input_style, label, label_owned, line_rule, plain, primary, surface,
+        App, BOLD, El, Icon, icon, icon_button, input_style, label, label_owned, line_rule, plain,
+        primary, surface,
     },
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Theme, color,
+    Border, Color, Fill, Theme,
     widget::{
         Column, Space, button, column, container, overlay::menu, pick_list, row, text, text_input,
         tooltip,
     },
 };
-
-const WARN: Color = color!(0xffc785);
-const ADMIN_TINT: Color = color!(0xf47067);
-const MOD_TINT: Color = color!(0x3ccfae);
 
 fn rgb(c: u32) -> Color {
     Color::from_rgb8((c >> 16) as u8, (c >> 8) as u8, c as u8)
@@ -36,12 +33,12 @@ fn rgb(c: u32) -> Color {
 pub(super) fn picker_style(_: &Theme, status: pick_list::Status) -> pick_list::Style {
     let open = !matches!(status, pick_list::Status::Active);
     pick_list::Style {
-        text_color: TEXT,
-        placeholder_color: CHANNEL,
-        handle_color: MUTED,
-        background: RAIL.into(),
+        text_color: pal().text_strong,
+        placeholder_color: pal().text_muted,
+        handle_color: pal().text_secondary,
+        background: pal().bg_tertiary.into(),
         border: Border {
-            color: if open { BLURPLE } else { LINE },
+            color: if open { pal().accent } else { pal().border },
             width: 1.,
             radius: 4.0.into(),
         },
@@ -50,15 +47,15 @@ pub(super) fn picker_style(_: &Theme, status: pick_list::Status) -> pick_list::S
 
 pub(super) fn menu_style(_: &Theme) -> menu::Style {
     menu::Style {
-        background: color!(0x111214).into(),
+        background: pal().bg_floating.into(),
         border: Border {
-            color: LINE,
+            color: pal().border,
             width: 1.,
             radius: 4.0.into(),
         },
-        text_color: BODY,
+        text_color: pal().text_normal,
         selected_text_color: Color::WHITE,
-        selected_background: BLURPLE.into(),
+        selected_background: pal().accent.into(),
         shadow: Default::default(),
     }
 }
@@ -77,7 +74,7 @@ fn picker<'a>(
             .style(picker_style)
             .menu_style(menu_style)
             .into(),
-        None => container(text(current.label).size(14).color(MUTED))
+        None => container(text(current.label).size(14).color(pal().text_secondary))
             .padding([6, 10])
             .width(190)
             .into(),
@@ -104,7 +101,7 @@ impl App {
              between; only Untethered shows their names and colours.",
         )
         .size(14)
-        .color(MUTED);
+        .color(pal().text_secondary);
         let mut views = row![].spacing(2);
         for view in View::ALL {
             let chosen = page.roles.view == view;
@@ -114,7 +111,9 @@ impl App {
                 (!chosen).then(|| msg(Input::View(view))),
             ));
         }
-        let views = container(views).padding(2).style(|_| surface(RAIL, 4.));
+        let views = container(views)
+            .padding(2)
+            .style(|_| surface(pal().bg_tertiary, 4.));
         let body = match page.roles.view {
             View::Roles => self.role_list(page),
             View::Members => self.role_member_list(page),
@@ -135,8 +134,8 @@ impl App {
             .collect();
         // (level, name, colour, custom)
         let mut roles: Vec<(i64, String, Color, bool)> = vec![
-            (100, "Admin".into(), ADMIN_TINT, false),
-            (MODERATOR, "Moderator".into(), MOD_TINT, false),
+            (100, "Admin".into(), pal().role_admin, false),
+            (MODERATOR, "Moderator".into(), pal().role_moderator, false),
         ];
         roles.extend(
             self.titles(space)
@@ -151,12 +150,12 @@ impl App {
                 (
                     crate::permissions::MAX,
                     "Owner".into(),
-                    color!(0xf1c40f),
+                    pal().role_owner,
                     false,
                 ),
             );
         }
-        roles.push((everyone, "Member".into(), BODY, false));
+        roles.push((everyone, "Member".into(), pal().text_normal, false));
 
         let form: El = match &page.roles.form {
             Some(f) => self.role_form(f, busy),
@@ -171,17 +170,25 @@ impl App {
             label_owned(format!("ROLES — {}", roles.len())),
             form,
             row![
-                text("ROLE").size(12).font(BOLD).color(CHANNEL).width(Fill),
+                text("ROLE")
+                    .size(12)
+                    .font(BOLD)
+                    .color(pal().text_muted)
+                    .width(Fill),
                 text("POWER LEVEL")
                     .size(12)
                     .font(BOLD)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .width(110),
-                text("MEMBERS").size(12).font(BOLD).color(CHANNEL).width(80),
+                text("MEMBERS")
+                    .size(12)
+                    .font(BOLD)
+                    .color(pal().text_muted)
+                    .width(80),
                 Space::new().width(96),
             ]
             .spacing(12),
-            line_rule(LINE),
+            line_rule(pal().border),
         ]
         .spacing(10);
         for (level, name, tint, custom) in roles {
@@ -205,7 +212,7 @@ impl App {
                 row![
                     button(text("Edit").size(13))
                         .padding([4, 8])
-                        .style(plain(MUTED, Color::WHITE))
+                        .style(plain(pal().text_secondary, pal().text_active))
                         .on_press(msg(Input::Edit(Some(level)))),
                     icon_button(
                         Icon::Close,
@@ -227,7 +234,7 @@ impl App {
                         dot(tint),
                         column![
                             text(name).size(15).font(BOLD).color(tint),
-                            text(source).size(12).color(CHANNEL),
+                            text(source).size(12).color(pal().text_muted),
                         ]
                         .spacing(2)
                     ]
@@ -240,7 +247,7 @@ impl App {
                         level.to_string()
                     })
                     .size(14)
-                    .color(BODY)
+                    .color(pal().text_normal)
                     .width(110),
                     text(if members.is_some() {
                         count.to_string()
@@ -248,7 +255,7 @@ impl App {
                         String::new()
                     })
                     .size(14)
-                    .color(BODY)
+                    .color(pal().text_normal)
                     .width(80),
                     container(actions).width(96),
                 ]
@@ -270,7 +277,7 @@ impl App {
                     .style(move |_, _| button::Style {
                         background: Some(rgb(c).into()),
                         border: Border {
-                            color: if chosen { Color::WHITE } else { rgb(c) },
+                            color: if chosen { pal().text_active } else { rgb(c) },
                             width: 2.,
                             radius: 4.0.into(),
                         },
@@ -322,7 +329,7 @@ impl App {
                     Space::new().width(Fill),
                     button(text("Cancel").size(14))
                         .padding([8, 12])
-                        .style(plain(BODY, Color::WHITE))
+                        .style(plain(pal().text_normal, pal().text_active))
                         .on_press(msg(Input::Cancel)),
                     small_button(
                         if busy { "Saving…" } else { "Save Role" },
@@ -337,7 +344,7 @@ impl App {
         )
         .padding(16)
         .width(Fill)
-        .style(|_| surface(SIDE, 8.))
+        .style(|_| surface(pal().bg_secondary, 8.))
         .into()
     }
 
@@ -402,7 +409,7 @@ impl App {
                 row![
                     column![
                         crate::view::names::author(name, role, 15.),
-                        text(second).size(12).color(CHANNEL),
+                        text(second).size(12).color(pal().text_muted),
                     ]
                     .spacing(2)
                     .width(Fill),
@@ -456,10 +463,10 @@ impl App {
             })
         } else {
             row![
-                icon(Icon::Lock, 14., MUTED),
+                icon(Icon::Lock, 14., pal().text_secondary),
                 text("Read-only: you can't change permissions here.")
                     .size(13)
-                    .color(MUTED)
+                    .color(pal().text_secondary)
             ]
             .spacing(6)
             .align_y(Center)
@@ -467,7 +474,7 @@ impl App {
         };
         let mut list = column![
             label("PERMISSIONS"),
-            row![text("Show").size(14).color(BODY), chooser]
+            row![text("Show").size(14).color(pal().text_normal), chooser]
                 .spacing(10)
                 .align_y(Center),
             notice,
@@ -490,7 +497,7 @@ impl App {
                     self.level_label(space, space, server)
                 ))
                 .size(12)
-                .color(WARN)
+                .color(pal().text_warning)
                 .into(),
                 _ => Space::new().into(),
             };
@@ -498,8 +505,11 @@ impl App {
                 container(
                     row![
                         column![
-                            text(perm.label()).size(15).font(BOLD).color(TEXT),
-                            text(perm.hint()).size(12).color(CHANNEL),
+                            text(perm.label())
+                                .size(15)
+                                .font(BOLD)
+                                .color(pal().text_strong),
+                            text(perm.hint()).size(12).color(pal().text_muted),
                             differs,
                         ]
                         .spacing(2)
@@ -536,13 +546,16 @@ impl App {
             own = own.push(
                 button(
                     row![
-                        text(format!("#{}", r.name)).size(14).font(BOLD).color(BODY),
-                        text(names.join(", ")).size(13).color(MUTED),
+                        text(format!("#{}", r.name))
+                            .size(14)
+                            .font(BOLD)
+                            .color(pal().text_normal),
+                        text(names.join(", ")).size(13).color(pal().text_secondary),
                     ]
                     .spacing(10),
                 )
                 .padding([4, 6])
-                .style(plain(BODY, Color::WHITE))
+                .style(plain(pal().text_normal, pal().text_active))
                 .on_press(msg(Input::Channel(Some((*id).to_owned())))),
             );
         }
@@ -554,5 +567,5 @@ impl App {
 }
 
 fn caption_owned<'a>(s: String) -> El<'a> {
-    text(s).size(12).color(CHANNEL).into()
+    text(s).size(12).color(pal().text_muted).into()
 }

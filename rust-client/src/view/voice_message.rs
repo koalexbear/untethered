@@ -7,22 +7,17 @@
 //! Linux's; elsewhere the slot stays Send.
 use super::El;
 #[cfg(target_os = "linux")]
-use super::{App, BOLD, CHANNEL, Icon, Msg, RED, TEXT, icon_button};
+use super::{App, BOLD, Icon, Msg, icon_button};
+#[cfg(any(target_os = "linux", windows))]
+use crate::palette::pal;
 #[cfg(target_os = "linux")]
 use iced::Fill;
 // Waveforms also show in received voice messages' players on Windows.
 #[cfg(any(target_os = "linux", windows))]
 use iced::{
     Alignment::Center,
-    Color,
     widget::{Row, Space, container},
 };
-
-/// A waveform's played part and the rest.
-#[cfg(any(target_os = "linux", windows))]
-const PLAYED: Color = iced::color!(0xdbdee1);
-#[cfg(any(target_os = "linux", windows))]
-const UNPLAYED: Color = iced::color!(0x6d6f78);
 
 /// Bars `height` tall at most, one per value in `heights` (0 to 1), the
 /// first `played` share of them in the brighter color.
@@ -31,9 +26,9 @@ pub(super) fn waveform<'a>(heights: &[f32], played: f32, height: f32) -> El<'a> 
     let n = heights.len().max(1) as f32;
     Row::with_children(heights.iter().enumerate().map(|(i, &h)| {
         let color = if (i as f32 + 0.5) / n <= played {
-            PLAYED
+            pal().wave_played
         } else {
-            UNPLAYED
+            pal().wave_unplayed
         };
         container(Space::new())
             .width(3)
@@ -129,7 +124,14 @@ impl App {
             .width(10)
             .height(10)
             .style(move |_| container::Style {
-                background: Some(if recording { RED } else { CHANNEL }.into()),
+                background: Some(
+                    if recording {
+                        pal().danger
+                    } else {
+                        pal().text_muted
+                    }
+                    .into(),
+                ),
                 border: iced::Border::default().rounded(5),
                 ..Default::default()
             });
@@ -137,7 +139,7 @@ impl App {
             "voice-timer",
             if recording { "on" } else { "off" },
             "",
-            text(clock(ms)).size(15).font(BOLD).color(TEXT),
+            text(clock(ms)).size(15).font(BOLD).color(pal().text_strong),
         );
         let wave = crate::qa_layout::tag(
             "voice-wave",
@@ -149,9 +151,9 @@ impl App {
             Some(note) => text(note.to_owned())
                 .size(13)
                 .color(if matches!(rec.stage, Stage::Ready { .. }) {
-                    RED
+                    pal().danger
                 } else {
-                    CHANNEL
+                    pal().text_muted
                 })
                 .into(),
             None => Space::new().into(),

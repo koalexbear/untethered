@@ -1,13 +1,11 @@
 //! Presence dots on people's pictures, the user panel's status menu and the
 //! custom status dialog (presence.rs).
-use super::{
-    App, BODY, BOLD, CHANNEL, CHAT, El, FLOAT, MUTED, Msg, SIDE, TEXT, input_style, plain, primary,
-    surface,
-};
+use super::{App, BOLD, El, Msg, input_style, plain, primary, surface};
+use crate::palette::pal;
 use crate::presence::{Choice, FIELD, Input, MAX_MESSAGE, Status};
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Point, Rectangle, Renderer, Theme, Vector, color, mouse,
+    Border, Color, Fill, Point, Rectangle, Renderer, Theme, Vector, mouse,
     widget::{
         Column, Space, button,
         canvas::{self, Cache, Canvas, Geometry, LineCap, Path, Stroke},
@@ -16,15 +14,12 @@ use iced::{
 };
 use std::cell::Cell;
 
-pub(super) const IDLE: Color = color!(0xf0b232);
-const OFFLINE: Color = color!(0x80848e);
-
 pub(super) fn color(status: Status) -> Color {
     match status {
-        Status::Online => super::GREEN,
-        Status::Idle => IDLE,
-        Status::Busy => super::RED,
-        Status::Offline => OFFLINE,
+        Status::Online => pal().positive,
+        Status::Idle => pal().warning,
+        Status::Busy => pal().danger,
+        Status::Offline => pal().offline,
     }
 }
 
@@ -141,7 +136,7 @@ pub(super) fn panel_line(app: &App) -> Option<String> {
 fn item<'a>(status: Status, label: &'a str, note: Option<&'a str>, msg: Msg) -> El<'a> {
     let mut words = column![text(label).size(14)].spacing(2);
     if let Some(note) = note {
-        words = words.push(text(note).size(12).color(CHANNEL));
+        words = words.push(text(note).size(12).color(pal().text_muted));
     }
     let dot = container(
         container(Space::new().width(10).height(10)).style(move |_| surface(color(status), 5.)),
@@ -158,8 +153,12 @@ fn item<'a>(status: Status, label: &'a str, note: Option<&'a str>, msg: Msg) -> 
 fn menu_style(_: &Theme, s: button::Status) -> button::Style {
     let hovered = matches!(s, button::Status::Hovered | button::Status::Pressed);
     button::Style {
-        background: hovered.then(|| color!(0x4752c4).into()),
-        text_color: if hovered { Color::WHITE } else { BODY },
+        background: hovered.then(|| pal().accent_hover.into()),
+        text_color: if hovered {
+            Color::WHITE
+        } else {
+            pal().text_normal
+        },
         border: Border::default().rounded(3),
         ..Default::default()
     }
@@ -167,7 +166,7 @@ fn menu_style(_: &Theme, s: button::Status) -> button::Style {
 
 fn line<'a>() -> El<'a> {
     container(
-        container(Space::new().height(1).width(Fill)).style(|_| surface(color!(0x2e2f34), 0.)),
+        container(Space::new().height(1).width(Fill)).style(|_| surface(pal().divider_menu, 0.)),
     )
     .padding([4, 8])
     .into()
@@ -239,7 +238,7 @@ pub(super) fn menu(app: &App) -> El<'_> {
             container(
                 text("Your homeserver doesn't share who's online.")
                     .size(12)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
             )
             .padding([4, 8]),
         );
@@ -256,11 +255,11 @@ pub(super) fn menu(app: &App) -> El<'_> {
         .padding(6)
         .style(|_| container::Style {
             border: Border {
-                color: color!(0x2b2d31),
+                color: pal().border_floating,
                 width: 1.,
                 radius: 6.0.into(),
             },
-            ..surface(FLOAT, 6.)
+            ..surface(pal().bg_floating, 6.)
         })
         .into()
 }
@@ -272,12 +271,18 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
     let save = Msg::Presence(Input::Save);
     let left = MAX_MESSAGE - draft.chars().count();
     let body = column![
-        text("Set a custom status").size(20).font(BOLD).color(TEXT),
+        text("Set a custom status")
+            .size(20)
+            .font(BOLD)
+            .color(pal().text_strong),
         text("Everyone who shares a room with you sees it while you're online.")
             .size(13)
-            .color(MUTED),
+            .color(pal().text_secondary),
         column![
-            text("WHAT'S COOKING?").size(12).font(BOLD).color(CHANNEL),
+            text("WHAT'S COOKING?")
+                .size(12)
+                .font(BOLD)
+                .color(pal().text_muted),
             text_input("Support has arrived!", draft)
                 .id(FIELD)
                 .size(15)
@@ -287,7 +292,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
                 .on_submit(save.clone()),
             text(format!("{left} characters left"))
                 .size(12)
-                .color(CHANNEL),
+                .color(pal().text_muted),
         ]
         .spacing(8),
     ]
@@ -297,7 +302,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
             Space::new().width(Fill),
             button(text("Cancel").size(14))
                 .padding([10, 16])
-                .style(plain(BODY, Color::WHITE))
+                .style(plain(pal().text_normal, pal().text_active))
                 .on_press(close.clone()),
             button(text("Save").size(14).font(BOLD))
                 .padding([10, 18])
@@ -310,20 +315,20 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
     .padding(16)
     .width(Fill)
     .style(|_| container::Style {
-        background: Some(SIDE.into()),
+        background: Some(pal().bg_secondary.into()),
         border: Border::default().rounded(iced::border::bottom(8)),
         ..Default::default()
     });
     let dialog = container(column![container(body).padding([20, 16]), footer])
         .width(440)
-        .style(|_| surface(CHAT, 8.));
+        .style(|_| surface(pal().bg_primary, 8.));
     let backdrop =
         mouse_area(
             container(Space::new())
                 .width(Fill)
                 .height(Fill)
                 .style(|_| container::Style {
-                    background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                    background: Some(pal().backdrop.into()),
                     ..Default::default()
                 }),
         )

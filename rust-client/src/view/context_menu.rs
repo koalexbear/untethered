@@ -4,11 +4,9 @@
 //! covers the window, so a click outside only closes it, as on Discord, and
 //! nothing beneath reacts to the pointer. Which entries a menu has is
 //! `crate::context_menu`'s business.
-use super::{
-    App, BODY, BOLD, CHAT, El, FLOAT, Icon, Msg, RED, ROW_HOVER, SIDE, TEXT, icon, icons,
-    line_rule, plain, surface,
-};
+use super::{App, BOLD, El, Icon, Msg, icon, line_rule, plain, surface};
 use crate::context_menu::{Entry, Event as Menu, Item, Open, Slider, Target};
+use crate::palette::pal;
 #[cfg(target_os = "linux")]
 use crate::qa_layout::tag;
 use iced::{
@@ -18,7 +16,7 @@ use iced::{
         Clipboard, Layout, Shell, Widget, layout, mouse, overlay, renderer,
         widget::{Operation, Tree, tree},
     },
-    color, keyboard,
+    keyboard,
     widget::{
         Column, Space, button, column, container, mouse_area, opaque, row, slider, stack, text,
     },
@@ -74,7 +72,7 @@ impl App {
                     event: event.clone(),
                 },
                 String::new(),
-                Some(ROW_HOVER),
+                Some(pal().row_hover),
             ),
             None => content.into(),
         }
@@ -168,14 +166,14 @@ impl App {
         confirm: Option<Menu>,
     ) -> El<'_> {
         let body = column![
-            text(title).size(20).font(BOLD).color(TEXT),
-            text(question).size(15).color(BODY),
-            text(hint).size(14).color(super::CHANNEL),
+            text(title).size(20).font(BOLD).color(pal().text_strong),
+            text(question).size(15).color(pal().text_normal),
+            text(hint).size(14).color(pal().text_muted),
         ]
         .spacing(8);
         let cancel = button(text("Cancel").size(14))
             .padding([10, 16])
-            .style(plain(BODY, Color::WHITE))
+            .style(plain(pal().text_normal, pal().text_active))
             .on_press(Msg::ContextMenu(Menu::Close));
         let leave = button(text(action).size(14).font(BOLD))
             .padding([10, 18])
@@ -183,9 +181,11 @@ impl App {
             .style(|_, s| button::Style {
                 background: Some(
                     match s {
-                        button::Status::Hovered | button::Status::Pressed => color!(0xa12828),
-                        button::Status::Disabled => color!(0x7a2a2c),
-                        button::Status::Active => color!(0xda373c),
+                        button::Status::Hovered | button::Status::Pressed => {
+                            pal().button_danger_hover
+                        }
+                        button::Status::Disabled => pal().button_danger_disabled,
+                        button::Status::Active => pal().button_danger,
                     }
                     .into(),
                 ),
@@ -201,16 +201,16 @@ impl App {
         .padding(16)
         .width(Fill)
         .style(|_| container::Style {
-            background: Some(SIDE.into()),
+            background: Some(pal().bg_secondary.into()),
             border: Border::default().rounded(iced::border::bottom(8)),
             ..Default::default()
         });
         let dialog = container(column![container(body).padding([20, 16]), footer])
             .width(440)
-            .style(|_| surface(CHAT, 8.));
+            .style(|_| surface(pal().bg_primary, 8.));
         let backdrop = mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
             container::Style {
-                background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                background: Some(pal().backdrop.into()),
                 ..Default::default()
             }
         }))
@@ -269,7 +269,11 @@ fn qa_name(e: Entry) -> String {
 
 /// A tick box at the end of an entry, as Discord's Mute has.
 fn check_box<'a>(ticked: bool, enabled: bool) -> El<'a> {
-    let edge = if enabled { BODY } else { icons::ICON_OFF };
+    let edge = if enabled {
+        pal().text_normal
+    } else {
+        pal().icon_off
+    };
     container(if ticked {
         icon(Icon::Check, 14., Color::WHITE)
     } else {
@@ -277,9 +281,9 @@ fn check_box<'a>(ticked: bool, enabled: bool) -> El<'a> {
     })
     .center(18)
     .style(move |_| container::Style {
-        background: ticked.then(|| color!(0x5865f2).into()),
+        background: ticked.then(|| pal().accent.into()),
         border: Border {
-            color: if ticked { color!(0x5865f2) } else { edge },
+            color: if ticked { pal().accent } else { edge },
             width: 1.5,
             radius: 4.0.into(),
         },
@@ -300,8 +304,13 @@ fn slider_row<'a>(e: Entry, s: &Slider) -> El<'a> {
         .width(Fill);
     let body = column![
         row![
-            text(e.label()).size(14).width(Fill).color(BODY),
-            text(format!("{}%", s.value)).size(12).color(super::CHANNEL),
+            text(e.label())
+                .size(14)
+                .width(Fill)
+                .color(pal().text_normal),
+            text(format!("{}%", s.value))
+                .size(12)
+                .color(pal().text_muted),
         ]
         .align_y(Center),
         tag(format!("{name}-slider"), "", "", level),
@@ -313,13 +322,25 @@ fn slider_row<'a>(e: Entry, s: &Slider) -> El<'a> {
 /// One entry, styled like the server menu's.
 fn entry<'a>(e: Entry, msg: Option<Msg>, check: Option<bool>) -> El<'a> {
     let enabled = msg.is_some();
-    let accent = if e.danger() { RED } else { BODY };
+    let accent = if e.danger() {
+        pal().danger
+    } else {
+        pal().text_normal
+    };
     let mut label = row![text(e.label()).size(14).width(Fill)].align_y(Center);
     // A red glyph would vanish on the red hover, so danger entries have none.
     if let Some(ticked) = check {
         label = label.push(check_box(ticked, enabled));
     } else if let Some(g) = glyph(e).filter(|_| !e.danger()) {
-        label = label.push(icon(g, 18., if enabled { BODY } else { icons::ICON_OFF }));
+        label = label.push(icon(
+            g,
+            18.,
+            if enabled {
+                pal().text_normal
+            } else {
+                pal().icon_off
+            },
+        ));
     }
     let state = match check {
         Some(true) => "on",
@@ -333,15 +354,15 @@ fn entry<'a>(e: Entry, msg: Option<Msg>, check: Option<bool>) -> El<'a> {
         .style(move |_, s| button::Style {
             background: (s == button::Status::Hovered || s == button::Status::Pressed).then(|| {
                 if e.danger() {
-                    color!(0xda373c)
+                    pal().button_danger
                 } else {
-                    color!(0x4752c4)
+                    pal().accent_hover
                 }
                 .into()
             }),
             text_color: match s {
                 button::Status::Hovered | button::Status::Pressed => Color::WHITE,
-                button::Status::Disabled => icons::ICON_OFF,
+                button::Status::Disabled => pal().icon_off,
                 button::Status::Active => accent,
             },
             border: Border::default().rounded(3),
@@ -385,7 +406,7 @@ impl Popup<'_> {
         } in items
         {
             if group.is_some_and(|g| g != e.group()) {
-                list = list.push(container(line_rule(color!(0x2e2f34))).padding([4, 8]));
+                list = list.push(container(line_rule(pal().divider_menu)).padding([4, 8]));
                 rows.push(RowKeys::Skip);
             }
             group = Some(e.group());
@@ -411,11 +432,11 @@ impl Popup<'_> {
                 // No shadow: tiny-skia leaves its edge behind when the menu closes.
                 .style(|_| container::Style {
                     border: Border {
-                        color: color!(0x2b2d31),
+                        color: pal().border_floating,
                         width: 1.,
                         radius: 6.0.into(),
                     },
-                    ..surface(FLOAT, 6.)
+                    ..surface(pal().bg_floating, 6.)
                 }),
         );
         Self {

@@ -9,6 +9,7 @@
 //! The drop line is drawn by the row it touches, so rows needn't be added
 //! or removed while dragging (Iced keeps widget state by position).
 use super::{El, Msg};
+use crate::palette::pal;
 use iced::{
     Background, Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Theme, Vector,
     advanced::{
@@ -158,7 +159,7 @@ impl Widget<Msg, Theme, Renderer> for Slot<'_> {
                         border: iced::Border::default().rounded(1),
                         ..Default::default()
                     },
-                    Background::Color(super::BLURPLE),
+                    Background::Color(pal().accent),
                 );
             }
         });

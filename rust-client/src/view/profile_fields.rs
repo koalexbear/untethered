@@ -1,10 +1,8 @@
 //! Banners, About Me and accent colours on profile cards, and their editors
 //! in My Account (profile_fields.rs). Only Untethered shows them, and the
 //! editors say so.
-use super::{
-    ACTIVE, App, BODY, BOLD, CHANNEL, El, MUTED, Msg, TEXT, animated, face, field_style, label,
-    nav, surface,
-};
+use super::{App, BOLD, El, Msg, animated, face, field_style, label, nav, surface};
+use crate::palette::pal;
 use crate::{
     engine::profile_fields::{BIO_LENGTH, Fields},
     profile_fields::{ACCENTS, Input},
@@ -60,7 +58,7 @@ pub(super) fn banner<'a>(app: &'a App, fields: Option<&Fields>, height: f32) -> 
     }
     match (mxc, tint) {
         // Still loading: the accent, or a plain strip, at the banner's size.
-        (Some(_), tint) => strip(tint.unwrap_or(ACTIVE), height),
+        (Some(_), tint) => strip(tint.unwrap_or(pal().selected), height),
         (None, Some(tint)) => strip(tint, height * 0.5),
         (None, None) => Space::new().height(0).into(),
     }
@@ -80,9 +78,12 @@ fn strip<'a>(tint: Color, height: f32) -> El<'a> {
 /// Someone's About Me, for their card; an empty slot without one.
 pub(super) fn about<'a>(fields: Option<&'a Fields>) -> El<'a> {
     match fields.and_then(|f| f.bio.as_deref()) {
-        Some(bio) => column![label("ABOUT ME"), text(bio).size(14).color(BODY)]
-            .spacing(6)
-            .into(),
+        Some(bio) => column![
+            label("ABOUT ME"),
+            text(bio).size(14).color(pal().text_normal)
+        ]
+        .spacing(6)
+        .into(),
         None => Space::new().height(0).into(),
     }
 }
@@ -102,21 +103,33 @@ pub(super) fn settings(app: &App) -> El<'_> {
                  accent colour or About Me.",
             )
             .size(13)
-            .color(MUTED)
+            .color(pal().text_secondary)
             .into(),
         );
     }
     let own = state.own.as_ref();
     let ready = app.connected && !state.busy();
     let heading = row![
-        text("Profile card").size(16).font(BOLD).color(TEXT),
-        container(text("UNTETHERED ONLY").size(10).font(BOLD).color(CHANNEL))
-            .padding([1, 4])
-            .style(|_| surface(ACTIVE, 3.)),
+        text("Profile card")
+            .size(16)
+            .font(BOLD)
+            .color(pal().text_strong),
+        container(
+            text("UNTETHERED ONLY")
+                .size(10)
+                .font(BOLD)
+                .color(pal().text_muted)
+        )
+        .padding([1, 4])
+        .style(|_| surface(pal().selected, 3.)),
     ]
     .spacing(8)
     .align_y(Center);
-    let mut form = column![heading, text(UNTETHERED_ONLY).size(13).color(MUTED)].spacing(12);
+    let mut form = column![
+        heading,
+        text(UNTETHERED_ONLY).size(13).color(pal().text_secondary)
+    ]
+    .spacing(12);
     // Each editor keeps its slot, so the About Me editor keeps its state.
     form = form.push(if editable.banner {
         let has = own.is_some_and(|f| f.banner.is_some());
@@ -125,7 +138,7 @@ pub(super) fn settings(app: &App) -> El<'_> {
             container(banner(app, own, 96.))
                 .width(Fill)
                 .clip(true)
-                .style(|_| surface(super::RAIL, 6.)),
+                .style(|_| surface(pal().bg_tertiary, 6.)),
             row![
                 button(text("Change banner").size(13))
                     .style(nav(false))
@@ -151,7 +164,7 @@ pub(super) fn settings(app: &App) -> El<'_> {
             let fill = rgb.map_or(Color::TRANSPARENT, accent);
             let inner: El<'static> = match rgb {
                 Some(_) => Space::new().width(Fill).height(Fill).into(),
-                None => container(text("Default").size(12).color(BODY))
+                None => container(text("Default").size(12).color(pal().text_normal))
                     .center(Fill)
                     .into(),
             };
@@ -163,11 +176,11 @@ pub(super) fn settings(app: &App) -> El<'_> {
                     background: Some(fill.into()),
                     border: Border {
                         color: if selected {
-                            Color::WHITE
+                            pal().text_active
                         } else if status == button::Status::Hovered {
-                            MUTED
+                            pal().text_secondary
                         } else {
-                            ACTIVE
+                            pal().selected
                         },
                         width: if selected { 2. } else { 1. },
                         radius: 6.0.into(),
@@ -214,7 +227,7 @@ pub(super) fn settings(app: &App) -> El<'_> {
             row![
                 text(format!("{left} characters left"))
                     .size(12)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .width(Fill),
                 button(text("Save About Me").size(13)).on_press_maybe(
                     (ready && changed).then_some(Msg::ProfileFields(Input::SaveBio))
@@ -229,9 +242,13 @@ pub(super) fn settings(app: &App) -> El<'_> {
         El::from(Space::new().height(0))
     });
     form = form.push(if state.busy() {
-        El::from(text("Updating your profile card…").size(13).color(MUTED))
+        El::from(
+            text("Updating your profile card…")
+                .size(13)
+                .color(pal().text_secondary),
+        )
     } else if let Some(note) = state.note {
-        text(note).size(13).color(BODY).into()
+        text(note).size(13).color(pal().text_normal).into()
     } else {
         Space::new().height(0).into()
     });
@@ -244,11 +261,11 @@ fn frame(content: El<'_>) -> El<'_> {
         .width(Fill)
         .style(|_| container::Style {
             border: Border {
-                color: ACTIVE,
+                color: pal().selected,
                 width: 1.,
                 ..Default::default()
             },
-            ..surface(super::TRAY, 8.)
+            ..surface(pal().bg_secondary_alt, 8.)
         })
         .into()
 }

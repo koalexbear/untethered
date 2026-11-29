@@ -2,22 +2,21 @@
 //! (ROADMAP S1; the settings are settings.rs). Privacy gathers what was on
 //! My Account, in the search panel and in rooms' menus; Notifications
 //! gathers the sounds (N9) and points to Do Not Disturb in the status menu.
-use super::{BODY, BOLD, CHANNEL, El, MUTED, Msg, SIDE, TEXT, label, surface, user_settings::Page};
+use super::{BOLD, El, Icon, Msg, icon, label, surface, user_settings::Page};
 #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
-use super::{FIELD, input_style, primary};
+use super::{input_style, primary};
+use crate::palette::{Theme, pal};
 use crate::{App, search::index, settings::Input};
 use iced::{
     Alignment::Center,
-    Fill,
+    Border, Fill,
     widget::{
-        Column, Space, column, container, mouse_area, pick_list, radio, row, slider, text, toggler,
+        Column, Row, Space, button, column, container, mouse_area, pick_list, radio, row, slider,
+        text, toggler,
     },
 };
 #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
-use iced::{
-    Border, Color, Theme, color,
-    widget::{Row, button, text_input},
-};
+use iced::{Color, widget::text_input};
 
 /// `content` as a control of the QA control map, which exists on Linux.
 #[cfg(target_os = "linux")]
@@ -44,8 +43,8 @@ fn tagged_tip<'a>(_: &'static str, _: String, content: impl Into<El<'a>>) -> El<
 pub(super) fn setting(title: &'static str, detail: String, control: El<'static>) -> El<'static> {
     row![
         column![
-            text(title).size(16).font(BOLD).color(TEXT),
-            text(detail).size(14).color(MUTED)
+            text(title).size(16).font(BOLD).color(pal().text_strong),
+            text(detail).size(14).color(pal().text_secondary)
         ]
         .spacing(4)
         .width(Fill),
@@ -63,18 +62,18 @@ fn group<'a>(heading: &'static str, rows: Vec<El<'a>>) -> El<'a> {
         container(Column::with_children(rows).spacing(20))
             .padding(16)
             .width(Fill)
-            .style(|_| surface(SIDE, 8.))
+            .style(|_| surface(pal().bg_secondary, 8.))
     ]
     .spacing(8)
     .into()
 }
 
 fn note<'a>(s: impl text::IntoFragment<'a>) -> El<'a> {
-    text(s).size(13).color(MUTED).into()
+    text(s).size(13).color(pal().text_secondary).into()
 }
 
 fn title(s: &'static str) -> El<'static> {
-    text(s).size(20).font(BOLD).color(TEXT).into()
+    text(s).size(20).font(BOLD).color(pal().text_strong).into()
 }
 
 /// A switch tagged for the fixtures: `name`'s state says on or off.
@@ -88,24 +87,58 @@ fn switch(name: &'static str, on: bool, change: Option<fn(bool) -> Msg>) -> El<'
 
 /// A grey button, as Discord's secondary buttons.
 #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
-fn secondary(_: &Theme, s: button::Status) -> button::Style {
+fn secondary(_: &iced::Theme, s: button::Status) -> button::Style {
     button::Style {
         background: Some(
             match s {
-                button::Status::Hovered | button::Status::Pressed => color!(0x6d6f78),
-                button::Status::Disabled => color!(0x3f4147),
-                button::Status::Active => color!(0x4e5058),
+                button::Status::Hovered | button::Status::Pressed => pal().button_secondary_hover,
+                button::Status::Disabled => pal().button_secondary_disabled,
+                button::Status::Active => pal().button_secondary,
             }
             .into(),
         ),
         text_color: if s == button::Status::Disabled {
-            CHANNEL
+            pal().text_muted
         } else {
             Color::WHITE
         },
         border: Border::default().rounded(4),
         ..Default::default()
     }
+}
+
+/// One of the themes, as Discord shows them: a disc of its chat's colour
+/// edged in its sidebar's, a check on the chosen one, its name below.
+/// Tagged `theme-<key>` for the fixtures, `selected` when chosen.
+fn theme_choice(theme: Theme, chosen: bool) -> El<'static> {
+    let p = theme.palette();
+    let mark: El = if chosen {
+        icon(Icon::Check, 22., p.text_strong)
+    } else {
+        Space::new().into()
+    };
+    let disc = container(mark).center(56).style(move |_| container::Style {
+        background: Some(p.bg_primary.into()),
+        border: Border {
+            color: if chosen { pal().accent } else { p.bg_tertiary },
+            width: if chosen { 3. } else { 2. },
+            radius: 28.0.into(),
+        },
+        ..Default::default()
+    });
+    let name = text(theme.name()).size(14).color(if chosen {
+        pal().text_strong
+    } else {
+        pal().text_secondary
+    });
+    tagged(
+        format!("theme-{}", theme.key()),
+        if chosen { "selected" } else { "" },
+        button(column![disc, name].spacing(6).align_x(Center))
+            .padding(4)
+            .style(|_, _| button::Style::default())
+            .on_press(Msg::Settings(Input::Theme(theme))),
+    )
 }
 
 /// A radio choice tagged for the fixtures, `selected` when chosen. Its
@@ -132,10 +165,12 @@ pub(super) fn choice<V: Copy + Eq + 'static>(
                     .size(18)
                     .text_size(15)
                     .spacing(10),
-                container(text(detail).size(13).color(MUTED)).padding(iced::Padding {
-                    left: 28.,
-                    ..iced::Padding::ZERO
-                }),
+                container(text(detail).size(13).color(pal().text_secondary)).padding(
+                    iced::Padding {
+                        left: 28.,
+                        ..iced::Padding::ZERO
+                    }
+                ),
             ]
             .spacing(2),
         )
@@ -167,6 +202,12 @@ impl App {
     }
 
     fn appearance_page(&self) -> Column<'_, Msg> {
+        let chosen = self.settings.local.theme;
+        let themes = column![
+            Row::with_children(Theme::ALL.map(|t| theme_choice(t, t == chosen))).spacing(16),
+            note("Kept on this device, as screens and rooms differ."),
+        ]
+        .spacing(14);
         let compact = self.compact();
         let display = column![
             choice(
@@ -191,9 +232,12 @@ impl App {
         let px = self.settings.local.font_size;
         let scale = column![
             row![
-                text("Chat font size").size(16).font(BOLD).color(TEXT),
+                text("Chat font size")
+                    .size(16)
+                    .font(BOLD)
+                    .color(pal().text_strong),
                 Space::new().width(Fill),
-                text(format!("{px}px")).size(14).color(CHANNEL),
+                text(format!("{px}px")).size(14).color(pal().text_muted),
             ]
             .align_y(Center),
             tagged_tip(
@@ -209,26 +253,27 @@ impl App {
             row![
                 text(format!("{}px", crate::settings::FONT_SIZES.start()))
                     .size(12)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
                 Space::new().width(Fill),
                 text(format!("{}px", crate::settings::FONT_SIZES.end()))
                     .size(12)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
             ],
             // A sample at the chosen size.
             container(
                 text("The quick brown fox jumps over the lazy dog.")
                     .size(self.font_size())
-                    .color(BODY)
+                    .color(pal().text_normal)
             )
             .padding([10, 12])
             .width(Fill)
-            .style(|_| surface(super::CHAT, 4.)),
+            .style(|_| surface(pal().bg_primary, 4.)),
             note("Kept on this device, as screens differ."),
         ]
         .spacing(8);
         let mut page = column![
             title("Appearance"),
+            group("THEME", vec![themes.into()]),
             group("MESSAGE DISPLAY", vec![display.into()]),
             group("CHAT FONT SCALING", vec![scale.into()]),
         ]
@@ -315,7 +360,7 @@ impl App {
                 if *adding { "saving" } else { "" },
                 container(
                     row![
-                        text(keyword.clone()).size(14).color(TEXT),
+                        text(keyword.clone()).size(14).color(pal().text_strong),
                         tagged(
                             format!("keyword-remove-{i}"),
                             "",
@@ -323,8 +368,8 @@ impl App {
                                 .padding([0, 4])
                                 .style(|_, s| button::Style {
                                     background: matches!(s, button::Status::Hovered)
-                                        .then(|| color!(0x4e5058).into()),
-                                    text_color: BODY,
+                                        .then(|| pal().button_secondary.into()),
+                                    text_color: pal().text_normal,
                                     border: Border::default().rounded(4),
                                     ..Default::default()
                                 })
@@ -335,7 +380,7 @@ impl App {
                     .align_y(Center),
                 )
                 .padding([3, 8])
-                .style(|_| surface(FIELD, 12.)),
+                .style(|_| surface(pal().bg_input, 12.)),
             ));
         }
         let can_add = self.connected && self.alerts.ready;
@@ -367,7 +412,7 @@ impl App {
                 "Your keywords"
             })
             .size(14)
-            .color(MUTED),
+            .color(pal().text_secondary),
             chips.wrap(),
             row![field, add].spacing(8).align_y(Center),
             note(
@@ -421,7 +466,7 @@ impl App {
         let why = self.shortcuts.note.clone();
         let spacing = if why.is_some() { 8 } else { 0 };
         let why: El<'_> = match why {
-            Some(why) => text(why).size(13).color(iced::color!(0xfa777c)).into(),
+            Some(why) => text(why).size(13).color(pal().text_danger).into(),
             None => Space::new().into(),
         };
         let heading = column![title("Keybinds"), tagged("kb-page-note", "", why)].spacing(spacing);
@@ -436,7 +481,7 @@ impl App {
                 row![
                     text("Voice Activity is your input mode, so the key does nothing until you switch to Push to Talk.")
                         .size(13)
-                        .color(MUTED)
+                        .color(pal().text_secondary)
                         .width(Fill),
                     tagged(
                         "keybinds-voice-link",
@@ -529,7 +574,7 @@ impl App {
                 ),
             ),
             row![
-                text("Back to").size(14).color(MUTED),
+                text("Back to").size(14).color(pal().text_secondary),
                 pick_list(
                     index::Back::ALL,
                     Some(index::Back::of(search.settings.days)),
@@ -537,7 +582,7 @@ impl App {
                 )
                 .text_size(14)
                 .padding([4, 8]),
-                text(summary).size(13).color(MUTED).width(Fill),
+                text(summary).size(13).color(pal().text_secondary).width(Fill),
             ]
             .spacing(10)
             .align_y(Center),

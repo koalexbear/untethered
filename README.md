@@ -395,25 +395,32 @@ you join the new room, the old room stays in the list, read-only, with
 sidebar. **My Account** has your profile, the call server check and the
 system tray. **Privacy** has read receipts, typing indicators, the link
 preview default, background search indexing and blocked people.
-**Appearance** has **Cozy** or **Compact** message display (Compact puts each
-message on one line after its time and its author's name, without pictures)
-and the chat font size, 12 to 24 px. **Voice & Video** is below.
+**Appearance** has the theme, Discord's four: **Light**, **Ash** (a greyer
+dark), **Dark** (the default) and **Onyx** (near-black), applied at once and
+Iced's own sliders, switches and lists with it; **Cozy** or **Compact**
+message display (Compact puts each message on one line after its time and
+its author's name, without pictures) and the chat font size, 12 to 24 px.
+**Voice & Video** is below.
 **Notifications** has desktop notifications, the default for group rooms
 (**All messages** or **Only @mentions and keywords**), keywords, the sounds
 and a link to Do Not Disturb in your status. **Keybinds** has push to talk's
 key, which you can record there too, and every other shortcut to record,
 reset or clear (see Keyboard shortcuts above). Each setting is kept by who
-needs it: the font size, desktop notifications, sounds, shortcuts, push to
-talk and background indexing on this device (the profile directory, or the
-browser's storage on the web);
+needs it: the theme, the font size, desktop notifications, sounds,
+shortcuts, push to talk and background indexing on this device (the profile
+directory, or the browser's storage on the web; the theme suits a screen
+and a room, and it shows before you sign in);
 Compact, read receipts and typing indicators in your account
 (`io.github.koalexbear.untethered.*` account data, where values an earlier
 Untethered saved as `com.untethered.*` move on first start); the group room
 default and keywords in your account's push rules (`.m.rule.message` and
 `.m.rule.encrypted`, content rules), and the link preview default where
-Element keeps it, so other Matrix apps and devices follow them. There's one
-theme, dark, for now: the colours aren't gathered in one place yet, so a light
-theme would be half done. [Live test on KWin, two devices](scripts/qa_settings.py).
+Element keeps it, so other Matrix apps and devices follow them. Every colour
+comes from one palette per theme (`rust-client/src/palette.rs`), by what it's
+for; Light keeps text at 4.5:1 or more. The media viewer and the sign-in
+card stay dark in every theme. [Live test on KWin, two
+devices](scripts/qa_settings.py); [themes](scripts/qa_themes.py), which also
+proves a build draws Dark pixel for pixel as another (`--compare`).
 
 **Linux desktop notifications:** Click the bell (**Notification Settings**) in
 the room header. **All

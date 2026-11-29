@@ -1,27 +1,25 @@
-use super::{
-    ACTIVE, App, BODY, BOLD, CHANNEL, El, Icon, LINK, MUTED, Msg, SIDE, TEXT, face, icon,
-    line_rule, plain, scroll_style, thin_scrollbar,
-};
+use super::{App, BOLD, El, Icon, Msg, face, icon, line_rule, plain, scroll_style, thin_scrollbar};
 use crate::mentions::Inbox;
+use crate::palette::pal;
 use chrono::{DateTime, Local};
 use iced::{
     Alignment::Center,
-    Border, Fill, color,
+    Border, Fill,
     widget::{Column, button, column, container, row, scrollable, text},
 };
 
 pub(super) fn view<'a>(app: &'a App, inbox: &'a Inbox) -> El<'a> {
     let header = container(
         row![
-            icon(Icon::At, 24., color!(0x80848e)),
+            icon(Icon::At, 24., pal().icon_channel),
             text("Mentions inbox")
                 .size(16)
                 .font(BOLD)
-                .color(TEXT)
+                .color(pal().text_strong)
                 .width(Fill),
             button(text("Refresh").size(14))
                 .padding([4, 8])
-                .style(plain(LINK, color!(0x5fc5ff)))
+                .style(plain(pal().text_link, pal().text_link_hover))
                 .on_press_maybe((app.connected && !inbox.loading()).then_some(Msg::OpenMentions))
         ]
         .spacing(8)
@@ -62,15 +60,17 @@ pub(super) fn view<'a>(app: &'a App, inbox: &'a Inbox) -> El<'a> {
                     face(sender, app.user_picture(r, &h.sender), 40.),
                     column![
                         row![
-                            text(sender).size(16).font(BOLD).color(TEXT),
+                            text(sender).size(16).font(BOLD).color(pal().text_strong),
                             text(stamp.format("%b %-d, %Y %H:%M").to_string())
                                 .size(12)
-                                .color(CHANNEL),
+                                .color(pal().text_muted),
                         ]
                         .spacing(8)
                         .align_y(Center),
-                        text(format!("#{}", r.name)).size(12).color(MUTED),
-                        text(&h.preview).size(16).color(BODY)
+                        text(format!("#{}", r.name))
+                            .size(12)
+                            .color(pal().text_secondary),
+                        text(&h.preview).size(16).color(pal().text_normal)
                     ]
                     .spacing(3)
                     .width(Fill)
@@ -83,9 +83,9 @@ pub(super) fn view<'a>(app: &'a App, inbox: &'a Inbox) -> El<'a> {
             .style(|_, s| button::Style {
                 background: Some(
                     if s == button::Status::Hovered {
-                        ACTIVE
+                        pal().selected
                     } else {
-                        SIDE
+                        pal().bg_secondary
                     }
                     .into(),
                 ),
@@ -99,7 +99,7 @@ pub(super) fn view<'a>(app: &'a App, inbox: &'a Inbox) -> El<'a> {
             container(
                 button(text("Show older mentions").size(14))
                     .padding([6, 12])
-                    .style(plain(LINK, color!(0x5fc5ff)))
+                    .style(plain(pal().text_link, pal().text_link_hover))
                     .on_press(Msg::MoreMentions),
             )
             .center_x(Fill),
@@ -107,13 +107,13 @@ pub(super) fn view<'a>(app: &'a App, inbox: &'a Inbox) -> El<'a> {
     }
     column![
         header,
-        line_rule(color!(0x1f2023)),
+        line_rule(pal().divider_header),
         container(
             column![
                 text("Direct mentions in joined rooms, from messages readable on this device.")
                     .size(14)
-                    .color(MUTED),
-                text(status).size(14).font(BOLD).color(BODY),
+                    .color(pal().text_secondary),
+                text(status).size(14).font(BOLD).color(pal().text_normal),
                 scrollable(list)
                     .direction(thin_scrollbar())
                     .style(scroll_style(None))

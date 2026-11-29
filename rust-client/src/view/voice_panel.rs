@@ -19,11 +19,9 @@
 //! which the Voice & Video page shows and saves too.
 //!
 //! Every control is tagged for the QA control map (qa_layout.rs).
-use super::{
-    ACTIVE, BOLD, El, FLOAT, GREEN, LINE, MUTED, Msg, RED, TEXT, TRAY, label, popover, surface,
-    user_settings::Page,
-};
+use super::{BOLD, El, Msg, label, popover, surface, user_settings::Page};
 use crate::hotkeys;
+use crate::palette::pal;
 use crate::{
     App,
     call_devices::Port,
@@ -35,7 +33,7 @@ use crate::{
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Length, Padding, Point, Rectangle, Renderer, Theme, color, mouse,
+    Border, Color, Fill, Length, Padding, Point, Rectangle, Renderer, Theme, mouse,
     widget::{
         Column, Space, button,
         canvas::{self, Canvas, Path, Stroke},
@@ -44,16 +42,8 @@ use iced::{
 };
 
 use super::go_live::SHEET_WIDTH;
-use super::icons::{ICON, Icon, hover_icon, icon, with_tip};
+use super::icons::{Icon, hover_icon, icon, with_tip};
 
-/// "Connecting" and "Reconnecting" on Discord.
-const YELLOW: Color = color!(0xf0b232);
-/// A Camera or Screen button: off, starting, and live.
-const IDLE: Color = color!(0x383a40);
-const STARTING: Color = color!(0x515468);
-const LIVE: Color = color!(0x23764e);
-/// A menu item under the pointer.
-const PICK: Color = color!(0x4752c4);
 const SETTINGS_WIDTH: f32 = 300.;
 const CONNECTION_WIDTH: f32 = 260.;
 
@@ -70,11 +60,11 @@ impl App {
     /// The call's status for its panel and its colour.
     fn call_status(call: &ActiveCall) -> (&str, Color) {
         if !running(call) {
-            (call.label.as_str(), MUTED)
+            (call.label.as_str(), pal().text_secondary)
         } else if connected(call) {
-            ("Voice Connected", GREEN)
+            ("Voice Connected", pal().positive)
         } else {
-            (call.label.as_str(), YELLOW)
+            (call.label.as_str(), pal().warning)
         }
     }
 
@@ -102,17 +92,27 @@ impl App {
         let active = running(call);
         let mode = call.audio.borrow();
         let (status, color) = Self::call_status(call);
-        let disconnect = button(hover_icon(Icon::PhoneOff, 20., 32., ICON, TEXT))
-            .padding(0)
-            .style(plain)
-            .on_press_maybe(active.then_some(Msg::EndCall));
+        let disconnect = button(hover_icon(
+            Icon::PhoneOff,
+            20.,
+            32.,
+            pal().icon,
+            pal().text_strong,
+        ))
+        .padding(0)
+        .style(plain)
+        .on_press_maybe(active.then_some(Msg::EndCall));
         let settings_open = self.voice_popup == Some(VoiceMenu::Settings);
         let settings = button(hover_icon(
             Icon::Gear,
             18.,
             32.,
-            if settings_open { TEXT } else { ICON },
-            TEXT,
+            if settings_open {
+                pal().text_strong
+            } else {
+                pal().icon
+            },
+            pal().text_strong,
         ))
         .padding(0)
         .style(plain)
@@ -155,15 +155,15 @@ impl App {
         let place = button(
             text(self.call_place(call))
                 .size(12)
-                .color(MUTED)
+                .color(pal().text_secondary)
                 .wrapping(text::Wrapping::None),
         )
         .padding(0)
         .style(|_, s| button::Style {
             text_color: if s == button::Status::Hovered {
-                TEXT
+                pal().text_strong
             } else {
-                MUTED
+                pal().text_secondary
             },
             ..Default::default()
         })
@@ -192,8 +192,8 @@ impl App {
             },
             18.,
             24.,
-            ICON,
-            TEXT,
+            pal().icon,
+            pal().text_strong,
         ))
         .padding(0)
         .style(plain)
@@ -219,9 +219,9 @@ impl App {
             let requested = mode.video[slot].is_some();
             let live = call.video_status[slot].live;
             let fill = match (requested, live) {
-                (true, true) => LIVE,
-                (true, false) => STARTING,
-                _ => IDLE,
+                (true, true) => pal().go_live_on,
+                (true, false) => pal().go_live_starting,
+                _ => pal().panel_button,
             };
             let tip = input.control(requested, live);
             // Screen opens Go Live; while sharing (or starting), it stops.
@@ -231,7 +231,7 @@ impl App {
                 Msg::ToggleVideo(input)
             };
             let control = button(
-                container(icon(glyph, 20., TEXT))
+                container(icon(glyph, 20., pal().text_strong))
                     .center_x(Fill)
                     .center_y(32),
             )
@@ -283,7 +283,7 @@ impl App {
                     left: 10.,
                     right: 8.,
                 })
-                .style(|_| surface(TRAY, 0.))
+                .style(|_| surface(pal().bg_secondary_alt, 0.))
                 .into(),
         )
     }
@@ -339,7 +339,7 @@ impl App {
         call: &'a ActiveCall,
         mode: &crate::desktop_call::AudioMode,
     ) -> El<'a> {
-        let note = |s: String| -> El<'a> { text(s).size(12).color(MUTED).into() };
+        let note = |s: String| -> El<'a> { text(s).size(12).color(pal().text_secondary).into() };
         let mut notes = Column::new().spacing(2);
         if mode.talk != TalkGate::Open {
             notes = notes.push(note(if mode.deafened {
@@ -373,9 +373,9 @@ impl App {
                 .padding(0)
                 .style(move |_, s| button::Style {
                     text_color: if open || s == button::Status::Hovered {
-                        TEXT
+                        pal().text_strong
                     } else {
-                        super::LINK
+                        pal().text_link
                     },
                     ..Default::default()
                 })
@@ -478,17 +478,21 @@ impl App {
         action: Option<Msg>,
         menu: VoiceMenu,
     ) -> El<'_> {
-        let color = if off { RED } else { ICON };
-        let hover = if off { RED } else { TEXT };
+        let color = if off { pal().danger } else { pal().icon };
+        let hover = if off { pal().danger } else { pal().text_strong };
         let main = button(hover_icon(glyph, 20., 30., color, hover))
             .padding(0)
             .style(hovered)
             .on_press_maybe(action);
         let open = self.voice_popup == Some(menu);
         let chevron = button(
-            container(icon(Icon::ChevronDown, 10., if open { TEXT } else { ICON }))
-                .center_x(12)
-                .center_y(30),
+            container(icon(
+                Icon::ChevronDown,
+                10.,
+                if open { pal().text_strong } else { pal().icon },
+            ))
+            .center_x(12)
+            .center_y(30),
         )
         .padding(0)
         .style(hovered)
@@ -549,7 +553,7 @@ impl App {
                     .width(Fill)
                     .wrapping(text::Wrapping::WordOrGlyph),
             ]
-            .extend(selected.then(|| icon(Icon::Check, 16., TEXT)))
+            .extend(selected.then(|| icon(Icon::Check, 16., pal().text_strong)))
             .spacing(6)
             .align_y(Center);
             let item = button(line)
@@ -569,7 +573,8 @@ impl App {
             ));
         }
         if let Some(error) = local.list_error {
-            items = items.push(container(text(error).size(12).color(MUTED)).padding([4, 8]));
+            items = items
+                .push(container(text(error).size(12).color(pal().text_secondary)).padding([4, 8]));
         }
         let refresh = button(
             text(if local.loading {
@@ -586,7 +591,7 @@ impl App {
         let settings = button(
             row![
                 text("Voice Settings").size(14).width(Fill),
-                icon(Icon::Gear, 16., ICON)
+                icon(Icon::Gear, 16., pal().icon)
             ]
             .align_y(Center),
         )
@@ -607,11 +612,11 @@ impl App {
                 .padding(6)
                 .style(|_| container::Style {
                     border: Border {
-                        color: color!(0x26272b),
+                        color: pal().border_card,
                         width: 1.,
                         radius: 8.0.into(),
                     },
-                    ..surface(FLOAT, 8.)
+                    ..surface(pal().bg_floating, 8.)
                 }),
         )
     }
@@ -661,14 +666,14 @@ impl App {
         )
         .width(Fill)
         .padding([4, 8])
-        .style(|_| surface(TRAY, 0.));
+        .style(|_| surface(pal().bg_secondary_alt, 0.));
         Some(
             self.with_voice_settings(
                 container(column![panel, buttons])
                     .width(240)
                     .style(|_| container::Style {
                         border: Border::default().rounded(8),
-                        ..surface(TRAY, 8.)
+                        ..surface(pal().bg_secondary_alt, 8.)
                     })
                     .clip(true),
             ),
@@ -682,7 +687,7 @@ impl App {
         let page = button(
             row![
                 text("Voice & Video settings").size(13).width(Fill),
-                icon(Icon::ChevronRight, 14., ICON)
+                icon(Icon::ChevronRight, 14., pal().icon)
             ]
             .align_y(Center),
         )
@@ -691,17 +696,20 @@ impl App {
         .style(menu_item)
         .on_press(Msg::SettingsPage(Page::Voice));
         let mut body = column![
-            text("Voice Settings").size(16).font(BOLD).color(TEXT),
+            text("Voice Settings")
+                .size(16)
+                .font(BOLD)
+                .color(pal().text_strong),
             column![
                 text("Devices, input mode, voice processing and the camera:")
                     .size(12)
-                    .color(MUTED),
+                    .color(pal().text_secondary),
                 tag("voice-settings-page", "", "", page),
             ]
             .spacing(4),
             text("Each person's volume: right-click them in the call.")
                 .size(12)
-                .color(MUTED),
+                .color(pal().text_secondary),
         ]
         .spacing(10)
         .width(Fill);
@@ -733,11 +741,11 @@ impl App {
             })
             .style(|_| container::Style {
                 border: Border {
-                    color: color!(0x26272b),
+                    color: pal().border_card,
                     width: 1.,
                     radius: 8.0.into(),
                 },
-                ..surface(FLOAT, 8.)
+                ..surface(pal().bg_floating, 8.)
             }),
         )
     }
@@ -751,7 +759,7 @@ impl App {
             label("SCREEN SHARE AUDIO"),
             text("The sound you stream: Stream settings, while you share.")
                 .size(12)
-                .color(MUTED),
+                .color(pal().text_secondary),
         ]
         .spacing(5)
         .push(tag(
@@ -776,7 +784,7 @@ pub(super) fn choice_item(label: String, chosen: bool, action: Option<Msg>) -> E
             .width(Fill)
             .wrapping(text::Wrapping::WordOrGlyph)
     ]
-    .extend(chosen.then(|| icon(Icon::Check, 14., TEXT)))
+    .extend(chosen.then(|| icon(Icon::Check, 14., pal().text_strong)))
     .spacing(6)
     .align_y(Center);
     button(line)
@@ -785,8 +793,8 @@ pub(super) fn choice_item(label: String, chosen: bool, action: Option<Msg>) -> E
         .style(move |theme, status| {
             let mut style = menu_item(theme, status);
             if chosen {
-                style.background = Some(ACTIVE.into());
-                style.text_color = Color::WHITE;
+                style.background = Some(pal().selected.into());
+                style.text_color = pal().text_active;
             }
             style
         })
@@ -797,10 +805,10 @@ pub(super) fn choice_item(label: String, chosen: bool, action: Option<Msg>) -> E
 /// The signal's colour for a measured connection, as Discord's.
 fn quality_color(quality: Quality) -> Color {
     match quality {
-        Quality::Good => GREEN,
-        Quality::Fair => YELLOW,
-        Quality::Poor => RED,
-        Quality::Unknown => MUTED,
+        Quality::Good => pal().positive,
+        Quality::Fair => pal().warning,
+        Quality::Poor => pal().danger,
+        Quality::Unknown => pal().text_secondary,
     }
 }
 
@@ -823,8 +831,8 @@ fn connection_info(link: &Connection) -> El<'static> {
             "",
             value.clone(),
             row![
-                text(label).size(12).color(MUTED).width(Fill),
-                text(value).size(12).color(TEXT),
+                text(label).size(12).color(pal().text_secondary).width(Fill),
+                text(value).size(12).color(pal().text_strong),
             ]
             .spacing(8),
         )
@@ -845,8 +853,8 @@ fn connection_info(link: &Connection) -> El<'static> {
                 format!("{}: {}", e.codec, e.implementation)
             }),
             row![
-                text(label).size(12).color(MUTED).width(Fill),
-                text(value).size(12).color(TEXT),
+                text(label).size(12).color(pal().text_secondary).width(Fill),
+                text(value).size(12).color(pal().text_strong),
             ]
             .spacing(8),
         )
@@ -856,7 +864,7 @@ fn connection_info(link: &Connection) -> El<'static> {
             text("Connection")
                 .size(14)
                 .font(BOLD)
-                .color(TEXT)
+                .color(pal().text_strong)
                 .width(Fill),
             tag(
                 "connection-quality",
@@ -866,7 +874,7 @@ fn connection_info(link: &Connection) -> El<'static> {
                     .size(12)
                     .font(BOLD)
                     .color(if quality == Quality::Unknown {
-                        MUTED
+                        pal().text_secondary
                     } else {
                         quality_color(quality)
                     }),
@@ -878,7 +886,9 @@ fn connection_info(link: &Connection) -> El<'static> {
         })
         .width(Fill)
         .height(64),
-        text("Ping over the last minute").size(11).color(MUTED),
+        text("Ping over the last minute")
+            .size(11)
+            .color(pal().text_secondary),
         line("connection-ping", "Ping", ms(link.ping())),
         line(
             "connection-average",
@@ -926,11 +936,11 @@ fn connection_info(link: &Connection) -> El<'static> {
             .padding(12)
             .style(|_| container::Style {
                 border: Border {
-                    color: color!(0x26272b),
+                    color: pal().border_card,
                     width: 1.,
                     radius: 8.0.into(),
                 },
-                ..surface(FLOAT, 8.)
+                ..surface(pal().bg_floating, 8.)
             }),
     )
 }
@@ -968,11 +978,11 @@ impl canvas::Program<Msg> for Graph {
         let (w, h) = (bounds.width, bounds.height);
         frame.fill(
             &Path::rounded_rectangle(Point::ORIGIN, bounds.size(), 4.0.into()),
-            color!(0x1e1f22),
+            pal().graph_bg,
         );
         let scale = graph_scale(&self.pings);
         let y = |ping: f32| h - 4. - (h - 8.) * (ping / scale).min(1.);
-        for (limit, line) in [(FAIR_PING, YELLOW), (POOR_PING, RED)] {
+        for (limit, line) in [(FAIR_PING, pal().warning), (POOR_PING, pal().danger)] {
             if limit < scale {
                 frame.stroke(
                     &Path::line(Point::new(0., y(limit)), Point::new(w, y(limit))),
@@ -985,7 +995,7 @@ impl canvas::Program<Msg> for Graph {
         frame.fill_text(canvas::Text {
             content: format!("{scale} ms"),
             position: Point::new(4., 2.),
-            color: MUTED,
+            color: pal().text_secondary,
             size: 10.into(),
             ..canvas::Text::default()
         });
@@ -1015,7 +1025,7 @@ fn separator() -> El<'static> {
         container(Space::new())
             .width(Fill)
             .height(1)
-            .style(|_| surface(LINE, 0.)),
+            .style(|_| surface(pal().border, 0.)),
     )
     .padding([4, 6])
     .into()
@@ -1028,7 +1038,7 @@ fn plain(_: &iced::Theme, _: button::Status) -> button::Style {
 fn hovered(_: &iced::Theme, s: button::Status) -> button::Style {
     button::Style {
         background: matches!(s, button::Status::Hovered | button::Status::Pressed)
-            .then(|| ACTIVE.into()),
+            .then(|| pal().selected.into()),
         border: Border::default().rounded(4),
         ..Default::default()
     }
@@ -1037,13 +1047,13 @@ fn hovered(_: &iced::Theme, s: button::Status) -> button::Style {
 pub(super) fn menu_item(_: &iced::Theme, s: button::Status) -> button::Style {
     let hovered = matches!(s, button::Status::Hovered | button::Status::Pressed);
     button::Style {
-        background: hovered.then(|| PICK.into()),
+        background: hovered.then(|| pal().panel_pick.into()),
         text_color: if hovered {
             Color::WHITE
         } else if s == button::Status::Disabled {
-            MUTED
+            pal().text_secondary
         } else {
-            color!(0xdbdee1)
+            pal().text_normal
         },
         border: Border::default().rounded(4),
         ..Default::default()

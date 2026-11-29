@@ -1,7 +1,8 @@
 //! Link previews under a message, as Discord's embeds: the site's name, the
 //! page's title as a link, its description, and its image, large below or
 //! small beside the text. A link straight to an image shows the picture.
-use super::{BODY, BOLD, CHANNEL, El, LINK, MUTED, Msg, plain, surface};
+use super::{BOLD, El, Msg, plain, surface};
+use crate::palette::pal;
 use crate::{
     App,
     engine::LinkPreview,
@@ -9,7 +10,7 @@ use crate::{
     rooms::Post,
 };
 use iced::{
-    Border, Color, ContentFit, Length, Padding, color,
+    Border, Color, ContentFit, Length, Padding,
     widget::{Column, Space, button, column, container, image, mouse_area, row, text},
 };
 
@@ -73,7 +74,7 @@ fn picture<'a>(app: &'a App, preview: &LinkPreview, size: (f32, f32)) -> El<'a> 
         None => container(Space::new())
             .width(size.0)
             .height(size.1)
-            .style(|_| surface(color!(0x1e1f22), 4.))
+            .style(|_| surface(pal().bg_tertiary, 4.))
             .into(),
     }
 }
@@ -91,14 +92,14 @@ fn card<'a>(app: &'a App, p: &LinkPreview, width: f32) -> El<'a> {
     }
     let mut words = Column::new().spacing(6).width(Length::Fill);
     if let Some(site) = &p.site {
-        words = words.push(text(site.clone()).size(12).color(MUTED));
+        words = words.push(text(site.clone()).size(12).color(pal().text_secondary));
     }
     if let Some(title) = &p.title {
         words = words.push(
             button(text(title.clone()).size(16).font(BOLD))
                 .padding(0)
                 .on_press(open.clone())
-                .style(plain(LINK, color!(0x5fc5ff))),
+                .style(plain(pal().text_link, pal().text_link_hover)),
         );
     }
     if let Some(description) = &p.description {
@@ -106,7 +107,7 @@ fn card<'a>(app: &'a App, p: &LinkPreview, width: f32) -> El<'a> {
         if description.chars().count() > DESCRIPTION {
             shown.push('…');
         }
-        words = words.push(text(shown).size(14).color(BODY));
+        words = words.push(text(shown).size(14).color(pal().text_normal));
     }
     let beside = p.image.is_some() && size.0 < BESIDE;
     let body: El<'a> = if beside {
@@ -124,7 +125,7 @@ fn card<'a>(app: &'a App, p: &LinkPreview, width: f32) -> El<'a> {
         container(Space::new())
             .width(4)
             .height(Length::Fill)
-            .style(|_| surface(color!(0x1e1f22), 2.)),
+            .style(|_| surface(pal().bg_tertiary, 2.)),
         container(body).padding(Padding {
             top: 8.,
             right: 16.,
@@ -135,13 +136,13 @@ fn card<'a>(app: &'a App, p: &LinkPreview, width: f32) -> El<'a> {
     .height(Length::Shrink)
     .max_width(width)
     .style(|_| container::Style {
-        background: Some(color!(0x2b2d31).into()),
+        background: Some(pal().bg_secondary.into()),
         border: Border {
             color: Color::TRANSPARENT,
             width: 0.,
             radius: 4.0.into(),
         },
-        text_color: Some(CHANNEL),
+        text_color: Some(pal().text_muted),
         ..Default::default()
     })
     .into()

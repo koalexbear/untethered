@@ -1,6 +1,7 @@
 //! Message bodies with formatting ([`crate::rich`]): spans for inline styles,
 //! and their own blocks for code, quotes and lists.
-use super::{BODY, CHANNEL, El, LINE, LINK, MUTED, Msg, TEXT, line_rule, plain, surface};
+use super::{El, Msg, line_rule, plain, surface};
+use crate::palette::pal;
 use crate::{
     App,
     highlight::Painted,
@@ -9,19 +10,12 @@ use crate::{
     selection::Swap,
 };
 use iced::{
-    Border, Color, Fill, Font, Length, Padding, color, font,
+    Border, Color, Fill, Font, Length, Padding, font,
     widget::{Column, button, column, container, hover, row, span, text, text::Span},
 };
 
 const SANS: Font = Font::with_name("Liberation Sans");
 const MONO: Font = Font::with_name("Liberation Mono");
-/// Inline code and code blocks, as on Discord.
-const CODE: Color = color!(0x2b2d31);
-const CODE_EDGE: Color = color!(0x1e1f22);
-const SPOILER: Color = color!(0x1e1f22);
-const QUOTE_BAR: Color = color!(0x4e5058);
-const MENTION: Color = color!(0xc9cdfb);
-const MENTION_BACK: Color = color!(0x5865f2, 0.3);
 /// The text size of a message of only emoji, as Discord's jumbo emoji
 /// (jumbo.rs); custom emoji draw at 1.375 times it, about 48 px.
 const JUMBO: f32 = 36.;
@@ -74,11 +68,19 @@ impl App {
             return blocks(&c, &doc.blocks, 0, edited, lead).into();
         }
         let mut spans = lead.unwrap_or_default();
-        spans.push(span(p.text()).font(italic(c.italic)).color(BODY));
+        spans.push(
+            span(p.text())
+                .font(italic(c.italic))
+                .color(pal().text_normal),
+        );
         let mut swaps = Vec::new();
         if edited {
             swaps.push((spans.len(), Swap::Whole(String::new())));
-            spans.push(span(" (edited)").size(11. * c.scale).color(CHANNEL));
+            spans.push(
+                span(" (edited)")
+                    .size(11. * c.scale)
+                    .color(pal().text_muted),
+            );
         }
         super::selectable::rich(spans)
             .size(c.size)
@@ -92,9 +94,11 @@ impl App {
 /// "* Name " before an action's text, as Element and IRC show `/me`.
 fn lead<'a>(name: &str) -> Vec<Span<'a, Msg, Font>> {
     vec![
-        span("* ").color(BODY),
-        span(name.to_owned()).font(super::BOLD).color(TEXT),
-        span(" ").color(BODY),
+        span("* ").color(pal().text_normal),
+        span(name.to_owned())
+            .font(super::BOLD)
+            .color(pal().text_strong),
+        span(" ").color(pal().text_normal),
     ]
 }
 
@@ -139,7 +143,7 @@ fn blocks<'a>(
         });
     }
     if edited && !ends_in_text {
-        column = column.push(text("(edited)").size(11. * c.scale).color(CHANNEL));
+        column = column.push(text("(edited)").size(11. * c.scale).color(pal().text_muted));
     }
     column
 }
@@ -167,7 +171,7 @@ fn block<'a>(c: &Context<'a>, b: &'a Block, depth: usize, edited: bool) -> El<'a
             container(iced::widget::Space::new())
                 .width(4)
                 .height(Fill)
-                .style(|_| surface(QUOTE_BAR, 4.)),
+                .style(|_| surface(pal().quote_bar, 4.)),
             blocks(c, inner, depth, false, None)
         ]
         .spacing(12)
@@ -176,7 +180,7 @@ fn block<'a>(c: &Context<'a>, b: &'a Block, depth: usize, edited: bool) -> El<'a
         .height(Length::Shrink)
         .into(),
         Block::List { start, items } => list(c, *start, items, depth),
-        Block::Rule => container(line_rule(LINE)).padding([6, 0]).into(),
+        Block::Rule => container(line_rule(pal().border)).padding([6, 0]).into(),
     }
 }
 
@@ -218,7 +222,11 @@ fn paragraph<'a>(
     }
     if edited {
         swaps.push((spans.len(), Swap::Whole(String::new())));
-        spans.push(span(" (edited)").size(11. * c.scale).color(CHANNEL));
+        spans.push(
+            span(" (edited)")
+                .size(11. * c.scale)
+                .color(pal().text_muted),
+        );
     }
     super::selectable::rich(spans)
         .size(size)
@@ -262,7 +270,14 @@ fn styled<'a>(c: &Context<'a>, r: &'a Run, heading: bool) -> Span<'a, Msg, Font>
         span(r.text.as_str())
     }
     .font(font)
-    .color(s.color.map_or(if heading { TEXT } else { BODY }, rgb))
+    .color(s.color.map_or(
+        if heading {
+            pal().text_strong
+        } else {
+            pal().text_normal
+        },
+        rgb,
+    ))
     .underline(s.underline)
     .strikethrough(s.strike);
     if let Some(back) = s.background {
@@ -271,17 +286,17 @@ fn styled<'a>(c: &Context<'a>, r: &'a Run, heading: bool) -> Span<'a, Msg, Font>
     if s.code {
         out = out
             .size(14. * c.scale)
-            .background(CODE)
+            .background(pal().code_bg)
             .border(Border::default().rounded(3))
             .padding([0, 2]);
     }
     match &s.link {
-        Some(Link::Web(url)) => out = out.color(LINK).link(Msg::OpenLink(url.clone())),
+        Some(Link::Web(url)) => out = out.color(pal().text_link).link(Msg::OpenLink(url.clone())),
         // Profiles come with M5; until then a mention only looks like one.
         Some(Link::User(_)) => {
             out = out
-                .color(MENTION)
-                .background(MENTION_BACK)
+                .color(pal().mention_text)
+                .background(pal().mention_bg)
                 .border(Border::default().rounded(3))
                 .padding([0, 2]);
         }
@@ -290,12 +305,12 @@ fn styled<'a>(c: &Context<'a>, r: &'a Run, heading: bool) -> Span<'a, Msg, Font>
     match s.spoiler {
         Some(id) if hidden => {
             out = out
-                .color(SPOILER)
-                .background(SPOILER)
+                .color(pal().spoiler)
+                .background(pal().spoiler)
                 .border(Border::default().rounded(3))
                 .link_maybe(c.reveal(id));
         }
-        Some(_) => out = out.background(color!(0xffffff, 0.1)),
+        Some(_) => out = out.background(pal().spoiler_open),
         None => {}
     }
     out
@@ -309,32 +324,36 @@ fn code<'a>(
     painted: &'a [Painted],
 ) -> El<'a> {
     let frame = |_: &iced::Theme| container::Style {
-        background: Some(CODE.into()),
+        background: Some(pal().code_bg.into()),
         border: Border {
-            color: CODE_EDGE,
+            color: pal().code_border,
             width: 1.,
             radius: 4.into(),
         },
         ..Default::default()
     };
     if let Some(id) = spoiler.filter(|id| !c.revealed(*id)) {
-        return button(text("Spoiler: click to show").size(14).color(MUTED))
-            .padding([10, 12])
-            .width(Fill)
-            .style(|_, _| button::Style {
-                background: Some(SPOILER.into()),
-                border: Border::default().rounded(4),
-                ..Default::default()
-            })
-            .on_press_maybe(c.reveal(id))
-            .into();
+        return button(
+            text("Spoiler: click to show")
+                .size(14)
+                .color(pal().text_secondary),
+        )
+        .padding([10, 12])
+        .width(Fill)
+        .style(|_, _| button::Style {
+            background: Some(pal().spoiler.into()),
+            border: Border::default().rounded(4),
+            ..Default::default()
+        })
+        .on_press_maybe(c.reveal(id))
+        .into();
     }
     let block = container(
         super::selectable::rich(colored(code, painted))
             .font(MONO)
             .size(14. * c.scale)
             .line_height(1.375)
-            .color(BODY)
+            .color(pal().text_normal)
             .wrapping(text::Wrapping::WordOrGlyph)
             .on_link_click(|m: Msg| m),
     )
@@ -349,15 +368,15 @@ fn code<'a>(
     let copied = c.app.copied_code.as_deref() == Some(code);
     let mut tools = row![].spacing(8).align_y(iced::Alignment::Center);
     if let Some(language) = language {
-        tools = tools.push(text(language).size(12).color(CHANNEL));
+        tools = tools.push(text(language).size(12).color(pal().text_muted));
     }
     tools = tools.push(
         button(text(if copied { "Copied" } else { "Copy" }).size(12))
             .padding([2, 8])
             .style(move |theme, status| button::Style {
-                background: Some(CODE_EDGE.into()),
+                background: Some(pal().code_border.into()),
                 border: Border::default().rounded(3),
-                ..plain(MUTED, TEXT)(theme, status)
+                ..plain(pal().text_secondary, pal().text_strong)(theme, status)
             })
             .on_press(Msg::CopyCode(code.to_owned())),
     );
@@ -385,7 +404,7 @@ fn colored<'a>(code: &'a str, painted: &'a [Painted]) -> Vec<Span<'a, Msg, Font>
         if range.start > at {
             spans.push(span(&code[at..range.start]));
         }
-        spans.push(span(text).color(Color::from_rgb8(*r, *g, *b)));
+        spans.push(span(text).color(pal().token([*r, *g, *b])));
         at = range.end;
     }
     if at < code.len() || spans.is_empty() {
@@ -409,7 +428,7 @@ fn list<'a>(c: &Context<'a>, start: Option<u64>, items: &'a [Vec<Block>], depth:
                 text(marker)
                     .size(16. * c.scale)
                     .line_height(1.375)
-                    .color(BODY)
+                    .color(pal().text_normal)
                     .width(width)
                     .align_x(text::Alignment::Right),
                 blocks(c, item, depth + 1, false, None)

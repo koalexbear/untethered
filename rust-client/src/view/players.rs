@@ -2,7 +2,8 @@
 //! poster's place, at the same size, with its controls over it as on
 //! Discord, and a card with play, seek and time for audio files and voice
 //! messages (ROADMAP P2). Linux and Windows, like the viewer's video.
-use super::{App, BOLD, CHANNEL, El, Icon, Msg, SIDE, TEXT, icon, surface};
+use super::{App, BOLD, El, Icon, Msg, icon, surface};
+use crate::palette::pal;
 use crate::{media::Media, player::Control};
 use iced::{
     Alignment::Center,
@@ -162,7 +163,7 @@ impl App {
             ),
             text(format!("{} / {}", clock(p.shown), clock(p.total)))
                 .size(12)
-                .color(TEXT),
+                .color(pal().text_strong),
         ]
         .spacing(8)
         .align_y(Center);
@@ -288,17 +289,20 @@ impl App {
                         Icon::Speaker
                     },
                     22.,
-                    Color::from_rgb8(0x94, 0x9c, 0xf7)
+                    pal().text_brand
                 ),
                 column![
-                    text(&media.name).size(15).font(BOLD).color(TEXT),
+                    text(&media.name)
+                        .size(15)
+                        .font(BOLD)
+                        .color(pal().text_strong),
                     text(if failed {
                         "This can't be played here.".to_owned()
                     } else {
                         size
                     })
                     .size(12)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                 ]
                 .spacing(2)
                 .width(Fill),
@@ -312,7 +316,7 @@ impl App {
         container(card)
             .padding([10, 12])
             .width(420)
-            .style(|_| surface(SIDE, 8.))
+            .style(|_| surface(pal().bg_secondary, 8.))
             .into()
     }
 }

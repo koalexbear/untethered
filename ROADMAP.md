@@ -249,7 +249,7 @@ crashed a client on a camera's layer switch, is turned off.
 
 | Step | Matrix | Deliverable | Done when |
 |---|---|---|---|
-| **S1. Settings pages** · done | Client; account data where it syncs; Spec (push rules) for notification defaults and keywords | Appearance (font scale, compact mode), Notifications (desktop switch, group room default and keywords in push rules, sounds, a link to Do Not Disturb), Keybinds (push to talk, and every other shortcut recorded again, reset or cleared, with a combination already in use refused, naming its shortcut; kept on this device in `keybinds.json`; Discord's other defaults such as Alt+↑/↓ channels, Ctrl+Alt+↑/↓ servers, Ctrl+I, Ctrl+E, Ctrl+Shift+U and Ctrl+Shift+M/D; Toggle mute and deafen in any app, unset by default, through the GlobalShortcuts portal or X11), Privacy (read receipts, typing, link preview default, background indexing, blocked people), Voice & Video (U2). Known gap: no light theme yet, since the colours aren't centralised (~350 hard-coded). | Every setting persists across restarts and devices where Matrix has an account-data equivalent. |
+| **S1. Settings pages** · done | Client; account data where it syncs; Spec (push rules) for notification defaults and keywords | Appearance (font scale, compact mode), Notifications (desktop switch, group room default and keywords in push rules, sounds, a link to Do Not Disturb), Keybinds (push to talk, and every other shortcut recorded again, reset or cleared, with a combination already in use refused, naming its shortcut; kept on this device in `keybinds.json`; Discord's other defaults such as Alt+↑/↓ channels, Ctrl+Alt+↑/↓ servers, Ctrl+I, Ctrl+E, Ctrl+Shift+U and Ctrl+Shift+M/D; Toggle mute and deafen in any app, unset by default, through the GlobalShortcuts portal or X11), Privacy (read receipts, typing, link preview default, background indexing, blocked people), Voice & Video (U2). Themes on Appearance: Light, Ash, Dark and Onyx, kept on this device; every view draws from one palette per theme (`palette.rs`), Dark unchanged pixel for pixel. The matrix-sdk account screens (`view/sdk_account.rs`) keep Dark's colours: the sign-in card is dark in every theme, and My Account's recovery, devices and sign-out cards too. | Every setting persists across restarts and devices where Matrix has an account-data equivalent. |
 | **S2. Account** | Spec (devices, cross-signing, key backup) | Logout everywhere, session list with verification state, key backup health, recovery reset. | A new device can be verified and an old one signed out from here. |
 | **S3. Release** | Client | Accessibility names and keyboard paths, scaling, signed Windows builds with a runtime test, Flatpak, upgrade tests. | A new user installs, signs in, recovers history, shares a file, calls someone and upgrades without the terminal. |
 | **S4. macOS** | Client | A macOS build with its tray (menu bar), notifications, global shortcuts and calls. | A signed macOS build signs in, recovers history, shares a file and calls someone. |
@@ -260,9 +260,10 @@ crashed a client on a camera's layer switch, is turned off.
 
 - The tiny-skia renderer ignores a picture's own clip (iced_tiny_skia
   0.14), so a picture that covers its box is drawn in a layer of the box
-  (`view/zoom.rs`): galleries, the viewer's strip and profile banners are.
-  A space's banner (Server Settings, the channel list's header) isn't yet,
-  and spills past its box there.
+  (`view/zoom.rs`): galleries, the viewer's strip, profile banners and a
+  space's banner (Server Settings, the channel list's header) are. On
+  tiny-skia an emoji's name field in a pack editor shows only part of the
+  name (`:blobv` for `:blobwave:`).
 - Video plays on Linux, where it depends on the system's GStreamer codecs,
   and in the browser. On Windows it plays through Media Foundation, checked
   only under Wine so far (P4): Windows itself, the MSVC build and the
@@ -661,6 +662,6 @@ Keep the frontend in **Rust/Iced**. The Matrix engine is **matrix-rust-sdk** ([m
 
 **Across every step:** compare keyboard focus, right-click menus, hover states, scroll anchoring, spacing and empty and error states with Discord. Test accessibility and real Windows builds with each feature, measure responsiveness and memory during transfers and calls, and keep file contents, tokens and call keys out of diagnostics.
 
-**Nitro, free where Matrix allows:** most of what Discord sells with Nitro is a limit, not a technical need. Custom emoji and stickers anywhere (M11), per-server profiles and profile customization (M12, M15), long messages (Matrix allows events up to 64 KiB), HD streaming (the calls plan) and animated pictures (P1) come with Untethered, and app themes will once colours are centralised (S1's known gap). Upload size is the homeserver's setting, and a room address does what a boosted server's vanity URL does. Super reactions, avatar decorations and Shop items are left out.
+**Nitro, free where Matrix allows:** most of what Discord sells with Nitro is a limit, not a technical need. Custom emoji and stickers anywhere (M11), per-server profiles and profile customization (M12, M15), long messages (Matrix allows events up to 64 KiB), HD streaming (the calls plan) and animated pictures (P1) come with Untethered, and so do app themes: Ash and Onyx beside Light and Dark (S1). Upload size is the homeserver's setting, and a room address does what a boosted server's vanity URL does. Super reactions, avatar decorations and Shop items are left out.
 
 **Later, by demand:** forum channels, stages, scheduled events, bot commands and richer moderation integrations, most of which need a server feature or a bot (see [Matrix support](#matrix-support)). Discord connectivity, billing, a paid tier and a marketplace are separate products.

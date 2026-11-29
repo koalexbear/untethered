@@ -4,23 +4,22 @@
 //! the J2 preview over it (view/joining.rs). Also the rows, icons dimmed, for a
 //! space's channels this account hasn't joined.
 use super::{
-    App, BLURPLE, BODY, BOLD, CHANNEL, CHAT, El, HOVER, Icon, LINE, MUTED, Msg, RAIL, SIDE, TEXT,
-    face, icon, input_style, line_rule, nav, plain, primary, scroll_style, surface, thin_scrollbar,
-    with_tip,
+    App, BOLD, El, Icon, Msg, face, icon, input_style, line_rule, nav, plain, primary,
+    scroll_style, surface, thin_scrollbar, with_tip,
 };
+use crate::palette::pal;
 use crate::{
     engine::explore::{Kind, PublicRoom},
     explore::{Input, Page, SEARCH},
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Length, Padding, color,
+    Border, Color, Fill, Length, Padding,
     widget::{
         Column, Space, button, column, container, grid, row, scrollable, text, text_input, tooltip,
     },
 };
 
-const WARN: Color = color!(0xffc785);
 /// The widest a card gets before the grid adds a column.
 const CARD_WIDTH: f32 = 340.;
 const CARD_HEIGHT: f32 = 196.;
@@ -43,10 +42,15 @@ fn clipped(topic: &str) -> String {
 impl App {
     /// The sidebar while Explore is open, in place of the channel list.
     pub(super) fn explore_side<'a>(&'a self, page: &'a Page) -> El<'a> {
-        let head = container(text("Discover").font(BOLD).size(16).color(TEXT))
-            .padding([0, 16])
-            .center_y(48)
-            .width(Fill);
+        let head = container(
+            text("Discover")
+                .font(BOLD)
+                .size(16)
+                .color(pal().text_strong),
+        )
+        .padding([0, 16])
+        .center_y(48)
+        .width(Fill);
         let mut kinds = Column::new().spacing(2).padding([8, 8]);
         for (kind, glyph, label) in [
             (Kind::All, Icon::Compass, "Everything"),
@@ -57,7 +61,15 @@ impl App {
             kinds = kinds.push(
                 button(
                     row![
-                        icon(glyph, 20., if active { TEXT } else { CHANNEL }),
+                        icon(
+                            glyph,
+                            20.,
+                            if active {
+                                pal().text_strong
+                            } else {
+                                pal().text_muted
+                            }
+                        ),
                         text(label).size(16)
                     ]
                     .spacing(8)
@@ -71,7 +83,7 @@ impl App {
         }
         let sidebar = column![
             head,
-            line_rule(color!(0x1f2023)),
+            line_rule(pal().divider_header),
             kinds,
             Space::new().height(Fill)
         ];
@@ -84,7 +96,7 @@ impl App {
         container(sidebar)
             .width(240)
             .height(Fill)
-            .style(|_| surface(SIDE, 0.))
+            .style(|_| surface(pal().bg_secondary, 0.))
             .into()
     }
 
@@ -111,8 +123,8 @@ impl App {
             .padding([12, 14])
             .style(|theme, status| text_input::Style {
                 background: Color::WHITE.into(),
-                value: color!(0x060607),
-                placeholder: color!(0x5c5e66),
+                value: pal().hero_field_text,
+                placeholder: pal().hero_field_hint,
                 border: Border::default().rounded(6),
                 ..input_style(theme, status)
             })
@@ -120,7 +132,7 @@ impl App {
         let banner = container(
             column![
                 text(title).size(26).font(BOLD).color(Color::WHITE),
-                text(subtitle).size(15).color(color!(0xe0e3ff)),
+                text(subtitle).size(15).color(pal().hero_text),
                 container(search).max_width(560).padding(Padding {
                     top: 8.,
                     ..Padding::ZERO
@@ -132,7 +144,7 @@ impl App {
         .padding([32, 24])
         .width(Fill)
         .center_x(Fill)
-        .style(|_| surface(color!(0x404eed), 8.));
+        .style(|_| surface(pal().hero, 8.));
 
         let searching = self.searching_directory();
         let term = page.query.trim();
@@ -160,7 +172,7 @@ impl App {
             heading
         };
         if let Some(h) = heading {
-            body = body.push(text(h).size(13).font(BOLD).color(CHANNEL));
+            body = body.push(text(h).size(13).font(BOLD).color(pal().text_muted));
         }
         if page.rooms.is_empty() {
             let hint = if page.failed {
@@ -172,11 +184,11 @@ impl App {
             } else {
                 "Nothing public matches that. Check the spelling, or try another word."
             };
-            body = body.push(
-                text(hint)
-                    .size(15)
-                    .color(if page.failed { WARN } else { BODY }),
-            );
+            body = body.push(text(hint).size(15).color(if page.failed {
+                pal().text_warning
+            } else {
+                pal().text_normal
+            }));
         } else {
             let cards = page.rooms.iter().map(|r| self.explore_card(r));
             body = body.push(
@@ -209,7 +221,7 @@ impl App {
                 .center_x(Fill),
             );
         } else if searching && !page.rooms.is_empty() {
-            body = body.push(text("Searching…").size(13).color(MUTED));
+            body = body.push(text("Searching…").size(13).color(pal().text_secondary));
         }
         let content = column![banner, body].spacing(24).padding([24, 24]);
         container(
@@ -221,7 +233,7 @@ impl App {
         )
         .width(Fill)
         .height(Fill)
-        .style(|_| surface(CHAT, 0.))
+        .style(|_| surface(pal().bg_primary, 0.))
         .into()
     }
 
@@ -249,11 +261,11 @@ impl App {
                 text(title)
                     .size(16)
                     .font(BOLD)
-                    .color(TEXT)
+                    .color(pal().text_strong)
                     .wrapping(text::Wrapping::None),
                 text(sub)
                     .size(12)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .wrapping(text::Wrapping::None),
             ]
             .spacing(2)
@@ -264,22 +276,25 @@ impl App {
         .align_y(Center);
         let topic = text(r.topic.as_deref().map(clipped).unwrap_or_default())
             .size(14)
-            .color(BODY)
+            .color(pal().text_normal)
             .height(Fill);
         let mut foot = row![
             container(Space::new())
                 .width(8)
                 .height(8)
-                .style(|_| surface(CHANNEL, 4.)),
-            text(members(r.members)).size(12).color(CHANNEL).width(Fill),
+                .style(|_| surface(pal().text_muted, 4.)),
+            text(members(r.members))
+                .size(12)
+                .color(pal().text_muted)
+                .width(Fill),
         ]
         .spacing(6)
         .align_y(Center);
         if joined {
             foot = foot.push(
-                container(text("Joined").size(12).font(BOLD).color(TEXT))
+                container(text("Joined").size(12).font(BOLD).color(pal().text_strong))
                     .padding([2, 8])
-                    .style(|_| surface(color!(0x248046), 9.)),
+                    .style(|_| surface(pal().button_positive, 9.)),
             );
         }
         let card = button(column![head, topic, foot].spacing(12))
@@ -290,18 +305,18 @@ impl App {
             .style(|_, s| button::Style {
                 background: Some(
                     if s == button::Status::Hovered {
-                        RAIL
+                        pal().bg_tertiary
                     } else {
-                        SIDE
+                        pal().bg_secondary
                     }
                     .into(),
                 ),
-                text_color: TEXT,
+                text_color: pal().text_strong,
                 border: Border {
                     color: if s == button::Status::Hovered {
-                        BLURPLE
+                        pal().accent
                     } else {
-                        LINE
+                        pal().border
                     },
                     width: 1.,
                     radius: 8.0.into(),
@@ -319,7 +334,7 @@ impl App {
             icon(
                 if r.voice { Icon::Speaker } else { Icon::Hash },
                 20.,
-                color!(0x4e5058)
+                pal().icon_channel_muted
             ),
             text(r.title())
                 .size(16)
@@ -333,9 +348,9 @@ impl App {
             .padding([6, 8])
             .on_press(Msg::Explore(Input::Channel(r.room_id.clone())))
             .style(|theme, s| button::Style {
-                background: (s == button::Status::Hovered).then(|| HOVER.into()),
+                background: (s == button::Status::Hovered).then(|| pal().hover.into()),
                 border: Border::default().rounded(4),
-                ..plain(CHANNEL, BODY)(theme, s)
+                ..plain(pal().text_muted, pal().text_normal)(theme, s)
             });
         row![
             Space::new().width(8),

@@ -3,8 +3,9 @@
 //! "Matrix support" rule 2):
 //!
 //! - This device only, in `settings.json` beside the profile (localStorage
-//!   on the web): the chat font size, which suits one screen and not
-//!   another, and whether this device shows desktop notifications.
+//!   on the web): the theme and the chat font size, which suit one screen
+//!   and room and not another (and the theme draws before you sign in), and
+//!   whether this device shows desktop notifications.
 //! - All your devices, as account data under our own name: compact
 //!   message display ([`APPEARANCE`]); read receipts and typing notices
 //!   (`engine/settings.rs`, which moves the values saved under their old
@@ -19,7 +20,7 @@
 //! (`sounds.json`), the push-to-talk key (`voice.json`), the other
 //! shortcuts (`keybinds.json`, keybinds.rs) and background indexing
 //! (`search_index.json`).
-use crate::{App, Msg, Request};
+use crate::{App, Msg, Request, palette};
 use iced::Task;
 use serde_json::{Value, json};
 
@@ -35,6 +36,8 @@ pub const FONT_SIZE: u8 = 16;
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Local {
+    /// Dark, Light, Ash or Onyx (palette.rs).
+    pub theme: palette::Theme,
     /// The timeline's text size in pixels.
     pub font_size: u8,
     /// Show desktop notifications for messages and calls on this device.
@@ -43,6 +46,7 @@ pub struct Local {
 impl Default for Local {
     fn default() -> Self {
         Self {
+            theme: palette::Theme::default(),
             font_size: FONT_SIZE,
             desktop_notifications: true,
         }
@@ -79,6 +83,7 @@ pub enum Synced {
 
 #[derive(Clone, Debug)]
 pub enum Input {
+    Theme(palette::Theme),
     FontSize(u8),
     Compact(bool),
     PreviewDefault(bool),
@@ -153,12 +158,14 @@ pub fn keyword_problem(keyword: &str, existing: &[String]) -> Option<&'static st
 }
 
 impl Settings {
+    /// This device's settings, its theme applied (palette.rs).
     pub fn load() -> Self {
         // Tests never read the user's own profile.
         #[cfg(test)]
         let local = Local::default();
         #[cfg(not(test))]
         let local = store::load().unwrap_or_default();
+        palette::set(local.theme);
         Self {
             local,
             ..Default::default()
@@ -295,6 +302,16 @@ impl App {
 
     pub fn settings_input(&mut self, input: Input) -> Task<Msg> {
         match input {
+            // Drawn from the next frame on, and kept on this device.
+            Input::Theme(theme) => {
+                palette::set(theme);
+                if theme != self.settings.local.theme {
+                    self.save_local(Local {
+                        theme,
+                        ..self.settings.local
+                    });
+                }
+            }
             Input::FontSize(px) => {
                 let px = px.clamp(*FONT_SIZES.start(), *FONT_SIZES.end());
                 if px != self.settings.local.font_size {
@@ -471,7 +488,13 @@ mod store {
         serde_json::from_slice(&std::fs::read(path()?).ok()?).ok()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Tests never write the user's profile either.
+    #[cfg(test)]
+    pub fn save(_: Local) -> Result<(), &'static str> {
+        Ok(())
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), not(test)))]
     pub fn save(local: Local) -> Result<(), &'static str> {
         let path = path().ok_or(FAILED)?;
         let dir = path.parent().ok_or(FAILED)?;
@@ -496,7 +519,7 @@ mod store {
         serde_json::from_str(&storage()?.get_item(KEY).ok()??).ok()
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", not(test)))]
     pub fn save(local: Local) -> Result<(), &'static str> {
         let value = serde_json::to_string(&local).map_err(|_| FAILED)?;
         storage()
@@ -747,6 +770,56 @@ mod tests {
         let local: Local = serde_json::from_str(r#"{"font_size": 20}"#).unwrap();
         assert_eq!(local.font_size, 20);
         assert!(local.desktop_notifications);
+        assert_eq!(local.theme, palette::Theme::Dark);
+    }
+
+    #[test]
+    fn the_theme_is_kept_on_this_device_by_name() {
+        use palette::Theme;
+        for theme in Theme::ALL {
+            let local = Local {
+                theme,
+                ..Local::default()
+            };
+            let saved = serde_json::to_value(local).unwrap();
+            assert_eq!(saved["theme"], theme.key());
+            assert_eq!(serde_json::from_value::<Local>(saved).unwrap(), local);
+        }
+        // A later version's theme, or junk, is Dark; the rest stays.
+        let local: Local =
+            serde_json::from_str(r#"{"theme": "midnight", "font_size": 20}"#).unwrap();
+        assert_eq!((local.theme, local.font_size), (Theme::Dark, 20));
+    }
+
+    #[test]
+    fn a_theme_applies_at_once() {
+        use palette::Theme;
+        let (mut app, rx) = signed_in();
+        assert_eq!(palette::current(), Theme::Dark);
+        let _ = app.update(Msg::Settings(Input::Theme(Theme::Light)));
+        assert_eq!(
+            palette::current(),
+            Theme::Light,
+            "drawn from the next frame"
+        );
+        assert_eq!(palette::pal(), &palette::LIGHT);
+        assert_eq!(
+            app.settings.local.theme,
+            Theme::Light,
+            "kept on this device"
+        );
+        assert!(sent(&rx).is_empty(), "nothing goes to the account");
+        assert_eq!(app.theme(), Theme::Light.iced());
+        drop(app.view());
+        let _ = app.update(Msg::Settings(Input::Theme(Theme::Onyx)));
+        assert_eq!(palette::current(), Theme::Onyx);
+        let _ = app.update(Msg::Settings(Input::Theme(Theme::Dark)));
+        assert_eq!(palette::current(), Theme::Dark);
+        assert_eq!(
+            app.theme(),
+            iced::Theme::Dark,
+            "Iced's own dark theme, as before"
+        );
     }
 
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]

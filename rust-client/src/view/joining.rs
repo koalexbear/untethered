@@ -1,22 +1,17 @@
 //! A room reached by a link or address, before joining (joining.rs): its
 //! picture, name, topic and members, with Join, as Discord previews a
 //! server from an invite link.
-use super::{App, BODY, BOLD, CHANNEL, El, MUTED, Msg, SIDE, TEXT, face, surface};
+use super::{App, BOLD, El, Msg, face, surface};
+use crate::palette::pal;
 use crate::{
     engine::JoinRule,
     joining::{Preview, PreviewState, REFUSED},
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, color,
+    Border, Color, Fill,
     widget::{button, column, container, row, text},
 };
-
-const JOIN: Color = color!(0x248046);
-const JOIN_HOVER: Color = color!(0x1a6334);
-const CLOSE: Color = color!(0x4e5058);
-const CLOSE_HOVER: Color = color!(0x6d6f78);
-const WARN: Color = color!(0xffc785);
 
 fn choice<'a>(label: &'a str, msg: Option<Msg>, base: Color, hover: Color) -> El<'a> {
     button(text(label).size(14).font(BOLD))
@@ -50,29 +45,29 @@ impl App {
                 "Close"
             },
             Some(Msg::ClosePreview),
-            CLOSE,
-            CLOSE_HOVER,
+            pal().button_secondary,
+            pal().button_secondary_hover,
         );
         let join_label = if joining { "Joining…" } else { "Join" };
         let card = match &preview.state {
             PreviewState::Loading => column![
-                text("Looking up").size(14).color(MUTED),
-                text(target).size(24).font(BOLD).color(TEXT),
+                text("Looking up").size(14).color(pal().text_secondary),
+                text(target).size(24).font(BOLD).color(pal().text_strong),
                 close,
             ],
             PreviewState::Failed => column![
-                text(target).size(24).font(BOLD).color(TEXT),
+                text(target).size(24).font(BOLD).color(pal().text_strong),
                 text("Couldn't preview this room. It may be private, or the link may be wrong.")
                     .size(14)
-                    .color(BODY)
+                    .color(pal().text_normal)
                     .center(),
                 row![
                     close,
                     choice(
                         if joining { "Joining…" } else { "Try to join" },
                         ready.then_some(Msg::JoinPreviewed),
-                        JOIN,
-                        JOIN_HOVER
+                        pal().button_positive,
+                        pal().button_positive_hover
                     )
                 ]
                 .spacing(12),
@@ -91,19 +86,19 @@ impl App {
                         "A Matrix room"
                     })
                     .size(14)
-                    .color(MUTED),
-                    text(name).size(28).font(BOLD).color(TEXT),
+                    .color(pal().text_secondary),
+                    text(name).size(28).font(BOLD).color(pal().text_strong),
                 ];
                 if let Some(alias) = p
                     .alias
                     .as_deref()
                     .filter(|a| p.name.is_some() && *a != name)
                 {
-                    card = card.push(text(alias).size(13).color(CHANNEL));
+                    card = card.push(text(alias).size(13).color(pal().text_muted));
                 }
                 if let Some(topic) = &p.topic {
                     let topic: String = topic.chars().take(240).collect();
-                    card = card.push(text(topic).size(14).color(BODY).center());
+                    card = card.push(text(topic).size(14).color(pal().text_normal).center());
                 }
                 card = card.push(
                     text(format!(
@@ -112,7 +107,7 @@ impl App {
                         if p.members == 1 { "member" } else { "members" }
                     ))
                     .size(13)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
                 );
                 let blocked = match p.join {
                     JoinRule::Open | JoinRule::Members => None,
@@ -122,7 +117,7 @@ impl App {
                     JoinRule::Invite => Some("Invite-only: ask a member to invite you."),
                 };
                 if let Some(why) = blocked {
-                    card = card.push(text(why).size(13).color(color!(0xffc785)).center());
+                    card = card.push(text(why).size(13).color(pal().text_warning).center());
                 }
                 card.push(
                     row![
@@ -130,8 +125,8 @@ impl App {
                         choice(
                             join_label,
                             (ready && blocked.is_none()).then_some(Msg::JoinPreviewed),
-                            JOIN,
-                            JOIN_HOVER
+                            pal().button_positive,
+                            pal().button_positive_hover
                         )
                     ]
                     .spacing(12),
@@ -139,7 +134,7 @@ impl App {
             }
         };
         let card = if preview.refused {
-            card.push(text(REFUSED).size(13).color(WARN).center())
+            card.push(text(REFUSED).size(13).color(pal().text_warning).center())
         } else {
             card
         }
@@ -149,10 +144,10 @@ impl App {
             container(card)
                 .padding(32)
                 .max_width(480)
-                .style(|_| surface(SIDE, 8.)),
+                .style(|_| surface(pal().bg_secondary, 8.)),
         )
         .center(Fill)
-        .style(|_| surface(super::CHAT, 0.))
+        .style(|_| surface(pal().bg_primary, 0.))
         .into()
     }
 }

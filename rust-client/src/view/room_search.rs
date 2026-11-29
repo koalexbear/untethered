@@ -2,9 +2,10 @@
 //! background indexing switch (search/index.rs), what was searched and how
 //! far back, and the hits, each opening at its message.
 use super::{
-    ACTIVE, App, BODY, BOLD, CHANNEL, El, Icon, LINK, MUTED, Msg, Room, SIDE, TEXT, face, icon,
-    input_style, plain, primary, scroll_style, thin_scrollbar,
+    App, BOLD, El, Icon, Msg, Room, face, icon, input_style, plain, primary, scroll_style,
+    thin_scrollbar,
 };
+use crate::palette::pal;
 use crate::search::{
     Scope, Search,
     index::{self, Back},
@@ -12,13 +13,11 @@ use crate::search::{
 use chrono::{DateTime, Local};
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, color,
+    Border, Color, Fill,
     widget::{
         Column, button, column, container, pick_list, row, scrollable, text, text_input, toggler,
     },
 };
-
-const WARN: Color = color!(0xffc785);
 
 fn date(ms: i64) -> String {
     DateTime::from_timestamp_millis(ms)
@@ -39,7 +38,7 @@ impl App {
         let link = |label: String, msg: Option<Msg>| {
             button(text(label).size(14))
                 .padding([4, 8])
-                .style(plain(LINK, color!(0x5fc5ff)))
+                .style(plain(pal().text_link, pal().text_link_hover))
                 .on_press_maybe(msg)
         };
         let chip = |label: String, scope: Scope| {
@@ -50,15 +49,15 @@ impl App {
                 .style(move |_, st| button::Style {
                     background: Some(
                         if on {
-                            color!(0x5865f2)
+                            pal().accent
                         } else if st == button::Status::Hovered {
-                            ACTIVE
+                            pal().selected
                         } else {
-                            SIDE
+                            pal().bg_secondary
                         }
                         .into(),
                     ),
-                    text_color: if on { Color::WHITE } else { BODY },
+                    text_color: if on { Color::WHITE } else { pal().text_normal },
                     border: Border::default().rounded(12),
                     ..Default::default()
                 })
@@ -78,8 +77,8 @@ impl App {
         scopes = scopes.push(chip("All rooms".into(), Scope::All));
         let mut panel = column![
             row![
-                icon(Icon::Search, 20., color!(0x80848e)),
-                text("Search").size(16).font(BOLD).color(TEXT),
+                icon(Icon::Search, 20., pal().icon_channel),
+                text("Search").size(16).font(BOLD).color(pal().text_strong),
                 scopes.width(Fill),
                 link("Return to timeline".into(), Some(Msg::ReturnToReading))
             ]
@@ -105,7 +104,7 @@ impl App {
                  before: or after:2026-11-20"
             )
             .size(13)
-            .color(MUTED),
+            .color(pal().text_secondary),
             // Always here, so the widgets after it keep their state.
             self.search_index_row(),
         ]
@@ -116,14 +115,14 @@ impl App {
                     "“{bad}” isn't a filter Untethered knows, so it was left out."
                 ))
                 .size(13)
-                .color(WARN),
+                .color(pal().text_warning),
             );
         }
         for who in &s.nobody {
             panel = panel.push(
                 text(format!("No one in these rooms is called “{who}”."))
                     .size(13)
-                    .color(WARN),
+                    .color(pal().text_warning),
             );
         }
         if !s.term.is_empty() {
@@ -151,7 +150,7 @@ impl App {
                 })
                 .size(14)
                 .font(BOLD)
-                .color(BODY),
+                .color(pal().text_normal),
             );
         }
         if !s.busy && !s.reach.is_empty() {
@@ -164,7 +163,7 @@ impl App {
                 continue;
             };
             let sender = r.display(&hit.sender);
-            let mut heading = row![text(sender).size(16).font(BOLD).color(TEXT)]
+            let mut heading = row![text(sender).size(16).font(BOLD).color(pal().text_strong)]
                 .spacing(8)
                 .align_y(Center);
             if many {
@@ -175,7 +174,7 @@ impl App {
                         format!("#{}", r.name)
                     })
                     .size(13)
-                    .color(BODY),
+                    .color(pal().text_normal),
                 );
             }
             heading = heading.push(
@@ -187,7 +186,7 @@ impl App {
                         .to_string(),
                 )
                 .size(12)
-                .color(CHANNEL),
+                .color(pal().text_muted),
             );
             list = list.push(
                 button(
@@ -198,9 +197,12 @@ impl App {
                                 .get(r.avatars.get(&hit.sender).map(String::as_str)),
                             40.,
                         ),
-                        column![heading, text(&hit.snippet).size(16).color(BODY)]
-                            .spacing(3)
-                            .width(Fill)
+                        column![
+                            heading,
+                            text(&hit.snippet).size(16).color(pal().text_normal)
+                        ]
+                        .spacing(3)
+                        .width(Fill)
                     ]
                     .spacing(16),
                 )
@@ -209,9 +211,9 @@ impl App {
                 .style(|_, st| button::Style {
                     background: Some(
                         if st == button::Status::Hovered {
-                            ACTIVE
+                            pal().selected
                         } else {
-                            SIDE
+                            pal().bg_secondary
                         }
                         .into(),
                     ),
@@ -248,11 +250,14 @@ impl App {
                 .size(18)
                 .text_size(13)
                 .on_toggle(index::switch),
-            text("back to").size(13).color(MUTED),
+            text("back to").size(13).color(pal().text_secondary),
             pick_list(Back::ALL, Some(Back::of(index.settings.days)), index::back)
                 .text_size(13)
                 .padding([3, 8]),
-            text(summary).size(13).color(MUTED).width(Fill),
+            text(summary)
+                .size(13)
+                .color(pal().text_secondary)
+                .width(Fill),
         ]
         .spacing(10)
         .align_y(Center)
@@ -288,7 +293,7 @@ impl App {
                     server.join(", ")
                 ))
                 .size(13)
-                .color(MUTED),
+                .color(pal().text_secondary),
             );
         }
         if s.undated {
@@ -298,7 +303,7 @@ impl App {
                      matches; older ones may be missing.",
                 )
                 .size(13)
-                .color(WARN),
+                .color(pal().text_warning),
             );
         }
         let local: Vec<String> = s
@@ -320,15 +325,15 @@ impl App {
                         local.join(", ")
                     ))
                     .size(13)
-                    .color(MUTED)
+                    .color(pal().text_secondary)
                     .width(Fill),
                     button(text("Load older history").size(13))
                         .padding([2, 8])
                         // Dimmed with nothing older to load.
                         .style(if partial {
-                            plain(LINK, color!(0x5fc5ff))
+                            plain(pal().text_link, pal().text_link_hover)
                         } else {
-                            plain(MUTED, MUTED)
+                            plain(pal().text_secondary, pal().text_secondary)
                         })
                         .on_press_maybe(
                             (self.connected && !s.indexing && partial).then_some(Msg::IndexSearch)

@@ -56,6 +56,7 @@ mod names;
 #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 mod notifications;
 mod paging;
+mod palette;
 #[cfg(not(target_arch = "wasm32"))]
 mod paste;
 mod perf;
@@ -2499,6 +2500,11 @@ impl App {
             if self.logged_in { "" } else { "  ·  Preview" }
         )
     }
+    /// Iced's theme, for the widgets drawn in its own styles: the chosen
+    /// theme's (palette.rs).
+    fn theme(&self) -> Theme {
+        palette::current().iced()
+    }
     /// The daemon's view and title for each window: the main window's, or
     /// a popped-out stream's (popout.rs).
     #[cfg(not(target_arch = "wasm32"))]
@@ -2596,12 +2602,12 @@ fn main() -> iced::Result {
         App::window_view,
     )
     .title(App::window_title)
-    .theme(Theme::Dark)
+    .theme(|app: &App, _| app.theme())
     .executor::<runtime::Runtime>();
     #[cfg(target_arch = "wasm32")]
     let app = iced::application(App::boot, App::update, App::view)
         .title(App::title)
-        .theme(Theme::Dark)
+        .theme(App::theme)
         .window(main_window());
     app.font(include_bytes!("../assets/LiberationSans-Regular.ttf").as_slice())
         .font(include_bytes!("../assets/LiberationSans-Bold.ttf").as_slice())

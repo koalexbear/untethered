@@ -1,7 +1,6 @@
 //! Member cards and account profile editing.
-use super::{
-    ACTIVE, App, BODY, BOLD, El, FLOAT, MUTED, Msg, TRAY, input_style, nav, profile_fields, surface,
-};
+use super::{App, BOLD, El, Msg, input_style, nav, profile_fields, surface};
+use crate::palette::pal;
 use crate::{
     context_menu::Event as Menu,
     engine::profile::{Action, msg},
@@ -65,7 +64,7 @@ pub(super) fn card(app: &App) -> Option<El<'_>> {
     let presence = app.presence_of(user);
     let mut who = column![
         super::names::author(name, role, 23.),
-        text(user).size(13).color(MUTED)
+        text(user).size(13).color(pal().text_secondary)
     ]
     .spacing(3)
     .width(Fill);
@@ -74,7 +73,7 @@ pub(super) fn card(app: &App) -> Option<El<'_>> {
             Some(message) => format!("{} · {message}", p.status.label()),
             None => p.status.label().to_owned(),
         };
-        who = who.push(text(line).size(13).color(BODY));
+        who = who.push(text(line).size(13).color(pal().text_normal));
     }
     let mut details = column![
         row![
@@ -82,7 +81,7 @@ pub(super) fn card(app: &App) -> Option<El<'_>> {
                 profile_fields::picture(app, name, picture, 64.),
                 64.,
                 presence.as_ref().map(|p| p.status),
-                FLOAT
+                pal().bg_floating
             ),
             who,
             button(text("Close").size(12))
@@ -92,7 +91,7 @@ pub(super) fn card(app: &App) -> Option<El<'_>> {
         .spacing(12)
         .align_y(Center),
         profile_fields::about(fields),
-        text(power).size(13).color(BODY),
+        text(power).size(13).color(pal().text_normal),
     ]
     .spacing(14);
     if user != &app.matrix_id {
@@ -129,18 +128,23 @@ pub(super) fn card(app: &App) -> Option<El<'_>> {
         );
     }
     if let Some(note) = ui.card_error {
-        details = details.push(text(note).size(13).color(BODY));
+        details = details.push(text(note).size(13).color(pal().text_normal));
     }
-    let backdrop =
-        opaque(
-            mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
-                container::Style {
-                    background: Some(Color::from_rgba8(0, 0, 0, 0.55).into()),
-                    ..Default::default()
-                }
-            }))
-            .on_press(close),
-        );
+    let backdrop = opaque(
+        mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
+            container::Style {
+                background: Some(
+                    Color {
+                        a: 0.55,
+                        ..pal().backdrop
+                    }
+                    .into(),
+                ),
+                ..Default::default()
+            }
+        }))
+        .on_press(close),
+    );
     let panel = opaque(
         container(column![
             profile_fields::banner(app, fields, 120.),
@@ -155,7 +159,7 @@ pub(super) fn card(app: &App) -> Option<El<'_>> {
                 width: if tint.is_some() { 2. } else { 0. },
                 radius: 12.0.into(),
             },
-            ..surface(FLOAT, 12.)
+            ..surface(pal().bg_floating, 12.)
         }),
     );
     Some(stack![backdrop, container(panel).padding(16).center(Fill)].into())
@@ -167,7 +171,10 @@ pub(super) fn settings(app: &App) -> El<'_> {
     let name = ui.name.as_deref().unwrap_or(&app.profile);
     let save = ready && ui.name.as_ref().is_some_and(|n| n.trim() != app.profile);
     let mut form = column![
-        text("Display name").size(12).font(BOLD).color(BODY),
+        text("Display name")
+            .size(12)
+            .font(BOLD)
+            .color(pal().text_normal),
         row![
             text_input("Display name", name)
                 .style(input_style)
@@ -194,20 +201,24 @@ pub(super) fn settings(app: &App) -> El<'_> {
     ]
     .spacing(8);
     if ui.busy() {
-        form = form.push(text("Updating profile…").size(13).color(MUTED));
+        form = form.push(
+            text("Updating profile…")
+                .size(13)
+                .color(pal().text_secondary),
+        );
     } else if let Some(note) = ui.note {
-        form = form.push(text(note).size(13).color(BODY));
+        form = form.push(text(note).size(13).color(pal().text_normal));
     }
     let form = container(form)
         .padding(16)
         .width(Fill)
         .style(|_| container::Style {
             border: iced::Border {
-                color: ACTIVE,
+                color: pal().selected,
                 width: 1.,
                 ..Default::default()
             },
-            ..surface(TRAY, 8.)
+            ..surface(pal().bg_secondary_alt, 8.)
         });
     // The banner, accent colour and About Me in their own slot after the
     // form, which grows and shrinks (profile_fields.rs).

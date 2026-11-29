@@ -1,22 +1,14 @@
 //! Invites on screen (invites.rs): a space's in the server rail, rooms' and
 //! DMs' at the top of the channel list, and the card the main area shows for
 //! the one opened, with Accept and Decline.
-use super::{
-    ACTIVE, App, BODY, BOLD, CHANNEL, El, HOVER, Icon, MUTED, Mark, Msg, SIDE, TEXT, face, icon,
-    rail_button, surface,
-};
+use super::{App, BOLD, El, Icon, Mark, Msg, face, icon, rail_button, surface};
+use crate::palette::pal;
 use crate::{Section, engine::Invite};
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, color,
+    Border, Color, Fill,
     widget::{Column, button, column, container, row, text},
 };
-
-/// Discord's green for accepting.
-const ACCEPT: Color = color!(0x248046);
-const ACCEPT_HOVER: Color = color!(0x1a6334);
-const DECLINE: Color = color!(0x4e5058);
-const DECLINE_HOVER: Color = color!(0x6d6f78);
 
 fn inviter(i: &Invite) -> &str {
     i.inviter_name
@@ -79,17 +71,17 @@ impl App {
             let leading: El = if i.dm {
                 face(&i.name, self.avatars.get(i.avatar.as_deref()), 32.)
             } else {
-                icon(Icon::Hash, 20., color!(0x80848e))
+                icon(Icon::Hash, 20., pal().icon_channel)
             };
             let words = column![
                 text(&i.name)
                     .size(15)
                     .font(BOLD)
-                    .color(TEXT)
+                    .color(pal().text_strong)
                     .wrapping(text::Wrapping::None),
                 text(format!("Invite from {}", inviter(i)))
                     .size(12)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .wrapping(text::Wrapping::None),
             ];
             list = list.push(
@@ -99,9 +91,9 @@ impl App {
                     .on_press(Msg::OpenInvite(i.id.clone()))
                     .style(move |_, s| button::Style {
                         background: if active {
-                            Some(ACTIVE.into())
+                            Some(pal().selected.into())
                         } else if s == button::Status::Hovered {
-                            Some(HOVER.into())
+                            Some(pal().hover.into())
                         } else {
                             None
                         },
@@ -149,19 +141,19 @@ impl App {
             face(&i.name, self.avatars.get(i.avatar.as_deref()), 96.),
             text(format!("{} {heading}", inviter(i)))
                 .size(14)
-                .color(MUTED),
-            text(&i.name).size(28).font(BOLD).color(TEXT),
+                .color(pal().text_secondary),
+            text(&i.name).size(28).font(BOLD).color(pal().text_strong),
         ]
         .spacing(12)
         .align_x(Center);
         if !i.topic.trim().is_empty() {
             let topic: String = i.topic.chars().take(240).collect();
-            card = card.push(text(topic).size(14).color(BODY).center());
+            card = card.push(text(topic).size(14).color(pal().text_normal).center());
         }
         if let Some(id) = &i.inviter
             && i.inviter_name.is_some()
         {
-            card = card.push(text(id.clone()).size(12).color(CHANNEL));
+            card = card.push(text(id.clone()).size(12).color(pal().text_muted));
         }
         card = card.push(
             row![
@@ -172,14 +164,14 @@ impl App {
                         "Decline"
                     },
                     Msg::DeclineInvite(i.id.clone()),
-                    DECLINE,
-                    DECLINE_HOVER
+                    pal().button_secondary,
+                    pal().button_secondary_hover
                 ),
                 choice(
                     if accepting { "Joining…" } else { "Accept" },
                     Msg::AcceptInvite(i.id.clone()),
-                    ACCEPT,
-                    ACCEPT_HOVER
+                    pal().button_positive,
+                    pal().button_positive_hover
                 ),
             ]
             .spacing(12),
@@ -188,10 +180,10 @@ impl App {
             container(card)
                 .padding(32)
                 .max_width(480)
-                .style(|_| surface(SIDE, 8.)),
+                .style(|_| surface(pal().bg_secondary, 8.)),
         )
         .center(Fill)
-        .style(|_| surface(super::CHAT, 0.))
+        .style(|_| surface(pal().bg_primary, 0.))
         .into()
     }
 }

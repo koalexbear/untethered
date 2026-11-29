@@ -17,7 +17,10 @@ Settings from Workshop's server menu and must:
 - save a new name and topic, an icon and a banner picked in KDE's file
   dialog: Enzo reads them over the client-server API (the banner under
   Untethered's own `io.github.koalexbear.untethered.banner`), the uploads
-  byte for byte, and the banner shows over the channel list;
+  byte for byte, and the banner shows over the channel list. The banner is
+  wider than its boxes (8:3 in 16:9), so it's cropped to them: neither its
+  preview nor the channel list's header spills past its box, on the
+  tiny-skia renderer too (`--tiny-skia`);
 - rename general and change its topic from the Channels tab;
 - create the space's emoji pack, upload :blobwave: (green) into it, and
   find it in the emoji picker; offer it as a sticker too, and find it in the
@@ -33,7 +36,8 @@ Settings from Workshop's server menu and must:
 - show Library's settings read-only: no upload buttons, no fields, its name
   unchanged after typing at it, and reading-room's pack without controls.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
-client build.
+client build; --tiny-skia runs the client on Iced's software renderer
+(ICED_BACKEND).
 """
 import argparse
 import contextlib
@@ -90,6 +94,7 @@ def png(colour, w, h):
 def main():
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument("--shots", type=Path)
+    args.add_argument("--tiny-skia", action="store_true", help="run the client on the tiny-skia renderer")
     args = args.parse_args()
     os.umask(0o077)
     tmp = Path(tempfile.mkdtemp(prefix="untethered-settings-"))
@@ -166,7 +171,8 @@ def main():
         files.mkdir()
         pictures = {
             "icon": (files / "icon.png", png(ORANGE, 256, 256)),
-            "banner": (files / "banner.png", png(BLUE, 960, 540)),
+            # Wider than the 16:9 boxes it covers.
+            "banner": (files / "banner.png", png(BLUE, 960, 360)),
             "blobwave": (files / "blobwave.png", png(GREEN, 64, 64)),
             "gear": (files / "gear.png", png(PURPLE, 64, 64)),
         }
@@ -176,7 +182,7 @@ def main():
               f"with {enzo} and {bo}; {enzo}'s Library has :leaf:, its reading-room :book:", flush=True)
         rooms = dict(workshop=workshop, general=general, random=random_, crafts=crafts, library=library,
                      reading=reading)
-        look(tmp, args.shots, rooms, state, media, pictures)
+        look(tmp, args.shots, rooms, state, media, pictures, args.tiny_skia)
         print("PASS: Server Settings changes a space's name, topic, icon and banner and a channel's name and "
               "topic as other members read them; makes, fills, renames and empties the emoji pack the "
               "pickers follow; edits a channel's own pack that only that channel's pickers offer, for "
@@ -189,7 +195,7 @@ def main():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def look(tmp, shots, rooms, state, media, pictures):
+def look(tmp, shots, rooms, state, media, pictures, tiny_skia=False):
     from qa_kwin import KWin
     from qa_layout import Layout
     from qa_native_paste import isolated_env, wait_for
@@ -202,6 +208,8 @@ def look(tmp, shots, rooms, state, media, pictures):
         env = isolated_env(ui, None, "wayland")
         env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off",
                    UNTETHERED_QA_LAYOUT=str(ui / "layout.json"))
+        if tiny_skia:
+            env.update(ICED_BACKEND="tiny-skia")
         kde = KWin(stack, ui, ROOT, None, env=env)
         client = wait_for("client window", lambda: kde.window("Untethered"), 60)
         kde.position(client, *WINDOW)
@@ -267,6 +275,16 @@ def look(tmp, shots, rooms, state, media, pictures):
             out = [(sum(p[0] for p in g) // len(g), sum(p[1] for p in g) // len(g)) for g in groups
                    if len(g) * 4 >= minimum]
             return sorted(out, key=lambda p: p[1])
+
+        def extent(colour, rect):
+            """The box (left, top, right, bottom) the pixels of `colour` in
+            `rect` take, or None."""
+            px = grab().load()
+            pts = [(x, y) for y in range(rect[1], rect[3]) for x in range(rect[0], rect[2]) if near(px[x, y], colour)]
+            if not pts:
+                return None
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            return min(xs), min(ys), max(xs) + 1, max(ys) + 1
 
         def replace_text(at, value):
             """Click into a text field at `at`, select what's there, type."""
@@ -357,9 +375,14 @@ def look(tmp, shots, rooms, state, media, pictures):
         banner = wait_for("the banner saved", lambda: (state(rooms["workshop"], BANNER_EVENT) or {}).get("url"), 30)
         assert media(banner) == banner_bytes, "the banner's upload differs from the picked file"
         info = state(rooms["workshop"], BANNER_EVENT)["info"]
-        assert (info["w"], info["h"], info["mimetype"]) == (960, 540, "image/png"), info
+        assert (info["w"], info["h"], info["mimetype"]) == (960, 360, "image/png"), info
         try:
             wait_for("the banner's preview", lambda: blobs(BLUE, PAGE, 400), 20)
+            away()
+            # Its 330 x 186 box, the picture cropped to it (it would be
+            # 496 px wide uncropped).
+            box = extent(BLUE, PAGE)
+            assert box[2] - box[0] <= 332 and box[3] - box[1] <= 188, f"the banner's preview spills: {box}"
         finally:
             shot("overview-pictures")
         print("Matrix: the icon (m.room.avatar) and the banner (" + BANNER_EVENT + ", with its size) are "
@@ -385,6 +408,11 @@ def look(tmp, shots, rooms, state, media, pictures):
         try:
             wait_for("the new names in the sidebar", lambda: exact("lobby", SIDEBAR) and exact("makerspace", WINDOW), 30)
             wait_for("the banner over the channel list", lambda: blobs(BLUE, (72, TITLE_BAR, 312, TITLE_BAR + 135), 400), 30)
+            # Only the sidebar's width and the banner's height: uncropped
+            # it would reach 60 px into the rail and the chat.
+            box = extent(BLUE, (0, 0, 600, TITLE_BAR + 220))
+            assert box[0] >= 72 and box[2] <= 314 and box[3] <= TITLE_BAR + 137, \
+                f"the channel list's banner spills: {box}"
         finally:
             shot("sidebar")
         print("UI: the sidebar shows Makerspace over its blue banner, and lobby", flush=True)
