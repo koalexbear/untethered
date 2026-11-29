@@ -11,7 +11,7 @@
 use super::{
     Delivery, Event, Failure, Kind, Message, Reply, TimelineSnapshot, Unreadable,
     media::Sources,
-    polls::{Names, Stable},
+    polls::{EndPermissions, Names, Stable},
     upgrades::{self, Above, Seam},
 };
 use async_channel::Sender;
@@ -60,6 +60,7 @@ type Start = Arc<Shared<Option<String>>>;
 struct Segment {
     room: OwnedRoomId,
     timeline: Arc<Timeline>,
+    poll_ends: EndPermissions,
     start: Start,
     mirror: Arc<Mirror>,
     task: super::rt::JoinHandle<()>,
@@ -96,7 +97,7 @@ impl Segment {
 struct Mirror {
     items: Shared<Vector<Arc<TimelineItem>>>,
     /// Take everything the Timeline has emitted so far, now.
-    refresh: Notify,
+    refresh: Arc<Notify>,
     /// The emitters of the opened rooms that show these items.
     listeners: Shared<Vec<Weak<Notify>>>,
 }
@@ -221,6 +222,7 @@ impl Timelines {
         let segment = Arc::new(Segment {
             room: id.to_owned(),
             timeline,
+            poll_ends: EndPermissions::new(room, shared.refresh.clone()),
             start: Start::default(),
             mirror: shared,
             task,
@@ -423,15 +425,23 @@ impl Timelines {
         room: &str,
         event: &TimelineEventItemId,
     ) -> Result<Arc<Timeline>, Failure> {
+        Ok(self.owner_segment(room, event).await?.timeline.clone())
+    }
+
+    async fn owner_segment(
+        &self,
+        room: &str,
+        event: &TimelineEventItemId,
+    ) -> Result<Arc<Segment>, Failure> {
         let segments = self.get(room).await?.segments();
         if let TimelineEventItemId::EventId(id) = event {
             for segment in &segments[1..] {
                 if segment.timeline.item_by_event_id(id).await.is_some() {
-                    return Ok(segment.timeline.clone());
+                    return Ok(segment.clone());
                 }
             }
         }
-        Ok(segments[0].timeline.clone())
+        Ok(segments[0].clone())
     }
 
     pub async fn send(
@@ -679,7 +689,8 @@ impl Timelines {
             return Err(Failure::Unavailable);
         };
         let id = id.clone();
-        let timeline = self.owner(room, &item).await?;
+        let segment = self.owner_segment(room, &item).await?;
+        let timeline = segment.timeline.clone();
         let found = timeline
             .item_by_event_id(&id)
             .await
@@ -696,10 +707,13 @@ impl Timelines {
             Some(poll) => poll,
             None => {
                 let items = timeline.items().await;
-                super::polls::Stable::read(items.iter().filter_map(|i| i.as_event()))
-                    .poll(&id)
-                    .cloned()
-                    .ok_or(Failure::Unavailable)?
+                Stable::read(
+                    items.iter().filter_map(|i| i.as_event()),
+                    &segment.poll_ends,
+                )
+                .poll(&id)
+                .cloned()
+                .ok_or(Failure::Unavailable)?
             }
         };
         Ok(FoundPoll {
@@ -1082,7 +1096,10 @@ fn snapshot(
                         .iter()
                         .any(|i| i.is_timeline_start() && &i.unique_id().0 == marker)
                 });
-            let stable = Stable::read(items.iter().filter_map(|i| i.as_event()));
+            let stable = Stable::read(
+                items.iter().filter_map(|i| i.as_event()),
+                &segment.poll_ends,
+            );
             let mut messages: Vec<Message> = Vec::new();
             for item in &items {
                 let Some(event) = item.as_event() else {

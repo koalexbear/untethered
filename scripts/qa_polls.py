@@ -13,10 +13,11 @@ The release client in a private KWin session (as qa_kwin.py needs) must:
   then vote, take the vote back and vote again, each reaching Enzo's device;
 - show the final tally once Enzo ends it, the same one Enzo's events give,
   and take no more votes;
-- show a poll Enzo starts under MSC3381's stable names (`m.poll.*`), vote in
-  it under those names, and show the tally Enzo's stable end gives;
+- show a stable-name poll Enzo starts, vote in it, and recognize a
+  moderator's end even after the moderator loses redaction permission;
 - edit a stable poll the test account started from another device, from the
-  hover toolbar, as a stable `m.replace`; offer no Edit once Enzo voted; end
+  hover toolbar, as a stable `m.replace`; ignore ordinary member Enzo's end,
+  offer no Edit once Enzo voted; end
   it from its card with a stable end and its counts;
 - start a multiple-choice poll from the composer's + menu, which Enzo's
   device reads as Element's poll, edit it from the right-click menu as
@@ -105,6 +106,10 @@ def main():
         lunch = http("POST", hs + "/_matrix/client/v3/createRoom", headers=hdr, json=dict(
             name="lunch", preset="private_chat", invite=[enzo], initial_state=encryption)).json()["room_id"]
         http("POST", f"{hs}/_matrix/client/v3/rooms/{quote(lunch, safe='')}/join", headers=enzo_hdr, json={})
+        moderator, _, mod_hdr = register(hs, "moderator" + secrets.token_hex(3))
+        room_url = f"{hs}/_matrix/client/v3/rooms/{quote(lunch, safe='')}"
+        http("POST", room_url + "/invite", headers=hdr, json={"user_id": moderator})
+        http("POST", room_url + "/join", headers=mod_hdr, json={})
 
         peer = Gomuks(tmp / "enzo", hs, enzo, enzo_pwd)
         peer.recovery(enzo_pwd)  # gomuks syncs rooms once its encryption is set up
@@ -125,9 +130,20 @@ def main():
             """An event from the test account's other device (unencrypted)."""
             http("PUT", f"{hs}/_matrix/client/v3/rooms/{quote(lunch, safe='')}/send/{kind}/{secrets.token_hex(8)}",
                  headers=hdr, json=content)
-        look(tmp, args.shots, me, enzo, polls, poll, ids, send_raw)
+        def moderator_end(poll_id):
+            levels_url = room_url + "/state/m.room.power_levels/"
+            levels = http("GET", levels_url, headers=hdr).json()
+            levels.setdefault("users", {})[moderator] = levels.get("redact", 50)
+            http("PUT", levels_url, headers=hdr, json=levels)
+            http("PUT", room_url + f"/send/{STABLE_END}/{secrets.token_hex(8)}", headers=mod_hdr, json={
+                "m.text": [{"body": "The poll has ended."}],
+                "m.relates_to": {"rel_type": "m.reference", "event_id": poll_id}})
+            del levels["users"][moderator]
+            http("PUT", levels_url, headers=hdr, json=levels)
+
+        look(tmp, args.shots, me, enzo, polls, poll, ids, send_raw, moderator_end)
         print("PASS: a poll from Element's events shows edited, takes votes and ends with the same tally on both "
-              "devices; a stable-name poll shows, takes a stable vote and shows Enzo's stable end; a stable poll "
+              "devices; a stable-name poll shows, takes a stable vote and honors a moderator's end; a stable poll "
               "of ours is edited and ended here under the stable names; a poll started here reads as Element's, "
               "is edited as Element edits, offers no Edit once voted in, and ends from its card", flush=True)
     finally:
@@ -224,7 +240,7 @@ class Polls:
         raise RuntimeError(f"gomuks never saw {label}")
 
 
-def look(tmp, shots, me, enzo, polls, poll, ids, send_raw):
+def look(tmp, shots, me, enzo, polls, poll, ids, send_raw, moderator_end):
     from qa_kwin import KWin
     from qa_layout import Layout
     from qa_native_paste import isolated_env, wait_for
@@ -409,7 +425,7 @@ def look(tmp, shots, me, enzo, polls, poll, ids, send_raw):
                  and phrase("2", "votes", rect=picnic_card()), 30)
         print("Matrix: the vote in Enzo's stable-name poll reached Enzo's device as m.poll.response "
               "(m.selections), nothing under the unstable names", flush=True)
-        polls.end(picnic, "The poll has ended. Top answer: Saturday, Sunday", stable=True)
+        moderator_end(picnic)
         try:
             wait_for("the stable poll's final results", lambda: phrase("final", "results", rect=picnic_card())
                      and phrase("poll", "closed", rect=picnic_card()), 30)
@@ -419,7 +435,7 @@ def look(tmp, shots, me, enzo, polls, poll, ids, send_raw):
         assert tally == {picnic_ids["Saturday"]: 1, picnic_ids["Sunday"]: 1}, tally
         assert len(exact("50", picnic_card())) >= 2 and phrase("2", "votes", rect=picnic_card()), \
             "the stable poll's final tally differs from Enzo's"
-        print("UI: Enzo's m.poll.end closed the stable poll with Enzo's tally (one vote each, 50%)", flush=True)
+        print("UI: the moderator's m.poll.end closed Enzo's stable poll (one vote each, 50%)", flush=True)
 
         # A stable poll the test account started on another device: edit it
         # from the hover toolbar, then end it from its card.
@@ -449,6 +465,8 @@ def look(tmp, shots, me, enzo, polls, poll, ids, send_raw):
                  and word("edited", snack_card()), 30)
         print("Matrix: the hover toolbar's Edit sent a stable m.replace of our stable poll, its answers keeping "
               "their IDs; the card shows the new question, (edited)", flush=True)
+        polls.end(snack, "This ordinary member cannot end the poll.", stable=True)
+        polls.waiting("Enzo's unauthorized end", lambda: polls.related(STABLE_END, snack))
         polls.vote(snack, [snack_ids["Fruit"]], stable=True)
         wait_for("Enzo's vote in our stable poll", lambda: phrase("1", "vote", rect=snack_card()), 30)
         no_edit_offered("after Enzo voted in our stable poll", "snack", "for")
@@ -456,7 +474,8 @@ def look(tmp, shots, me, enzo, polls, poll, ids, send_raw):
               flush=True)
         end_from_card(snack_card)
         try:
-            end = polls.waiting("our stable end", lambda: polls.related(STABLE_END, snack), 60)[0]
+            end = polls.waiting("our stable end", lambda: next(
+                (e for e in polls.related(STABLE_END, snack) if e["sender"] == me), None), 60)
         finally:
             shot("our-stable-poll-ended")
         assert end["sender"] == me, end
