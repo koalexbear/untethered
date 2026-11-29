@@ -172,6 +172,11 @@
      "at": "2026-11-28T23:53:06Z",
      "by": "c2-system-audio",
      "text": "c2-system-audio (calls-c2): small, separate edits in shared files: desktop_call.rs (AudioMode.send_app's type \u2192 ShareSound, one re-export line), README (Entire system paragraph after app sound; package helpers line), ROADMAP Phase 5 (one sentence before 'Next comes U6'), calls plan (C2 row + Phase 3 C2 bullet), experiments/rtc-audio/README (dm-window section)."
+    },
+    {
+     "at": "2026-11-29T00:06:29Z",
+     "by": "u6-stage",
+     "text": "u6-stage: ready for review. Commit c7f1c1b on claude/u6-stage-polish-d9765f (parent overnight aa7d87b). Badges MicOff/HeadphonesOff; hover toolbar on big tiles (Stream settings/Stop streaming moved there, Stop watching, volume=their menu, Focus/Unfocus, Full Screen); control bar (bar-*) at the stage foot, Theater no longer overlays the dock; header icons stage-chat/-hide-no-video/-theater/-fullscreen; full screen in new stage.rs (Esc at the end of the Escape chain, App::step leaves it when the stage goes). Checks: fmt, clippy 0 warnings, 483 tests, wasm32, windows-gnu; work.py check --base overnight clean. Live (debug, load 4.7-9.8): --room-layout, --dm-window (full screen: 3300x1000 output, tile 100%, Esc restored 1180x850), --element-video --dm-window, --voice-room, --window-share, --room-camera, --dm-video, --group-dm all pass. Merge: textual conflict with calls-c2 in ROADMAP Phase 5 ('Next comes U6' sentence) and maybe experiments/rtc-audio/README dm-window paragraph. Details: side-session-notes/.../u6-stage.md"
     }
    ],
    "owner": "u6-stage",
@@ -198,7 +203,7 @@
    ],
    "status": "review",
    "title": "Call stage polish",
-   "updated": "2026-11-29T00:06:27Z",
+   "updated": "2026-11-29T00:06:29Z",
    "worktree": ".claude/worktrees/u6-stage-polish-d9765f"
   },
   "calls-c2": {
