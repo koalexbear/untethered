@@ -1423,7 +1423,13 @@
   "themes": {
    "branch": "claude/themes",
    "claimed": "2026-11-29T01:53:41Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T02:06:52Z",
+     "by": "web-search-index",
+     "text": "web-search-index (builds on overnight): ROADMAP.md only the N7 row's last cell (one sentence on scripts/qa_search_index_web.py) and the search known-gap bullet (browser now tested, 429 in the browser); README.md one sentence in the Search paragraph (live-test links). No other lines."
+    }
+   ],
    "owner": "themes",
    "paths": [
     "README.md",
