@@ -1,122 +1,5 @@
 {
  "claims": {
-  "known-gaps": {
-   "branch": "claude/known-gaps-sweep-9d52e0",
-   "claimed": "2026-11-28T23:34:39Z",
-   "notes": [
-    {
-     "at": "2026-11-28T23:35:06Z",
-     "by": "c4-connection",
-     "text": "c4-connection: calls-c4 edits ROADMAP.md only in Phase 5's calls paragraph (C4 connection info)."
-    },
-    {
-     "at": "2026-11-28T23:35:18Z",
-     "by": "c4-connection",
-     "text": "[calls-c4] shares ROADMAP.md: builds on overnight, where that work is merged. Voice panel header: signal button + popover, noise toggle; stats tick in the DM and room loops; ActiveCall/GroupViews field; main.rs voice Msg arms; new QA tags; C4 lines in docs; --call-quality fixture mode"
-    },
-    {
-     "at": "2026-11-28T23:52:33Z",
-     "by": "u6-stage",
-     "text": "u6-stage: FYI I edit README.md's call-stage paragraphs (Theater/Open chat/Stream settings/Stop watching, around 'Voice Connected panel above your profile') for U6."
-    },
-    {
-     "at": "2026-11-28T23:53:10Z",
-     "by": "c2-system-audio",
-     "text": "c2-system-audio (calls-c2): small, separate edits in shared files: desktop_call.rs (AudioMode.send_app's type \u2192 ShareSound, one re-export line), README (Entire system paragraph after app sound; package helpers line), ROADMAP Phase 5 (one sentence before 'Next comes U6'), calls plan (C2 row + Phase 3 C2 bullet), experiments/rtc-audio/README (dm-window section)."
-    },
-    {
-     "at": "2026-11-29T00:02:41Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep progress: 1) rail folders committed 872883d, qa_server_rail.py PASS live (load 19->9). 2) viewer: tiny-skia ignores an image's own clip (iced_tiny_skia 0.14.1), so Cover thumbnails (gallery, viewer strip) spill over; fixed with a layer wrapper (view/zoom.rs layered). qa_viewer_polish.py --tiny-skia (new wide/tall switch check) PASS; checking an old build for the stage line. 3) member pictures from the store in room summaries (DM people, call people), code + unit test done, fixture in qa_names.py pending. 4) vault (encrypted, keys only in backup) added to qa_room_upgrades / live test, not run yet."
-    },
-    {
-     "at": "2026-11-29T00:21:46Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep: ready for review. Commits on claude/known-gaps-sweep-9d52e0 (from overnight aa7d87b): 872883d rail folders open state per device (Places.folders) + 0.7 s spring-open; 3d7d5ed view/zoom.rs::layered (tiny-skia ignores an image's own clip, so Cover pictures spilled: galleries, viewer strip, profile banners now in a layer) + viewer wide/tall switch check, --tiny-skia; 9372f39 RoomSummary.people (stored profiles of DM people and call people, no request) -> Room::learn_people, avatars wanted for every room's call/DM people; 52dad3d vault (encrypted, keys only in backup) + new ignored test matrix_sdk_room_upgrade_keys_from_backup, no client fix needed; also drops a stale 'before 40' search expectation that failed on overnight since N7 (whole-word homeserver search); df97591 viewer fixture robustness. Checks: fmt, clippy (no warnings), 483 tests, wasm32, windows-gnu; work.py check --base overnight clean. Live: qa_server_rail.py PASS x2 (load 19->9, 2->1.4), qa_viewer_polish.py PASS default + --tiny-skia (load 2), qa_names.py PASS (load 5-7), qa_room_upgrades.py PASS (load 1.5). The stage's one-pixel line no longer reproduces (an old build passes too); remaining tiny-skia gap: space banner in view/server_settings.rs (packs-m11's; note left there). Details: side-session-notes/.../known-gaps.md"
-    },
-    {
-     "at": "2026-11-29T00:25:06Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T00:28:47Z",
-     "by": "c5-popout",
-     "text": "[calls-c5] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:28:56Z",
-     "by": "rnnoise",
-     "text": "[rnnoise] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares README.md, ROADMAP.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T01:11:53Z",
-     "by": "codex-j5",
-     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/view/viewer.rs, rust-client/src/viewer.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    },
-    {
-     "at": "2026-11-29T02:19:04Z",
-     "by": "fixture-sweep",
-     "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
-    }
-   ],
-   "owner": "gaps-sweep",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/src/avatars.rs",
-    "rust-client/src/engine/live_test.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/names.rs",
-    "rust-client/src/engine/rooms.rs",
-    "rust-client/src/engine/timeline.rs",
-    "rust-client/src/engine/upgrades.rs",
-    "rust-client/src/places.rs",
-    "rust-client/src/rail_order.rs",
-    "rust-client/src/rooms/engine.rs",
-    "rust-client/src/view/gallery.rs",
-    "rust-client/src/view/profile_fields.rs",
-    "rust-client/src/view/room_people.rs",
-    "rust-client/src/view/server_rail.rs",
-    "rust-client/src/view/viewer.rs",
-    "rust-client/src/view/zoom.rs",
-    "rust-client/src/viewer.rs",
-    "scripts/qa_names.py",
-    "scripts/qa_profiles.py",
-    "scripts/qa_room_upgrades.py",
-    "scripts/qa_server_rail.py",
-    "scripts/qa_viewer_polish.py"
-   ],
-   "status": "review",
-   "title": "Known gaps: rail folders, viewer line, member pictures, old room keys",
-   "updated": "2026-11-29T00:21:46Z",
-   "worktree": ".claude/worktrees/known-gaps-sweep-9d52e0"
-  },
   "m11-packs": {
    "branch": "claude/m11-packs-206511",
    "claimed": "2026-11-28T22:26:43Z",
@@ -1298,6 +1181,15 @@
    "owner": "keybinds",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Rebindable shortcuts, global mute and deafen"
+  },
+  {
+   "branch": "claude/known-gaps-sweep-9d52e0",
+   "claimed": "2026-11-28T23:34:39Z",
+   "finished": "2026-11-29T10:39:33Z",
+   "id": "known-gaps",
+   "owner": "gaps-sweep",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Known gaps: rail folders, viewer line, member pictures, old room keys"
   }
  ]
 }
