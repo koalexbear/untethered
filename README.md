@@ -18,6 +18,33 @@ On x64 Windows with Rust and the MSVC build tools: `.\scripts\rust-client.ps1`.
 Both launchers store this client's session in `.dev/rust-profile`. Set
 `UNTETHERED_PROFILE` to use a dedicated profile.
 
+**Windows installation and updates:** For a packaged release, download and
+open its `Untethered.appinstaller` in Windows App Installer, then launch
+Untethered from Start. Windows checks the feed on launch and in the
+background. Quit from the tray to let an update replace the running app.
+The packaged default profile is `LocalState\profile` in the package family's
+app-data directory, which survives updates. Uninstalling or resetting the app
+can remove it. No production-signed feed is published by this checkout.
+
+**Publishing a Windows update:** On x64 Windows 10 build 19041 or later,
+install Rust's MSVC toolchain, the Visual C++ build tools and a recent Windows
+SDK. Put its x64 `makeappx.exe` and `signtool.exe` on PATH. Run, for example:
+
+```powershell
+.\scripts\package-windows.ps1 -Version 1.0.0.0 -BaseUri https://downloads.example.org/windows/ -CertificateThumbprint $thumbprint -TimestampUrl $timestampService
+```
+
+Use a trusted code-signing certificate in `CurrentUser\My`. Keep its publisher
+subject, the package name and the feed URL stable, and increase the four-part
+version for every release. Upload the versioned `.msix` from `.dev/windows-updates/<version>/`
+first, then replace `Untethered.appinstaller` at the stable URL. Serve them
+over HTTPS with MIME types `application/msix` and `application/appinstaller`,
+respectively. The script verifies the signed package before emitting the pair.
+For a private test, trust only your disposable signing certificate in the test
+VM. [`scripts/qa_windows_updates.ps1`](scripts/qa_windows_updates.ps1) checks
+two signed releases, payload tampering, and preservation of a signed-in device
+on a native Windows desktop with App Installer.
+
 **How startup works:** The app locks the profile, restores its Matrix session
 from `matrix-sdk/session.json`, opens its encrypted SQLite stores (the store
 passphrase lives in the OS keyring when one answers) and syncs with Simplified

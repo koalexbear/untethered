@@ -112,11 +112,26 @@ mod imp {
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const NAME: &str = "Untethered";
 
+    // A Run-key entry pointing into WindowsApps would name an executable
+    // removed by the next update. The MSIX task follows its package instead.
+    fn packaged_task() -> Option<windows::core::Result<windows::ApplicationModel::StartupTask>> {
+        use windows::ApplicationModel::{Package, StartupTask};
+        Package::Current().ok()?;
+        Some(StartupTask::GetAsync(&"UntetheredStartup".into()).and_then(|op| op.get()))
+    }
+
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain([0]).collect()
     }
 
     pub fn enabled() -> bool {
+        use windows::ApplicationModel::StartupTaskState as State;
+        if let Some(task) = packaged_task() {
+            return matches!(
+                task.and_then(|t| t.State()),
+                Ok(State::Enabled | State::EnabledByPolicy)
+            );
+        }
         let (key, name) = (wide(RUN), wide(NAME));
         let mut size = 0u32;
         // SAFETY: NUL-terminated strings; a null buffer only asks for the size.
@@ -135,6 +150,19 @@ mod imp {
     }
 
     pub fn set(on: bool) -> Result<(), &'static str> {
+        use windows::ApplicationModel::StartupTaskState as State;
+        if let Some(task) = packaged_task() {
+            let task = task.map_err(|_| "Couldn’t open Untethered’s Windows startup task.")?;
+            if !on {
+                return task
+                    .Disable()
+                    .map_err(|_| "Windows didn’t disable the startup task.");
+            }
+            return match task.RequestEnableAsync().and_then(|op| op.get()) {
+                Ok(State::Enabled | State::EnabledByPolicy) => Ok(()),
+                _ => Err("Allow Untethered in Windows Settings → Apps → Startup."),
+            };
+        }
         let (key, name) = (wide(RUN), wide(NAME));
         let status = if on {
             let program = program().ok_or(FAILED)?;

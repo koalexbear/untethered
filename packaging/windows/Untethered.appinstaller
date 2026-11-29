@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018">
+  <MainPackage Name="io.github.koalexbear.Untethered" ProcessorArchitecture="x64"/>
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="0"/>
+    <AutomaticBackgroundTask/>
+  </UpdateSettings>
+</AppInstaller>

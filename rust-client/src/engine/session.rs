@@ -76,7 +76,20 @@ mod store {
             .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/share")))
             .map(|p| p.join("untethered-iced"))
     }
-    #[cfg(not(target_os = "linux"))]
+    // MSIX LocalState belongs to the package family, not the installed
+    // version. Instance locking, the SDK stores and UI settings all use it.
+    #[cfg(windows)]
+    fn default_profile() -> Option<PathBuf> {
+        use windows::Storage::ApplicationData;
+        let dir = ApplicationData::Current()
+            .ok()?
+            .LocalFolder()
+            .ok()?
+            .Path()
+            .ok()?;
+        Some(PathBuf::from(dir.to_os_string()).join("profile"))
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
     fn default_profile() -> Option<PathBuf> {
         None
     }
