@@ -13,6 +13,11 @@
      "at": "2026-11-29T16:29:37Z",
      "by": "opencode/notification-targets",
      "text": "[notification-targets] shares rust-client/src/main.rs: Separate main.rs notification action dispatch from recorder changes"
+    },
+    {
+     "at": "2026-11-29T16:31:26Z",
+     "by": "opencode/notification-targets",
+     "text": "Notification activation also needs Linux-only Wayland dependency declarations; separate target section from Windows Opus."
     }
    ],
    "owner": "opencode/m10-windows-voice",
