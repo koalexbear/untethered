@@ -1,6 +1,8 @@
 //! gomuks evaluates Matrix push rules on decrypted content. A room rule can
 //! mute ordinary chat without overriding the higher-priority mention rule.
 use crate::{App, Msg, Request, rooms::items};
+#[cfg(target_os = "linux")]
+mod activation;
 #[cfg(target_arch = "wasm32")]
 pub mod browser;
 #[cfg(target_os = "linux")]
@@ -10,8 +12,6 @@ use iced::Task;
 use iced::time::Instant;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, VecDeque};
-#[cfg(target_os = "linux")]
-use std::time::Duration;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Mode {
@@ -92,15 +92,15 @@ pub struct Alerts {
     recent: VecDeque<String>,
     waiting: VecDeque<(String, String, Instant)>,
     outgoing: Vec<Notice>,
+    #[cfg(target_os = "linux")]
+    desktop: Option<async_channel::Sender<Vec<Notice>>>,
     pub delivery_failed: bool,
 }
 struct Notice {
     title: String,
     body: String,
     sound: bool,
-    #[cfg(target_arch = "wasm32")]
     room: String,
-    #[cfg(target_arch = "wasm32")]
     event: String,
 }
 impl Alerts {
@@ -205,10 +205,13 @@ pub enum CallAction {
 /// Show `notice` until the user acts on it or `close` closes (the ring
 /// ended), then take it down.
 #[cfg(target_os = "linux")]
-pub async fn call_notice(notice: CallNotice, close: async_channel::Receiver<()>) -> CallAction {
+pub async fn call_notice(
+    notice: CallNotice,
+    close: async_channel::Receiver<()>,
+) -> (CallAction, Option<String>) {
     desktop::call(notice, close)
         .await
-        .unwrap_or(CallAction::Failed)
+        .unwrap_or((CallAction::Failed, None))
 }
 fn single_line(s: &str, limit: usize) -> String {
     s.chars()
@@ -379,9 +382,7 @@ impl App {
             title,
             body: single_line(&notice.body, 240),
             sound,
-            #[cfg(target_arch = "wasm32")]
             room: notice.room,
-            #[cfg(target_arch = "wasm32")]
             event: notice.event_id,
         });
     }
@@ -470,15 +471,60 @@ impl App {
             Task::none()
         }
         #[cfg(target_os = "linux")]
-        Task::perform(
-            async move {
-                matches!(
-                    tokio::time::timeout(Duration::from_secs(5), desktop::deliver(notices)).await,
-                    Ok(Ok(()))
-                )
-            },
-            Msg::DesktopDelivery,
-        )
+        {
+            let notices = match &self.alerts.desktop {
+                Some(tx) => match tx.try_send(notices) {
+                    Ok(()) => return Task::none(),
+                    Err(e) => e.into_inner(),
+                },
+                None => notices,
+            };
+            let (tx, rx) = async_channel::unbounded();
+            let _ = tx.try_send(notices);
+            self.alerts.desktop = Some(tx);
+            let user = self.matrix_id.clone();
+            Task::stream(iced::stream::channel(8, async move |mut out| {
+                use futures_util::SinkExt;
+                if desktop::deliver(rx, &user, &mut out).await.is_err() {
+                    let _ = out.send(Msg::DesktopDelivery(false)).await;
+                }
+            }))
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn open_notice_room(&mut self, room: String) -> Task<Msg> {
+        self.account = false;
+        self.section = crate::Section::All;
+        self.clear_search();
+        self.close_viewer();
+        self.update(Msg::Open(room))
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn raise_from_notice(&mut self, token: Option<String>) -> Task<Msg> {
+        let Some(token) = token.filter(|s| !s.is_empty()) else {
+            return self.open_window();
+        };
+        let opened = if self.main_window_id().is_none() {
+            self.open_window()
+        } else {
+            Task::none()
+        };
+        let Some(id) = self.main_window_id() else {
+            return opened;
+        };
+        let activate =
+            iced::window::run(id, move |w| activation::activate(w, token)).then(move |activated| {
+                if activated {
+                    Task::none()
+                } else {
+                    iced::window::gain_focus(id)
+                }
+            });
+        opened
+            .chain(iced::window::minimize(id, false))
+            .chain(activate)
     }
 }
 
