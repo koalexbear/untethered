@@ -1,5 +1,20 @@
 {
- "claims": {},
+ "claims": {
+  "m9-moderator-end": {
+   "branch": "opencode/m9-moderator-end",
+   "claimed": "2026-11-29T14:40:22Z",
+   "notes": [],
+   "owner": "opencode/m9-moderator-end",
+   "paths": [
+    "rust-client/src/engine/polls.rs",
+    "scripts/qa_polls.py"
+   ],
+   "status": "working",
+   "title": "M9 follow-up: recognize authorized moderator end events for stable-name polls",
+   "updated": "2026-11-29T14:40:22Z",
+   "worktree": ".opencode/worktrees/m9-moderator-end"
+  }
+ },
  "done": [
   {
    "branch": "main",

@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| m9-moderator-end | M9 follow-up: recognize authorized moderator end events for stable-name polls | opencode/m9-moderator-end | `opencode/m9-moderator-end` | working | 2026-11-29T14:40:22Z | `rust-client/src/engine/polls.rs`, `scripts/qa_polls.py` |
 
 ## Done
 
