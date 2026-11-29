@@ -1073,6 +1073,11 @@
      "at": "2026-11-29T01:18:53Z",
      "by": "keybinds",
      "text": "keybinds: experiments/rtc-audio/README.md too, only the 'Verify push-to-talk' section (Toggle mute in any app step). Builds on overnight."
+    },
+    {
+     "at": "2026-11-29T01:21:50Z",
+     "by": "rnnoise",
+     "text": "rnnoise: ready for review. Commits ffa08a7 (code, fixtures, PKGBUILD licence) + 35d81cd (docs) on claude/rnnoise (from overnight 25022a8). Noise suppression Off/Standard/Strong: voice.json keeps noise_suppression + adds noise_suppressor (old files -> Standard/Off); page radios voice-noise-strong/-standard/-off; panel toggle returns to last choice. Strong chain: AEC+HPF module -> RNNoise (nnnoiseless 0.5.2) -> 2nd module (WebRTC NS + AGC) -> gate; auto gate min threshold -60 dBFS (Strong takes steady noise to ~-95 and blips lit the ring). CPU: RNNoise 30 us/frame (0.30 % core), Strong chain 81 vs Standard 42 us; live tokio workers 2.5-4.1 % across Off/Std/Strong/Off (within noise). Checks: fmt, clippy (0 warnings), 509 tests + 2, wasm32, windows-gnu; check --base overnight clean. Live (debug, load 3-10): --voice-processing PASS x4 after the stack (Standard 11-12 dB, Strong 24-30 dB = 13-18 below Standard, syllables <=0.7 dB, Off back 0.0 dB); --voice-room PASS (one earlier run failed at 'fresh two-party audio after leave', stale audio at all clients, processing off there; rerun passed); --call-controls PASS; --call-quality PASS (Strong, panel off, back to Strong)."
     }
    ],
    "owner": "rnnoise",
@@ -1098,7 +1103,7 @@
    ],
    "status": "review",
    "title": "Strong noise suppression (RNNoise)",
-   "updated": "2026-11-29T01:21:48Z",
+   "updated": "2026-11-29T01:21:50Z",
    "worktree": ".claude/worktrees/agent-a9a7ecefd8c023166"
   }
  },
