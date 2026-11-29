@@ -16,6 +16,14 @@ extern "C" {
         width: u32,
         height: u32,
     ) -> Result<js_sys::Uint8Array, JsValue>;
+    #[wasm_bindgen(catch)]
+    pub async fn animation_frames(
+        bytes: &js_sys::Uint8Array,
+        mime: &str,
+        width: u32,
+        height: u32,
+        limit: usize,
+    ) -> Result<js_sys::Array, JsValue>;
     /// Offer bytes the engine fetched as a download.
     pub fn save_bytes(bytes: &[u8], name: &str);
     /// Play a video's bytes over the media viewer's stage, `bottom` pixels

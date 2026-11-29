@@ -282,8 +282,9 @@ crashed a client on a camera's layer switch, is turned off.
   required state (matrix-sdk-ui fixes it), so each is read from the
   homeserver once a session and then follows the room's timeline. A change
   made while a busy room's timeline had a gap (more new messages than a
-  sync carries) shows after a restart. The browser build decodes pictures
-  still, so animated custom emoji show their first frame there (as GIFs do).
+  sync carries) shows after a restart. In Chromium, GIFs and animated WebP
+  emoji play while visible (`scripts/qa_web_animated_images.py`); browsers
+  without `ImageDecoder` show the first frame.
 - Polls under MSC3381's stable `m.poll.*` names (M9) are tallied by
   Untethered itself from the timeline's raw events, since matrix-sdk reads
   only the unstable ones: a vote sent here counts once its event comes back

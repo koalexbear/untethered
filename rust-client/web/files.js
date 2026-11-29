@@ -46,6 +46,32 @@ export async function thumbnail(file, width, height) {
         return new Uint8Array(ctx.getImageData(0,0,width,height).data.buffer);
     } finally { bitmap.close(); }
 }
+// Decode composited frames once; Iced owns playback and viewport visibility.
+// ImageDecoder is optional (and requires a secure context).
+export async function animation_frames(bytes, type, width, height, limit) {
+    if (!globalThis.ImageDecoder || limit < 2) return [];
+    const decoder = new ImageDecoder({data: bytes, type, preferAnimation: true});
+    try {
+        await decoder.tracks.ready;
+        const track = decoder.tracks.selectedTrack;
+        if (!track?.animated || track.frameCount < 2) return [];
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d", {willReadFrequently: true});
+        const frames = [];
+        for (let frameIndex = 0; frameIndex < Math.min(track.frameCount, limit); frameIndex++) {
+            const {image} = await decoder.decode({frameIndex});
+            try {
+                ctx.clearRect(0, 0, width, height);
+                ctx.drawImage(image, 0, 0, width, height);
+                const pixels = ctx.getImageData(0, 0, width, height).data;
+                frames.push([new Uint8Array(pixels.buffer), image.duration / 1000]);
+            } finally { image.close(); }
+        }
+        return frames;
+    } finally { decoder.close(); }
+}
 export function save_bytes(bytes, name) {
     const url = URL.createObjectURL(new Blob([bytes],{type:"application/octet-stream"}));
     const link=document.createElement("a");link.href=url;link.download=name || "attachment";
