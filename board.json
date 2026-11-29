@@ -1,29 +1,5 @@
 {
- "claims": {
-  "s5-web-push": {
-   "branch": "opencode/s5-web-push",
-   "claimed": "2026-11-29T15:56:49Z",
-   "notes": [],
-   "owner": "opencode/s5-web-push",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/notifications.rs",
-    "rust-client/src/notifications/browser.rs",
-    "rust-client/src/settings.rs",
-    "rust-client/src/view/settings_pages.rs",
-    "rust-client/web",
-    "scripts/qa_web_push.py"
-   ],
-   "status": "working",
-   "title": "S5: closed-tab Chromium notifications via Matrix WebPush",
-   "updated": "2026-11-29T16:16:01Z",
-   "worktree": ".opencode/worktrees/s5-web-push"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -861,6 +837,15 @@
    "owner": "opencode/m10-web-voice",
    "result": "merged as eb6290f and pushed to main; encrypted Chromium Ogg Opus recording played with waveform and duration in Element Web; cancellation released the mic and sent nothing",
    "title": "Record and send Ogg Opus voice messages in Chromium"
+  },
+  {
+   "branch": "opencode/s5-web-push",
+   "claimed": "2026-11-29T15:56:49Z",
+   "finished": "2026-11-29T16:16:33Z",
+   "id": "s5-web-push",
+   "owner": "opencode/s5-web-push",
+   "result": "merged as 97bfe6b and pushed to main; Synapse pusher registration/removal, Chromium closed-tab notification and click-through verified with local transport; public relay not verified",
+   "title": "S5: closed-tab Chromium notifications via Matrix WebPush"
   }
  ]
 }
