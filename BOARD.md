@@ -4,11 +4,11 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| J5 | Sign-in everywhere: MAS sign-in and registration on desktop and Chromium | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:34:07Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/web/auth-callback.html`, `rust-client/web/auth.js`, `scripts/qa_web_login.py` |
 | S2 | Account: session verification, sign-out everywhere and recovery health | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:34:14Z | `rust-client/src/engine/account.rs`, `rust-client/src/engine/account_ui.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/verify.rs`, `rust-client/src/view/sdk_account.rs` |
 
 ## Done
 
+- 2026-11-29 **J5** Sign-in everywhere: MAS sign-in and registration on desktop and Chromium (opencode/sign-in-and-account): released: Duplicate claim: J5 already has an owner. No code changes.
 - 2026-11-29 **web-search-index** Browser test for encrypted search indexing (web-search-index): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **themes** App themes: Dark, Light, Ash, Onyx (themes): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **rnnoise** Strong noise suppression (RNNoise) (rnnoise): merged as d8ea716 (via branch overnight), pushed to main
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **fix-dm-video** --dm-video: clear error with a release client, longer expand wait (main-session): merged as 0a09e1c
 - 2026-11-28 **n7-index** Index encrypted rooms in the background for search (n7-index): merged as e49f710
 - 2026-11-28 **S6** Performance budgets (s6-perf-budgets): merged as 32f1656 (main e49f710)
-- 2026-11-28 **M14** Selection across messages (m14-selection): merged as ae5d0d3 (main e49f710)
