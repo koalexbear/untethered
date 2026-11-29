@@ -1168,6 +1168,11 @@
      "at": "2026-11-29T01:53:41Z",
      "by": "themes",
      "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/settings.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
+    },
+    {
+     "at": "2026-11-29T02:19:06Z",
+     "by": "fixture-sweep",
+     "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
     }
    ],
    "owner": "packs-m11",
