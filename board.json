@@ -340,6 +340,11 @@
      "at": "2026-11-29T01:47:19Z",
      "by": "c1-encoding",
      "text": "c1-encoding: ready for review. Commits on claude/calls-c1-encoding, rebased on overnight a1d25a3: 55b7fbd codec choice + encoder plumbing + popover/QA lines + LK_DISABLE_NVDEC; baa1524 NVENC only within H.264 level 3.1 (720p30); 5bbabd8 docs. C1 PARTLY done: webrtc-sys 0.3.55 NVENC wrapper passes level 3.1 (42e01f) and an uninitialised profile GUID, so above 720p30 nvEncInitializeEncoder fails (INVALID_PARAM) in 5/6 processes and libwebrtc falls back to OpenH264; NVDEC corrupted a receiver's heap on simulcast layer switches (now off). Checks: fmt, clippy (0 warnings), 534 tests, wasm32, windows-gnu; work.py check --base overnight clean. Live (debug, load 2-8): --window-share (also on the rebased tree), --room-camera, --dm-video, --room-layout, --element-video --dm-window with Auto(VP8 share)/vp9/h264 shares + NVENC H.264 camera, all GCM. CPU 60 s: 1596x928@30 VP8 29%, OpenH264 31-32%, NVENC 25% (8 s); 1236x720@30 VP8 22% (enc 4%), NVENC 22% (enc 1%). Shared edits: main.rs +3 lines after limit_arenas; desktop_call.rs mod/use lines; voice_panel.rs import + two popover lines; qa_window_share.py (go_live codec/res, check_encoder, CPU seconds)."
+    },
+    {
+     "at": "2026-11-29T01:48:31Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
     }
    ],
    "owner": "c1-encoding",
