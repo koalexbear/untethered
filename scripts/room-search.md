@@ -15,11 +15,12 @@ diversion.” The fixture checks that the native device decrypted both, then
 restarts Untethered and scrolls away from the bottom of the
 recent timeline. It records the visible ledger rows and their pixel positions.
 
-The Iced search must report 153 readable messages in the selected room:
-parent, reply, neighbor and 150 ledger entries. The edit is not an additional
-message. Searching the retired wording must return no matches; searching
-“saffron comet” must return the edited reply alone. A loopback proxy checks
-that searching makes no Matrix search, event lookup or context request.
+Searching the retired wording must return no matches, and the panel must say
+it searched this room alone, on this device, from its start (“Encrypted, on
+this device only: #media-proof from its start”; N7 replaced the old message
+count with this line). Searching “saffron comet” must return the edited reply
+alone. A loopback proxy checks that searching makes no Matrix search, event
+lookup or context request.
 
 Opening the hit must render the **base reply** with its edited body,
 identify the quoted parent and show the neighboring message. A reply the
@@ -28,4 +29,7 @@ request must be for the base reply, never the edit.
 **Back to results** must retain the hit. While the user is in context again,
 three messages arrive and an offscreen row above the bookmark grows to
 five lines. **Return to timeline** must restore the same ledger row within
-one pixel of its prior screen position.
+one pixel of its prior place in the timeline. If the room was read before,
+the new messages bring the “3 new messages since …” banner, which sits
+above the timeline and moves it down by its height (35 px): the row moves
+with it.
