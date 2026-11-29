@@ -169,9 +169,12 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                 background,restart,native_sender(tmp,hs,page,hdr,http),desktop,"Untethered",ui=ui)
             return
         if typing:
+            from qa_layout import Layout
             from qa_typing import check_typing,xdotool_input
+            # isolated_env has the client write its control map there.
             check_typing(page,room,"@"+native["username"]+":test.invalid",hs,hdr,http,click=click,
-                         **xdotool_input(x,ui),words=words,ui=ui,capture=capture)
+                         **xdotool_input(x,ui),words=words,ui=ui,capture=capture,
+                         layout=Layout(env["UNTETHERED_QA_LAYOUT"]))
             return
         if composer:
             from qa_composer_mentions import check_composer

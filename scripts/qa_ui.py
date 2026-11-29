@@ -300,7 +300,9 @@ class Ui:
         return self.pick([self.at(36, 158 + 56 * i) for i in range(12)], "add a space", "right")
 
     def settings(self):
-        """Your name and status at the bottom left; opens User Settings."""
+        """Your name and status at the bottom left. Since N4 it opens the
+        status menu, whose last entry is User Settings; the gear beside it
+        (the control map's user-settings) opens User Settings directly."""
         return self.at(150, self.height - 26)
 
     def composer(self):
