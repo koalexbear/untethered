@@ -753,8 +753,8 @@ desktop's picker, or **Share last selection** once you've shared something:
 the desktop shares it again without asking), the **Resolution** (720p,
 1080p, or **Source**, your screen's own size up to 1440p) and **Frame rate**
 (15, 30 or 60 fps; 60 is encoded in software for now and costs a lot of CPU),
-and the **Audio** sent with it: none, or one app that's playing (entire-system
-sound isn't offered yet). Then **Go Live**. Quality is free: there are no tiers.
+and the **Audio** sent with it: none, **Entire system**, or one app that's
+playing. Then **Go Live**. Quality is free: there are no tiers.
 Your own tile, **Your screen · LIVE**, opens on the stage; hover it for
 **Stream settings** and **Stop streaming**. **Stream settings** (also a link
 in the Voice Connected panel) changes the resolution, frame rate or sound
@@ -787,6 +787,18 @@ using the same speakers. **No audio** in Stream settings stops only the sound,
 leaving the video and microphone running. Stopping the share also stops the
 app recording. This works with PulseAudio and PipeWire-Pulse and uses `pactl`
 and `parec`.
+
+**To send everything you hear:** choose **Entire system** under **Audio**.
+It sends every app's sound, including apps that start while you stream,
+but never Untethered's own: not the call (so nobody hears themselves back),
+not ringing and not notification sounds. What you hear doesn't change. It
+needs PipeWire: the `untethered-system-audio` helper links each app's
+playback to a virtual sink of its own as well as to your speakers, and
+records that sink. The sink is internal (your sound settings don't list it)
+and goes away, with its links, when the sound or the share stops, the call
+ends, or Untethered quits or crashes. Switch between **No audio**, **Entire
+system** and an app in **Stream settings** while you stream; Go Live starts
+with **Entire system** again if your last stream had it.
 
 ![Untethered showing the user's own shared playtest board during a call](experiments/rtc-audio/evidence/own-share-stage.png)
 
@@ -1054,8 +1066,8 @@ uv run --python 3.13 --with matrix-synapse --with requests --with websocket-clie
 ## Arch Linux package (x86-64)
 
 Run `makepkg -s` in the checkout to build the **current local Git commit**.
-The package installs `/usr/bin/untethered` (and the camera helper in
-`/usr/lib/untethered`). Since `0.1.0-9` it no longer ships gomuks. Since
+The package installs `/usr/bin/untethered` (and its camera and system audio
+helpers in `/usr/lib/untethered`). Since `0.1.0-9` it no longer ships gomuks. Since
 `0.1.0-10` its desktop file is `io.github.koalexbear.Untethered.desktop`,
 the app ID its window and desktop portal requests carry. Since `0.1.0.r144`
 the version names the commit it was built from

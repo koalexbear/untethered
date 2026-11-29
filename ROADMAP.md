@@ -209,9 +209,12 @@ libwebrtc's stats every two seconds, only during a call), hovering it shows
 the ping, and clicking it opens the last minute's ping graph with ping,
 average, loss each way, the server and the route; beside the room's name, a
 noise suppression toggle switches the same setting as the Voice & Video
-page. Next come the calls plan's other Phase 3 capabilities: hardware
-encoding (C1), whole-system stream audio (C2) and popout stream windows
-(C5).
+page. So is C2: Go Live's Audio offers Entire system, every app's sound but
+never Untethered's own (the call, ringing, notifications), through a
+PipeWire virtual sink that a helper links each app to as it starts and
+removes, with its links, when the sound, the share or the app stops. Next
+come the calls plan's other Phase 3 capabilities: hardware encoding (C1)
+and popout stream windows (C5).
 
 ### Phase 6 — community management
 

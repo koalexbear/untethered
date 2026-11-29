@@ -34,13 +34,19 @@ def verify(stack,tmp,root,backend,page,room,alice,bob,secret,incoming,switch_cam
     env=isolated_env(tmp,backend,"wayland")
     sock=tmp/"video-pulse"
     env.update(PULSE_SERVER="unix:"+str(sock),PULSE_SOURCE="Mic0.monitor",PULSE_SINK="Out0")
-    if os.getenv("RTC_QA_AUDIO_SERVER")=="pipewire-pulse":
+    # The window share's Entire system sound (calls plan C2) needs PipeWire;
+    # RTC_QA_AUDIO_SERVER=pulseaudio runs it without (only app sound then).
+    server=os.getenv("RTC_QA_AUDIO_SERVER") or ("pipewire-pulse" if share else "pulseaudio")
+    if server=="pipewire-pulse":
         from pathlib import Path
         d=tmp/"private-audio";d.mkdir()
         pe=isolated_env(d,backend,"wayland");runtime=Path(pe["XDG_RUNTIME_DIR"])
         sock=runtime/"pulse/native";env["PULSE_SERVER"]="unix:"+str(sock)
         pe.update(PIPEWIRE_RUNTIME_DIR=str(runtime),PIPEWIRE_REMOTE="pipewire-0",PULSE_SERVER=env["PULSE_SERVER"],
                   DBUS_SESSION_BUS_ADDRESS="unix:path="+str(runtime/"bus"))
+        # The client reaches KWin's PipeWire only through the portal; its
+        # system audio helper links apps in this one, behind PULSE_SERVER.
+        env["UNTETHERED_SYSTEM_AUDIO_REMOTE"]=str(runtime/"pipewire-0")
         stack.enter_context(child(["dbus-daemon","--session","--nofork","--address="+pe["DBUS_SESSION_BUS_ADDRESS"]],pe))
         stack.enter_context(child(["pipewire"],pe))
         wait_for("private audio graph",(runtime/"pipewire-0").is_socket)
@@ -148,8 +154,14 @@ def verify(stack,tmp,root,backend,page,room,alice,bob,secret,incoming,switch_cam
                 from qa_app_sound import app_sound
                 w.evaluate("window.qaMultipleAudio=true")
                 share_base=tracks() # A camera restarted after unplug has a new SID.
-                dm_share(stack,desk,alice,tracks,lambda:readers().splitlines(),browser_box,fresh_audio,
-                         lambda base:app_sound(stack,desk,w,tracks,alice,base))
+                def share_sound(base):
+                    app_closed=app_sound(stack,desk,w,tracks,alice,base)
+                    if not env.get("UNTETHERED_SYSTEM_AUDIO_REMOTE"):
+                        print("Entire system sound not checked: the fixture runs PulseAudio.",flush=True)
+                        return app_closed
+                    from qa_system_audio import system_sound
+                    return system_sound(stack,desk,w,tracks,alice,base,app_closed)
+                dm_share(stack,desk,alice,tracks,lambda:readers().splitlines(),browser_box,fresh_audio,share_sound)
                 # Use Element's real share button and Chromium's tab capture.
                 # Only the test source is scripted, not the widget or RTC track.
                 tab=page.context.new_page()

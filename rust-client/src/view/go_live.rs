@@ -4,7 +4,8 @@
 //! which application's sound goes with it; then Go Live. While sharing,
 //! the same sheet is Stream settings, from your own tile on the stage or
 //! the panel's link: it applies a new size, rate or sound to the share
-//! without asking the desktop again.
+//! without asking the desktop again. The sound is one app's, or the entire
+//! system's except Untethered's own (calls plan C2).
 //!
 //! It floats beside the sidebar's foot like Voice Settings, on the same
 //! surface as the device menus. Its state and actions are
@@ -12,8 +13,8 @@
 //! map: `go-live` (the sheet; state "live" while it's Stream settings),
 //! `go-live-pick-picker` and `go-live-pick-last`, `go-live-res-720p`,
 //! `-1080p`, `-source`, `go-live-fps-15`, `-30`, `-60` (state "selected"),
-//! `go-live-fps-warning`, `go-live-audio-none` and `go-live-audio-N`
-//! (text: the app; state "selected"), `go-live-audio-system` (disabled),
+//! `go-live-fps-warning`, `go-live-audio-none`, `go-live-audio-system`
+//! and `go-live-audio-N` (text: the app; state "selected"),
 //! `go-live-apps-refresh`, `go-live-cancel`, `go-live-confirm` (text: Go
 //! Live or Apply) and, while sharing, `go-live-stop`.
 use super::{
@@ -23,7 +24,7 @@ use super::{
 };
 use crate::{
     App,
-    desktop_call::{GoLiveMsg, Pick, Resolution, ShareSettings, VideoInput},
+    desktop_call::{GoLiveMsg, Pick, Resolution, ShareSettings, ShareSound, VideoInput},
     qa_layout::tag,
 };
 use iced::{
@@ -163,8 +164,9 @@ impl App {
         ))
     }
 
-    /// None, each app playing (read when the sheet opened), and the whole
-    /// system, which needs its own capture (calls plan C2).
+    /// None, the entire system (calls plan C2) and each app playing (read
+    /// when the sheet opened). The entire system comes second, so its row
+    /// keeps its place however many apps play.
     fn go_live_audio(&self) -> El<'_> {
         let local = &self.local_audio;
         let chosen = local.go_live.draft.audio.as_ref();
@@ -179,8 +181,20 @@ impl App {
                 pick(chosen.is_none(), GoLiveMsg::Audio(None)),
             ),
         ));
+        let system = chosen == Some(&ShareSound::System);
+        list = list.push(tag(
+            "go-live-audio-system",
+            if system { "selected" } else { "" },
+            "",
+            choice_item(
+                ShareSound::System.to_string(),
+                system,
+                pick(system, GoLiveMsg::Audio(Some(ShareSound::System))),
+            ),
+        ));
         for (i, stream) in local.devices.streams.iter().enumerate() {
-            let selected = chosen == Some(stream);
+            let sound = ShareSound::App(stream.clone());
+            let selected = chosen == Some(&sound);
             list = list.push(tag(
                 format!("go-live-audio-{i}"),
                 if selected { "selected" } else { "" },
@@ -188,23 +202,16 @@ impl App {
                 choice_item(
                     stream.to_string(),
                     selected,
-                    pick(selected, GoLiveMsg::Audio(Some(stream.clone()))),
+                    pick(selected, GoLiveMsg::Audio(Some(sound))),
                 ),
             ));
         }
-        let system = container(
-            row![
-                text("Entire system").size(13).color(MUTED).width(Fill),
-                text("Not yet").size(11).color(MUTED),
-            ]
-            .align_y(Center),
-        )
-        .padding([4, 8]);
-        list = list.push(tag("go-live-audio-system", "disabled", "", system));
-        let hint = if local.devices.streams.is_empty() {
+        let hint = if system {
+            "Everything you hear, except this call and Untethered’s own sounds."
+        } else if local.devices.streams.is_empty() {
             "No app is playing sound. Play something, then refresh."
         } else {
-            "Only the chosen app’s sound is sent, never the call."
+            "Only the chosen sound is sent, never the call."
         };
         let refresh = button(
             text(if local.loading {

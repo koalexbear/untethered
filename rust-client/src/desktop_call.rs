@@ -48,6 +48,7 @@ use recovery::{LeaseWatch, Lost, Rejoin, Step, close, encrypted_tracks, select_k
 pub(super) use room_video::{Feed, Layer, Previews, VideoInput};
 pub(crate) use room_video::{Preview, Resolution, ShareSettings, Watching, preview};
 pub(crate) use roster::{Participant, Peer, Roster};
+pub(crate) use share_audio::ShareSound;
 pub(crate) use voice::InputLevel;
 use voice::Voice;
 
@@ -109,7 +110,8 @@ pub struct AudioMode {
     pub muted: bool,
     pub deafened: bool,
     pub share_silent: bool,
-    pub send_app: Option<(uuid::Uuid, crate::call_devices::AppStream)>,
+    /// The screen share's sound: one app's, or the whole system's (C2).
+    pub send_app: Option<(uuid::Uuid, ShareSound)>,
     pub(super) talk: TalkGate,
     pub mic: Route,
     pub speaker: Route,
