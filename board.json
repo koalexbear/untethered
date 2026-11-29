@@ -27,6 +27,7 @@
    "notes": [],
    "owner": "opencode/upload-image-editor",
    "paths": [
+    "rust-client/src/account.rs",
     "rust-client/src/engine/profile.rs",
     "rust-client/src/image_editor.rs",
     "rust-client/src/main.rs",
@@ -40,7 +41,7 @@
    ],
    "status": "working",
    "title": "Crop, zoom and rotate upload previews across profile, banner and attachment pickers",
-   "updated": "2026-11-29T19:54:32Z",
+   "updated": "2026-11-29T20:00:35Z",
    "worktree": ".opencode/worktrees/upload-image-editor"
   }
  },
