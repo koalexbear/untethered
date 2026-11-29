@@ -1,79 +1,5 @@
 {
  "claims": {
-  "calls-c2": {
-   "branch": "claude/calls-c2-system-audio-a522f8",
-   "claimed": "2026-11-28T23:33:02Z",
-   "notes": [
-    {
-     "at": "2026-11-29T00:09:00Z",
-     "by": "c2-system-audio",
-     "text": "c2-system-audio: ready for review. Commit f41983c on claude/calls-c2-system-audio-a522f8 (on overnight aa7d87b). Entire system in Go Live/Stream settings via new helper src/bin/untethered-system-audio.rs (PipeWire null sink, Audio/Sink/Internal, every Stream/Output/Audio linked except Untethered's by name or process tree; monitor \u2192 stdout PCM; nothing lingers, exits with parent). Checks: fmt, clippy (no warnings), 481 tests + 2 helper tests, wasm32, windows-gnu; work.py check --base overnight clean. Live (debug client): --element-video --dm-window (now PipeWire-Pulse) pass x3 (load 4-10; one earlier fail was the fixture's 670 Hz threshold inside Opus noise, fixed + control added), RTC_QA_AUDIO_SERVER=pulseaudio variant pass, --window-share pass (load 4.5-8). Shared edits: desktop_call.rs (send_app type + re-export), cameras.rs (helper()), README/ROADMAP/calls plan/experiments README (separate paragraphs). PKGBUILD installs the helper. Details: side-session-notes/.../calls-c2-system-audio.md"
-    },
-    {
-     "at": "2026-11-29T00:25:04Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T00:28:47Z",
-     "by": "c5-popout",
-     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:28:56Z",
-     "by": "rnnoise",
-     "text": "[rnnoise] shares PKGBUILD, README.md, ROADMAP.md, rust-client/Cargo.toml, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/desktop_call/go_live.rs, rust-client/src/view/go_live.rs: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/Cargo.toml: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    }
-   ],
-   "owner": "c2-system-audio",
-   "paths": [
-    "PKGBUILD",
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "experiments/rtc-audio/evidence/c2-entire-system.png",
-    "rust-client/Cargo.toml",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/bin/untethered-system-audio.rs",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/cameras.rs",
-    "rust-client/src/desktop_call/go_live.rs",
-    "rust-client/src/desktop_call/share_audio.rs",
-    "rust-client/src/view/go_live.rs",
-    "scripts/qa_element_video.py",
-    "scripts/qa_rtc_pcm.js",
-    "scripts/qa_system_audio.py"
-   ],
-   "status": "review",
-   "title": "Whole-system stream audio",
-   "updated": "2026-11-29T00:09:00Z",
-   "worktree": ".claude/worktrees/calls-c2-system-audio-a522f8"
-  },
   "calls-c3": {
    "branch": "claude/calls-c3-group-dm-0745b2",
    "claimed": "2026-11-28T22:26:44Z",
@@ -1806,6 +1732,15 @@
    "owner": "c1-encoding",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Hardware video encoding and codec"
+  },
+  {
+   "branch": "claude/calls-c2-system-audio-a522f8",
+   "claimed": "2026-11-28T23:33:02Z",
+   "finished": "2026-11-29T10:39:20Z",
+   "id": "calls-c2",
+   "owner": "c2-system-audio",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Whole-system stream audio"
   }
  ]
 }
