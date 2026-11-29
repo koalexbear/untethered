@@ -2111,15 +2111,11 @@ impl App {
             }
             Msg::Settings(input) => return self.settings_input(input),
             Msg::Back => self.account = false,
-            Msg::Server(s) => {
-                self.server = s;
-                return self.schedule_login_discovery();
-            }
+            Msg::Server(s) => return self.change_sign_in_server(s),
             Msg::DiscoverLogin(server) => {
                 if self.account
                     && self.connected
                     && !self.logged_in
-                    && !self.sdk_ui.browser
                     && account::homeserver(&self.server).as_ref() == Some(&server)
                     && self.sdk_current_options().is_none()
                 {
