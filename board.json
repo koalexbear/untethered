@@ -712,9 +712,9 @@
     "scripts/qa_settings.py",
     "scripts/qa_voice_room.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Rebindable shortcuts, global mute and deafen",
-   "updated": "2026-11-29T01:18:48Z",
+   "updated": "2026-11-29T01:19:12Z",
    "worktree": ".claude/worktrees/agent-abdbf05d8c9f04491"
   },
   "known-gaps": {
