@@ -9,21 +9,24 @@ use super::El;
 #[cfg(target_os = "linux")]
 use super::{App, BOLD, CHANNEL, Icon, Msg, RED, TEXT, icon_button};
 #[cfg(target_os = "linux")]
+use iced::Fill;
+// Waveforms also show in received voice messages' players on Windows.
+#[cfg(any(target_os = "linux", windows))]
 use iced::{
     Alignment::Center,
-    Color, Fill,
+    Color,
     widget::{Row, Space, container},
 };
 
 /// A waveform's played part and the rest.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 const PLAYED: Color = iced::color!(0xdbdee1);
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 const UNPLAYED: Color = iced::color!(0x6d6f78);
 
 /// Bars `height` tall at most, one per value in `heights` (0 to 1), the
 /// first `played` share of them in the brighter color.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 pub(super) fn waveform<'a>(heights: &[f32], played: f32, height: f32) -> El<'a> {
     let n = heights.len().max(1) as f32;
     Row::with_children(heights.iter().enumerate().map(|(i, &h)| {

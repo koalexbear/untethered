@@ -241,7 +241,7 @@ pub async fn upload(
         };
         // A video gets its poster, size and duration, so other clients show
         // a frame before it plays (ROADMAP P5).
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         let video = if mime.type_() == mime::VIDEO {
             video_poster(&bytes).await
         } else {
@@ -254,7 +254,7 @@ pub async fn upload(
             info["w"] = json!(w);
             info["h"] = json!(h);
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         let thumbnail = match video {
             Some(v) => {
                 info["w"] = json!(v.width);
@@ -306,7 +306,7 @@ pub async fn upload(
 
 /// A video's size, duration (milliseconds) and poster (a JPEG of its first
 /// frame within the thumbnail box, with its size).
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 struct VideoInfo {
     width: u32,
     height: u32,
@@ -316,7 +316,7 @@ struct VideoInfo {
 
 /// Read a video's first frame and duration through GStreamer, from a
 /// private copy that's removed afterwards.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 async fn video_poster(bytes: &[u8]) -> Option<VideoInfo> {
     use std::io::Write;
     let dir = std::env::var_os("XDG_RUNTIME_DIR")

@@ -94,6 +94,9 @@ windows-native-keyring-store = "1"
 # the Run key for starting at sign-in (tray/autostart.rs).
 tray-icon = { version = "0.25", default-features = false }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+# Video and audio playback (player/media_foundation.rs): Media Foundation
+# decodes, WASAPI plays the sound. The version wgpu already builds.
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem"] }
 
 [patch.crates-io]
 smithay-clipboard = { path = "vendor/smithay-clipboard" }

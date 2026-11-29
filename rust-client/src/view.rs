@@ -23,7 +23,7 @@ mod incoming;
 mod invites;
 mod joining;
 mod link_preview;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 mod players;
 mod polls;
 /// A popped-out stream's window (calls plan C5).
@@ -741,8 +741,8 @@ impl App {
                     _ => None,
                 })
                 .unwrap_or((400., 225.));
-            // Linux plays it here, as Discord does (inline_player.rs).
-            #[cfg(target_os = "linux")]
+            // The desktop plays it here, as Discord does (inline_player.rs).
+            #[cfg(any(target_os = "linux", windows))]
             if let Some(event) = event
                 && let Some(playing) = self.inline_video(event, size, still)
             {
@@ -766,7 +766,7 @@ impl App {
             let video = container(stack![poster, play])
                 .max_width(400)
                 .max_height(300);
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             if let Some(event) = event {
                 let play = mouse_area(video)
                     .on_press(Msg::PlayInline(event.to_owned(), file.clone()))
@@ -776,7 +776,7 @@ impl App {
             return iced::widget::hover(clickable(video.into()), tools());
         }
         // Audio files and voice messages play here (inline_player.rs).
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         if file.kind == Kind::Audio
             && let Some(event) = event
         {

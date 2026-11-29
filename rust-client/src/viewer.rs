@@ -60,10 +60,11 @@ pub struct Viewer {
     /// stage (ROADMAP P4).
     #[cfg(target_arch = "wasm32")]
     pub web_video: bool,
-    /// Linux: the playing video and its decrypted copy, removed on close.
-    #[cfg(target_os = "linux")]
+    /// The desktop: the playing video and its decrypted copy, removed on
+    /// close (on Windows once it's read into memory).
+    #[cfg(any(target_os = "linux", windows))]
     pub video: Option<crate::player::Player>,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     file: Option<tempfile::TempPath>,
 }
 
@@ -118,7 +119,7 @@ impl App {
         let epoch = self.viewer.as_ref().map_or(0, |v| v.epoch) + 1;
         self.copy_note = None;
         // One thing plays at a time.
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         self.stop_inline();
         #[cfg(target_arch = "wasm32")]
         crate::web_files::hide_video();
@@ -143,16 +144,16 @@ impl App {
             epoch,
             #[cfg(target_arch = "wasm32")]
             web_video: false,
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             video: None,
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             file: None,
         });
         // Arrow keys and Space go to the viewer, not the composer.
         let unfocus = iced::widget::operation::focus("media-viewer");
         let load = match media.kind {
             Kind::Image => full.map_or_else(Task::none, |s| self.load_original(s)),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Kind::Video => self.load_video(media, epoch),
             #[cfg(target_arch = "wasm32")]
             Kind::Video => self.play_web_video(media),
@@ -289,11 +290,13 @@ impl App {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn load_video(&mut self, media: Media, epoch: u64) -> Task<Msg> {
         crate::player::warm_up();
         // The decrypted copy goes to the user's private runtime directory
-        // (a tmpfs), and is removed when the viewer moves on or closes.
+        // (a tmpfs), and is removed when the viewer moves on or closes; on
+        // Windows to the temporary directory, removed as soon as the player
+        // has read it into memory (player/media_foundation.rs).
         let dir = std::env::var_os("XDG_RUNTIME_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
@@ -332,7 +335,7 @@ impl App {
         })
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     fn viewer_failed(&mut self, epoch: u64) -> Task<Msg> {
         Task::done(Msg::ViewerVideo(epoch, false))
     }
@@ -379,7 +382,7 @@ impl App {
         self.originals = Originals::default();
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     pub fn viewer_video(&mut self, epoch: u64, fetched: bool) {
         let Some(v) = self.viewer.as_mut().filter(|v| v.epoch == epoch) else {
             return;
@@ -399,7 +402,7 @@ impl App {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     pub fn player_event(&mut self, event: crate::player::Event) {
         use crate::player::Event;
         let Some(v) = &mut self.viewer else {
@@ -422,14 +425,14 @@ impl App {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     pub fn player_control(&mut self, control: crate::player::Control) {
         if let Some(player) = self.viewer.as_mut().and_then(|v| v.video.as_mut()) {
             player.control(control);
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     pub fn player_scrub(&mut self, at: f32) {
         if let Some(player) = self.viewer.as_mut().and_then(|v| v.video.as_mut()) {
             player.scrub = Some(at);

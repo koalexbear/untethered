@@ -40,7 +40,7 @@ mod hotkeys;
 #[cfg(target_os = "linux")]
 mod incoming;
 mod inline;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 mod inline_player;
 #[cfg(not(target_arch = "wasm32"))]
 mod instance;
@@ -62,7 +62,7 @@ mod perf;
 mod permissions;
 mod pills;
 mod places;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 mod player;
 mod polls;
 /// Streams popped out into windows of their own (calls plan C5).
@@ -433,29 +433,29 @@ enum Msg {
     /// picture zoomed into (viewer.rs).
     Original(media::PreviewRef, Option<preview::Picture>),
     ViewerZoomed,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     ViewerVideo(u64, bool),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     Player(player::Event),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     PlayerControl(player::Control),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     PlayerScrub(f32),
     /// Playing a video or audio file in the timeline (inline_player.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     PlayInline(String, media::Media),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     InlineFetched(u64, bool),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     InlinePlayer(player::Event),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     InlineControl(player::Control),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     InlineScrub(f32),
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     InlineTick,
     /// The pointer moved over the playing video, or left it.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     InlinePointer(bool),
     /// Collapse or expand a channel category, keyed by section and kind.
     Collapse(String),
@@ -719,7 +719,7 @@ struct App {
     viewer: Option<viewer::Viewer>,
     originals: viewer::Originals,
     /// The video or audio playing in the timeline (inline_player.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     inline_player: Option<inline_player::InlinePlayer>,
     /// The account's profile picture (mxc URI).
     own_avatar: Option<String>,
@@ -886,7 +886,7 @@ impl App {
             avatars: Default::default(),
             viewer: None,
             originals: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             inline_player: None,
             own_avatar: None,
             batch: None,
@@ -1051,7 +1051,7 @@ impl App {
         let left = std::mem::replace(&mut self.selected, id.clone());
         self.release_timeline(left);
         self.emotes.stickers = false;
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         self.stop_inline();
         self.snap_to_newest = true;
         self.timeline_end = None;
@@ -1352,27 +1352,27 @@ impl App {
             Msg::ImageCopied(result) => self.image_copied(result),
             Msg::Original(source, img) => self.original_loaded(source, img),
             Msg::ViewerZoomed => return self.viewer_zoomed(),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::ViewerVideo(epoch, fetched) => self.viewer_video(epoch, fetched),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::Player(event) => self.player_event(event),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::PlayerControl(control) => self.player_control(control),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::PlayInline(event, media) => return self.play_inline(event, media),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::InlineFetched(epoch, ok) => self.inline_fetched(epoch, ok),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::InlinePlayer(event) => self.inline_event(event),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::InlineControl(control) => self.inline_control(control),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::InlineScrub(at) => self.inline_scrub(at),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::InlineTick => self.inline_tick(),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::InlinePointer(over) => self.inline_pointer(over),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Msg::PlayerScrub(at) => self.player_scrub(at),
             Msg::ShowInline(key) => self.inline.request(key),
             Msg::Engine(event) => {
@@ -2563,6 +2563,12 @@ fn main() -> iced::Result {
     if let Some(seed) = std::env::var_os("UNTETHERED_QA_SEED") {
         std::process::exit(engine::qa::seed(&seed.to_string_lossy()));
     }
+    // Debug builds: play a file through the player with no window, check
+    // it and exit (player/qa.rs).
+    #[cfg(all(debug_assertions, any(target_os = "linux", windows)))]
+    if let Some(file) = std::env::var_os("UNTETHERED_QA_PLAY") {
+        std::process::exit(player::qa_play(std::path::Path::new(&file)));
+    }
     // One Untethered per profile: launching it again shows the running
     // window (instance.rs). Kept until the app exits.
     #[cfg(not(target_arch = "wasm32"))]
@@ -2710,21 +2716,21 @@ fn main() -> iced::Result {
                     app.push_to_talk(),
                     hotkeys::window_key(app.voice.talk_key.as_deref()),
                 ),
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", windows))]
                 app.viewer
                     .as_ref()
                     .and_then(|v| v.video.as_ref())
                     .map_or_else(iced::Subscription::none, |p| {
                         p.subscription().map(Msg::Player)
                     }),
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", windows))]
                 app.inline_player
                     .as_ref()
                     .and_then(|p| p.player.as_ref())
                     .map_or_else(iced::Subscription::none, |p| {
                         p.subscription().map(Msg::InlinePlayer)
                     }),
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", windows))]
                 if app.inline_running() {
                     iced::time::every(std::time::Duration::from_millis(250))
                         .map(|_| Msg::InlineTick)
@@ -2772,7 +2778,7 @@ fn main() -> iced::Result {
                         key: iced::keyboard::Key::Named(iced::keyboard::key::Named::ArrowRight),
                         ..
                     } => Some(Msg::ViewerStep(1)),
-                    #[cfg(target_os = "linux")]
+                    #[cfg(any(target_os = "linux", windows))]
                     iced::keyboard::Event::KeyPressed {
                         key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Space),
                         ..

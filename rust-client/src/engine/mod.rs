@@ -2176,7 +2176,7 @@ impl Engine {
                     let _ = events.send(Event::Done { id, result }).await;
                 });
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             Transfer::Fetch {
                 media,
                 destination,

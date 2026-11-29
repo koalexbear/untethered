@@ -1,8 +1,10 @@
 //! Playing in the timeline (ROADMAP P2), as Discord does: a video plays where
 //! it is, and an audio file or voice message gets a player with seek. One
 //! plays at a time; opening the viewer, another room, or another file stops
-//! it. The file is fetched (decrypted) into the private runtime directory and
-//! played through GStreamer (player.rs); Linux only, like the viewer's video.
+//! it. The file is fetched (decrypted) into the private runtime directory on
+//! Linux and played through GStreamer; on Windows into the temporary
+//! directory, read into memory and removed as Media Foundation opens it
+//! (player.rs).
 use crate::{
     App, Msg,
     backend::Command,
