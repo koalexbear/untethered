@@ -129,6 +129,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T01:04:34Z",
+     "by": "claude/keybinds",
+     "text": "keybinds: scripts/qa_voice_room.py, two spots: the wayland --room-ptt dialog check now expects Push to talk alone (the toggles in any app are unset by default), and check_ptt(..., sfu=(secret,users[0])) for the global Toggle mute step. Builds on overnight."
     }
    ],
    "owner": "u4-go-live",
