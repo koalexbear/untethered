@@ -226,7 +226,7 @@ Now…**), and then everyone sees the final results. Polls are Element's
 (MSC3381, sent under its `org.matrix.msc3381.poll.*` names), so polls and
 votes go both ways between Untethered and Element.
 
-**Voice messages:** On Linux and in Chromium, while the composer is empty, a microphone
+**Voice messages:** On Linux, Windows and Chromium, while the composer is empty, a microphone
 takes the Send button's place, as in Element. Click it to record: a red dot,
 a timer and live levels take the composer's place; **Escape** or **×** throws
 the recording away, and **Enter** or **Send** sends it. It goes out as Element
@@ -240,7 +240,10 @@ for the microphone. The microphone hides where you can't post, and it's off
 during a call, which has the microphone (and would hear the message too); a
 call joined mid-recording doesn't stop it. A recording stops at 15 minutes,
 ready to send. Received voice messages show their waveform as the seek bar,
-and their length before they play. Windows doesn't record yet.
+and their length before they play. The Windows build records the default
+microphone through WASAPI and encodes mono Ogg Opus. Its encrypted send,
+cancel and Element playback have been checked under Wine; capture on a
+native Windows device remains unverified (`scripts/qa_windows_voice_messages.py`).
 Tests: [`scripts/qa_voice_messages.py`](scripts/qa_voice_messages.py) (Linux)
 and [`scripts/qa_web_voice_messages.py`](scripts/qa_web_voice_messages.py) (Chromium).
 

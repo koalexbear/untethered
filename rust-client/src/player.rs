@@ -5,7 +5,7 @@
 //! Foundation on Windows (player/media_foundation.rs). The controls, the
 //! position and the end are the same on both. Dropping the player stops it.
 #[cfg(any(windows, test))]
-mod convert;
+pub(crate) mod convert;
 #[cfg(target_os = "linux")]
 mod gstreamer;
 #[cfg(windows)]

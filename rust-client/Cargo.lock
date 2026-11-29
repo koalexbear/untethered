@@ -5259,6 +5259,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "opus-pure"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2da6dcc20af557d030b6f206e75c764bcda8c28a5bd03c73935c7e8fcf5f4f4a"
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7944,6 +7950,7 @@ dependencies = [
  "mime",
  "nnnoiseless",
  "ogg",
+ "opus-pure",
  "pipewire",
  "pulldown-cmark",
  "reqwest 0.12.28",

@@ -599,7 +599,7 @@ impl App {
                 self.status = "Could not load history. Use Earlier messages to retry.".into();
                 self.auto_page_failed = Some(room);
             }
-            #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+            #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
             (Request::Voice(room), result) => self.voice_sent(room, result),
             (Request::Send(room, sent, reply), Ok(())) => {
                 // Same draft handling as the gomuks send_message response.

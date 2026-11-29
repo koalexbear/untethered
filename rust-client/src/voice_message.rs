@@ -12,18 +12,21 @@ use serde_json::{Value, json};
 
 #[cfg(target_os = "linux")]
 mod capture;
+#[cfg(windows)]
+#[path = "voice_message/windows.rs"]
+mod capture;
 #[cfg(target_arch = "wasm32")]
 #[path = "voice_message/browser.rs"]
 mod capture;
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 mod recorder;
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 pub use recorder::{Input, LIVE_BARS, Mic, Recorder, Stage};
 
 /// Escape while recording in the open channel cancels the recording.
 impl crate::App {
     pub(crate) fn escape_voice_message(&mut self) -> Option<iced::Task<crate::Msg>> {
-        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+        #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
         if self.recording_here().is_some() {
             return Some(self.voice_message(Input::Cancel));
         }

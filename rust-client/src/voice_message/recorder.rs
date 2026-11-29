@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Element's longest voice message; recording stops there, ready to send.
-const LONGEST: Duration = Duration::from_secs(15 * 60);
+pub(super) const LONGEST: Duration = Duration::from_secs(15 * 60);
 /// Shorter than this, Send is taken as a slip and nothing is sent.
 const SHORTEST_MS: u64 = 500;
 /// The live levels the recording bar shows, newest last.
@@ -302,7 +302,9 @@ impl App {
         // The input device the voice settings chose, or the default.
         #[cfg(target_os = "linux")]
         let device = self.local_audio.mic.clone();
-        #[cfg(target_os = "linux")]
+        #[cfg(windows)]
+        let device: Option<String> = None;
+        #[cfg(any(target_os = "linux", windows))]
         let start = async move {
             crate::engine::rt::blocking(move || Capture::start(device.as_deref()))
                 .await
@@ -371,7 +373,7 @@ impl App {
                     unreachable!()
                 };
                 let take = rec.take;
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", windows))]
                 let finish = async move {
                     crate::engine::rt::blocking(move || capture.finish())
                         .await
