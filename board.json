@@ -1,91 +1,5 @@
 {
  "claims": {
-  "rnnoise": {
-   "branch": "claude/rnnoise",
-   "claimed": "2026-11-29T00:28:56Z",
-   "notes": [
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/call_settings.rs: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T00:46:17Z",
-     "by": "c1-encoding",
-     "text": "c1-encoding (calls-c1): view/voice_panel.rs: I add two lines (Screen encoder, Camera encoder) at the end of connection_info()'s column plus an 'encoder' closure above it, and Encoder in the desktop_call import. Nothing near the noise toggle."
-    },
-    {
-     "at": "2026-11-29T01:04:37Z",
-     "by": "claude/keybinds",
-     "text": "keybinds: call_settings.rs, push-to-talk recorder only: key_note is Option<String> and recorded_key refuses a combination another shortcut has (talk_clash in shortcuts.rs), plus one test. No audio code touched."
-    },
-    {
-     "at": "2026-11-29T01:04:52Z",
-     "by": "keybinds",
-     "text": "keybinds: also view/user_settings.rs, two lines: key_dialog clones voice.key_note (now a String), and settings_frame's stack gets the Keybinds page's binding dialog as a third layer. Nothing on the Voice & Video page itself."
-    },
-    {
-     "at": "2026-11-29T01:18:53Z",
-     "by": "keybinds",
-     "text": "keybinds: experiments/rtc-audio/README.md too, only the 'Verify push-to-talk' section (Toggle mute in any app step). Builds on overnight."
-    },
-    {
-     "at": "2026-11-29T01:21:50Z",
-     "by": "rnnoise",
-     "text": "rnnoise: ready for review. Commits ffa08a7 (code, fixtures, PKGBUILD licence) + 35d81cd (docs) on claude/rnnoise (from overnight 25022a8). Noise suppression Off/Standard/Strong: voice.json keeps noise_suppression + adds noise_suppressor (old files -> Standard/Off); page radios voice-noise-strong/-standard/-off; panel toggle returns to last choice. Strong chain: AEC+HPF module -> RNNoise (nnnoiseless 0.5.2) -> 2nd module (WebRTC NS + AGC) -> gate; auto gate min threshold -60 dBFS (Strong takes steady noise to ~-95 and blips lit the ring). CPU: RNNoise 30 us/frame (0.30 % core), Strong chain 81 vs Standard 42 us; live tokio workers 2.5-4.1 % across Off/Std/Strong/Off (within noise). Checks: fmt, clippy (0 warnings), 509 tests + 2, wasm32, windows-gnu; check --base overnight clean. Live (debug, load 3-10): --voice-processing PASS x4 after the stack (Standard 11-12 dB, Strong 24-30 dB = 13-18 below Standard, syllables <=0.7 dB, Off back 0.0 dB); --voice-room PASS (one earlier run failed at 'fresh two-party audio after leave', stale audio at all clients, processing off there; rerun passed); --call-controls PASS; --call-quality PASS (Strong, panel off, back to Strong)."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/Cargo.lock, rust-client/Cargo.toml: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:48:27Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    }
-   ],
-   "owner": "rnnoise",
-   "paths": [
-    "PKGBUILD",
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/licenses/nnnoiseless",
-    "rust-client/src/call_settings.rs",
-    "rust-client/src/desktop_call/audio.rs",
-    "rust-client/src/desktop_call/voice.rs",
-    "rust-client/src/view/settings_pages.rs",
-    "rust-client/src/view/user_settings.rs",
-    "rust-client/src/view/voice_panel.rs",
-    "rust-client/src/view/voice_settings.rs",
-    "scripts/qa_call_quality.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_voice_processing.py"
-   ],
-   "status": "review",
-   "title": "Strong noise suppression (RNNoise)",
-   "updated": "2026-11-29T01:21:50Z",
-   "worktree": ".claude/worktrees/agent-a9a7ecefd8c023166"
-  },
   "themes": {
    "branch": "claude/themes",
    "claimed": "2026-11-29T01:53:41Z",
@@ -911,6 +825,15 @@
    "owner": "msc-drafts",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "MSC drafts for Untethered's own formats"
+  },
+  {
+   "branch": "claude/rnnoise",
+   "claimed": "2026-11-29T00:28:56Z",
+   "finished": "2026-11-29T10:39:41Z",
+   "id": "rnnoise",
+   "owner": "rnnoise",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Strong noise suppression (RNNoise)"
   }
  ]
 }
