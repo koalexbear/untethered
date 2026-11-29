@@ -5,6 +5,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | J5 | Sign-in everywhere: MAS sign-in and registration on desktop and Chromium | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:34:07Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/web/auth-callback.html`, `rust-client/web/auth.js`, `scripts/qa_web_login.py` |
+| S2 | Account: session verification, sign-out everywhere and recovery health | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:34:14Z | `rust-client/src/engine/account.rs`, `rust-client/src/engine/account_ui.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/verify.rs`, `rust-client/src/view/sdk_account.rs` |
 
 ## Done
 
