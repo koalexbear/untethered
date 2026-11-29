@@ -1443,13 +1443,15 @@
    "notes": [],
    "owner": "web-search-index",
    "paths": [
+    "README.md",
+    "ROADMAP.md",
     "rust-client/src/engine/search_index*",
     "scripts/qa_search_index.py",
     "scripts/qa_search_index_web.py"
    ],
    "status": "working",
    "title": "Browser test for encrypted search indexing",
-   "updated": "2026-11-29T01:33:06Z",
+   "updated": "2026-11-29T02:06:31Z",
    "worktree": ".claude/worktrees/agent-a90bc4126fc264a42"
   }
  },
