@@ -404,25 +404,41 @@ impl App {
         self.inbox.notice = Some(close);
         Task::perform(
             crate::notifications::call_notice(notice, closed),
-            move |a| Msg::RingNotice(id.clone(), a),
+            move |(a, token)| Msg::RingNotice(id.clone(), a, token),
         )
     }
     /// What happened to a ring's desktop notification.
-    pub(super) fn ring_notice_action(&mut self, id: &str, action: CallAction) -> Task<Msg> {
+    pub(super) fn ring_notice_action(
+        &mut self,
+        id: &str,
+        action: CallAction,
+        token: Option<String>,
+    ) -> Task<Msg> {
         match action {
             CallAction::Answer(answer) => {
-                let live = self
+                let room = self
                     .inbox
                     .ringing
                     .as_ref()
-                    .is_some_and(|(i, _)| i.event == id);
+                    .filter(|(i, _)| i.event == id)
+                    .map(|(i, _)| i.room.clone());
+                if let Some(room) = room
+                    && answer != Answer::Decline
+                {
+                    let open = self.open_notice_room(room);
+                    self.decide_ring(id, answer);
+                    return Task::batch([open, self.raise_from_notice(token)]);
+                }
                 self.decide_ring(id, answer);
-                // The call opens in the window, as answering from the tray does.
-                if live && answer != Answer::Decline {
-                    return self.open_window();
+            }
+            CallAction::Open => {
+                if let Some((offer, _)) = &self.inbox.ringing
+                    && offer.event == id
+                {
+                    let open = self.open_notice_room(offer.room.clone());
+                    return Task::batch([open, self.raise_from_notice(token)]);
                 }
             }
-            CallAction::Open => return self.open_window(),
             CallAction::Failed => self.alerts.delivery_failed = true,
             CallAction::Closed => {}
         }
@@ -753,6 +769,19 @@ mod tests {
         let _ = shown;
     }
     #[test]
+    fn clicking_a_live_ring_opens_its_room_without_answering() {
+        let (mut a, _commands) = app(&[ROOM, "!elsewhere:example"]);
+        a.logged_in = true;
+        a.selected = "!elsewhere:example".into();
+        let shown = presented(&mut a, |_| {});
+        let _ = a.ring_notice_action("$stale", CallAction::Open, None);
+        assert_eq!(a.selected, "!elsewhere:example");
+        let _ = a.ring_notice_action(&shown.event, CallAction::Open, None);
+        assert_eq!(a.selected, ROOM);
+        assert!(a.inbox.ringing.is_some() && a.call.is_none());
+    }
+
+    #[test]
     fn decline_from_the_notification_sends_the_decline_and_accept_with_video_starts_the_camera() {
         use crate::desktop_call::{Target, VideoInput::Camera};
         let (mut a, commands) = app(&[ROOM]);
@@ -760,7 +789,7 @@ mod tests {
         let _ = commands.try_recv();
         let _task = a.ring_tasks();
         let notice = a.inbox.notice.clone().unwrap();
-        let _ = a.ring_notice_action(&shown.event, CallAction::Answer(Answer::Decline));
+        let _ = a.ring_notice_action(&shown.event, CallAction::Answer(Answer::Decline), None);
         assert!(matches!(
             commands.try_recv(),
             Ok(crate::engine::Command::DeclineRing { ring, .. }) if ring == shown.event

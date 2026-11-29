@@ -151,6 +151,13 @@ enum Msg {
     WindowFocus(bool),
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     DesktopDelivery(bool),
+    #[cfg(target_os = "linux")]
+    OpenDesktopAlert {
+        user: String,
+        room: String,
+        event: String,
+        token: Option<String>,
+    },
     #[cfg(target_arch = "wasm32")]
     AllowBrowserAlerts,
     #[cfg(target_arch = "wasm32")]
@@ -277,7 +284,7 @@ enum Msg {
     DecideRing(String, incoming::Answer),
     /// What became of a ring's desktop notification (calls plan U5).
     #[cfg(target_os = "linux")]
-    RingNotice(String, notifications::CallAction),
+    RingNotice(String, notifications::CallAction, Option<String>),
     #[cfg(target_os = "linux")]
     DismissCallNotice,
     #[cfg(target_os = "linux")]
@@ -1297,6 +1304,17 @@ impl App {
             }
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Msg::DesktopDelivery(ok) => self.alerts.delivery_failed = !ok,
+            #[cfg(target_os = "linux")]
+            Msg::OpenDesktopAlert {
+                user,
+                room,
+                event,
+                token,
+            } if self.verified && self.matrix_id == user && self.live.list.contains_key(&room) => {
+                let open = self.open_notice_room(room);
+                self.jump(event);
+                return Task::batch([open, self.raise_from_notice(token), self.anchor_history()]);
+            }
             #[cfg(target_arch = "wasm32")]
             Msg::AllowBrowserAlerts
                 if (self.alerts.panel
@@ -1518,7 +1536,9 @@ impl App {
             #[cfg(target_os = "linux")]
             Msg::DecideRing(id, answer) => self.decide_ring(&id, answer),
             #[cfg(target_os = "linux")]
-            Msg::RingNotice(id, action) => return self.ring_notice_action(&id, action),
+            Msg::RingNotice(id, action, token) => {
+                return self.ring_notice_action(&id, action, token);
+            }
             #[cfg(target_os = "linux")]
             Msg::DismissCallNotice => self.inbox.handled = None,
             #[cfg(target_os = "linux")]

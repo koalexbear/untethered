@@ -1,6 +1,8 @@
 use super::{CallAction, CallNotice, Notice};
+use crate::Msg;
 use crate::incoming::Answer;
 use ashpd::{zbus, zvariant};
+use futures_util::{Sink, SinkExt, StreamExt};
 use std::{collections::HashMap, time::Duration};
 
 async fn service(bus: &zbus::Connection) -> zbus::Result<zbus::Proxy<'static>> {
@@ -13,41 +15,112 @@ async fn service(bus: &zbus::Connection) -> zbus::Result<zbus::Proxy<'static>> {
     .await
 }
 
-pub(super) async fn deliver(notices: Vec<Notice>) -> zbus::Result<()> {
+// ID numbers belong to a notification daemon: a replacement daemon can
+// start numbering from one again. Match the unique sender as well as the ID.
+type Key = (String, u32);
+enum Signal {
+    Action(Key, String),
+    Token(Key, String),
+    Closed(Key),
+}
+
+fn signal(m: &zbus::Message) -> Option<Signal> {
+    let header = m.header();
+    let owner = header.sender()?.to_string();
+    match header.member()?.as_str() {
+        "ActionInvoked" => {
+            let (id, action) = m.body().deserialize().ok()?;
+            Some(Signal::Action((owner, id), action))
+        }
+        "ActivationToken" => {
+            let (id, token) = m.body().deserialize().ok()?;
+            Some(Signal::Token((owner, id), token))
+        }
+        "NotificationClosed" => {
+            let (id, _) = m.body().deserialize::<(u32, u32)>().ok()?;
+            Some(Signal::Closed((owner, id)))
+        }
+        _ => None,
+    }
+}
+
+fn key(reply: zbus::Message) -> zbus::Result<Key> {
+    let owner = reply
+        .header()
+        .sender()
+        .ok_or_else(|| zbus::Error::Failure("Missing notification service sender".into()))?
+        .to_string();
+    Ok((owner, reply.body().deserialize()?))
+}
+
+pub(super) async fn deliver(
+    notices: async_channel::Receiver<Vec<Notice>>,
+    user: &str,
+    out: &mut (impl Sink<Msg> + Unpin),
+) -> zbus::Result<()> {
     let bus = zbus::Connection::session().await?;
     let proxy = service(&bus).await?;
-    for n in notices {
-        let hints = HashMap::from([
-            (
-                "desktop-entry",
-                zvariant::Value::from(crate::app_id::APP_ID),
-            ),
-            ("category", zvariant::Value::from("im.received")),
-            ("suppress-sound", zvariant::Value::from(!n.sound)),
-        ]);
-        // Unlike browser notification bodies, the freedesktop body accepts markup.
-        let body = n
-            .body
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;");
-        let _: u32 = proxy
-            .call(
-                "Notify",
-                &(
-                    "Untethered",
-                    0u32,
-                    "internet-chat",
-                    n.title,
-                    body,
-                    Vec::<String>::new(),
-                    hints,
-                    -1i32,
-                ),
-            )
-            .await?;
+    let mut signals = proxy.receive_all_signals().await?;
+    let mut targets = HashMap::new();
+    loop {
+        tokio::select! {
+            batch = notices.recv() => {
+                let Ok(batch) = batch else { return Ok(()) };
+                for n in batch {
+                    let id = notify_message(&proxy, &n).await?;
+                    targets.insert(id, (n.room, n.event, None));
+                }
+                if out.send(Msg::DesktopDelivery(true)).await.is_err() { return Ok(()) }
+            }
+            message = signals.next() => {
+                let Some(message) = message else { return Ok(()) };
+                match signal(&message) {
+                    Some(Signal::Action(id, action)) if action == "default" => {
+                        if let Some((room,event,token)) = targets.remove(&id)
+                            && out.send(Msg::OpenDesktopAlert {user: user.into(), room,event,token}).await.is_err()
+                        { return Ok(()) }
+                    }
+                    Some(Signal::Token(id, token)) => {
+                        if let Some((_,_,slot)) = targets.get_mut(&id) { *slot = Some(token) }
+                    }
+                    Some(Signal::Closed(id)) => { targets.remove(&id); }
+                    _ => {}
+                }
+            }
+        }
     }
-    Ok(())
+}
+
+async fn notify_message(proxy: &zbus::Proxy<'_>, n: &Notice) -> zbus::Result<Key> {
+    let hints = HashMap::from([
+        (
+            "desktop-entry",
+            zvariant::Value::from(crate::app_id::APP_ID),
+        ),
+        ("category", zvariant::Value::from("im.received")),
+        ("suppress-sound", zvariant::Value::from(!n.sound)),
+    ]);
+    // Unlike browser notification bodies, the freedesktop body accepts markup.
+    let body = n
+        .body
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    let args = (
+        "Untethered",
+        0u32,
+        "internet-chat",
+        &n.title,
+        body,
+        &["default", "Open"][..],
+        hints,
+        -1i32,
+    );
+    key(
+        tokio::time::timeout(Duration::from_secs(5), proxy.call_method("Notify", &args))
+            .await
+            .map_err(|_| zbus::Error::Failure("Notify timed out".into()))??,
+    )
 }
 
 /// The action keys of a call notification, with their labels. "default" is
@@ -74,13 +147,11 @@ fn call_action(key: &str) -> CallAction {
 pub(super) async fn call(
     n: CallNotice,
     close: async_channel::Receiver<()>,
-) -> zbus::Result<CallAction> {
-    use futures_util::StreamExt;
+) -> zbus::Result<(CallAction, Option<String>)> {
     let bus = zbus::Connection::session().await?;
     let proxy = service(&bus).await?;
     // Listen before showing it, so an instant answer isn't missed.
-    let mut invoked = proxy.receive_signal("ActionInvoked").await?;
-    let mut dismissed = proxy.receive_signal("NotificationClosed").await?;
+    let mut signals = proxy.receive_all_signals().await?;
     let hints = HashMap::from([
         (
             "desktop-entry",
@@ -106,34 +177,38 @@ pub(super) async fn call(
         hints,
         0i32,
     );
-    let notify = proxy.call("Notify", &args);
-    let id: u32 = tokio::time::timeout(Duration::from_secs(5), notify)
+    let notify = proxy.call_method("Notify", &args);
+    let id = key(tokio::time::timeout(Duration::from_secs(5), notify)
         .await
-        .map_err(|_| zbus::Error::Failure("Notify timed out".into()))??;
+        .map_err(|_| zbus::Error::Failure("Notify timed out".into()))??)?;
+    let mut token = None;
     let action = loop {
         tokio::select! {
             _ = close.recv() => break CallAction::Closed,
-            Some(m) = invoked.next() => {
-                if let Ok((which, key)) = m.body().deserialize::<(u32, String)>()
-                    && which == id
-                {
-                    break call_action(&key);
+            m = signals.next() => {
+                let Some(m) = m else { return Ok((CallAction::Closed, None)) };
+                match signal(&m) {
+                    Some(Signal::Action(which, key)) if which == id => break call_action(&key),
+                    Some(Signal::Token(which, value)) if which == id => token = Some(value),
+                    Some(Signal::Closed(which)) if which == id => return Ok((CallAction::Closed,None)),
+                    _ => {}
                 }
             }
-            Some(m) = dismissed.next() => {
-                if let Ok((which, _)) = m.body().deserialize::<(u32, u32)>()
-                    && which == id
-                {
-                    return Ok(CallAction::Closed);
-                }
-            }
-            else => break CallAction::Closed,
         }
     };
     // A server closes it after an action unless it's resident; a ring that
     // ended closes it here.
-    let _: zbus::Result<()> = proxy.call("CloseNotification", &(id,)).await;
-    Ok(action)
+    let _: zbus::Result<()> = bus
+        .call_method(
+            Some(id.0.as_str()),
+            "/org/freedesktop/Notifications",
+            Some("org.freedesktop.Notifications"),
+            "CloseNotification",
+            &(id.1,),
+        )
+        .await
+        .map(|_| ());
+    Ok((action, token))
 }
 
 #[cfg(test)]
