@@ -8,6 +8,11 @@
      "at": "2026-11-29T15:03:38Z",
      "by": "opencode/web-animated-images",
      "text": "web-animated-images updates only the browser animation known gap in the preceding image-packs paragraph."
+    },
+    {
+     "at": "2026-11-29T15:03:40Z",
+     "by": "opencode/web-animated-images",
+     "text": "[web-animated-images] shares ROADMAP.md: ROADMAP.md: browser image-pack paragraph only; the poll change is in the next paragraph."
     }
    ],
    "owner": "opencode/m9-moderator-end",
@@ -21,6 +26,24 @@
    "title": "M9 follow-up: recognize authorized moderator end events for stable-name polls",
    "updated": "2026-11-29T14:50:03Z",
    "worktree": ".opencode/worktrees/m9-moderator-end"
+  },
+  "web-animated-images": {
+   "branch": "opencode/web-animated-images",
+   "claimed": "2026-11-29T15:03:40Z",
+   "notes": [],
+   "owner": "opencode/web-animated-images",
+   "paths": [
+    "ROADMAP.md",
+    "rust-client/src/engine/worker.rs",
+    "rust-client/src/preview.rs",
+    "rust-client/src/web_files.rs",
+    "rust-client/web/files.js",
+    "scripts/qa_web_animated_images.py"
+   ],
+   "status": "working",
+   "title": "P1/M11 browser follow-up: animate GIFs and WebP emoji while visible",
+   "updated": "2026-11-29T15:03:40Z",
+   "worktree": ".opencode/worktrees/web-animated-images"
   }
  },
  "done": [
