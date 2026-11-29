@@ -341,6 +341,7 @@ def look(tmp, shots, rooms, state, media, pictures, tiny_skia=False):
             kde.type(str(file))
             chord(ENTER)
             wait_for("the dialog closed", lambda: not kde.window(title), 15)
+            tap(kde, *wait_for("Use original", lambda: phrase("use", "original"), 15))
             away()
 
         def pack():

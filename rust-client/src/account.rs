@@ -63,6 +63,7 @@ impl App {
         }
         self.matrix_id = user;
         if changed_account {
+            self.image_editor = None;
             #[cfg(target_os = "linux")]
             {
                 self.drop_epoch += 1;

@@ -1,6 +1,42 @@
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+impl LocalFile {
+    pub async fn read_bytes(&self, limit: u64) -> Result<Vec<u8>, &'static str> {
+        if self.size > limit {
+            return Err("Image is too large to edit.");
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let bytes = match &self.origin {
+            NativeSource::Clipboard(bytes) => bytes.to_vec(),
+            origin => {
+                use tokio::io::AsyncReadExt;
+                let path = origin.read_path().ok_or("Cannot open image.")?;
+                let f = tokio::fs::File::open(path)
+                    .await
+                    .map_err(|_| "Cannot open image.")?;
+                let mut bytes = Vec::new();
+                f.take(limit + 1)
+                    .read_to_end(&mut bytes)
+                    .await
+                    .map_err(|_| "Cannot read image.")?;
+                bytes
+            }
+        };
+        #[cfg(target_arch = "wasm32")]
+        let bytes = js_sys::Uint8Array::new(
+            &wasm_bindgen_futures::JsFuture::from(self.file.array_buffer())
+                .await
+                .map_err(|_| "Cannot read image.")?,
+        )
+        .to_vec();
+        if bytes.len() as u64 > limit {
+            return Err("Image is too large to edit.");
+        }
+        Ok(bytes)
+    }
+}
+
 // The browser worker buffers an entire file. Enforce the same initial limit on
 // both clients; apply a smaller limit when advertised by the homeserver.
 pub const MAX_BYTES: u64 = 64 * 1024 * 1024;

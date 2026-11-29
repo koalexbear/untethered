@@ -475,6 +475,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         kde.type(str(brownie))
         chord(ENTER)
         wait_for("the dialog closed", lambda: not kde.window("Upload an emoji"), 15)
+        tap(kde, *wait_for("Use original", lambda: phrase("use", "original"), 15))
         image = wait_for(":brownie: in your account data", lambda: (mine() or {}).get("brownie"), 30)
         assert image["url"].startswith("mxc://") and image["usage"] == ["emoticon"], image
         assert (image["info"]["w"], image["info"]["h"], image["info"]["mimetype"]) == (64, 64, "image/png"), image

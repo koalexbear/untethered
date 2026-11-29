@@ -373,6 +373,22 @@ fn msg(input: Input) -> Msg {
 }
 
 impl App {
+    pub(crate) fn server_crop(&self, id: i64) -> Option<(crate::image_editor::Ratio, u32)> {
+        let state = &self.server_settings;
+        let (_, target) = [
+            state.page.as_ref().and_then(|p| p.picking.as_ref()),
+            state.personal.picking.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|(key, _)| *key == id)?;
+        use crate::image_editor::Ratio;
+        Some(match target {
+            Target::Picture(Kind::Banner) => (Ratio::Wide, PICTURE_SIDE),
+            Target::Picture(Kind::Icon) => (Ratio::Square, PICTURE_SIDE),
+            Target::Image(..) => (Ratio::Original, EMOTE_SIDE),
+        })
+    }
     /// Server Settings is offered: the matrix-sdk engine, signed in and
     /// verified.
     pub fn may_open_server_settings(&self) -> bool {
@@ -1593,7 +1609,6 @@ fn problem_note(problem: &str) -> Note {
 
 /// A picked picture's bytes, if it's a picture within the limits.
 async fn read_picture(file: LocalFile, limit: u64, side: u32) -> Result<Vec<u8>, &'static str> {
-    const READ: &str = "Couldn't read the selected image.";
     let too_big = if limit < PICTURE_LIMIT {
         "Choose an image under 1 MiB."
     } else {
@@ -1602,31 +1617,7 @@ async fn read_picture(file: LocalFile, limit: u64, side: u32) -> Result<Vec<u8>,
     if file.size > limit {
         return Err(too_big);
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    let bytes = match &file.origin {
-        crate::media::NativeSource::Clipboard(bytes) => bytes.to_vec(),
-        origin => {
-            use tokio::io::AsyncReadExt;
-            let path = origin.read_path().ok_or(READ)?;
-            let f = tokio::fs::File::open(path).await.map_err(|_| READ)?;
-            let mut bytes = Vec::new();
-            f.take(limit + 1)
-                .read_to_end(&mut bytes)
-                .await
-                .map_err(|_| READ)?;
-            bytes
-        }
-    };
-    #[cfg(target_arch = "wasm32")]
-    let bytes = {
-        let buffer = wasm_bindgen_futures::JsFuture::from(file.file.array_buffer())
-            .await
-            .map_err(|_| READ)?;
-        js_sys::Uint8Array::new(&buffer).to_vec()
-    };
-    if bytes.len() as u64 > limit {
-        return Err(too_big);
-    }
+    let bytes = file.read_bytes(limit).await?;
     match engine::describe(&bytes) {
         Some((_, (w, h))) if w <= side && h <= side => Ok(bytes),
         Some(_) if side == EMOTE_SIDE => Err("Choose an image up to 1024 × 1024."),

@@ -37,6 +37,7 @@ mod forward;
 mod highlight;
 #[cfg(target_os = "linux")]
 mod hotkeys;
+mod image_editor;
 #[cfg(target_os = "linux")]
 mod incoming;
 mod inline;
@@ -133,6 +134,7 @@ enum Field {
 }
 #[derive(Clone)]
 enum Msg {
+    ImageEdit(image_editor::Input),
     Discussion(view::discussions::Action),
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     NotificationPanel,
@@ -613,6 +615,7 @@ enum Request {
     Voice(String),
 }
 struct App {
+    image_editor: Option<image_editor::Editor>,
     setup: Option<community::Form>,
     read_sharing: reading::Sharing,
     /// User Settings' Appearance, Notifications and Privacy (settings.rs).
@@ -827,6 +830,7 @@ impl App {
     }
     fn new(commands: Sender<backend::Command>) -> Self {
         Self {
+            image_editor: None,
             setup: None,
             read_sharing: Default::default(),
             settings: settings::Settings::load(),
@@ -1274,6 +1278,11 @@ impl App {
             self.server_menu = false;
         }
         match msg {
+            Msg::ImageEdit(input) => return self.edit_image(input),
+            Msg::Escape | Msg::FreeEscape if self.image_editor.is_some() => {
+                return self.edit_image(image_editor::Input::Cancel);
+            }
+            Msg::Send if self.image_editor.is_some() => return Task::none(),
             Msg::Discussion(action) => {
                 let focus = matches!(action, view::discussions::Action::Emoji(_));
                 self.discussion(action);
@@ -1799,29 +1808,8 @@ impl App {
                 }
             }
             Msg::Files(mut room, files) => {
-                if let Some(picker) = room
-                    .strip_prefix("thread-image:")
-                    .and_then(|id| id.parse().ok())
-                {
-                    self.thread_image_picked(picker, files.into_iter().next());
-                    return operation::focus("thread-composer");
-                }
-                if let Some(picker) = room
-                    .strip_prefix(server_settings::PICKER)
-                    .and_then(|id| id.parse().ok())
-                {
-                    return self.server_settings_picked(picker, files.into_iter().next());
-                }
-                // A banner or a server picture (profile_fields.rs).
-                if let Some((banner, picker)) = profile_fields::picker(&room) {
-                    return self.picture_picked(banner, picker, files.into_iter().next());
-                }
-                #[cfg(target_arch = "wasm32")]
-                if let Some(id) = room
-                    .strip_prefix(engine::profile::AVATAR_PICKER)
-                    .and_then(|id| id.parse().ok())
-                {
-                    return self.profile_picked(id, files.into_iter().next());
+                if let Some(target) = image_editor::Target::picker(&room) {
+                    return self.edit_pick(target, files.into_iter().next());
                 }
                 self.hover_files = false;
                 if room.is_empty() {

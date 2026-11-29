@@ -347,6 +347,7 @@ def look(shots, world):
             else:
                 shot("file-dialog")
                 raise RuntimeError(f"the {title!r} dialog stayed open")
+            tap(kde, *wait_for("Use original", lambda: win.phrase("use", "original"), 15))
             win.away()
 
         def dialog():
