@@ -421,7 +421,7 @@ impl App {
                 self.sdk_ui.key_copied = false;
             }
             Event::Devices(list) => self.sdk_ui.devices = Some(list),
-            Event::LoginOptions(options) => self.sdk_login_options(options),
+            Event::LoginOptions { id, options } => self.sdk_login_options(id, options),
             Event::Context {
                 room,
                 event,
@@ -951,6 +951,37 @@ mod tests {
             poll: None,
             emote: false,
         }
+    }
+
+    #[test]
+    fn sign_in_options_follow_the_current_homeserver() {
+        let (mut app, rx) = app();
+        app.engine_event(Event::Account(Account::default()));
+        app.account = true;
+        app.server = "first.example".into();
+        let _ = app.update(Msg::DiscoverLogin("https://first.example/".into()));
+        let Command::LoginOptions { id: first, .. } = rx.try_recv().unwrap() else {
+            panic!("expected first discovery");
+        };
+        app.server = "second.example".into();
+        let _ = app.update(Msg::DiscoverLogin("https://first.example/".into()));
+        assert!(rx.try_recv().is_err());
+        let _ = app.update(Msg::DiscoverLogin("https://second.example/".into()));
+        let Command::LoginOptions { id: second, .. } = rx.try_recv().unwrap() else {
+            panic!("expected second discovery");
+        };
+        app.engine_event(Event::LoginOptions {
+            id: second,
+            options: super::super::LoginOptions {
+                sso: true,
+                ..Default::default()
+            },
+        });
+        app.engine_event(Event::LoginOptions {
+            id: first,
+            options: Default::default(),
+        });
+        assert!(app.sdk_current_options().unwrap().sso);
     }
 
     /// Leaving a room closes its timeline and keeps its newest posts; coming

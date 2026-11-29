@@ -533,15 +533,16 @@ impl App {
             .into();
         }
         let Some(options) = self.sdk_current_options() else {
-            let checking = ui.jobs.values().any(|j| matches!(j, Job::LoginOptions(_)));
-            return link_button(
-                if checking {
-                    "Checking sign-in options…"
-                } else {
-                    "Other ways to sign in"
-                },
-                (self.connected && !checking).then(|| sdk(Action::LoginOptions)),
-            );
+            if self.sdk_checking_options() {
+                return note("Checking sign-in options…");
+            }
+            if self.sdk_failed_options() {
+                return link_button(
+                    "Couldn’t check sign-in options. Retry",
+                    self.connected.then(|| sdk(Action::LoginOptions)),
+                );
+            }
+            return iced::widget::Space::new().into();
         };
         let mut choices = column![].spacing(10);
         if options.oauth {
@@ -551,6 +552,14 @@ impl App {
                 self.connected
                     .then(|| sdk(Action::BrowserLogin(BrowserMethod::OAuth))),
             ));
+            if options.oauth_register {
+                choices = choices.push(wide(
+                    "Create an account on this homeserver",
+                    secondary,
+                    self.connected
+                        .then(|| sdk(Action::BrowserLogin(BrowserMethod::OAuthRegister))),
+                ));
+            }
         } else if options.sso && options.providers.is_empty() {
             choices = choices.push(wide(
                 "Continue with single sign-on",

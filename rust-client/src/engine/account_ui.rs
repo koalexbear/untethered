@@ -40,6 +40,7 @@ pub struct AccountUi {
     pub signing_out: bool,
     /// Sign-in options and the homeserver (as typed) they belong to.
     pub options: Option<(String, LoginOptions)>,
+    options_failed: Option<String>,
     pub browser: bool,
     pub note: String,
     pub jobs: BTreeMap<i64, Job>,
@@ -206,7 +207,7 @@ impl App {
                 }
             },
             Action::BrowserLogin(method) if !self.logged_in && !self.sdk_ui.browser => {
-                if let Some((homeserver, _)) = self.sdk_ui.options.clone() {
+                if let Some(homeserver) = self.sdk_current_options().map(|o| o.homeserver.clone()) {
                     self.sdk_ui.browser = true;
                     self.status = "Continue in your browser…".into();
                     self.job(Job::BrowserLogin, |id| Command::BrowserLogin {
@@ -237,15 +238,33 @@ impl App {
         }
     }
 
-    pub(crate) fn sdk_login_options(&mut self, options: LoginOptions) {
-        // Attach them to the homeserver as typed when the request was made.
-        let typed = self.sdk_ui.jobs.values().find_map(|j| match j {
-            Job::LoginOptions(server) => Some(server.clone()),
-            _ => None,
-        });
-        if let Some(typed) = typed {
-            self.sdk_ui.options = Some((typed, options));
+    pub(crate) fn schedule_login_discovery(&self) -> iced::Task<Msg> {
+        let Some(server) = account::homeserver(&self.server) else {
+            return iced::Task::none();
+        };
+        iced::Task::perform(
+            async { super::rt::sleep(std::time::Duration::from_millis(650)).await },
+            move |()| Msg::DiscoverLogin(server),
+        )
+    }
+
+    pub(crate) fn sdk_login_options(&mut self, id: i64, options: LoginOptions) {
+        if let Some(Job::LoginOptions(typed)) = self.sdk_ui.jobs.get(&id)
+            && account::homeserver(&self.server).as_ref() == Some(typed)
+        {
+            self.sdk_ui.options = Some((typed.clone(), options));
+            self.sdk_ui.options_failed = None;
         }
+    }
+
+    pub(crate) fn sdk_checking_options(&self) -> bool {
+        account::homeserver(&self.server)
+            .is_some_and(|server| self.sdk_ui.busy(&Job::LoginOptions(server)))
+    }
+
+    pub(crate) fn sdk_failed_options(&self) -> bool {
+        self.sdk_ui.options_failed.is_some()
+            && account::homeserver(&self.server) == self.sdk_ui.options_failed
     }
 
     /// Sign-in options for the homeserver currently in the form.
@@ -301,9 +320,10 @@ impl App {
             }
             (Job::Logout, _) => ui.signing_out = false,
             (Job::LoginOptions(_), Ok(())) => {}
-            (Job::LoginOptions(_), Err(_)) => {
-                self.status =
-                    "No Matrix homeserver answered at that address. Check it and try again.".into()
+            (Job::LoginOptions(server), Err(_)) => {
+                if account::homeserver(&self.server).as_ref() == Some(&server) {
+                    ui.options_failed = Some(server);
+                }
             }
             (Job::BrowserLogin, result) => {
                 ui.browser = false;
