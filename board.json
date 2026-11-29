@@ -1,112 +1,5 @@
 {
  "claims": {
-  "U6": {
-   "branch": "claude/u6-stage-polish-d9765f",
-   "claimed": "2026-11-28T23:32:56Z",
-   "notes": [
-    {
-     "at": "2026-11-28T23:34:30Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep (known-gaps): I'll only remove closed entries from ROADMAP's Known gaps list and adjust the N8 row."
-    },
-    {
-     "at": "2026-11-28T23:34:39Z",
-     "by": "gaps-sweep",
-     "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
-    },
-    {
-     "at": "2026-11-28T23:35:02Z",
-     "by": "c4-connection",
-     "text": "c4-connection: calls-c4 adds a connection (signal) button + popover and a noise-suppression toggle to view/voice_panel.rs's Voice Connected panel header; main.rs gets a Msg arm or two (VoiceMenu::Connection reuse), qa_layout.rs/qa_layout.py only new tags (connection, noise-suppression). Not touching call_stage.rs or view.rs. calls plan/ROADMAP: only C4's own lines."
-    },
-    {
-     "at": "2026-11-28T23:35:18Z",
-     "by": "c4-connection",
-     "text": "[calls-c4] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. Voice panel header: signal button + popover, noise toggle; stats tick in the DM and room loops; ActiveCall/GroupViews field; main.rs voice Msg arms; new QA tags; C4 lines in docs; --call-quality fixture mode"
-    },
-    {
-     "at": "2026-11-28T23:53:06Z",
-     "by": "c2-system-audio",
-     "text": "c2-system-audio (calls-c2): small, separate edits in shared files: desktop_call.rs (AudioMode.send_app's type \u2192 ShareSound, one re-export line), README (Entire system paragraph after app sound; package helpers line), ROADMAP Phase 5 (one sentence before 'Next comes U6'), calls plan (C2 row + Phase 3 C2 bullet), experiments/rtc-audio/README (dm-window section)."
-    },
-    {
-     "at": "2026-11-29T00:06:29Z",
-     "by": "u6-stage",
-     "text": "u6-stage: ready for review. Commit c7f1c1b on claude/u6-stage-polish-d9765f (parent overnight aa7d87b). Badges MicOff/HeadphonesOff; hover toolbar on big tiles (Stream settings/Stop streaming moved there, Stop watching, volume=their menu, Focus/Unfocus, Full Screen); control bar (bar-*) at the stage foot, Theater no longer overlays the dock; header icons stage-chat/-hide-no-video/-theater/-fullscreen; full screen in new stage.rs (Esc at the end of the Escape chain, App::step leaves it when the stage goes). Checks: fmt, clippy 0 warnings, 483 tests, wasm32, windows-gnu; work.py check --base overnight clean. Live (debug, load 4.7-9.8): --room-layout, --dm-window (full screen: 3300x1000 output, tile 100%, Esc restored 1180x850), --element-video --dm-window, --voice-room, --window-share, --room-camera, --dm-video, --group-dm all pass. Merge: textual conflict with calls-c2 in ROADMAP Phase 5 ('Next comes U6' sentence) and maybe experiments/rtc-audio/README dm-window paragraph. Details: side-session-notes/.../u6-stage.md"
-    },
-    {
-     "at": "2026-11-29T00:25:00Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T00:28:47Z",
-     "by": "c5-popout",
-     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, rust-client/src/stage.rs, rust-client/src/view.rs, rust-client/src/view/call_stage.rs, scripts/qa_layout.py, scripts/qa_window_share.py: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:28:56Z",
-     "by": "rnnoise",
-     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T01:11:53Z",
-     "by": "codex-j5",
-     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    }
-   ],
-   "owner": "u6-stage",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "experiments/rtc-audio/evidence/own-share-stage.png",
-    "experiments/rtc-audio/evidence/own-share-theater.png",
-    "experiments/rtc-audio/evidence/u6-*.png",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/main.rs",
-    "rust-client/src/qa_layout.rs",
-    "rust-client/src/stage.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/call_stage.rs",
-    "rust-client/src/view/icons.rs",
-    "scripts/qa_dm_video.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_room_camera.py",
-    "scripts/qa_room_layout.py",
-    "scripts/qa_voice_room.py",
-    "scripts/qa_window_share.py"
-   ],
-   "status": "review",
-   "title": "Call stage polish",
-   "updated": "2026-11-29T00:06:29Z",
-   "worktree": ".claude/worktrees/u6-stage-polish-d9765f"
-  },
   "calls-c1": {
    "branch": "claude/calls-c1-encoding",
    "claimed": "2026-11-29T00:29:04Z",
@@ -1979,6 +1872,15 @@
    "owner": "u4-go-live",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Go Live sheet and Watch Stream"
+  },
+  {
+   "branch": "claude/u6-stage-polish-d9765f",
+   "claimed": "2026-11-28T23:32:56Z",
+   "finished": "2026-11-29T10:39:16Z",
+   "id": "U6",
+   "owner": "u6-stage",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Call stage polish"
   }
  ]
 }
