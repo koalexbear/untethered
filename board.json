@@ -1,21 +1,5 @@
 {
- "claims": {
-  "readme-guide": {
-   "branch": "opencode/readme-guide",
-   "claimed": "2026-11-29T21:09:54Z",
-   "notes": [],
-   "owner": "opencode/readme-guide",
-   "paths": [
-    "README.md",
-    "docs",
-    "scripts/room-alerts.md"
-   ],
-   "status": "review",
-   "title": "Rewrite the README for new readers and move the detailed reference into topic guides",
-   "updated": "2026-11-29T21:15:01Z",
-   "worktree": ".opencode/worktrees/readme-guide"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -898,6 +882,15 @@
    "owner": "opencode/upload-image-editor",
    "result": "merged as 7492c59 and pushed to main; Chromium upload pixels and local staging verified, desktop server-image QA passed",
    "title": "Crop, zoom and rotate upload previews across profile, banner and attachment pickers"
+  },
+  {
+   "branch": "opencode/readme-guide",
+   "claimed": "2026-11-29T21:09:54Z",
+   "finished": "2026-11-29T23:02:18Z",
+   "id": "readme-guide",
+   "owner": "opencode/readme-guide",
+   "result": "merged as 02a3368 and pushed to main; all 75 local links and heading anchors verified",
+   "title": "Rewrite the README for new readers and move the detailed reference into topic guides"
   }
  ]
 }
