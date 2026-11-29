@@ -2,9 +2,9 @@
 //! computer as `voice.json` in the profile directory, as Discord keeps them
 //! per install: the input and output devices and volumes, the input mode
 //! with its push-to-talk key and release delay, the voice-activity gate's
-//! input sensitivity, echo cancellation, noise suppression, automatic gain
-//! control and the camera. Each applies to the call in progress at once and
-//! to every later call.
+//! input sensitivity, echo cancellation, noise suppression (off, standard or
+//! strong), automatic gain control and the camera. Each applies to the call
+//! in progress at once and to every later call.
 //!
 //! The page that sets them is `view/user_settings.rs`. It can also try the
 //! microphone (a local loopback with a level meter) and the camera (a
@@ -28,7 +28,13 @@ pub const RELEASE_RANGE: std::ops::RangeInclusive<u16> = 0..=2000;
 #[serde(default)]
 pub struct Voice {
     pub echo_cancellation: bool,
+    /// Noise suppression on or off: A2's switch, and the voice panel's
+    /// toggle (C4).
     pub noise_suppression: bool,
+    /// Which suppressor "on" means. Kept while noise suppression is off, so
+    /// the panel's toggle comes back to the last choice. Files from before
+    /// it load as Standard, which is what their switch ran.
+    pub noise_suppressor: Suppressor,
     pub gain_control: bool,
     /// Discord's "Automatically determine input sensitivity": the gate
     /// follows the room's noise floor instead of `threshold`.
@@ -52,6 +58,7 @@ impl Default for Voice {
         Self {
             echo_cancellation: true,
             noise_suppression: true,
+            noise_suppressor: Suppressor::Standard,
             gain_control: true,
             auto_sensitivity: true,
             threshold: -50.0,
@@ -60,6 +67,28 @@ impl Default for Voice {
             release_delay: 100,
         }
     }
+}
+
+/// The noise suppressor that runs when noise suppression is on, as
+/// Discord's Standard and Krisp.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Suppressor {
+    /// libwebrtc's noise suppressor, in its audio processing module (A2).
+    #[default]
+    Standard,
+    /// RNNoise (`nnnoiseless`), a small neural network that also removes
+    /// noise that isn't steady, such as typing, then libwebrtc's suppressor
+    /// on what it leaves.
+    Strong,
+}
+
+/// Noise suppression's three choices on the Voice & Video page.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Noise {
+    Off,
+    Standard,
+    Strong,
 }
 
 /// What the voice-activity gate compares each 10 ms of processed microphone
@@ -79,6 +108,14 @@ impl Voice {
             Sensitivity::Threshold(self.threshold)
         }
     }
+    /// Noise suppression as the page's three choices.
+    pub fn noise(&self) -> Noise {
+        match (self.noise_suppression, self.noise_suppressor) {
+            (false, _) => Noise::Off,
+            (true, Suppressor::Standard) => Noise::Standard,
+            (true, Suppressor::Strong) => Noise::Strong,
+        }
+    }
     /// Whether the audio processing module runs at all: with everything off
     /// the microphone is sent as captured.
     pub fn processing(&self) -> bool {
@@ -91,6 +128,14 @@ impl Voice {
         match change {
             Change::EchoCancellation(on) => self.echo_cancellation = on,
             Change::NoiseSuppression(on) => self.noise_suppression = on,
+            Change::Noise(noise) => {
+                self.noise_suppression = noise != Noise::Off;
+                match noise {
+                    Noise::Off => {}
+                    Noise::Standard => self.noise_suppressor = Suppressor::Standard,
+                    Noise::Strong => self.noise_suppressor = Suppressor::Strong,
+                }
+            }
             Change::GainControl(on) => self.gain_control = on,
             Change::AutoSensitivity(on) => self.auto_sensitivity = on,
             Change::Threshold(db) => self.threshold = clamp_threshold(db),
@@ -176,7 +221,11 @@ impl Saved {
 #[derive(Clone, Copy, Debug)]
 pub enum Change {
     EchoCancellation(bool),
+    /// Noise suppression on (the last suppressor chosen) or off: the voice
+    /// panel's toggle.
     NoiseSuppression(bool),
+    /// One of the page's three choices.
+    Noise(Noise),
     GainControl(bool),
     AutoSensitivity(bool),
     Threshold(f32),
@@ -614,6 +663,60 @@ mod tests {
                 choices: Choices::default(),
             }
         );
+    }
+
+    #[test]
+    fn the_old_noise_switch_loads_as_standard_or_off() {
+        // A2's and U2's files hold only the switch: on ran libwebrtc's
+        // suppressor, which is Standard now.
+        let load = |json: &str| serde_json::from_str::<Saved>(json).unwrap().voice;
+        assert_eq!(
+            load(r#"{"noise_suppression":true}"#).noise(),
+            Noise::Standard
+        );
+        assert_eq!(load(r#"{"noise_suppression":false}"#).noise(), Noise::Off);
+        assert_eq!(Voice::default().noise(), Noise::Standard);
+        // Newer files keep the suppressor beside the switch, also while off.
+        let strong = load(r#"{"noise_suppression":true,"noise_suppressor":"strong"}"#);
+        assert_eq!(strong.noise(), Noise::Strong);
+        let resting = load(r#"{"noise_suppression":false,"noise_suppressor":"strong"}"#);
+        assert_eq!(resting.noise(), Noise::Off);
+        // Written as the switch an older build still reads, plus the choice.
+        let json = serde_json::to_value(Saved {
+            voice: strong,
+            choices: Choices::default(),
+        })
+        .unwrap();
+        assert_eq!(
+            (&json["noise_suppression"], &json["noise_suppressor"]),
+            (&serde_json::json!(true), &serde_json::json!("strong"))
+        );
+    }
+
+    #[test]
+    fn the_panel_toggle_comes_back_to_the_last_choice() {
+        let mut voice = Voice::default();
+        voice.apply(Change::Noise(Noise::Strong));
+        assert_eq!(voice.noise(), Noise::Strong);
+        voice.apply(Change::NoiseSuppression(false));
+        assert_eq!(voice.noise(), Noise::Off);
+        voice.apply(Change::NoiseSuppression(true));
+        assert_eq!(voice.noise(), Noise::Strong, "the panel's toggle");
+        // Off on the page leaves the choice for the toggle too.
+        voice.apply(Change::Noise(Noise::Off));
+        assert!(!voice.noise_suppression);
+        assert_eq!(voice.noise_suppressor, Suppressor::Strong);
+        voice.apply(Change::Noise(Noise::Standard));
+        voice.apply(Change::NoiseSuppression(false));
+        voice.apply(Change::NoiseSuppression(true));
+        assert_eq!(voice.noise(), Noise::Standard);
+        // Strong alone still runs processing.
+        voice.apply(Change::EchoCancellation(false));
+        voice.apply(Change::GainControl(false));
+        voice.apply(Change::Noise(Noise::Strong));
+        assert!(voice.processing());
+        voice.apply(Change::Noise(Noise::Off));
+        assert!(!voice.processing());
     }
 
     #[test]

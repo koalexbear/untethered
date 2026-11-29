@@ -78,6 +78,9 @@ ksni = "0.3.7"
 gstreamer = "0.25"
 gstreamer-app = "0.25"
 gstreamer-video = "0.25"
+# Strong noise suppression in calls (desktop_call/voice.rs): RNNoise in pure
+# Rust, BSD-3-Clause; without its command-line tool's dependencies.
+nnnoiseless = { version = "0.5.2", default-features = false }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # The live tests' and the sign-in tests' own HTTP calls.
@@ -151,4 +154,15 @@ opt-level = 3
 [profile.dev.package.matrix-sdk-store-encryption]
 opt-level = 3
 [profile.dev.package.libsqlite3-sys]
+opt-level = 3
+# RNNoise runs on every 10 ms microphone frame of a call with Strong noise
+# suppression (desktop_call/voice.rs): 30 µs a frame optimized, 26 times
+# that (8 % of a core) unoptimized.
+[profile.dev.package.nnnoiseless]
+opt-level = 3
+[profile.dev.package.easyfft]
+opt-level = 3
+[profile.dev.package.realfft]
+opt-level = 3
+[profile.dev.package.rustfft]
 opt-level = 3

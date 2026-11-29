@@ -26,7 +26,7 @@ use crate::hotkeys;
 use crate::{
     App,
     call_devices::Port,
-    call_settings::{Change, Event},
+    call_settings::{Change, Event, Noise},
     desktop_call::{ActiveCall, Connection, GoLiveMsg, Quality, TalkGate, VideoInput, VoiceMenu},
     qa_layout::tag,
 };
@@ -173,12 +173,13 @@ impl App {
             })
             .clip(true);
         // Noise suppression at hand, as on Discord: A2's setting, which the
-        // Voice & Video page shows and saves too.
+        // Voice & Video page shows and saves too. Off, or back to the last
+        // suppressor chosen there.
         let noise_on = self.voice.voice.noise_suppression;
-        let noise_tip = if noise_on {
-            "Noise suppression: on"
-        } else {
-            "Noise suppression: off"
+        let noise_tip = match self.voice.voice.noise() {
+            Noise::Off => "Noise suppression: off",
+            Noise::Standard => "Noise suppression: Standard",
+            Noise::Strong => "Noise suppression: Strong",
         };
         let noise = button(hover_icon(
             if noise_on {

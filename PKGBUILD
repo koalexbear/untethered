@@ -11,7 +11,7 @@ arch=('x86_64')
 conflicts=('gomuks-native' 'unteathered')
 replaces=('gomuks-native' 'unteathered')
 url='https://github.com/koalexbear/untethered'
-license=('AGPL-3.0-or-later' 'OFL-1.1' 'MIT')
+license=('AGPL-3.0-or-later' 'OFL-1.1' 'MIT' 'BSD-3-Clause')
 optdepends=('xdg-desktop-portal: file pickers, file drops, window sharing and camera access'
             'gst-plugin-pipewire: read portal-authorized camera and window streams'
             'gst-plugins-good: MP4 and WebM videos in the media viewer'
@@ -45,4 +45,7 @@ package() {
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/untethered/LICENSE"
     install -Dm644 rust-client/assets/LICENSE "$pkgdir/usr/share/licenses/untethered/Liberation-fonts"
     install -Dm644 rust-client/vendor/smithay-clipboard/LICENSE "$pkgdir/usr/share/licenses/untethered/smithay-clipboard"
+    # RNNoise (nnnoiseless), Strong noise suppression in calls: BSD-3-Clause
+    # asks binaries to carry its notice.
+    install -Dm644 rust-client/licenses/nnnoiseless "$pkgdir/usr/share/licenses/untethered/nnnoiseless"
 }

@@ -1,11 +1,12 @@
 //! Input sensitivity and voice processing (call_settings.rs, calls plan steps
 //! A2 and U2), for the Voice & Video page (user_settings.rs): an automatic
 //! sensitivity switch, a live input meter with the manual threshold's slider
-//! over it, and the echo cancellation, noise suppression and gain control
-//! switches. The page's mic test shows the same meter.
+//! over it, the echo cancellation and gain control switches, and noise
+//! suppression's three choices (Off, Standard, Strong). The page's mic test
+//! shows the same meter.
 use super::{BOLD, CHANNEL, El, GREEN, MUTED, Msg, label};
 use crate::{
-    call_settings::{Change, Event, THRESHOLD_RANGE, Voice},
+    call_settings::{Change, Event, Noise, THRESHOLD_RANGE, Voice},
     desktop_call::InputLevel,
     qa_layout::tag,
 };
@@ -88,7 +89,6 @@ fn switch(on: bool, name: &'static str, change: fn(bool) -> Change, enabled: boo
     let id = match change(on) {
         Change::AutoSensitivity(_) => "voice-auto",
         Change::EchoCancellation(_) => "voice-echo",
-        Change::NoiseSuppression(_) => "voice-noise",
         Change::GainControl(_) => "voice-gain",
         _ => "voice-switch",
     };
@@ -195,12 +195,7 @@ pub(super) fn processing(voice: Voice, enabled: bool) -> El<'static> {
             Change::EchoCancellation,
             enabled,
         ),
-        switch(
-            voice.noise_suppression,
-            "Noise suppression",
-            Change::NoiseSuppression,
-            enabled,
-        ),
+        noise_suppression(voice.noise(), enabled),
         switch(
             voice.gain_control,
             "Automatic gain control",
@@ -210,5 +205,45 @@ pub(super) fn processing(voice: Voice, enabled: bool) -> El<'static> {
     ]
     .spacing(8)
     .width(Fill)
+    .into()
+}
+
+/// Noise suppression's choices, as Discord's Krisp, Standard and None, each
+/// tagged `voice-noise-…` for the fixtures. The voice panel's toggle
+/// (voice_panel.rs) switches between Off and the last of the other two.
+fn noise_suppression(chosen: Noise, enabled: bool) -> El<'static> {
+    let pick = move |noise| {
+        if enabled {
+            Msg::Voice(Event::Set(Change::Noise(noise)))
+        } else {
+            Msg::VoiceMeter
+        }
+    };
+    let choice = |name, title, detail, value| {
+        super::settings_pages::choice(name, title, detail, value, Some(chosen), pick)
+    };
+    column![
+        text("Noise suppression").size(14),
+        choice(
+            "voice-noise-strong",
+            "Strong",
+            "Removes most background noise, not just steady noise, with RNNoise. Uses a little more processing power.",
+            Noise::Strong,
+        ),
+        choice(
+            "voice-noise-standard",
+            "Standard",
+            "Removes steady background noise, such as fans and hum.",
+            Noise::Standard,
+        ),
+        choice(
+            "voice-noise-off",
+            "Off",
+            "Sends your microphone as it is.",
+            Noise::Off,
+        ),
+    ]
+    .spacing(8)
+    .padding([4, 0])
     .into()
 }

@@ -362,9 +362,13 @@ with speech-like signals (tone syllables, voiced ones with harmonics):
   twelve consecutive 100 ms windows while Alice's 410 Hz still reaches him:
   at half its level or more in the median window and never more than 26 dB
   down, since the canceller ducks the near end while the far end talks.
-- **Noise:** pink noise under 410 Hz syllables. **Noise suppression** must
-  lower the noise between syllables at Bruno by 10 dB or more and keep the
-  syllables within 3 dB.
+- **Noise:** pink noise under voiced 410 Hz syllables, with **Noise
+  suppression** chosen Off, Standard, Strong and Off again. Standard must
+  lower the noise between syllables at Bruno by 10 dB or more, Strong
+  (RNNoise, then WebRTC's suppressor) at least 6 dB more than Standard, both
+  keeping the syllables within 3 dB, and Off must bring the noise back
+  within 3 dB. Alice's client's CPU use (the process and its tokio workers)
+  is printed for each.
 - **Gate:** the threshold slider is moved to −40 dB with the arrow keys.
   Quiet noise must reach Bruno and Clara as silence, their rosters must not
   show Alice speaking, the SFU must still list her microphone unmuted, and
@@ -375,8 +379,9 @@ with speech-like signals (tone syllables, voiced ones with harmonics):
   tone must hold within 3 dB over 10 s.
 - **Defaults:** with automatic sensitivity on as well, steady noise must be
   learned and gated, and syllables over it must pass and light Alice's ring on
-  all three rosters (hers from her own gate). Every switch then goes back off
-  from the page, and `voice.json` must match the fixtures' settings again.
+  all three rosters (hers from her own gate). The same with Strong noise
+  suppression. Every switch then goes back off from the page, and
+  `voice.json` must match the fixtures' settings again.
 - **Sensitivity sweep:** with processing off, the threshold slider is driven
   through the control map from −70 dB up to 0 dB and back across Alice's
   steady 410 Hz (about −16 dBFS). Below it, Bruno and Clara must hear her and
@@ -667,9 +672,10 @@ it sends. Through the control map (`connection`, `connection-ping`, …) the
 Voice Connected panel's signal must turn amber at 300 ms of added delay, red
 at 650 ms, red at 25 % loss either way and amber at 10 %, then green again,
 and the open popover's ping and loss figures must follow (loss again once its
-ten-second window holds only the new conditions). Last, the panel's noise
-suppression toggle must change `voice.json` and the Voice & Video page's
-switch, and the page's switch the panel. With `RTC_QA_SCREENSHOTS` it saves
+ten-second window holds only the new conditions). Last, with Strong chosen
+on the Voice & Video page, the panel's noise suppression toggle must turn it
+off (`voice.json` and the page follow) and back to Strong, and the page's
+choice must reach the panel. With `RTC_QA_SCREENSHOTS` it saves
 `c4-connection-fair.png` and `c4-connection-poor.png`. `--voice-room` checks
 that each panel's signal measured its link too.
 

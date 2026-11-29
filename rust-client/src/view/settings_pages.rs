@@ -110,7 +110,7 @@ fn secondary(_: &Theme, s: button::Status) -> button::Style {
 
 /// A radio choice tagged for the fixtures, `selected` when chosen. Its
 /// description picks it too.
-fn choice<V: Copy + Eq + 'static>(
+pub(super) fn choice<V: Copy + Eq + 'static>(
     name: &'static str,
     title: &'static str,
     detail: &'static str,
