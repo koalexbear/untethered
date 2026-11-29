@@ -1,5 +1,32 @@
 {
  "claims": {
+  "P4": {
+   "branch": "claude/p4-windows-video",
+   "claimed": "2026-11-29T01:37:59Z",
+   "notes": [],
+   "owner": "p4-windows",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/Cargo.lock",
+    "rust-client/Cargo.toml",
+    "rust-client/src/backend/mod.rs",
+    "rust-client/src/engine/media.rs",
+    "rust-client/src/engine/mod.rs",
+    "rust-client/src/inline_player.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/player.rs",
+    "rust-client/src/player/*",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/players.rs",
+    "rust-client/src/view/viewer.rs",
+    "rust-client/src/viewer.rs"
+   ],
+   "status": "working",
+   "title": "Video playback on Windows",
+   "updated": "2026-11-29T01:37:59Z",
+   "worktree": ".claude/worktrees/agent-ab58c911f44fc2aa7"
+  },
   "U4": {
    "branch": "claude/u4-go-live-5fc653",
    "claimed": "2026-11-28T22:26:53Z",
@@ -123,6 +150,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "u4-go-live",
@@ -226,6 +258,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "u6-stage",
@@ -293,6 +330,11 @@
      "at": "2026-11-29T01:37:57Z",
      "by": "p4-windows",
      "text": "p4-windows (P4, Windows video): builds on overnight. In main.rs I only change the cfg(target_os = \"linux\") lines on the media player items (mod player/inline_player, Msg::ViewerVideo/Player*/Inline*, their update arms, the player subscriptions, the viewer's Space key) to also cover Windows; nothing in calls. README/ROADMAP: only the P4 row, the Known gaps video line and README's viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "c1-encoding",
@@ -357,6 +399,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/Cargo.toml: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "c2-system-audio",
@@ -496,6 +543,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "c3-group-calls",
@@ -584,6 +636,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares ROADMAP.md, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "c4-connection",
@@ -662,6 +719,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "c5-popout",
@@ -728,6 +790,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "keybinds",
@@ -830,6 +897,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/view/viewer.rs, rust-client/src/viewer.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "gaps-sweep",
@@ -952,6 +1024,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "packs-m11",
@@ -1074,6 +1151,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "polls-m9",
@@ -1098,7 +1180,13 @@
   "msc-drafts": {
    "branch": "claude/msc-drafts",
    "claimed": "2026-11-29T01:33:10Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares ROADMAP.md: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    }
+   ],
    "owner": "msc-drafts",
    "paths": [
     "ROADMAP.md",
@@ -1152,6 +1240,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:59Z",
+     "by": "p4-windows",
+     "text": "[P4] shares README.md, ROADMAP.md, rust-client/Cargo.lock, rust-client/Cargo.toml: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
     }
    ],
    "owner": "rnnoise",
