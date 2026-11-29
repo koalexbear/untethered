@@ -839,7 +839,8 @@ pub struct RoomList {
     pub invites: Vec<Invite>,
 }
 
-/// Someone found in the user directory (dms.rs).
+/// Someone found in the user directory (dms.rs), or a room's member as the
+/// store has them (`RoomSummary::people`).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Person {
     pub id: String,
@@ -947,6 +948,11 @@ pub struct RoomSummary {
     /// This account's name in the room and when it was set (names.rs).
     #[serde(default)]
     pub me: Option<names::Own>,
+    /// The profiles the store has, with no request, of the people the room
+    /// shows before it's opened and its member list loads: a DM's other
+    /// members and who's in its call.
+    #[serde(default)]
+    pub people: Vec<Person>,
 }
 
 /// A space's current edge to a child, with the fields the spec orders

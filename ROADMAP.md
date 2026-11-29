@@ -141,7 +141,7 @@ doesn't:
 | **N5. Channel order** · done | Spec (`m.space.child` `order`) | Drag to reorder channels and categories, writing `m.space.child` `order`. Categories are the spaces a space lists; dropping a channel in another moves its edge there. | The order made here appears in Element's space view. |
 | **N6. System tray** · done | Client | A tray icon (StatusNotifierItem on KDE and GNOME, for example with `ksni`; the notification area on Windows) with an unread and mention badge. Closing the window keeps Untethered running in the tray, as Discord does (a setting, on by default), so messages, notifications, ringing and calls carry on. The tray menu offers Open, Mute, Deafen, Do Not Disturb and Quit; optionally start at login (XDG autostart, the Windows Run key) minimised to the tray. Not applicable on the web. | Close the window during a call: audio continues, the tray shows the call and a mention badge, Mute in the tray menu mutes, an incoming DM call still rings, and Quit leaves the call and exits cleanly. |
 | **N7. Search across a space** · done | Spec (`/search`, unencrypted rooms); a local index for encrypted | Search a space or all rooms with Discord's filters (`from:`, `in:`, `has:file`/`image`/`link`, `before:`, `after:`): the homeserver's search for unencrypted rooms, so it finds history this device never loaded, and a local full-text index for encrypted ones, which Untethered fills in the background: it pages encrypted rooms' history into the event cache slowly (searched rooms first, then the most recently active), pauses while you scroll or a call runs, backs off when the homeserver pushes back, stops at each room's start or an age limit, resumes after a restart from what the event cache kept, and asks nothing when switched off (a switch in the search panel, on by default). Results say which rooms were searched and how far back, and an open search runs again as indexing reaches further. | A week-old file found with `from:` and `has:file` in an unencrypted channel never opened on this device, and in an encrypted one once indexed. `scripts/qa_search_index.py`: an encrypted room with a long history this device never opened becomes searchable by a word from its oldest message without Load older history; switched off, no `/messages`; a 429 makes it wait longer; after a restart it goes on from the token where it stopped. |
-| **N8. Server rail order and folders** · done | Order: unstable MSC3230, as Element; folders: own account data | Drag servers to reorder them, saved as Element does (`org.matrix.msc3230.space_order` in each space's account data) so both clients agree, and group them into folders, which only Untethered shows (its own account data, `io.github.koalexbear.untethered.space_folders`). | The order and a folder made here are the same after a restart and on a second device. |
+| **N8. Server rail order and folders** · done | Order: unstable MSC3230, as Element; folders: own account data | Drag servers to reorder them, saved as Element does (`org.matrix.msc3230.space_order` in each space's account data) so both clients agree, and group them into folders, which only Untethered shows (its own account data, `io.github.koalexbear.untethered.space_folders`). Which folders are open is kept per device, as on Discord, and a closed folder opens while a server is held over it. | The order and a folder made here are the same after a restart and on a second device. |
 | **N9. Sounds and shortcuts** · done | Client | Sounds for messages, mentions, voice join and leave, mute and deafen, each with a switch; Discord's shortcuts: next unread channel (Alt+Shift+↓), mark a server read (Shift+Escape), and Ctrl+/ for the list. | Each sound plays and can be turned off; Alt+Shift+↓ opens the next unread channel. |
 
 ### Phase 4 — media follow-ups
@@ -237,12 +237,17 @@ and popout stream windows (C5).
 
 ### Known gaps
 
-- With the tiny-skia renderer, switching images in the viewer can leave a
-  one-pixel line from the previous image (partial redraw); wgpu redraws fully.
+- The tiny-skia renderer ignores a picture's own clip (iced_tiny_skia
+  0.14), so a picture that covers its box is drawn in a layer of the box
+  (`view/zoom.rs`): galleries, the viewer's strip and profile banners are.
+  A space's banner (Server Settings, the channel list's header) isn't yet,
+  and spills past its box there.
 - Video plays on Linux, where it depends on the system's GStreamer codecs,
   and in the browser; not yet on Windows (P4).
-- Profile pictures of members who never posted come from their membership
-  event, so they appear once the member list has loaded.
+- Members who never posted show their pictures once the room's state has
+  loaded, read in one request when the room is first opened in a session;
+  until then, and in rooms not opened, only a DM's people and whoever is in
+  a room's call show theirs (from the store, with no request).
 - Image packs (M11): a room's pack under the unstable name, a space's
   banner (C1) and its custom role names (C2) aren't in sliding sync's
   required state (matrix-sdk-ui fixes it), so each is read from the
@@ -255,9 +260,6 @@ and popout stream windows (C5).
   only the unstable ones: a vote sent here counts once its event comes back
   from the server, not at once as in an unstable poll. Only the creator's
   end closes a stable poll; MSC3381 also lets moderators end one.
-- Fetching an older room's keys from backup isn't covered by a live test
-  yet: `scripts/qa_room_upgrades.py` has no encrypted rooms with keys only
-  in backup.
 - Search in encrypted rooms covers what this device has loaded, which
   background indexing fills slowly (its live test runs on the desktop; the
   browser build runs the same engine code untested). A room open in the

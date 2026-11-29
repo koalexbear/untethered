@@ -43,7 +43,8 @@ pub(super) fn banner<'a>(app: &'a App, fields: Option<&Fields>, height: f32) -> 
     let mxc = fields.and_then(|f| f.banner.as_deref());
     let loaded = mxc.and_then(|m| app.profile_fields.banner(m));
     if let Some(picture) = loaded {
-        return match crate::profile_fields::moving(picture) {
+        // Cropped to its box in a layer, which tiny-skia needs (zoom.rs).
+        let banner: El<'a> = match crate::profile_fields::moving(picture) {
             Some(frames) => animated::animated(frames.clone())
                 .width(Fill)
                 .height(height)
@@ -55,6 +56,7 @@ pub(super) fn banner<'a>(app: &'a App, fields: Option<&Fields>, height: f32) -> 
                 .content_fit(ContentFit::Cover)
                 .into(),
         };
+        return super::zoom::layered(banner);
     }
     match (mxc, tint) {
         // Still loading: the accent, or a plain strip, at the banner's size.

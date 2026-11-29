@@ -21,12 +21,19 @@ must:
   nickname too;
 - reset it from the right-click menu on Quinn's own name, which puts the
   global name back in every room of Guild.
+Before that, Mira, who has a magenta profile picture, joined general,
+Guild's voice channel hangout (where she's in a call: a MatrixRTC
+membership) and a DM with Quinn, and never posted. Without the member
+list open, her picture must show in the DM list, under hangout in Guild's
+channel list (hangout never opened), and in the composer's @ suggestions
+in general.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
 client build. From a worktree, point UNTETHERED_BACKEND at the main
 checkout's `.dev/backends/…/gomuks`.
 """
 import argparse
 import contextlib
+import io
 import os
 from pathlib import Path
 import secrets
@@ -58,6 +65,14 @@ HELLO = "Hello from the guild hall"
 ORDER = "Moderators keep order here"
 LOBBY = "Hello from the lobby"
 CHATTER = "Lobby chatter"
+DIRECT = (36, 64)
+MAGENTA = (230, 0, 230)
+CALL_MEMBER = "org.matrix.msc3401.call.member"
+CTRL, BACKSPACE = "\ue009", "\ue003"
+
+
+def magenta(p):
+    return p[0] > 170 and p[2] > 170 and p[1] < 90
 
 
 def main():
@@ -77,6 +92,17 @@ def main():
         http("PUT", f"{api}/profile/{quote(me, safe='')}/displayname", headers=hdr, json={"displayname": GLOBAL})
         http("PUT", f"{api}/profile/{quote(enzo, safe='')}/displayname", headers=enzo_hdr,
              json={"displayname": "Enzo"})
+        # Mira: a magenta picture, set before she joins anything, so her
+        # member events carry it; she never posts.
+        mira, _, mira_hdr = register(hs, "mira" + secrets.token_hex(3))
+        http("PUT", f"{api}/profile/{quote(mira, safe='')}/displayname", headers=mira_hdr,
+             json={"displayname": "Mira"})
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGB", (96, 96), MAGENTA).save(buf, "PNG")
+        mxc = http("POST", f"{hs}/_matrix/media/v3/upload?filename=mira.png",
+                   headers={**mira_hdr, "Content-Type": "image/png"}, data=buf.getvalue()).json()["content_uri"]
+        http("PUT", f"{api}/profile/{quote(mira, safe='')}/avatar_url", headers=mira_hdr, json={"avatar_url": mxc})
 
         def path(room):
             return f"{api}/rooms/{quote(room, safe='')}"
@@ -102,6 +128,24 @@ def main():
                  json={"via": [SERVER_NAME]})
         for room in (space, general, random, lobby):
             http("POST", f"{path(room)}/join", headers=enzo_hdr, json={})
+        # Mira in general and in a call in hangout, Guild's voice channel,
+        # and a DM she starts with Quinn.
+        hangout = create(hdr, name="hangout", preset="private_chat", invite=[mira],
+                         creation_content={"type": "org.matrix.msc3417.call"},
+                         power_level_content_override={"events": {CALL_MEMBER: 0}})
+        http("PUT", f"{path(space)}/state/m.space.child/{quote(hangout, safe='')}", headers=hdr,
+             json={"via": [SERVER_NAME]})
+        for room in (space, general):
+            http("POST", f"{path(room)}/invite", headers=hdr, json={"user_id": mira})
+        for room in (space, general, hangout):
+            http("POST", f"{path(room)}/join", headers=mira_hdr, json={})
+        http("PUT", f"{path(hangout)}/state/{CALL_MEMBER}/{quote(f'_{mira}_MIRA_m.call', safe='')}",
+             headers=mira_hdr, json={"application": "m.call", "scope": "m.room", "call_id": "",
+                                     "device_id": "MIRA", "focus_active": {"type": "livekit"},
+                                     "foci_preferred": []})
+        dm = create(mira_hdr, preset="trusted_private_chat", is_direct=True, invite=[me])
+        http("POST", f"{path(dm)}/join", headers=hdr, json={})
+        http("PUT", f"{api}/user/{quote(me, safe='')}/account_data/m.direct", headers=hdr, json={mira: [dm]})
         say(hdr, general, HELLO)
         say(enzo_hdr, general, ORDER)
         say(hdr, lobby, LOBBY)
@@ -122,8 +166,9 @@ def main():
         version = http("GET", f"{path(general)}/state/m.room.create", headers=hdr).json().get("room_version", "1")
         # The creator: Owner in a version 12 room, Admin at 100 before.
         badge = "owner" if version.isdigit() and int(version) >= 12 else "admin"
-        print(f"Synapse at {hs}: {me} ({GLOBAL}) runs Guild with general and random, shares lobby with "
-              f"{enzo} on gomuks, who moderates Guild", flush=True)
+        print(f"Synapse at {hs}: {me} ({GLOBAL}) runs Guild with general, random and the voice channel "
+              f"hangout, shares lobby with {enzo} on gomuks, who moderates Guild; {mira} (Mira) joined general "
+              "and a call in hangout, started a DM with Quinn, and never posted", flush=True)
 
         def add_news():
             news = create(enzo_hdr, name="news", preset="private_chat", invite=[me])
@@ -137,8 +182,10 @@ def main():
             return news
 
         look(tmp, args.shots, rooms, names, stored_name, add_news, badge)
-        print("PASS: badges follow each room's power levels; a nickname set for Guild shows in its rooms only, "
-              "reaches a channel joined later, and resets from the right-click menu", flush=True)
+        print("PASS: a member who never posted shows her picture in the DM list, a voice channel's call and @ "
+              "suggestions without the member list; badges follow each room's power levels; a nickname set for "
+              "Guild shows in its rooms only, reaches a channel joined later, and resets from the right-click menu",
+              flush=True)
     finally:
         if peer:
             peer.close()
@@ -305,7 +352,42 @@ def look(tmp, shots, rooms, names, stored_name, add_news, badge):
         toolbar = Ui(lambda: words(WINDOW), lambda pos: None, lambda: kde.capture().convert("RGB"),
                      width=WINDOW[2], height=WINDOW[3] - TITLE_BAR, origin=(0, TITLE_BAR))
 
+        def pictured(label, find, timeout=60):
+            """Where `find` reads Mira's name with her magenta picture just
+            left of it."""
+            def ok():
+                at = find()
+                if not at:
+                    return None
+                px, (x, y) = kde.capture().convert("RGB").load(), at
+                n = sum(magenta(px[i, j]) for i in range(max(0, x - 90), x - 8) for j in range(y - 16, y + 16))
+                return at if n >= 40 else None
+            try:
+                return wait_for(label, ok, timeout)
+            finally:
+                shot(label.replace(" ", "-")[:40])
+
         def steps():
+            # Mira, who never posted: her picture without the member list.
+            rail(DIRECT)
+            pictured("mira in the dm list", lambda: word("mira", SIDEBAR) or side("mira"))
+            print("UI: the DM list shows Mira's picture", flush=True)
+            open_guild()
+            pictured("mira in hangout's call", lambda: word("mira", SIDEBAR) or side("mira"))
+            print("UI: Guild's channel list shows Mira's picture in hangout's call, hangout never opened",
+                  flush=True)
+            open_room("general")
+            wait_for("Enzo's message", lambda: word("order"), 60)
+            tap(kde, 700, 850)  # the composer
+            kde.type("@mir")
+            try:
+                pictured("mira in the suggestions", lambda: word("mira", (330, 400, 1180, 840)), 30)
+            finally:
+                kde.keys(("Down", ESCAPE), ("Up", ESCAPE))
+                kde.select_all()
+                kde.keys(("Down", BACKSPACE), ("Up", BACKSPACE))
+            print("UI: the composer's @ suggestions show Mira's picture in general, member list closed", flush=True)
+
             # Badges, from each room's power levels.
             open_guild()
             open_room("general")

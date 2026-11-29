@@ -275,12 +275,13 @@ fn thumb<'a>(app: &'a App, p: &'a Post, m: &'a Media, current: bool) -> Option<E
     const SIZE: f32 = 52.;
     let event = p.event_id.clone()?;
     let picture: El = match m.preview.as_ref().and_then(|s| app.inline.ready(s)) {
-        Some(h) => image(h.clone())
-            .width(SIZE)
-            .height(SIZE)
-            .content_fit(iced::ContentFit::Cover)
-            .border_radius(4)
-            .into(),
+        Some(h) => super::zoom::layered(
+            image(h.clone())
+                .width(SIZE)
+                .height(SIZE)
+                .content_fit(iced::ContentFit::Cover)
+                .border_radius(4),
+        ),
         None => container(Space::new())
             .width(SIZE)
             .height(SIZE)

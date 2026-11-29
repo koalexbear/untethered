@@ -141,18 +141,20 @@ impl App {
         let source = m.preview.as_ref();
         let moving = source.and_then(|s| self.inline.moving(s));
         let picture: El = match (moving, source.and_then(|s| self.inline.ready(s))) {
-            (Some(frames), _) => super::animated::animated(frames.clone())
-                .width(size)
-                .height(size)
-                .content_fit(iced::ContentFit::Cover)
-                .border_radius(6.)
-                .into(),
-            (None, Some(h)) => image(h)
-                .width(size)
-                .height(size)
-                .content_fit(iced::ContentFit::Cover)
-                .border_radius(6)
-                .into(),
+            (Some(frames), _) => super::zoom::layered(
+                super::animated::animated(frames.clone())
+                    .width(size)
+                    .height(size)
+                    .content_fit(iced::ContentFit::Cover)
+                    .border_radius(6.),
+            ),
+            (None, Some(h)) => super::zoom::layered(
+                image(h)
+                    .width(size)
+                    .height(size)
+                    .content_fit(iced::ContentFit::Cover)
+                    .border_radius(6),
+            ),
             (None, None) => container(Space::new())
                 .width(size)
                 .height(size)

@@ -1802,8 +1802,9 @@ async fn matrix_sdk_room_upgrades() {
         .iter()
         .map(|h| h.id.clone())
         .collect();
+    // The homeserver's full-text search matches whole words (N7), so
+    // "before 40" isn't a hit for "before 4".
     assert!(hits.contains(&before[3]), "{hits:?}");
-    assert!(hits.contains(&before[39]), "{hits:?}");
     app.clear_search();
     println!("matrix-sdk: search found the first version's messages from the newest room");
 
@@ -1854,6 +1855,192 @@ async fn matrix_sdk_room_upgrades() {
     assert!(!r.seams[0].readable && r.seams[0].index == 0);
     println!("matrix-sdk: the archive's divider says its older history isn't available");
     stop(app, engine).await;
+}
+
+/// An older room's keys from key backup (upgrades.rs), after
+/// `matrix_sdk_room_upgrades` set up recovery on its device:
+/// `scripts/qa_room_upgrades.py` documents the vault.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "run scripts/qa_room_upgrades.py (disposable Synapse)"]
+async fn matrix_sdk_room_upgrade_keys_from_backup() {
+    let fixture: Value =
+        serde_json::from_slice(&std::fs::read(env::var("UNTETHERED_QA_FIXTURE").unwrap()).unwrap())
+            .unwrap();
+    let base = PathBuf::from(env::var_os("UNTETHERED_QA_PROFILES").unwrap());
+    // The device that set up recovery, again.
+    let (mut app, rx, engine) = session_at(&base.join("upgrades"));
+    wait(&mut app, &rx, "the first device restored", |a| {
+        a.logged_in && a.verified
+    })
+    .await;
+
+    // The vault: encrypted history sent from this device in its first
+    // version; once the keys are in key backup it's upgraded, and a message
+    // goes to the new room too. Then this device stops, so only key backup
+    // has the keys.
+    let vault = rooms::string(&fixture["vault"]);
+    let server = fixture["server"].as_str().unwrap().to_owned();
+    let (user, password) = (
+        rooms::string(&fixture["username"]),
+        rooms::string(&fixture["password"]),
+    );
+    let other_device = OtherDevice {
+        http: reqwest::Client::new(),
+        server: server.clone(),
+        token: rooms::string(&fixture["token"]),
+    };
+    wait(&mut app, &rx, "the vault listed", |a| {
+        a.live.list.contains_key(&vault)
+    })
+    .await;
+    assert!(app.live.list[&vault].encrypted);
+    let secrets: Vec<String> = (1..=3).map(|i| format!("vault secret {i}")).collect();
+    send_all(&mut app, &rx, &vault, &secrets).await;
+    other_device.backed_up(&mut app, &rx, &vault).await;
+    let upgraded = other_device
+        .post(
+            &["rooms", &vault, "upgrade"],
+            serde_json::json!({"new_version": "11"}),
+        )
+        .await;
+    let vault_new = rooms::string(&upgraded["replacement_room"]);
+    wait(&mut app, &rx, "the vault's new room listed", |a| {
+        a.live.list.contains_key(&vault_new) && !a.live.list.contains_key(&vault)
+    })
+    .await;
+    let after = vec!["vault after".to_owned()];
+    send_all(&mut app, &rx, &vault_new, &after).await;
+    other_device.backed_up(&mut app, &rx, &vault_new).await;
+    stop(app, engine).await;
+    println!(
+        "matrix-sdk: the vault's encrypted history is in key backup, upgraded with a message after"
+    );
+
+    // A new device, verified with the recovery key, reads the newest room
+    // back into the first version: those keys come from backup.
+    let recovery = std::fs::read_to_string(base.join("upgrades/recovery-key")).unwrap();
+    let (mut b, rb, eb) = sign_in(&base.join("upgrades-new"), &server, &user, &password).await;
+    wait(&mut b, &rb, "recovery state known", |b| {
+        b.sdk_ui.recovery != super::Recovery::Unknown
+    })
+    .await;
+    b.recovery = recovery.trim().to_owned();
+    let _ = b.update(Msg::Verify);
+    wait(&mut b, &rb, "the new device verified", |b| b.verified).await;
+    wait(&mut b, &rb, "the vault listed once", |b| {
+        b.live.list.contains_key(&vault_new) && !b.live.list.contains_key(&vault)
+    })
+    .await;
+    let _ = b.update(Msg::Open(vault_new.clone()));
+    paginate_to_start(&mut b, &rb, &vault_new).await;
+    wait(
+        &mut b,
+        &rb,
+        "the first version's messages decrypted with keys from backup",
+        |b| {
+            let r = &b.live.list[&vault_new];
+            secrets.iter().all(|s| {
+                r.posts()
+                    .any(|p| p.text() == s && p.from.as_deref() == Some(vault.as_str()))
+            }) && r
+                .posts()
+                .any(|p| p.text() == "vault after" && p.from.is_none())
+        },
+    )
+    .await;
+    let r = &b.live.list[&vault_new];
+    assert_eq!(r.seams.len(), 1);
+    assert!(r.seams[0].readable);
+    println!(
+        "matrix-sdk: a new device scrolled the vault back into its first version, decrypted with keys from backup"
+    );
+    stop(b, eb).await;
+}
+
+/// Send each of `bodies` to `room` from `app`, one after another.
+async fn send_all(app: &mut App, rx: &Receiver<Event>, room: &str, bodies: &[String]) {
+    let _ = app.update(Msg::Open(room.to_owned()));
+    for body in bodies {
+        app.editor = text_editor::Content::with_text(body);
+        let _ = app.update(Msg::Send);
+        wait(app, rx, "a message sent", |a| {
+            a.live.list[room]
+                .posts()
+                .any(|p| p.text() == body && p.event_id.is_some() && p.from.is_none())
+        })
+        .await;
+    }
+}
+
+/// Another device of the test's account, over the client-server API.
+struct OtherDevice {
+    http: reqwest::Client,
+    server: String,
+    token: String,
+}
+
+impl OtherDevice {
+    fn url(&self, path: &[&str]) -> url::Url {
+        let mut url = url::Url::parse(&self.server).unwrap();
+        url.path_segments_mut()
+            .unwrap()
+            .extend(["_matrix", "client", "v3"])
+            .extend(path);
+        url
+    }
+
+    async fn get(&self, url: url::Url) -> Value {
+        let response = self
+            .http
+            .get(url)
+            .bearer_auth(&self.token)
+            .send()
+            .await
+            .unwrap();
+        assert!(response.status().is_success(), "{}", response.status());
+        response.json().await.unwrap()
+    }
+
+    async fn post(&self, path: &[&str], body: Value) -> Value {
+        let response = self
+            .http
+            .post(self.url(path))
+            .bearer_auth(&self.token)
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert!(
+            response.status().is_success(),
+            "{path:?}: {}",
+            response.status()
+        );
+        response.json().await.unwrap()
+    }
+
+    /// Wait (handling `app`'s events) until key backup has a session of
+    /// `room`'s.
+    async fn backed_up(&self, app: &mut App, rx: &Receiver<Event>, room: &str) {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(90);
+        loop {
+            let version = self.get(self.url(&["room_keys", "version"])).await;
+            let mut url = self.url(&["room_keys", "keys", room]);
+            url.query_pairs_mut()
+                .append_pair("version", version["version"].as_str().unwrap_or_default());
+            let keys = self.get(url).await;
+            if keys["sessions"].as_object().is_some_and(|s| !s.is_empty()) {
+                return;
+            }
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "{room}'s keys never reached key backup"
+            );
+            if let Ok(Ok(event)) = tokio::time::timeout(Duration::from_millis(500), rx.recv()).await
+            {
+                app.engine_event(event);
+            }
+        }
+    }
 }
 
 /// A room left on another device while the app was closed drops out of the

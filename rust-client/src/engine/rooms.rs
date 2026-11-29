@@ -11,7 +11,7 @@
 //! account's member state, which is all the SDK reads. The room list leaves
 //! out the rooms the homeserver says this account isn't in
 //! ([`left_elsewhere`]).
-use super::{ChildEdge, Event, Failure, RoomList, RoomSummary, messaging};
+use super::{ChildEdge, Event, Failure, Person, RoomList, RoomSummary, messaging};
 use crate::permissions::StateDoc;
 use async_channel::Sender;
 use futures_util::{FutureExt, Stream, StreamExt, future::FusedFuture};
@@ -20,11 +20,12 @@ use matrix_sdk::{
     config::RequestConfig,
     deserialized_responses::{RawAnySyncOrStrippedState, SyncOrStrippedState},
     ruma::{
-        OwnedRoomId,
+        OwnedRoomId, OwnedUserId, UserId,
         api::client::membership::joined_rooms,
         events::{
             RoomAccountDataEventType, StateEventType, SyncStateEvent,
-            fully_read::FullyReadEventContent, space::child::SpaceChildEventContent,
+            fully_read::FullyReadEventContent, room::member::MembershipState,
+            space::child::SpaceChildEventContent,
         },
     },
     sync::RoomUpdates,
@@ -34,6 +35,8 @@ use serde_json::Value;
 
 /// `notifications::spaces::PREF`; that module is Linux and web only.
 const SPACE_ALERTS: &str = "com.untethered.space_alerts.v1";
+/// The most people a room's summary carries profiles for.
+const PEOPLE: usize = 25;
 use std::{collections::BTreeSet, time::Duration};
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
@@ -226,6 +229,22 @@ async fn summary(room: &Room) -> RoomSummary {
             .and_then(|m| m.avatar_url().map(ToString::to_string)),
         (None, None) => None,
     };
+    // A DM's too: a group DM's call shows who's in it (calls plan C3).
+    let call_members = if voice || dm {
+        call_members(room).await
+    } else {
+        Vec::new()
+    };
+    let mut people = BTreeSet::new();
+    if dm {
+        people.extend(
+            targets
+                .iter()
+                .filter_map(|t| t.as_user_id().map(ToOwned::to_owned)),
+        );
+    }
+    people.extend(in_call(&call_members));
+    let people = stored_people(room, people).await;
     RoomSummary {
         avatar,
         name: room
@@ -239,12 +258,8 @@ async fn summary(room: &Room) -> RoomSummary {
         dm,
         dm_peer: peer.map(|p| p.to_string()),
         voice,
-        // A DM's too: a group DM's call shows who's in it (calls plan C3).
-        call_members: if voice || dm {
-            call_members(room).await
-        } else {
-            Vec::new()
-        },
+        call_members,
+        people,
         encrypted: room.encryption_state().is_encrypted(),
         unread_messages: room.num_unread_messages(),
         unread_mentions: room.num_unread_mentions(),
@@ -294,6 +309,41 @@ async fn space_order(room: &Room) -> Option<String> {
         .as_str()
         .filter(|o| crate::channel_order::valid(o))
         .map(str::to_owned)
+}
+
+/// Who has a call membership with content (an empty one is a left call).
+fn in_call(events: &[Value]) -> impl Iterator<Item = OwnedUserId> + '_ {
+    events
+        .iter()
+        .filter(|e| e["content"].as_object().is_some_and(|c| !c.is_empty()))
+        .filter_map(|e| UserId::parse(e["sender"].as_str()?).ok())
+}
+
+/// The profiles of `users` (but this account) as the store has them, with
+/// no request: what a room shows of them before it's opened and its member
+/// list loads, as Element shows a DM's or a call's people (avatars.rs).
+async fn stored_people(room: &Room, users: BTreeSet<OwnedUserId>) -> Vec<Person> {
+    let mut people = Vec::new();
+    for user in users
+        .iter()
+        .filter(|u| *u != room.own_user_id())
+        .take(PEOPLE)
+    {
+        let Ok(Some(member)) = room.get_member_no_sync(user).await else {
+            continue;
+        };
+        if matches!(
+            member.membership(),
+            MembershipState::Join | MembershipState::Invite
+        ) {
+            people.push(Person {
+                id: user.to_string(),
+                name: member.display_name().map(ToOwned::to_owned),
+                avatar: member.avatar_url().map(ToString::to_string),
+            });
+        }
+    }
+    people
 }
 
 /// A state event from the store as the App keeps it. Fields are read from

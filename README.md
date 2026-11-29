@@ -101,10 +101,12 @@ then by room ID; a subspace has its own place there too. Drag a server to
 move it; a line shows where it lands and Escape cancels. Only the moved server
 gets a new order where its neighbours leave room (servers without one ahead
 of it get one too), so Element shows the same order. As on Discord, drop a
-server on another to make a folder: click the folder to open or close it,
-drop more servers on it, drag one out to take it out (a folder left empty
-goes), and right-click it for **Folder Settings**, its name and colour. A
-closed folder adds up its servers' unreads and mentions. Folders are kept in
+server on another to make a folder: click the folder to open or close it
+(each device remembers which are open), drop more servers on it (hold one
+over a closed folder for a moment and it opens), drag one out to take it out
+(a folder left empty goes), and right-click it for **Folder Settings**, its
+name and colour. A closed folder adds up its servers' unreads and mentions.
+Folders are kept in
 your account data (`io.github.koalexbear.untethered.space_folders`), so your
 other devices show them; other Matrix apps show the same servers in the same
 order, without folders ([live test](scripts/qa_server_rail.py)).
