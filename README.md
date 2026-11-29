@@ -763,7 +763,14 @@ Screen**, and that person's volume; right-click it for their whole menu.
 The stage's header has **Open Chat**, **Hide Members Without Video**,
 **Theater** and **Full Screen**: full screen shows only the stage, the
 focused tile filling the screen with the control bar over its foot, and
-**Esc** returns the window to its earlier size. Turning the camera off
+**Esc** returns the window to its earlier size. **Pop Out**, on a playing
+camera's or screen share's toolbar (or the header's, for the tile shown
+big), opens it in a window of its own, named for whose it is and what it
+shows; the stage shows **Popped out** with **Bring back** in its place. The
+popout keeps playing while the main window shows another channel or server,
+or closes to the tray, and has its own **Full Screen**, the person's volume
+and **Return to stage**; closing it returns the tile, and it closes when the
+stream ends or you leave the call. Turning the camera off
 keeps the conversation going; **Disconnect** releases capture.
 [Two-way Linux video test](experiments/rtc-audio/README.md#verify-dm-video).
 

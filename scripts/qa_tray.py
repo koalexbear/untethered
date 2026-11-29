@@ -297,7 +297,22 @@ def settings_persist(kde):
         # The gear at the right of the user panel, at the foot of the sidebar
         # (KWin sizes the frame: HEIGHT includes the title bar).
         press(RAIL + SIDEBAR - 25, HEIGHT - USER_PANEL // 2)
-        wait_for("User Settings", lambda: {"system", "close", "sign-in"} <= {w for w, _, _ in words()}, 15)
+        def turn():
+            # My Account's tray switches sit below its fold since S1: turn
+            # the wheel over the page. The client applies the turn with the
+            # next pointer frame.
+            x, y = WIDTH * 2 // 3, HEIGHT // 2
+            kde.actions("wheel", [{"type": "scroll", "x": x, "y": y, "deltaX": 0, "deltaY": 240}])
+            kde.actions("pointer", [{"type": "pointerMove", "x": x + 2, "y": y + 2}])
+        def shown():
+            if {"system", "close", "sign-in"} <= {w for w, _, _ in words()}:
+                return True
+            turn()
+            return False
+        wait_for("User Settings' tray switches", shown, 30)
+        # Once more, so both rows clear the window's foot.
+        turn()
+        time.sleep(.6)
     def switch(title):
         """The switch at the right end of the setting row titled `title`:
         its centre, and whether it's on (the theme's blurple track)."""

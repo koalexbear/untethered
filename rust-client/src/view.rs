@@ -26,6 +26,9 @@ mod link_preview;
 #[cfg(target_os = "linux")]
 mod players;
 mod polls;
+/// A popped-out stream's window (calls plan C5).
+#[cfg(target_os = "linux")]
+mod popout;
 mod switcher;
 mod zoom;
 pub(crate) use link_preview::image_source as link_preview_image;
@@ -55,6 +58,8 @@ mod tray;
 mod typing;
 mod upgrades;
 pub(crate) mod user_settings;
+#[cfg(target_os = "linux")]
+mod video_frame;
 mod viewer;
 mod voice_message;
 #[cfg(target_os = "linux")]
@@ -1484,6 +1489,17 @@ impl App {
                 icon_button(glyph, tip, active, Some(action), tooltip::Position::Bottom),
             )
         };
+        let (muted, deafened) = (self.local_audio.muted, self.local_audio.deafened);
+        let ctx = call_stage::Context {
+            avatars: &self.avatars,
+            own: self.own_picture(r),
+            muted,
+            deafened,
+            hide_no_video: hide,
+            fullscreen,
+            popouts: &self.stage.popouts,
+        };
+        let popout = call_stage::focused_stream(c, r, &self.matrix_id, &ctx);
         let header = row![
             column![
                 text(match (c.group, r.dm) {
@@ -1535,6 +1551,21 @@ impl App {
                 c.theater,
                 Msg::CallLayout(c.id, false),
             ),
+            // The stream shown big, into a window of its own (calls plan C5).
+            crate::qa_layout::tag(
+                "stage-popout",
+                if popout.is_some() { "off" } else { "disabled" },
+                "Pop Out",
+                icon_button(
+                    Icon::PopOut,
+                    "Pop Out",
+                    false,
+                    popout.map(|(user, source)| {
+                        Msg::Popout(crate::popout::PopoutMsg::Open(c.id, user, source))
+                    }),
+                    tooltip::Position::Bottom,
+                ),
+            ),
             header_button(
                 "stage-fullscreen",
                 "off",
@@ -1558,7 +1589,6 @@ impl App {
                 None,
             )
         };
-        let (muted, deafened) = (self.local_audio.muted, self.local_audio.deafened);
         let bar = call_stage::control_bar(c, muted, deafened, fullscreen);
         // The sidebar's Voice Connected panel holds the Go Live sheet when
         // it shows; otherwise the bar does, the sheet above it.
@@ -1575,21 +1605,7 @@ impl App {
                 Msg::VoiceMenu(None),
             )
         };
-        let stage = call_stage::view(
-            c,
-            r,
-            &self.matrix_id,
-            &call_stage::Context {
-                avatars: &self.avatars,
-                own: self.own_picture(r),
-                muted,
-                deafened,
-                hide_no_video: hide,
-                fullscreen,
-            },
-            &menu,
-            bar,
-        );
+        let stage = call_stage::view(c, r, &self.matrix_id, &ctx, &menu, bar);
         let panel: El = if fullscreen {
             stage
         } else {

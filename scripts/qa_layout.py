@@ -53,7 +53,17 @@ The call's controls (calls plan U1, U2, U3, U4, U6):
                     fullscreen-<kind>: (state on in full screen),
                     volume-<kind>: (opens their menu); stop-watching:<user ID>
                     on a watched share; stream-settings and stream-stop on
-                    your own
+                    your own; popout-<kind>: (Pop Out, on a tile playing
+                    video; calls plan C5)
+  popped out (C5)   on the stage, popped-<kind>:<user ID> (Popped out, in the
+                    tile's place) and popped-return-<kind>: (Bring back);
+                    stage-popout in the header (state "disabled" with no
+                    stream shown big). The popout window's own controls, in
+                    the same map but in that window's coordinates:
+                    popout-view-<kind>:<user ID> (the whole window; state
+                    "windowed" or "fullscreen"), popout-volume-<kind>: (tip
+                    "User Volume 100%") with popout-volume-slider-<kind>:,
+                    popout-fullscreen-<kind>: (on/off), popout-return-<kind>:
   stage header      (U6) stage-chat (Open Chat), stage-hide-no-video (on/off),
                     stage-theater (on/off), stage-fullscreen; stage-grid (Back
                     to grid, in a voice room's focus view)

@@ -116,6 +116,13 @@ pub(super) enum Icon {
     /// Four corners turned inward: leave full screen.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Shrink,
+    /// An arrow out of a box's corner: pop a stream out into its own
+    /// window (calls plan C5).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    PopOut,
+    /// An arrow into a box's corner: return a popped-out stream to the stage.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    PopIn,
 }
 
 /// Interactive icon color, matching channel and header controls.
@@ -571,6 +578,16 @@ fn outline(icon: Icon) -> Path {
             poly(b, &[(15., 4.), (15., 9.), (20., 9.)]);
             poly(b, &[(20., 15.), (15., 15.), (15., 20.)]);
             poly(b, &[(4., 15.), (9., 15.), (9., 20.)]);
+        }
+        Icon::PopOut => {
+            poly(b, &[(11., 4.), (4., 4.), (4., 20.), (20., 20.), (20., 13.)]);
+            poly(b, &[(11., 13.), (20., 4.)]);
+            poly(b, &[(14., 4.), (20., 4.), (20., 10.)]);
+        }
+        Icon::PopIn => {
+            poly(b, &[(11., 4.), (4., 4.), (4., 20.), (20., 20.), (20., 13.)]);
+            poly(b, &[(20., 4.), (11., 13.)]);
+            poly(b, &[(11., 7.), (11., 13.), (17., 13.)]);
         }
     })
 }

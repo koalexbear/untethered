@@ -3,6 +3,8 @@
 //! window's size, place and maximised state first; Escape, its buttons, or
 //! anything that takes the stage away (the call ending, another room
 //! opening) gives them back. The stage itself is `view/call_stage.rs`.
+//! Popped-out streams (calls plan C5) are `popout.rs`; their windows go full
+//! screen the same way.
 use crate::{App, Msg};
 use iced::{Point, Size, Task, window};
 
@@ -13,6 +15,8 @@ pub struct StageView {
     /// Only the tiles with video: cameras and screen shares.
     pub hide_no_video: bool,
     pub fullscreen: Option<Fullscreen>,
+    /// The streams popped out into windows of their own (popout.rs).
+    pub popouts: Vec<crate::popout::Popout>,
 }
 
 /// Full screen: asked for while the window's geometry is read, then on.
@@ -61,19 +65,9 @@ impl App {
                 // The popups float by the sidebar, which full screen hides.
                 self.voice_popup = None;
                 self.stage.fullscreen = Some(Fullscreen::Entering);
-                window::latest().and_then(|id| {
-                    window::size(id).then(move |size| {
-                        window::position(id).then(move |position| {
-                            window::is_maximized(id).map(move |maximized| {
-                                Msg::Stage(StageMsg::Measured(Restore {
-                                    window: id,
-                                    size,
-                                    position,
-                                    maximized,
-                                }))
-                            })
-                        })
-                    })
+                // The main window's, not a popout's (the latest opened).
+                self.main_window_id().map_or_else(Task::none, |id| {
+                    measure(id).map(|restore| Msg::Stage(StageMsg::Measured(restore)))
                 })
             }
             StageMsg::Fullscreen(false, _) => self.leave_fullscreen(),
@@ -93,15 +87,7 @@ impl App {
         let Some(Fullscreen::On(r)) = self.stage.fullscreen.take() else {
             return Task::none();
         };
-        let back = window::set_mode(r.window, window::Mode::Windowed);
-        if r.maximized {
-            return back.chain(window::maximize(r.window, true));
-        }
-        let back = back.chain(window::resize(r.window, r.size));
-        match r.position {
-            Some(at) => back.chain(window::move_to(r.window, at)),
-            None => back,
-        }
+        restore(r)
     }
 
     /// Whether the window's main area shows the call's stage, as
@@ -135,8 +121,36 @@ impl App {
     }
 }
 
+/// Read a window's size, place and maximised state, for full screen to
+/// give back.
+pub fn measure(id: window::Id) -> Task<Restore> {
+    window::size(id).then(move |size| {
+        window::position(id).then(move |position| {
+            window::is_maximized(id).map(move |maximized| Restore {
+                window: id,
+                size,
+                position,
+                maximized,
+            })
+        })
+    })
+}
+
+/// Give a window in full screen its earlier geometry back.
+pub fn restore(r: Restore) -> Task<Msg> {
+    let back = window::set_mode(r.window, window::Mode::Windowed);
+    if r.maximized {
+        return back.chain(window::maximize(r.window, true));
+    }
+    let back = back.chain(window::resize(r.window, r.size));
+    match r.position {
+        Some(at) => back.chain(window::move_to(r.window, at)),
+        None => back,
+    }
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::rooms::Room;
 
@@ -166,7 +180,7 @@ mod tests {
         (app, backend)
     }
 
-    fn restore() -> Restore {
+    pub(crate) fn restore() -> Restore {
         Restore {
             window: window::Id::unique(),
             size: Size::new(1180., 822.),
