@@ -618,20 +618,26 @@
    "paths": [
     "README.md",
     "ROADMAP.md",
+    "experiments/rtc-audio/README.md",
     "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/desktop_call/room_video.rs",
     "rust-client/src/main.rs",
     "rust-client/src/popout.rs",
     "rust-client/src/qa_layout.rs",
     "rust-client/src/stage.rs",
+    "rust-client/src/tray.rs",
     "rust-client/src/view.rs",
     "rust-client/src/view/call_stage.rs",
+    "rust-client/src/view/icons.rs",
     "rust-client/src/view/popout.rs",
+    "rust-client/src/view/video_frame.rs",
     "scripts/qa_layout.py",
+    "scripts/qa_tray.py",
     "scripts/qa_window_share.py"
    ],
    "status": "working",
    "title": "Popout stream window",
-   "updated": "2026-11-29T00:28:47Z",
+   "updated": "2026-11-29T01:24:03Z",
    "worktree": ".claude/worktrees/agent-a6ea67d8cb683986d"
   },
   "keybinds": {
