@@ -3,7 +3,13 @@
   "m9-moderator-end": {
    "branch": "opencode/m9-moderator-end",
    "claimed": "2026-11-29T14:40:22Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T15:03:38Z",
+     "by": "opencode/web-animated-images",
+     "text": "web-animated-images updates only the browser animation known gap in the preceding image-packs paragraph."
+    }
+   ],
    "owner": "opencode/m9-moderator-end",
    "paths": [
     "ROADMAP.md",
