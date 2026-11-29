@@ -42,9 +42,9 @@
     "scripts/qa_profiles.py",
     "scripts/qa_server_settings.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Crop, zoom and rotate upload previews across profile, banner and attachment pickers",
-   "updated": "2026-11-29T20:04:35Z",
+   "updated": "2026-11-29T20:15:59Z",
    "worktree": ".opencode/worktrees/upload-image-editor"
   }
  },
