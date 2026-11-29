@@ -1063,6 +1063,11 @@
      "at": "2026-11-29T01:04:52Z",
      "by": "keybinds",
      "text": "keybinds: also view/user_settings.rs, two lines: key_dialog clones voice.key_note (now a String), and settings_frame's stack gets the Keybinds page's binding dialog as a third layer. Nothing on the Voice & Video page itself."
+    },
+    {
+     "at": "2026-11-29T01:18:53Z",
+     "by": "keybinds",
+     "text": "keybinds: experiments/rtc-audio/README.md too, only the 'Verify push-to-talk' section (Toggle mute in any app step). Builds on overnight."
     }
    ],
    "owner": "rnnoise",
