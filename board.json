@@ -13,6 +13,11 @@
      "at": "2026-11-29T01:53:41Z",
      "by": "themes",
      "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
+    },
+    {
+     "at": "2026-11-29T02:06:54Z",
+     "by": "web-search-index",
+     "text": "web-search-index (builds on overnight): ROADMAP.md only the N7 row's last cell (one sentence on scripts/qa_search_index_web.py) and the search known-gap bullet (browser now tested, 429 in the browser); README.md one sentence in the Search paragraph (live-test links). No other lines."
     }
    ],
    "owner": "p4-windows",
