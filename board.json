@@ -1,25 +1,5 @@
 {
- "claims": {
-  "web-animated-images": {
-   "branch": "opencode/web-animated-images",
-   "claimed": "2026-11-29T15:03:40Z",
-   "notes": [],
-   "owner": "opencode/web-animated-images",
-   "paths": [
-    "ROADMAP.md",
-    "rust-client/src/engine/worker.rs",
-    "rust-client/src/preview.rs",
-    "rust-client/src/web_files.rs",
-    "rust-client/web/files.js",
-    "scripts/qa_web_animated_images.py",
-    "scripts/qa_web_login.py"
-   ],
-   "status": "review",
-   "title": "P1/M11 browser follow-up: animate GIFs and WebP emoji while visible",
-   "updated": "2026-11-29T15:11:46Z",
-   "worktree": ".opencode/worktrees/web-animated-images"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -830,6 +810,15 @@
    "owner": "opencode/m9-moderator-end",
    "result": "merged as ba768ce and pushed to main; live Synapse poll fixture passed",
    "title": "M9 follow-up: recognize authorized moderator end events for stable-name polls"
+  },
+  {
+   "branch": "opencode/web-animated-images",
+   "claimed": "2026-11-29T15:03:40Z",
+   "finished": "2026-11-29T15:24:03Z",
+   "id": "web-animated-images",
+   "owner": "opencode/web-animated-images",
+   "result": "merged as 11b007b and pushed to main; Chromium GIF and WebP play, pause off screen and resume",
+   "title": "P1/M11 browser follow-up: animate GIFs and WebP emoji while visible"
   }
  ]
 }
