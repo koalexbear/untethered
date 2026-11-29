@@ -22,13 +22,20 @@ def field(page,caption):
         Image.open(io.BytesIO(page.screenshot())).convert("RGB"),caption),30)
 
 
+def open_sign_in(page):
+    from qa_matrix_sdk_web import words
+    page.wait_for_function("document.title.includes('Preview')",timeout=90000)
+    point = wait_for("the preview sign-in button", lambda: next(
+        ((x, y) for word, x, y in words(page) if word == "matrix" and x > 400 and y < 200), None), 45)
+    page.mouse.move(*point)
+    page.mouse.click(*point, delay=100)
+
+
 def login_client(page,web,fixture,*,navigate=True):
     """Sign in on the matrix-sdk engine's sign-in card and verify with the
     recovery key. With navigate=False the page already shows the preview."""
     if navigate:page.goto(web,wait_until="commit")
-    page.wait_for_function("document.title.includes('Preview')",timeout=45000)
-    page.mouse.click(1095,73)
-    page.wait_for_function("document.title.includes('Account')")
+    open_sign_in(page)
     for caption,key in [("HOMESERVER","server"),("USERNAME","username"),("PASSWORD","password")]:
         page.mouse.click(*field(page,caption));page.keyboard.type(fixture[key],delay=6)
     page.keyboard.press("Enter")
@@ -47,7 +54,7 @@ def check_browser_sso(dist, homeserver, user_id):
     from threading import Thread
 
     from playwright.sync_api import sync_playwright
-    from qa_matrix_sdk_web import Quiet, title, words, wait_for as wait
+    from qa_matrix_sdk_web import Quiet, words, wait_for as wait
 
     assert (dist / "auth-callback.html").is_file(), f"No J5 build in {dist}"
     with ExitStack() as stack:
@@ -62,11 +69,7 @@ def check_browser_sso(dist, homeserver, user_id):
         stack.callback(browser.close)
         page = browser.new_page(viewport={"width": 1180, "height": 760})
         page.goto(f"http://127.0.0.1:{server.server_port}/", wait_until="commit")
-        title(page, "Preview", 90)
-        sign_in = wait("the preview sign-in button", lambda: next(
-            ((x, y) for word, x, y in words(page) if word == "matrix" and x > 400 and y < 200), None))
-        page.mouse.move(*sign_in)
-        page.mouse.click(*sign_in, delay=100)
+        open_sign_in(page)
         page.mouse.click(*field(page, "HOMESERVER"))
         page.keyboard.type(homeserver, delay=6)
 
