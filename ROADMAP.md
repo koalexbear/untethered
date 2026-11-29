@@ -247,9 +247,6 @@ ringing). Next comes U6: stage polish.
   only the unstable ones: a vote sent here counts once its event comes back
   from the server, not at once as in an unstable poll. Only the creator's
   end closes a stable poll; MSC3381 also lets moderators end one.
-- Fetching an older room's keys from backup isn't covered by a live test
-  yet: `scripts/qa_room_upgrades.py` has no encrypted rooms with keys only
-  in backup.
 - Search in encrypted rooms covers what this device has loaded, which
   background indexing fills slowly (its live test runs on the desktop; the
   browser build runs the same engine code untested). A room open in the

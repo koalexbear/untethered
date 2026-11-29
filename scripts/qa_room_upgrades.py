@@ -4,9 +4,10 @@ From the checkout:
   uv run --python 3.13 --with matrix-synapse --with requests --with websocket-client \
     python scripts/qa_room_upgrades.py
 
-Seeds three upgrade chains through the client-server API, then runs the
-ignored `matrix_sdk_room_upgrades` test, which drives the real App on the
-matrix-sdk engine:
+Seeds the upgrade chains below through the client-server API, then runs the
+ignored `matrix_sdk_room_upgrades` and `matrix_sdk_room_upgrade_keys_from_backup`
+tests, which drive the real App on the matrix-sdk engine (the second one
+reopens the first one's device, which set up recovery):
 - "general", upgraded twice (room versions 10, 11, 12) with messages
   before, between and after, listed in a space by its first version: the
   list shows only the newest room, in the space too, and scrolling back
@@ -18,6 +19,10 @@ matrix-sdk engine:
 - "archive", upgraded by the peer before we joined: its history isn't ours
   to read, so the divider says so.
 - "patio", like the lounge, left with its offer for a look at the UI.
+- "vault", encrypted: the test's device sends its history, the room is
+  upgraded and the device stops, so the room keys are only in key backup;
+  a new device, verified with the recovery key, scrolls the newest room
+  back into the first version, whose messages decrypt with keys from backup.
 Pass --ui to then open the profile in the release client in a private KWin
 session (KWin, inputsynth, spectacle and tesseract, as qa_kwin.py needs):
 "general" is listed once, scrolling it back shows the dividers, and the
@@ -148,8 +153,15 @@ rc_login: {{address: {limit}, account: {limit}, failed_attempts: {limit}}}
         patio_new = upgrade(bob_hdr, patio, "11")
         invite(bob_hdr, patio_new, alice)
 
+        # vault: encrypted, its history sent and its upgrade made by the test
+        # (it needs an encrypting device); `token` is another device of ours
+        # that checks key backup and upgrades the room.
+        vault = create(alice_hdr, name="vault", preset="private_chat", room_version="10", initial_state=[
+            {"type": "m.room.encryption", "state_key": "", "content": {"algorithm": "m.megolm.v1.aes-sha2"}}])
+
         fixture = tmp / "fixture.json"
         fixture.write_text(json.dumps({
+            "vault": vault, "token": alice_hdr["Authorization"].split(" ", 1)[1],
             "server": hs, "username": alice, "password": alice_pwd, "peer": bob, "space": space,
             "general": [general, general_v2, general_v3], "before": before, "between": between, "after": after,
             "lounge": [lounge, lounge_new], "archive": [archive, archive_new], "patio": [patio, patio_new],
@@ -157,11 +169,17 @@ rc_login: {{address: {limit}, account: {limit}, failed_attempts: {limit}}}
         print(f"Synapse at {hs}: general {general} → {general_v2} → {general_v3}", flush=True)
         env = {**os.environ, "UNTETHERED_QA_FIXTURE": str(fixture), "UNTETHERED_KEYRING": "off",
                "UNTETHERED_QA_PROFILES": str(tmp / "profiles")}
-        test = subprocess.run(["cargo", "test", "--manifest-path", "rust-client/Cargo.toml",
-                               "matrix_sdk_room_upgrades", "--", "--ignored", "--nocapture"], cwd=ROOT, env=env)
-        if test.returncode:
-            raise SystemExit("matrix_sdk_room_upgrades failed")
-        print("PASS: upgraded rooms read as one channel", flush=True)
+        failed = []
+        for name in ("matrix_sdk_room_upgrades", "matrix_sdk_room_upgrade_keys_from_backup"):
+            test = subprocess.run(["cargo", "test", "--manifest-path", "rust-client/Cargo.toml",
+                                   name, "--", "--ignored", "--nocapture"], cwd=ROOT, env=env)
+            if test.returncode:
+                failed.append(name)
+            print(f"{'FAILED' if test.returncode else 'passed'}: {name}", flush=True)
+        if failed:
+            raise SystemExit(f"{', '.join(failed)} failed")
+        print("PASS: upgraded rooms read as one channel, an older room's encrypted history with keys from backup",
+              flush=True)
         if args.ui:
             look(tmp, args.shots)
         if args.keep:
