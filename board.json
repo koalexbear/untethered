@@ -1,108 +1,5 @@
 {
  "claims": {
-  "calls-c4": {
-   "branch": "claude/calls-c4-connection-e7783a",
-   "claimed": "2026-11-28T23:35:18Z",
-   "notes": [
-    {
-     "at": "2026-11-28T23:52:31Z",
-     "by": "u6-stage",
-     "text": "u6-stage: I added 7 Icon variants at the END of the enum and outline match in view/icons.rs (VideoOff, ScreenShareOff, Chat, Theater, Focus, Grid, Shrink) after Signal; append yours after them or elsewhere to keep the merge trivial. I don't touch voice_panel.rs or desktop_call.rs: the stage control bar is its own code in call_stage.rs (tags bar-*)."
-    },
-    {
-     "at": "2026-11-28T23:53:09Z",
-     "by": "c2-system-audio",
-     "text": "c2-system-audio (calls-c2): small, separate edits in shared files: desktop_call.rs (AudioMode.send_app's type \u2192 ShareSound, one re-export line), README (Entire system paragraph after app sound; package helpers line), ROADMAP Phase 5 (one sentence before 'Next comes U6'), calls plan (C2 row + Phase 3 C2 bullet), experiments/rtc-audio/README (dm-window section)."
-    },
-    {
-     "at": "2026-11-28T23:54:46Z",
-     "by": "c4-connection",
-     "text": "c4-connection: implemented (desktop_call/connection.rs sampler + window, panel signal/popover/graph, noise toggle); unit tests pass; --call-quality fixture running live (delay buckets verified so far)."
-    },
-    {
-     "at": "2026-11-29T00:08:46Z",
-     "by": "c4-connection",
-     "text": "c4-connection: ready for review. Commit f3511bb on claude/calls-c4-connection-e7783a (on overnight aa7d87b). desktop_call/connection.rs: Sampler ticked every 2 s in the DM loop and channel.rs's room loop (only while the room is up), ping from the selected candidate pair, per-stream loss deltas, 60 s window; thresholds 250/500 ms, 5/15 %. voice_panel.rs: signal coloured by bucket, tooltip 'Ping: N ms', popover (graph, ping, average, loss out/in, server, route), noise-suppression toggle on the room-link row bound to A2's setting. VoiceMenu::Connection (no device re-list). Checks: fmt, clippy clean, 488 tests (8 new), wasm32, windows-gnu; work.py check --base overnight clean. Live (debug, load 3.6-7.6): --call-quality (new; tc netem on the desktop veth: amber at 300 ms, red at 650 ms, red at 25 % loss each way, amber at 10 %, figures settle at 26.2/8.6/23.0 %; noise toggle vs voice.json and page) x2, --voice-room (now checks every panel's signal), --call-reconnect, --call-controls, --native-dm pass. Merge: ROADMAP Phase 5 sentence before 'Next comes U6' collides textually with calls-c2's (keep both); icons.rs mine before Signal, U6's after; qa_voice_room.py +5 lines (U4's file). Unused claim path: link.rs (renamed connection.rs), main.rs/qa_layout.rs/run_element.sh untouched. Details: side-session-notes/.../calls-c4-connection.md"
-    },
-    {
-     "at": "2026-11-29T00:25:02Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T00:28:47Z",
-     "by": "c5-popout",
-     "text": "[calls-c5] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:28:56Z",
-     "by": "rnnoise",
-     "text": "[rnnoise] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/desktop_call/connection.rs, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares ROADMAP.md, experiments/rtc-audio/run_element.sh, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T01:02:40Z",
-     "by": "rnnoise",
-     "text": "rnnoise: builds on overnight. scripts/qa_call_quality.py noise section rewritten: page choices voice-noise-strong/-standard/-off replace the voice-noise switch; it now picks Strong, toggles off and back (must return to Strong), restores. view/voice_panel.rs: tooltip says 'Noise suppression: Standard/Strong/off' (Noise import); the toggle still sends Change::NoiseSuppression."
-    },
-    {
-     "at": "2026-11-29T01:11:53Z",
-     "by": "codex-j5",
-     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares ROADMAP.md, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares ROADMAP.md, rust-client/src/main.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    }
-   ],
-   "owner": "c4-connection",
-   "paths": [
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "experiments/rtc-audio/evidence/c4-*.png",
-    "experiments/rtc-audio/run_element.sh",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/channel.rs",
-    "rust-client/src/desktop_call/connection.rs",
-    "rust-client/src/desktop_call/link.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/qa_layout.rs",
-    "rust-client/src/view/icons.rs",
-    "rust-client/src/view/voice_panel.rs",
-    "scripts/qa_call_quality.py",
-    "scripts/qa_desktop_dm.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_rtc_audio.py",
-    "scripts/qa_rtc_link.py",
-    "scripts/qa_voice_room.py",
-    "scripts/test-media-interop.py"
-   ],
-   "status": "review",
-   "title": "Call connection info",
-   "updated": "2026-11-29T00:08:46Z",
-   "worktree": ".claude/worktrees/calls-c4-connection-e7783a"
-  },
   "calls-c5": {
    "branch": "claude/calls-c5-popout",
    "claimed": "2026-11-29T00:28:47Z",
@@ -1602,6 +1499,15 @@
    "owner": "c3-group-calls",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Group DM calls"
+  },
+  {
+   "branch": "claude/calls-c4-connection-e7783a",
+   "claimed": "2026-11-28T23:35:18Z",
+   "finished": "2026-11-29T10:39:24Z",
+   "id": "calls-c4",
+   "owner": "c4-connection",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Call connection info"
   }
  ]
 }
