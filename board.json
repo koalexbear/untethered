@@ -1100,6 +1100,21 @@
    "title": "Strong noise suppression (RNNoise)",
    "updated": "2026-11-29T01:21:50Z",
    "worktree": ".claude/worktrees/agent-a9a7ecefd8c023166"
+  },
+  "web-search-index": {
+   "branch": "claude/web-search-index",
+   "claimed": "2026-11-29T01:33:06Z",
+   "notes": [],
+   "owner": "web-search-index",
+   "paths": [
+    "rust-client/src/engine/search_index*",
+    "scripts/qa_search_index.py",
+    "scripts/qa_search_index_web.py"
+   ],
+   "status": "working",
+   "title": "Browser test for encrypted search indexing",
+   "updated": "2026-11-29T01:33:06Z",
+   "worktree": ".claude/worktrees/agent-a90bc4126fc264a42"
   }
  },
  "done": [
