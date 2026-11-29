@@ -1217,9 +1217,9 @@
     "ROADMAP.md",
     "rust-client/docs/msc"
    ],
-   "status": "working",
+   "status": "review",
    "title": "MSC drafts for Untethered's own formats",
-   "updated": "2026-11-29T01:33:10Z",
+   "updated": "2026-11-29T01:49:30Z",
    "worktree": ".claude/worktrees/agent-a9cdd98fdc6ba57a3"
   },
   "rnnoise": {
