@@ -474,6 +474,7 @@ enum Msg {
     Settings(settings::Input),
     Back,
     Server(String),
+    DiscoverLogin(String),
     Username(String),
     Password(String),
     Login,
@@ -1377,11 +1378,15 @@ impl App {
             Msg::PlayerScrub(at) => self.player_scrub(at),
             Msg::ShowInline(key) => self.inline.request(key),
             Msg::Engine(event) => {
+                let was_connected = self.connected;
                 let jumped = matches!(event, engine::Event::Context { .. });
                 #[cfg(target_os = "linux")]
                 let video =
                     matches!(&event, engine::Event::CallFrame(f) if f["command"] == "video_redraw");
                 self.engine_event(event);
+                if !was_connected && self.connected && self.account && !self.logged_in {
+                    return self.schedule_login_discovery();
+                }
                 #[cfg(target_os = "linux")]
                 if let Some(focus) = self.voice_refocus() {
                     return focus;
@@ -2078,6 +2083,9 @@ impl App {
                 self.shortcuts.recording = None;
                 self.account = true;
                 self.settings_page = view::user_settings::Page::Account;
+                if !self.logged_in {
+                    return self.schedule_login_discovery();
+                }
             }
             Msg::SettingsPage(page) => {
                 let opened = self.update(Msg::Account);
@@ -2103,7 +2111,21 @@ impl App {
             }
             Msg::Settings(input) => return self.settings_input(input),
             Msg::Back => self.account = false,
-            Msg::Server(s) => self.server = s,
+            Msg::Server(s) => {
+                self.server = s;
+                return self.schedule_login_discovery();
+            }
+            Msg::DiscoverLogin(server) => {
+                if self.account
+                    && self.connected
+                    && !self.logged_in
+                    && !self.sdk_ui.browser
+                    && account::homeserver(&self.server).as_ref() == Some(&server)
+                    && self.sdk_current_options().is_none()
+                {
+                    return self.sdk_action(engine::account_ui::Action::LoginOptions);
+                }
+            }
             Msg::Username(s) => self.username = s,
             Msg::Password(s) => self.password = s,
             #[cfg(not(target_arch = "wasm32"))]

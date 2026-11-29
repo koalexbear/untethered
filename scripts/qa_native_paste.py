@@ -59,6 +59,8 @@ def isolated_env(tmp,backend,platform):
         folder.mkdir(mode=0o700)
         env[k] = str(folder)
     env.update(XDG_SESSION_TYPE=platform, DBUS_SESSION_BUS_ADDRESS="unix:path="+env["XDG_RUNTIME_DIR"]+"/bus")
+    # Call fixtures listen for the standard 440/620 Hz chime on the private speaker.
+    env["UNTETHERED_QA_STANDARD_RINGTONE"] = "1"
     # test-media-interop.seed prepared the client's matrix-sdk session in tmp/seed.
     return use_profile(env, tmp/"seed")
 

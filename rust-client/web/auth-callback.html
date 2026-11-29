@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <title>Untethered sign-in</title>
+  <script>
+    const url = new URL(location.href);
+    history.replaceState(null, "", url.pathname);
+    const query = new URLSearchParams(url.hash ? url.hash.slice(1) : url.search);
+    const state = url.searchParams.get("sso_state") || query.get("state");
+    if (state && /^[a-zA-Z0-9_-]{16,200}$/.test(state)) {
+      const channel = new BroadcastChannel("untethered-auth:" + state);
+      channel.postMessage(query.toString());
+      channel.close();
+    }
+  </script>
+</head>
+<body><p>You can close this tab and return to Untethered.</p></body>
+</html>

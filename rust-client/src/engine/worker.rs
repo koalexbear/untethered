@@ -121,6 +121,11 @@ fn post_to(
         .map_err(|_| CRASHED.to_owned())
 }
 
+#[wasm_bindgen(module = "/web/auth.js")]
+extern "C" {
+    fn show_browser_login(data: JsValue);
+}
+
 /// The page side: hold the stores for this tab, start the worker, and relay.
 pub async fn run(
     commands: Receiver<Command>,
@@ -139,7 +144,14 @@ pub async fn run(
     let (inbox, incoming) = async_channel::unbounded::<Option<JsValue>>();
     let errors = inbox.clone();
     let receive = Closure::<dyn FnMut(MessageEvent)>::new(move |e: MessageEvent| {
-        let _ = inbox.try_send(Some(e.data()));
+        let data = e.data();
+        if let Ok(auth) = js_sys::Reflect::get(&data, &"browserLogin".into())
+            && !auth.is_undefined()
+        {
+            show_browser_login(auth);
+            return;
+        }
+        let _ = inbox.try_send(Some(data));
     });
     let failed = Closure::<dyn FnMut(web_sys::ErrorEvent)>::new(move |_| {
         let _ = errors.try_send(None);

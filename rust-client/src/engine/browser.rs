@@ -2,21 +2,18 @@
 //! (`m.login.sso`) and OAuth 2.0 with the homeserver's authentication service
 //! (MAS, MSC3861). The browser comes back to a one-shot listener on
 //! 127.0.0.1 (RFC 8252 loopback redirect), so no URL scheme is registered.
-//! A web page can't listen, so the web client signs in with a password until
-//! these flows get a redirect back to the page.
+//! Web sign-in returns through a static same-origin callback.
 use super::{BrowserMethod, Failure, LoginOptions, session};
 use matrix_sdk::{Client, ruma::api::client::session::get_login_types::v3::LoginType};
-#[cfg(not(target_arch = "wasm32"))]
 use matrix_sdk::{
     authentication::oauth::{
         ClientRegistrationData,
         registration::{ApplicationType, ClientMetadata, Localized, OAuthGrantType},
     },
-    ruma::serde::Raw,
+    ruma::{api::client::discovery::get_authorization_server_metadata::v1::Prompt, serde::Raw},
     utils::UrlOrQuery,
 };
 use std::sync::Arc;
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use tokio::{
@@ -32,7 +29,6 @@ pub type Opener = Arc<dyn Fn(Url) + Send + Sync>;
 #[cfg(not(target_arch = "wasm32"))]
 const CLIENT_URI: &str = "https://github.com/koalexbear/untethered";
 /// How long a browser sign-in may take before it is abandoned.
-#[cfg(not(target_arch = "wasm32"))]
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
 
 /// The user's browser, started without a shell.
@@ -80,16 +76,21 @@ pub async fn options(homeserver: &str) -> Result<LoginOptions, Failure> {
         .build()
         .await
         .map_err(|_| Failure::Unreachable)?;
+    let metadata = client.oauth().server_metadata().await.ok();
     let mut options = LoginOptions {
         homeserver: client.homeserver().to_string(),
-        oauth: client.oauth().server_metadata().await.is_ok(),
+        oauth: metadata.is_some(),
+        oauth_register: metadata
+            .as_ref()
+            .is_some_and(|m| m.prompt_values_supported.contains(&Prompt::Create)),
         ..LoginOptions::default()
     };
-    let types = client
-        .matrix_auth()
-        .get_login_types()
-        .await
-        .map_err(|_| Failure::Unreachable)?;
+    let types = client.matrix_auth().get_login_types().await;
+    let types = match types {
+        Ok(types) => types,
+        Err(_) if options.oauth => return Ok(options),
+        Err(_) => return Err(Failure::Unreachable),
+    };
     for flow in types.flows {
         match flow {
             LoginType::Password(_) => options.password = true,
@@ -102,26 +103,9 @@ pub async fn options(homeserver: &str) -> Result<LoginOptions, Failure> {
             _ => {}
         }
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        options.sso = false;
-        options.oauth = false;
-        options.providers.clear();
-    }
     Ok(options)
 }
 
-#[cfg(target_arch = "wasm32")]
-pub async fn login(
-    _profile: &session::Profile,
-    _homeserver: &str,
-    _method: BrowserMethod,
-    _opener: Opener,
-) -> Result<Client, Failure> {
-    Err(Failure::Unavailable)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 pub async fn login(
     profile: &session::Profile,
     homeserver: &str,
@@ -141,10 +125,10 @@ pub async fn login(
         let flow = async {
             match method {
                 BrowserMethod::Sso { provider } => sso(&client, provider, &opener).await,
-                BrowserMethod::OAuth => oauth(&client, &opener).await,
+                method => oauth(&client, &opener, method == BrowserMethod::OAuthRegister).await,
             }
         };
-        tokio::time::timeout(PATIENCE, flow)
+        super::rt::timeout(PATIENCE, flow)
             .await
             .map_err(|_| Failure::Cancelled)??;
         session::save(profile, &client, &secret).await?;
@@ -167,8 +151,11 @@ async fn sso(client: &Client, provider: Option<String>, opener: &Opener) -> Resu
         .map_err(|_| Failure::Failed)?;
     open(opener, Url::parse(&url).map_err(|_| Failure::Failed)?)?;
     let back = redirected(listener, &redirect).await?;
-    let token = back
-        .query_pairs()
+    finish_sso(client, back.query().unwrap_or_default()).await
+}
+
+async fn finish_sso(client: &Client, query: &str) -> Result<(), Failure> {
+    let token = url::form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "loginToken")
         .map(|(_, value)| value.into_owned())
         .ok_or(Failure::Forbidden)?;
@@ -187,33 +174,122 @@ async fn sso(client: &Client, provider: Option<String>, opener: &Opener) -> Resu
     Ok(())
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-async fn oauth(client: &Client, opener: &Opener) -> Result<(), Failure> {
-    let (listener, redirect) = listen().await?;
+async fn oauth_url(client: &Client, redirect: &Url, register: bool) -> Result<Url, Failure> {
+    #[cfg(target_arch = "wasm32")]
+    let (application, registered_redirect, client_uri) = (
+        ApplicationType::Web,
+        redirect.clone(),
+        redirect.join("./").map_err(|_| Failure::Failed)?,
+    );
+    #[cfg(not(target_arch = "wasm32"))]
+    let (application, registered_redirect, client_uri) = {
+        let mut registered = redirect.clone();
+        registered.set_port(None).map_err(|_| Failure::Failed)?;
+        (
+            ApplicationType::Native,
+            registered,
+            Url::parse(CLIENT_URI).expect("valid client URI"),
+        )
+    };
     let mut metadata = ClientMetadata::new(
-        ApplicationType::Native,
+        application,
         vec![OAuthGrantType::AuthorizationCode {
-            redirect_uris: vec![redirect.clone()],
+            redirect_uris: vec![registered_redirect],
         }],
-        Localized::new(Url::parse(CLIENT_URI).expect("valid client URI"), []),
+        Localized::new(client_uri, []),
     );
     metadata.client_name = Some(Localized::new("Untethered".to_owned(), []));
     let registration =
         ClientRegistrationData::new(Raw::new(&metadata).map_err(|_| Failure::Failed)?);
-    let data = client
+    let builder = client
         .oauth()
-        .login(redirect.clone(), None, Some(registration), None)
-        .build()
-        .await
-        .map_err(|_| Failure::Failed)?;
-    open(opener, data.url)?;
+        .login(redirect.clone(), None, Some(registration), None);
+    let builder = if register {
+        builder.prompt(vec![Prompt::Create])
+    } else {
+        builder
+    };
+    let data = builder.build().await.map_err(|_| Failure::Failed)?;
+    Ok(data.url)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn oauth(client: &Client, opener: &Opener, register: bool) -> Result<(), Failure> {
+    let (listener, redirect) = listen().await?;
+    open(opener, oauth_url(client, &redirect, register).await?)?;
     let back = redirected(listener, &redirect).await?;
     client
         .oauth()
         .finish_login(UrlOrQuery::Url(back))
         .await
-        .map_err(|_| Failure::Forbidden)?;
-    Ok(())
+        .map_err(|_| Failure::Forbidden)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen(module = "/web/auth.js")]
+extern "C" {
+    fn browser_redirect() -> String;
+    fn sso_nonce() -> String;
+    #[wasm_bindgen::prelude::wasm_bindgen(catch)]
+    async fn await_browser_login(
+        url: &str,
+        state: &str,
+    ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    fn cancel_browser_login(state: &str);
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn web_redirect(url: Url, state: &str) -> Result<String, Failure> {
+    if !matches!(url.scheme(), "https" | "http") {
+        return Err(Failure::Failed);
+    }
+    struct Pending<'a>(&'a str);
+    impl Drop for Pending<'_> {
+        fn drop(&mut self) {
+            cancel_browser_login(self.0);
+        }
+    }
+    let _pending = Pending(state);
+    await_browser_login(url.as_str(), state)
+        .await
+        .map_err(|_| Failure::Cancelled)?
+        .as_string()
+        .ok_or(Failure::Failed)
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn sso(client: &Client, provider: Option<String>, _: &Opener) -> Result<(), Failure> {
+    let state = sso_nonce();
+    let mut redirect = Url::parse(&browser_redirect()).map_err(|_| Failure::Failed)?;
+    redirect.query_pairs_mut().append_pair("sso_state", &state);
+    let url = client
+        .matrix_auth()
+        .get_sso_login_url(redirect.as_str(), provider.as_deref())
+        .await
+        .map_err(|_| Failure::Failed)?;
+    let query = web_redirect(Url::parse(&url).map_err(|_| Failure::Failed)?, &state).await?;
+    finish_sso(client, &query).await
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn oauth(client: &Client, _: &Opener, register: bool) -> Result<(), Failure> {
+    let redirect = Url::parse(&browser_redirect()).map_err(|_| Failure::Failed)?;
+    let mut url = oauth_url(client, &redirect, register).await?;
+    let state = url
+        .query_pairs()
+        .find(|(key, _)| key == "state")
+        .map(|(_, value)| value.into_owned())
+        .ok_or(Failure::Failed)?;
+    if redirect.scheme() == "https" {
+        url.query_pairs_mut()
+            .append_pair("response_mode", "fragment");
+    }
+    let query = web_redirect(url, &state).await?;
+    client
+        .oauth()
+        .finish_login(UrlOrQuery::Query(query))
+        .await
+        .map_err(|_| Failure::Forbidden)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -539,9 +539,12 @@ pub enum Command {
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum BrowserMethod {
     /// Homeserver single sign-on, optionally with one identity provider.
-    Sso { provider: Option<String> },
+    Sso {
+        provider: Option<String>,
+    },
     /// OAuth 2.0 with the homeserver's authentication service (MAS).
     OAuth,
+    OAuthRegister,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -577,7 +580,10 @@ pub enum Event {
     /// A new recovery key. The engine keeps no copy; show it once.
     RecoveryKey(String),
     Devices(Vec<DeviceInfo>),
-    LoginOptions(LoginOptions),
+    LoginOptions {
+        id: i64,
+        options: LoginOptions,
+    },
     /// Messages around `event`, oldest first.
     Context {
         room: String,
@@ -794,6 +800,7 @@ pub struct LoginOptions {
     pub providers: Vec<(String, String)>,
     pub sso: bool,
     pub oauth: bool,
+    pub oauth_register: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -1552,7 +1559,7 @@ impl Engine {
                 rt::spawn(async move {
                     let result = match browser::options(&homeserver).await {
                         Ok(options) => {
-                            let _ = events.send(Event::LoginOptions(options)).await;
+                            let _ = events.send(Event::LoginOptions { id, options }).await;
                             Ok(())
                         }
                         Err(f) => Err(f),

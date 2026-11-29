@@ -417,6 +417,12 @@ sso:
                 raise SystemExit("FAILED: matrix_sdk_call_signaling")
             print("PASS call signaling only", flush=True)
             return
+        if os.environ.get("UNTETHERED_QA_ONLY") == "web-sso":
+            from qa_web_login import check_browser_sso
+            dist = Path(os.environ.get("UNTETHERED_QA_WEB_DIST", ROOT / "rust-client/web/dist"))
+            check_browser_sso(dist, hs, f"@{SSO_USER}:{SERVER_NAME}")
+            print("PASS browser SSO and session restore in Chromium", flush=True)
+            return
         if os.environ.get("UNTETHERED_QA_ONLY") == "web":
             # A Trunk build of rust-client/web; see qa_matrix_sdk_web.py.
             from qa_matrix_sdk_web import check_web
