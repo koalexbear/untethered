@@ -289,6 +289,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:18:51Z",
+     "by": "keybinds",
+     "text": "keybinds: experiments/rtc-audio/README.md, only the 'Verify push-to-talk' section: one sentence added to the --room-ptt --global paragraph (Toggle mute in any app as F7) and the wayland paragraph's dialog now lists Push to talk alone. Builds on overnight."
     }
    ],
    "owner": "c1-encoding",
