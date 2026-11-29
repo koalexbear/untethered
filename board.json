@@ -1,92 +1,5 @@
 {
  "claims": {
-  "keybinds": {
-   "branch": "claude/keybinds",
-   "claimed": "2026-11-29T00:32:10Z",
-   "notes": [
-    {
-     "at": "2026-11-29T00:46:15Z",
-     "by": "c1-encoding",
-     "text": "c1-encoding (calls-c1): FYI scripts/qa_layout.py gets doc lines only (connection-*-encoder, go-live-codec-* tags)."
-    },
-    {
-     "at": "2026-11-29T00:55:07Z",
-     "by": "c1-encoding",
-     "text": "c1-encoding (calls-c1): main.rs gets 3 lines in main() right after runtime::limit_arenas() (desktop_call::encoding::before_threads()). Nothing else in main.rs."
-    },
-    {
-     "at": "2026-11-29T01:02:34Z",
-     "by": "rnnoise",
-     "text": "rnnoise: small shared edits: view/settings_pages.rs 'fn choice' is now pub(super) (reused for the Voice & Video page's three noise-suppression radios); scripts/qa_layout.py docstring's Voice & Video line: voice-noise replaced by voice-noise-strong/-standard/-off. Nothing else in your files."
-    },
-    {
-     "at": "2026-11-29T01:11:53Z",
-     "by": "codex-j5",
-     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
-    },
-    {
-     "at": "2026-11-29T01:19:14Z",
-     "by": "keybinds",
-     "text": "keybinds: ready for review. Commits on claude/keybinds (from overnight 25022a8): 3fbee91 rebindable shortcuts (new keybinds.rs: Combo in the XDG trigger format, actions with Discord's defaults, clash checks, keybinds.json/localStorage with only changes; shortcuts.rs: one key subscription resolves presses (Ctrl+K moved in from main.rs), binding dialog, Alt+Up/Down channel, Ctrl+Alt+Up/Down server, Ctrl+I/P/U/F, Ctrl+E, Ctrl+Shift+U, Ctrl+Shift+M/D; hotkeys.rs: Global set, Toggle mute/deafen in any app unset by default via portal/X11, X11 toggles exact-modifier; PTT recorder refuses clashes), 96f6dc1 recorder and shortcut keys never subscribed together (race ran the just-bound shortcut), f885b7f docs (ROADMAP S1, calls plan Keybinds row, README, rtc-audio README). Checks: fmt, clippy 0 warnings, 520 tests (+2 helper), wasm32, windows-gnu; work.py check --base overnight clean. Live (load 3-11): scripts/qa_keybinds.py (new) PASS x3 on the final fix, qa_settings.py PASS, --room-ptt PASS, --room-ptt --global PASS x2 (F7 Toggle mute in any app from xmessage: SFU muted, peers silent, back), --room-ptt --global wayland PASS x2 (second KDE dialog for Toggle mute, no F7 in decoy, restart without dialog). Shared edits: main.rs (mod keybinds, boot load, Msg::Shortcut doc, Escape arm after the voice.recording one, Msg::Account clears recording, subscription: Ctrl+K block replaced by app.shortcut_subscription(), hotkeys::subscription(app.global_shortcuts())); view/user_settings.rs (key_note clone, dialog layer); call_settings.rs (key_note String, recorded_key clash check); view/switcher.rs + view/autocomplete.rs one QA tag each; qa_voice_room.py (wayland dialog words, check_ptt sfu=)."
-    },
-    {
-     "at": "2026-11-29T01:30:06Z",
-     "by": "c5-popout",
-     "text": "c5-popout (calls-c5): main.rs's window listen_with now names its window (|event, status, window|) and wraps the Escape, Focused/Unfocused and file-drop arms in Msg::InWindow(window, ..) so a popout window's events go to it; close_requests maps to Msg::CloseWindow(id). Merged cleanly with your keyboard changes on overnight 8fe6b02; your Escape arms still get main-window Escapes unchanged."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:48:25Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/settings.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    }
-   ],
-   "owner": "keybinds",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "experiments/rtc-audio/run_element.sh",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/call_settings.rs",
-    "rust-client/src/hotkeys",
-    "rust-client/src/hotkeys.rs",
-    "rust-client/src/keybinds.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/qa_layout.rs",
-    "rust-client/src/settings.rs",
-    "rust-client/src/shortcuts.rs",
-    "rust-client/src/view/autocomplete.rs",
-    "rust-client/src/view/settings_pages.rs",
-    "rust-client/src/view/shortcuts.rs",
-    "rust-client/src/view/switcher.rs",
-    "rust-client/src/view/user_settings.rs",
-    "scripts/qa_keybinds.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_ptt_decoy.py",
-    "scripts/qa_room_ptt.py",
-    "scripts/qa_settings.py",
-    "scripts/qa_voice_room.py"
-   ],
-   "status": "review",
-   "title": "Rebindable shortcuts, global mute and deafen",
-   "updated": "2026-11-29T01:19:14Z",
-   "worktree": ".claude/worktrees/agent-abdbf05d8c9f04491"
-  },
   "known-gaps": {
    "branch": "claude/known-gaps-sweep-9d52e0",
    "claimed": "2026-11-28T23:34:39Z",
@@ -1376,6 +1289,15 @@
    "owner": "fixture-sweep",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Fixtures that rotted under N4, N7 and S1"
+  },
+  {
+   "branch": "claude/keybinds",
+   "claimed": "2026-11-29T00:32:10Z",
+   "finished": "2026-11-29T10:39:31Z",
+   "id": "keybinds",
+   "owner": "keybinds",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Rebindable shortcuts, global mute and deafen"
   }
  ]
 }
