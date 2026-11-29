@@ -1,49 +1,5 @@
 {
  "claims": {
-  "m10-windows-voice": {
-   "branch": "opencode/m10-windows-voice",
-   "claimed": "2026-11-29T16:22:40Z",
-   "notes": [
-    {
-     "at": "2026-11-29T16:29:35Z",
-     "by": "opencode/notification-targets",
-     "text": "notification-targets touches main.rs only for popup action routing, separate from the recorder changes."
-    },
-    {
-     "at": "2026-11-29T16:29:37Z",
-     "by": "opencode/notification-targets",
-     "text": "[notification-targets] shares rust-client/src/main.rs: Separate main.rs notification action dispatch from recorder changes"
-    },
-    {
-     "at": "2026-11-29T16:31:26Z",
-     "by": "opencode/notification-targets",
-     "text": "Notification activation also needs Linux-only Wayland dependency declarations; separate target section from Windows Opus."
-    },
-    {
-     "at": "2026-11-29T16:31:28Z",
-     "by": "opencode/notification-targets",
-     "text": "[notification-targets] shares rust-client/Cargo.lock, rust-client/Cargo.toml, rust-client/src/main.rs: Linux notification action routing and Wayland dependencies, separate from Windows capture"
-    }
-   ],
-   "owner": "opencode/m10-windows-voice",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/player.rs",
-    "rust-client/src/view/voice_message.rs",
-    "rust-client/src/voice_message",
-    "rust-client/src/voice_message.rs",
-    "scripts/qa_windows_voice_messages.py"
-   ],
-   "status": "review",
-   "title": "M10: record and send voice messages on Windows",
-   "updated": "2026-11-29T16:29:19Z",
-   "worktree": ".opencode/worktrees/m10-windows-voice"
-  },
   "notification-targets": {
    "branch": "opencode/notification-targets",
    "claimed": "2026-11-29T16:29:37Z",
@@ -911,6 +867,15 @@
    "owner": "opencode/s5-web-push",
    "result": "merged as 97bfe6b and pushed to main; Synapse pusher registration/removal, Chromium closed-tab notification and click-through verified with local transport; public relay not verified",
    "title": "S5: closed-tab Chromium notifications via Matrix WebPush"
+  },
+  {
+   "branch": "opencode/m10-windows-voice",
+   "claimed": "2026-11-29T16:22:40Z",
+   "finished": "2026-11-29T16:43:14Z",
+   "id": "m10-windows-voice",
+   "owner": "opencode/m10-windows-voice",
+   "result": "merged as 2bf9a6f and pushed to main; Windows executable tested under Wine for cancellation, microphone release and encrypted Element playback; native Windows capture unverified",
+   "title": "M10: record and send voice messages on Windows"
   }
  ]
 }
