@@ -834,6 +834,21 @@
    "updated": "2026-11-29T02:00:30Z",
    "worktree": ".claude/worktrees/agent-ad6e62ccbadf02096"
   },
+  "fixture-sweep": {
+   "branch": "claude/fixture-sweep",
+   "claimed": "2026-11-29T02:01:11Z",
+   "notes": [],
+   "owner": "fixture-sweep",
+   "paths": [
+    "scripts/qa_mentions_inbox.py",
+    "scripts/qa_room_search.py",
+    "scripts/qa_typing.py"
+   ],
+   "status": "working",
+   "title": "Fixtures that rotted under N4, N7 and S1",
+   "updated": "2026-11-29T02:01:11Z",
+   "worktree": ".claude/worktrees/agent-a2c3ea99dfcf530c6"
+  },
   "keybinds": {
    "branch": "claude/keybinds",
    "claimed": "2026-11-29T00:32:10Z",
