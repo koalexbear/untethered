@@ -5,23 +5,25 @@
 //! voice message.
 //!
 //! This part is the same everywhere: the waveform, the event content and
-//! reading both back from a received message. Recording is Linux's
-//! (`recorder`, GStreamer); elsewhere the composer has no microphone button.
-//! In the browser, MediaRecorder records WebM in Chromium, which would need
-//! remuxing to Ogg before Element's mobile clients could play it.
+//! reading both back from a received message. Linux records with GStreamer.
+//! Chromium's MediaRecorder writes WebM; we keep its Opus packets and put
+//! them into Ogg for interoperability with Element's mobile clients.
 use serde_json::{Value, json};
 
 #[cfg(target_os = "linux")]
 mod capture;
-#[cfg(target_os = "linux")]
+#[cfg(target_arch = "wasm32")]
+#[path = "voice_message/browser.rs"]
+mod capture;
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 mod recorder;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 pub use recorder::{Input, LIVE_BARS, Mic, Recorder, Stage};
 
 /// Escape while recording in the open channel cancels the recording.
 impl crate::App {
     pub(crate) fn escape_voice_message(&mut self) -> Option<iced::Task<crate::Msg>> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         if self.recording_here().is_some() {
             return Some(self.voice_message(Input::Cancel));
         }

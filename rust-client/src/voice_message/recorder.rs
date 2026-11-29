@@ -1,4 +1,4 @@
-//! The composer's voice recorder on Linux: the microphone button starts it,
+//! The composer's voice recorder: the microphone button starts it,
 //! the bar that takes the composer's place shows a timer and live levels,
 //! Cancel (Escape) throws the recording away and Send (Enter) finishes and
 //! sends it.
@@ -63,6 +63,8 @@ pub struct Recording {
     pub room: String,
     /// Which start this is, so a late answer for one cancelled can't land.
     take: u64,
+    // Cancelling while permission is pending also drops the capture task.
+    _startup: Option<iced::task::Handle>,
     pub stage: Stage,
 }
 
@@ -173,6 +175,10 @@ impl App {
     /// The microphone button's state in the open channel: hidden where you
     /// can't post or this build can't record.
     pub(crate) fn mic(&self) -> Mic {
+        #[cfg(target_arch = "wasm32")]
+        if !super::capture::supported() {
+            return Mic::Hidden;
+        }
         let postable = self.logged_in
             && self.verified
             && self.sdk.is_some()
@@ -183,12 +189,16 @@ impl App {
             });
         if !postable {
             Mic::Hidden
-        } else if self.call.as_ref().is_some_and(|c| !c.cancel.is_closed()) {
-            Mic::Off("Leave the call to record a voice message")
-        } else if !self.connected {
-            Mic::Off("Offline")
         } else {
-            Mic::On
+            #[cfg(target_os = "linux")]
+            if self.call.as_ref().is_some_and(|c| !c.cancel.is_closed()) {
+                return Mic::Off("Leave the call to record a voice message");
+            }
+            if !self.connected {
+                Mic::Off("Offline")
+            } else {
+                Mic::On
+            }
         }
     }
 
@@ -289,21 +299,28 @@ impl App {
         self.completion.picker = None;
         self.voice_recorder.takes += 1;
         let take = self.voice_recorder.takes;
+        // The input device the voice settings chose, or the default.
+        #[cfg(target_os = "linux")]
+        let device = self.local_audio.mic.clone();
+        #[cfg(target_os = "linux")]
+        let start = async move {
+            crate::engine::rt::blocking(move || Capture::start(device.as_deref()))
+                .await
+                .unwrap_or_else(|| Err("Can't open the microphone.".into()))
+        };
+        #[cfg(target_arch = "wasm32")]
+        let start = Capture::start(LONGEST);
+        let (task, handle) = Task::perform(start, move |result| {
+            Msg::VoiceMessage(Input::Started(take, Handoff::new(result)))
+        })
+        .abortable();
         self.voice_recorder.current = Some(Recording {
             room: self.selected.clone(),
             take,
+            _startup: Some(handle.abort_on_drop()),
             stage: Stage::Starting,
         });
-        // The input device the voice settings chose, or the default.
-        let device = self.local_audio.mic.clone();
-        Task::perform(
-            async move {
-                crate::engine::rt::blocking(move || Capture::start(device.as_deref()))
-                    .await
-                    .unwrap_or_else(|| Err("Can't open the microphone.".into()))
-            },
-            move |result| Msg::VoiceMessage(Input::Started(take, Handoff::new(result))),
-        )
+        task
     }
 
     fn recording_tick(&mut self) -> Task<Msg> {
@@ -354,14 +371,17 @@ impl App {
                     unreachable!()
                 };
                 let take = rec.take;
-                Task::perform(
-                    async move {
-                        crate::engine::rt::blocking(move || capture.finish())
-                            .await
-                            .unwrap_or_else(|| Err("Recording failed.".into()))
-                    },
-                    move |result| Msg::VoiceMessage(Input::Finished(take, result)),
-                )
+                #[cfg(target_os = "linux")]
+                let finish = async move {
+                    crate::engine::rt::blocking(move || capture.finish())
+                        .await
+                        .unwrap_or_else(|| Err("Recording failed.".into()))
+                };
+                #[cfg(target_arch = "wasm32")]
+                let finish = capture.finish();
+                Task::perform(finish, move |result| {
+                    Msg::VoiceMessage(Input::Finished(take, result))
+                })
             }
             Stage::Ready { clip, .. } if send => {
                 let (room, clip) = (rec.room.clone(), clip.clone());
@@ -459,6 +479,7 @@ mod tests {
         app.voice_recorder.current = Some(Recording {
             room: "!a".into(),
             take,
+            _startup: None,
             stage: Stage::Finishing {
                 send,
                 length: Duration::from_secs(3),

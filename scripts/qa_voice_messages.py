@@ -98,7 +98,7 @@ def main():
         world = dict(tmp=tmp, hs=hs, hdr=hdr, me=me, enzo=enzo, enzo_pwd=enzo_pwd, key=key, peer=peer,
                      studio=studio, lounge=lounge)
         look(args.shots, world)
-        element(world, args.shots)
+        element(world, args.shots, lounge, world["lounge_event"])
         print("PASS: voice messages recorded from a known tone reach Matrix as Element sends them, encrypted "
               "or not, with the right length, waveform and sound; Escape sends nothing; the microphone hides "
               "where it doesn't apply", flush=True)
@@ -381,14 +381,14 @@ def look(shots, world):
         print("UI: announcements, read-only for the account, has no microphone", flush=True)
 
 
-def element(world, shots):
-    """Element Web, signed in as Enzo, shows lounge's voice message as one."""
+def element(world, shots, room, message):
+    """Element Web, signed in as Enzo, shows and plays the received voice message."""
     if not os.environ.get("ELEMENT_WEB_DIR"):
         print("Element: skipped (set ELEMENT_WEB_DIR to an extracted Element Web release)", flush=True)
         return
     from playwright.sync_api import sync_playwright
     from qa_kwin_element import element_server, login_element
-    event = world["lounge_event"]["event_id"]
+    event = message["event_id"]
     peer = dict(username=world["enzo"].split(":")[0][1:], password=world["enzo_pwd"], key=world["key"])
     with element_server(world["hs"], server_name=SERVER_NAME) as web, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM") or shutil.which("chromium"),
@@ -397,7 +397,7 @@ def element(world, shots):
         try:
             ctx = browser.new_context(viewport={"width": 1300, "height": 900}, locale="en-US")
             ctx.route(re.compile(r"^https?://(?!127\.0\.0\.1:)"), lambda r: r.abort())
-            page = login_element(ctx, web, peer, world["lounge"])
+            page = login_element(ctx, web, peer, room)
             tile = page.locator(f'[data-event-id="{event}"]')
             body = tile.locator(".mx_MVoiceMessageBody")
             body.wait_for(timeout=30000)
@@ -407,7 +407,7 @@ def element(world, shots):
             clock = body.locator(".mx_Clock").first
             before = clock.inner_text().strip()
             # Element rounds the length to whole seconds.
-            ms = world["lounge_event"]["content"]["info"]["duration"]
+            ms = message["content"]["info"]["duration"]
             assert before.endswith(f":{ms // 1000:02d}") or before.endswith(f":{-(-ms // 1000):02d}"), (before, ms)
             assert "error" not in body.inner_text().lower(), body.inner_text()
             if shots:

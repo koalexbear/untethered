@@ -4,16 +4,16 @@
 //!
 //! The microphone takes the Send button's slot while the composer is empty,
 //! as in Element, so the editor keeps its place in the row. Recording is
-//! Linux's; elsewhere the slot stays Send.
+//! available on Linux and supported browsers; elsewhere the slot stays Send.
 use super::El;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 use super::{App, BOLD, Icon, Msg, icon_button};
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 use crate::palette::pal;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 use iced::Fill;
 // Waveforms also show in received voice messages' players on Windows.
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 use iced::{
     Alignment::Center,
     widget::{Row, Space, container},
@@ -21,7 +21,7 @@ use iced::{
 
 /// Bars `height` tall at most, one per value in `heights` (0 to 1), the
 /// first `played` share of them in the brighter color.
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 pub(super) fn waveform<'a>(heights: &[f32], played: f32, height: f32) -> El<'a> {
     let n = heights.len().max(1) as f32;
     Row::with_children(heights.iter().enumerate().map(|(i, &h)| {
@@ -47,6 +47,13 @@ pub(super) fn waveform<'a>(heights: &[f32], played: f32, height: f32) -> El<'a> 
 }
 
 #[cfg(target_os = "linux")]
+use crate::qa_layout::tag;
+#[cfg(target_arch = "wasm32")]
+fn tag<'a>(_: &str, _: &str, _: &str, content: impl Into<El<'a>>) -> El<'a> {
+    content.into()
+}
+
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 impl App {
     /// The composer's last button: Send, or the microphone while the
     /// composer is empty and the channel takes messages from you.
@@ -62,7 +69,7 @@ impl App {
             _ => return send,
         };
         let state = if action.is_some() { "on" } else { "off" };
-        crate::qa_layout::tag(
+        tag(
             "voice-record",
             state,
             tip,
@@ -108,7 +115,7 @@ impl App {
         };
         let sending = matches!(rec.stage, Stage::Sending { .. });
         let ready = matches!(rec.stage, Stage::Live { .. } | Stage::Ready { .. });
-        let cancel = crate::qa_layout::tag(
+        let cancel = tag(
             "voice-cancel",
             if sending { "off" } else { "on" },
             "Cancel",
@@ -135,13 +142,13 @@ impl App {
                 border: iced::Border::default().rounded(5),
                 ..Default::default()
             });
-        let timer = crate::qa_layout::tag(
+        let timer = tag(
             "voice-timer",
             if recording { "on" } else { "off" },
             "",
             text(clock(ms)).size(15).font(BOLD).color(pal().text_strong),
         );
-        let wave = crate::qa_layout::tag(
+        let wave = tag(
             "voice-wave",
             "",
             "",
@@ -158,7 +165,7 @@ impl App {
                 .into(),
             None => Space::new().into(),
         };
-        let send = crate::qa_layout::tag(
+        let send = tag(
             "voice-send",
             if ready { "on" } else { "off" },
             "Send",
@@ -189,7 +196,7 @@ impl App {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_arch = "wasm32")))]
 impl super::App {
     /// No recording on this platform: the slot stays Send.
     pub(super) fn send_or_record<'a>(&'a self, send: El<'a>, _empty: bool) -> El<'a> {

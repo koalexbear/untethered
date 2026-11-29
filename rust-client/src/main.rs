@@ -503,7 +503,7 @@ enum Msg {
     #[cfg(target_arch = "wasm32")]
     ClipboardResult(bool),
     /// The composer's voice recorder (voice_message.rs, ROADMAP M10).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     VoiceMessage(voice_message::Input),
 }
 // Iced requires Debug on messages. Never put passwords, keys or RPC data in debug output.
@@ -590,7 +590,7 @@ enum Request {
     /// Reading or changing a space's settings (server_settings.rs).
     ServerSettings(server_settings::Op),
     /// A voice message for this room (voice_message.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     Voice(String),
 }
 struct App {
@@ -781,7 +781,7 @@ struct App {
     stopped: bool,
     #[cfg(not(target_arch = "wasm32"))]
     tray: tray::Tray,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     voice_recorder: voice_message::Recorder,
 }
 impl App {
@@ -943,7 +943,7 @@ impl App {
             stopped: false,
             #[cfg(not(target_arch = "wasm32"))]
             tray: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             voice_recorder: Default::default(),
         }
     }
@@ -1387,7 +1387,7 @@ impl App {
                 if !was_connected && self.connected && self.account && !self.logged_in {
                     return self.schedule_login_discovery();
                 }
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
                 if let Some(focus) = self.voice_refocus() {
                     return focus;
                 }
@@ -1401,7 +1401,7 @@ impl App {
                 }
             }
             Msg::Sdk(action) => return self.sdk_action(action),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Msg::VoiceMessage(input) => return self.voice_message(input),
             Msg::Stopped(s) => {
                 #[cfg(target_os = "linux")]
@@ -2773,7 +2773,7 @@ fn main() -> iced::Result {
                 #[cfg(target_os = "linux")]
                 app.voice_subscription(),
                 // The voice recorder's timer, levels and Enter (voice_message.rs).
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
                 app.recorder_subscription(),
                 // The QA control map, when a fixture asked for it.
                 #[cfg(target_os = "linux")]
