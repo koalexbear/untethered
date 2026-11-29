@@ -4,13 +4,13 @@
 //!
 //! The microphone takes the Send button's slot while the composer is empty,
 //! as in Element, so the editor keeps its place in the row. Recording is
-//! available on Linux and supported browsers; elsewhere the slot stays Send.
+//! available on Linux, Windows and supported browsers.
 use super::El;
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 use super::{App, BOLD, Icon, Msg, icon_button};
 #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 use crate::palette::pal;
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 use iced::Fill;
 // Waveforms also show in received voice messages' players on Windows.
 #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
@@ -48,12 +48,12 @@ pub(super) fn waveform<'a>(heights: &[f32], played: f32, height: f32) -> El<'a> 
 
 #[cfg(target_os = "linux")]
 use crate::qa_layout::tag;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(windows, target_arch = "wasm32"))]
 fn tag<'a>(_: &str, _: &str, _: &str, content: impl Into<El<'a>>) -> El<'a> {
     content.into()
 }
 
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
 impl App {
     /// The composer's last button: Send, or the microphone while the
     /// composer is empty and the channel takes messages from you.
@@ -196,7 +196,7 @@ impl App {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "linux", windows, target_arch = "wasm32")))]
 impl super::App {
     /// No recording on this platform: the slot stays Send.
     pub(super) fn send_or_record<'a>(&'a self, send: El<'a>, _empty: bool) -> El<'a> {

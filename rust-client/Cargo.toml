@@ -89,6 +89,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "std"] }
 
 [target.'cfg(windows)'.dependencies]
+opus-pure = "0.2.4"
 windows-native-keyring-store = "1"
 # The notification-area icon (tray/windows.rs), its thread's message loop and
 # the Run key for starting at sign-in (tray/autostart.rs).
@@ -121,6 +122,10 @@ js-sys = "0.3"
 
 [profile.dev]
 debug = 0
+
+# The Windows voice recorder encodes a 20 ms frame at a time, also in QA.
+[profile.dev.package.opus-pure]
+opt-level = 3
 
 # Unoptimized, the matrix-sdk engine's store key derivation (200,000 PBKDF2
 # rounds per store), Olm/Megolm and SQLite take many seconds: a debug client
