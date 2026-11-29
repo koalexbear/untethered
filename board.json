@@ -59,9 +59,9 @@
     "rust-client/src/notifications/desktop.rs",
     "scripts/qa_notification_click.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Open the notified message or call when a Linux desktop popup is clicked",
-   "updated": "2026-11-29T16:31:28Z",
+   "updated": "2026-11-29T16:39:07Z",
    "worktree": ".opencode/worktrees/notification-targets"
   }
  },
