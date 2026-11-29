@@ -1,5 +1,25 @@
 {
- "claims": {},
+ "claims": {
+  "s5-windows-updates": {
+   "branch": "opencode/s5-windows-updates",
+   "claimed": "2026-11-29T19:47:49Z",
+   "notes": [],
+   "owner": "opencode/s5-windows-updates",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "packaging/windows",
+    "rust-client/src/engine/session.rs",
+    "rust-client/src/tray/autostart.rs",
+    "scripts/package-windows.ps1",
+    "scripts/qa_windows_updates.ps1"
+   ],
+   "status": "working",
+   "title": "Package signed Windows builds with App Installer updates and upgrade QA",
+   "updated": "2026-11-29T19:47:49Z",
+   "worktree": ".opencode/worktrees/s5-windows-updates"
+  }
+ },
  "done": [
   {
    "branch": "main",

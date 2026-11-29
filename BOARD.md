@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| s5-windows-updates | Package signed Windows builds with App Installer updates and upgrade QA | opencode/s5-windows-updates | `opencode/s5-windows-updates` | working | 2026-11-29T19:47:49Z | `README.md`, `ROADMAP.md`, `packaging/windows`, `rust-client/src/engine/session.rs`, `rust-client/src/tray/autostart.rs`, `scripts/package-windows.ps1`, `scripts/qa_windows_updates.ps1` |
 
 ## Done
 
