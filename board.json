@@ -843,6 +843,15 @@
    "owner": "opencode/web-animated-images",
    "result": "merged as 11b007b and pushed to main; Chromium GIF and WebP play, pause off screen and resume",
    "title": "P1/M11 browser follow-up: animate GIFs and WebP emoji while visible"
+  },
+  {
+   "branch": "main",
+   "claimed": "2026-11-29T01:27:07Z",
+   "finished": "2026-11-29T15:44:31Z",
+   "id": "fix-sso-server-switch",
+   "owner": "codex-j5",
+   "result": "merged as 627b9dbc931a0ea31291f2bf95299b73568f8323; regression test and 462 Rust tests passed before rebase",
+   "title": "Restore SSO discovery when switching homeservers"
   }
  ]
 }
