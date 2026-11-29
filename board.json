@@ -37,11 +37,14 @@
     "rust-client/src/server_settings.rs",
     "rust-client/src/view.rs",
     "rust-client/src/view/discussions.rs",
-    "scripts/qa_image_editor.py"
+    "scripts/qa_emotes.py",
+    "scripts/qa_image_editor.py",
+    "scripts/qa_profiles.py",
+    "scripts/qa_server_settings.py"
    ],
    "status": "working",
    "title": "Crop, zoom and rotate upload previews across profile, banner and attachment pickers",
-   "updated": "2026-11-29T20:00:35Z",
+   "updated": "2026-11-29T20:04:35Z",
    "worktree": ".opencode/worktrees/upload-image-editor"
   }
  },
