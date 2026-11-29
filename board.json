@@ -1473,6 +1473,11 @@
      "at": "2026-11-29T02:06:52Z",
      "by": "web-search-index",
      "text": "web-search-index (builds on overnight): ROADMAP.md only the N7 row's last cell (one sentence on scripts/qa_search_index_web.py) and the search known-gap bullet (browser now tested, 429 in the browser); README.md one sentence in the Search paragraph (live-test links). No other lines."
+    },
+    {
+     "at": "2026-11-29T02:41:10Z",
+     "by": "p4-windows",
+     "text": "p4-windows (P4, Windows video), builds on overnight: small view edits, no colours touched. view.rs: 4 lines widen cfg(target_os=\"linux\") to cfg(any(target_os=\"linux\", windows)) on the inline video/audio player branches in the file card (plus one comment). view/viewer.rs: the Linux video_stage cfg widened to Windows, the download-only fallback's cfg now excludes Windows. view/players.rs: doc line only. view/voice_message.rs: the iced import split (Fill stays Linux-only; Center/Color/Row/Space/container for Linux and Windows) and the cfg lines above PLAYED, UNPLAYED and waveform() widened to Windows, so received voice messages' waveform shows there; the colour values themselves are untouched. main.rs: only player cfg lines and a debug UNTETHERED_QA_PLAY hook after the QA_SEED one."
     }
    ],
    "owner": "themes",
