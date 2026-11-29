@@ -683,6 +683,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:19:14Z",
+     "by": "keybinds",
+     "text": "keybinds: ready for review. Commits on claude/keybinds (from overnight 25022a8): 3fbee91 rebindable shortcuts (new keybinds.rs: Combo in the XDG trigger format, actions with Discord's defaults, clash checks, keybinds.json/localStorage with only changes; shortcuts.rs: one key subscription resolves presses (Ctrl+K moved in from main.rs), binding dialog, Alt+Up/Down channel, Ctrl+Alt+Up/Down server, Ctrl+I/P/U/F, Ctrl+E, Ctrl+Shift+U, Ctrl+Shift+M/D; hotkeys.rs: Global set, Toggle mute/deafen in any app unset by default via portal/X11, X11 toggles exact-modifier; PTT recorder refuses clashes), 96f6dc1 recorder and shortcut keys never subscribed together (race ran the just-bound shortcut), f885b7f docs (ROADMAP S1, calls plan Keybinds row, README, rtc-audio README). Checks: fmt, clippy 0 warnings, 520 tests (+2 helper), wasm32, windows-gnu; work.py check --base overnight clean. Live (load 3-11): scripts/qa_keybinds.py (new) PASS x3 on the final fix, qa_settings.py PASS, --room-ptt PASS, --room-ptt --global PASS x2 (F7 Toggle mute in any app from xmessage: SFU muted, peers silent, back), --room-ptt --global wayland PASS x2 (second KDE dialog for Toggle mute, no F7 in decoy, restart without dialog). Shared edits: main.rs (mod keybinds, boot load, Msg::Shortcut doc, Escape arm after the voice.recording one, Msg::Account clears recording, subscription: Ctrl+K block replaced by app.shortcut_subscription(), hotkeys::subscription(app.global_shortcuts())); view/user_settings.rs (key_note clone, dialog layer); call_settings.rs (key_note String, recorded_key clash check); view/switcher.rs + view/autocomplete.rs one QA tag each; qa_voice_room.py (wayland dialog words, check_ptt sfu=)."
     }
    ],
    "owner": "keybinds",
@@ -714,7 +719,7 @@
    ],
    "status": "review",
    "title": "Rebindable shortcuts, global mute and deafen",
-   "updated": "2026-11-29T01:19:12Z",
+   "updated": "2026-11-29T01:19:14Z",
    "worktree": ".claude/worktrees/agent-abdbf05d8c9f04491"
   },
   "known-gaps": {
