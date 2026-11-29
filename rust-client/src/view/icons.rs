@@ -87,6 +87,29 @@ pub(super) enum Icon {
     /// Rising bars: the call's connection.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Signal,
+    // The call stage (calls plan U6, view/call_stage.rs): its header, the
+    // tiles' hover toolbar and the control bar.
+    /// A camera struck through: Hide members without video.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    VideoOff,
+    /// A screen struck through: Stop watching, Stop streaming.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    ScreenShareOff,
+    /// A speech bubble: the call's chat.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Chat,
+    /// A wide screen over a strip: Theater.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Theater,
+    /// A frame round a smaller one: focus a tile.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Focus,
+    /// Four squares: back to the grid.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Grid,
+    /// Four corners turned inward: leave full screen.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Shrink,
 }
 
 /// Interactive icon color, matching channel and header controls.
@@ -488,6 +511,52 @@ fn outline(icon: Icon) -> Path {
             poly(b, &[(6., 20.), (6., 16.)]);
             poly(b, &[(12., 20.), (12., 11.)]);
             poly(b, &[(18., 20.), (18., 5.)]);
+        }
+        Icon::VideoOff => {
+            poly(b, &[(22., 8.), (16., 12.), (22., 16.)]);
+            b.close();
+            b.rounded_rectangle(p(2., 6.), Size::new(14., 12.), 2.0.into());
+            poly(b, &[(2., 2.), (22., 22.)]);
+        }
+        Icon::ScreenShareOff => {
+            b.rounded_rectangle(p(2., 3.), Size::new(20., 14.), 2.0.into());
+            poly(b, &[(8., 21.), (16., 21.)]);
+            poly(b, &[(12., 17.), (12., 21.)]);
+            poly(b, &[(9., 7.), (15., 13.)]);
+            poly(b, &[(15., 7.), (9., 13.)]);
+        }
+        Icon::Chat => {
+            b.move_to(p(7., 17.));
+            b.line_to(p(5., 17.));
+            b.quadratic_curve_to(p(3., 17.), p(3., 15.));
+            b.line_to(p(3., 6.));
+            b.quadratic_curve_to(p(3., 4.), p(5., 4.));
+            b.line_to(p(19., 4.));
+            b.quadratic_curve_to(p(21., 4.), p(21., 6.));
+            b.line_to(p(21., 15.));
+            b.quadratic_curve_to(p(21., 17.), p(19., 17.));
+            b.line_to(p(12., 17.));
+            b.line_to(p(7., 21.));
+            b.close();
+        }
+        Icon::Theater => {
+            b.rounded_rectangle(p(2., 4.), Size::new(20., 12.), 2.0.into());
+            poly(b, &[(2., 20.), (22., 20.)]);
+        }
+        Icon::Focus => {
+            b.rounded_rectangle(p(2., 4.), Size::new(20., 16.), 2.0.into());
+            b.rounded_rectangle(p(7., 9.), Size::new(10., 6.), 1.0.into());
+        }
+        Icon::Grid => {
+            for (x, y) in [(3., 3.), (13., 3.), (3., 13.), (13., 13.)] {
+                b.rounded_rectangle(p(x, y), Size::new(8., 8.), 1.5.into());
+            }
+        }
+        Icon::Shrink => {
+            poly(b, &[(9., 4.), (9., 9.), (4., 9.)]);
+            poly(b, &[(15., 4.), (15., 9.), (20., 9.)]);
+            poly(b, &[(20., 15.), (15., 15.), (15., 20.)]);
+            poly(b, &[(4., 15.), (9., 15.), (9., 20.)]);
         }
     })
 }

@@ -734,9 +734,17 @@ available during a voice call. As on Discord, a call shows in the **Voice
 Connected** panel above your profile: its status with a signal icon, the
 call's room (click it, or **Open call view**, to expand the call to the
 stage), **Voice Settings**, **Disconnect**, and the **Camera** and **Screen**
-buttons, green while live. Click a participant tile to focus it, or
-right-click it for that person's menu, with their volume. Turning the
-camera off keeps the conversation going; **Disconnect** releases capture.
+buttons, green while live. On the stage, a control bar at the bottom centre
+has **Camera**, **Screen**, **Mute**, **Deafen**, **Disconnect** and **Full
+Screen**, and each tile's name shows a red muted microphone (and crossed
+headphones for a deafened Untethered user). Click a participant tile to
+focus it, or hover it for its toolbar: **Focus**/**Unfocus**, **Full
+Screen**, and that person's volume; right-click it for their whole menu.
+The stage's header has **Open Chat**, **Hide Members Without Video**,
+**Theater** and **Full Screen**: full screen shows only the stage, the
+focused tile filling the screen with the control bar over its foot, and
+**Esc** returns the window to its earlier size. Turning the camera off
+keeps the conversation going; **Disconnect** releases capture.
 [Two-way Linux video test](experiments/rtc-audio/README.md#verify-dm-video).
 
 **To go live:** click **Screen** (**Share screen**). The **Go Live** sheet
@@ -747,21 +755,23 @@ the desktop shares it again without asking), the **Resolution** (720p,
 (15, 30 or 60 fps; 60 is encoded in software for now and costs a lot of CPU),
 and the **Audio** sent with it: none, or one app that's playing (entire-system
 sound isn't offered yet). Then **Go Live**. Quality is free: there are no tiers.
-Your own tile, **Your screen · LIVE**, opens on the stage with **Stream
-settings** and **Stop streaming**; **Stream settings** (also a link in the
-Voice Connected panel) changes the resolution, frame rate or sound while you
-stream, without asking the desktop again, and viewers keep watching.
+Your own tile, **Your screen · LIVE**, opens on the stage; hover it for
+**Stream settings** and **Stop streaming**. **Stream settings** (also a link
+in the Voice Connected panel) changes the resolution, frame rate or sound
+while you stream, without asking the desktop again, and viewers keep
+watching.
 If you switch to someone’s camera, click **Your screen** in the strip to watch
 it again. Your choice of view doesn’t change what anyone else receives.
 
 **Watching someone's stream:** in a voice room, a share isn't sent to you
 until you ask: its tile shows the sharer's picture, **LIVE** and **Watch
 Stream**. Click it (or their **LIVE** pill under the voice room) to watch;
-**Stop watching** on the stream's tile stops receiving it and its sound. When
+**Stop watching** in the stream tile's hover toolbar stops receiving it and
+its sound. When
 they stop and later go live again, you're asked again. In a DM call you watch
 the other person's share at once, as on Discord.
-**Theater** hides the sidebars and keeps the Voice Connected panel and your
-Mute and Deafen in its corner; **Open chat** returns to the docked preview.
+**Theater** hides the sidebars, leaving the stage and its control bar;
+**Open Chat** returns to the docked preview.
 [Live screen-share test and screenshots](experiments/rtc-audio/README.md#verify-the-call-stage).
 
 When someone shares a browser tab **with audio**, the Linux client plays

@@ -1454,6 +1454,157 @@ impl App {
             .style(|_| surface(TRAY, 0.))
             .into()
     }
+    /// The call's stage in the main area (calls plan U6): its header (the
+    /// call's kind and room, its status, and Chat, Hide members without
+    /// video, Theater and Full screen), the tiles and the control bar.
+    /// Theater drops the server rail and sidebar; full screen (stage.rs)
+    /// drops the header too, and the window fills the screen. Without the
+    /// sidebar, the Go Live sheet opens from the control bar.
+    #[cfg(target_os = "linux")]
+    fn call_screen<'a>(
+        &'a self,
+        c: &'a crate::desktop_call::ActiveCall,
+        r: &'a Room,
+        rail: impl Into<El<'a>>,
+        side: impl Into<El<'a>>,
+    ) -> El<'a> {
+        use crate::stage::StageMsg;
+        let fullscreen = self.stage_fullscreen();
+        let hide = self.stage.hide_no_video;
+        let header_button = |name: &'static str,
+                             state: &'static str,
+                             glyph: Icon,
+                             tip: &'static str,
+                             active: bool,
+                             action: Msg| {
+            crate::qa_layout::tag(
+                name,
+                state,
+                tip,
+                icon_button(glyph, tip, active, Some(action), tooltip::Position::Bottom),
+            )
+        };
+        let header = row![
+            column![
+                text(match (c.group, r.dm) {
+                    (true, true) => "GROUP CALL",
+                    (true, false) => "VOICE CHANNEL",
+                    (false, _) => "DIRECT CALL",
+                })
+                .size(11)
+                .color(MUTED)
+                .font(BOLD),
+                text(r.name.as_str()).size(20).font(BOLD).color(TEXT)
+            ]
+            .spacing(2),
+            container(text(c.label.as_str()).size(12).font(BOLD).color(
+                if c.label == "Connected" || c.label.starts_with("In voice") {
+                    color!(0x9be8b6)
+                } else {
+                    MUTED
+                }
+            ))
+            .padding([4, 8])
+            .style(|_| surface(TRAY, 9.)),
+            Space::new().width(Fill),
+            header_button(
+                "stage-chat",
+                "",
+                Icon::Chat,
+                "Open Chat",
+                false,
+                Msg::CallLayout(c.id, true),
+            ),
+            header_button(
+                "stage-hide-no-video",
+                if hide { "on" } else { "off" },
+                Icon::VideoOff,
+                if hide {
+                    "Show Members Without Video"
+                } else {
+                    "Hide Members Without Video"
+                },
+                hide,
+                Msg::Stage(StageMsg::HideNoVideo(!hide)),
+            ),
+            header_button(
+                "stage-theater",
+                if c.theater { "on" } else { "off" },
+                Icon::Theater,
+                if c.theater { "Exit Theater" } else { "Theater" },
+                c.theater,
+                Msg::CallLayout(c.id, false),
+            ),
+            header_button(
+                "stage-fullscreen",
+                "off",
+                Icon::Expand,
+                "Full Screen",
+                false,
+                Msg::Stage(StageMsg::Fullscreen(true, None)),
+            ),
+        ]
+        .align_y(Center)
+        .spacing(10);
+        // Each tile has its person's menu (calls plan U3).
+        let menu = |tile, user: &str, place| {
+            self.menu_area(
+                tile,
+                crate::context_menu::Target::User {
+                    room: c.room.clone(),
+                    user: user.to_owned(),
+                },
+                place,
+                None,
+            )
+        };
+        let (muted, deafened) = (self.local_audio.muted, self.local_audio.deafened);
+        let bar = call_stage::control_bar(c, muted, deafened, fullscreen);
+        // The sidebar's Voice Connected panel holds the Go Live sheet when
+        // it shows; otherwise the bar does, the sheet above it.
+        let sidebar = !c.theater && !fullscreen;
+        let bar: El = if sidebar {
+            bar
+        } else {
+            popover::popover(
+                bar,
+                (self.voice_popup == Some(crate::desktop_call::VoiceMenu::GoLive))
+                    .then(|| self.go_live_sheet())
+                    .flatten(),
+                popover::Place::Below,
+                Msg::VoiceMenu(None),
+            )
+        };
+        let stage = call_stage::view(
+            c,
+            r,
+            &self.matrix_id,
+            &call_stage::Context {
+                avatars: &self.avatars,
+                own: self.own_picture(r),
+                muted,
+                deafened,
+                hide_no_video: hide,
+                fullscreen,
+            },
+            &menu,
+            bar,
+        );
+        let panel: El = if fullscreen {
+            stage
+        } else {
+            column![container(header).padding([10, 16]).width(Fill), stage].into()
+        };
+        let panel = container(panel)
+            .style(|_| surface(color!(0x111214), 0.))
+            .width(Fill)
+            .height(Fill);
+        if sidebar {
+            row![rail.into(), side.into(), panel].height(Fill).into()
+        } else {
+            panel.into()
+        }
+    }
     fn screen(&self) -> El<'_> {
         if self.account || self.logged_in && !self.verified {
             return self.account_view();
@@ -1800,83 +1951,7 @@ impl App {
             && c.room == self.selected
             && let Some(r) = room
         {
-            let header = row![
-                column![
-                    text(match (c.group, r.dm) {
-                        (true, true) => "GROUP CALL",
-                        (true, false) => "VOICE CHANNEL",
-                        (false, _) => "DIRECT CALL",
-                    })
-                    .size(11)
-                    .color(MUTED)
-                    .font(BOLD),
-                    text(r.name.as_str()).size(20).font(BOLD).color(TEXT)
-                ]
-                .spacing(2),
-                container(text(c.label.as_str()).size(12).font(BOLD).color(
-                    if c.label == "Connected" || c.label.starts_with("In voice") {
-                        color!(0x9be8b6)
-                    } else {
-                        MUTED
-                    }
-                ))
-                .padding([4, 8])
-                .style(|_| surface(TRAY, 9.)),
-                Space::new().width(Fill),
-                button(text("Open chat").size(14))
-                    .style(nav(false))
-                    .on_press(Msg::CallLayout(c.id, true)),
-                button(text(if c.theater { "Exit theater" } else { "Theater" }).size(14))
-                    .style(nav(c.theater))
-                    .on_press(Msg::CallLayout(c.id, false))
-            ]
-            .align_y(Center)
-            .spacing(10);
-            // Each tile has its person's menu (calls plan U3).
-            let menu = |tile, user: &str, place| {
-                self.menu_area(
-                    tile,
-                    crate::context_menu::Target::User {
-                        room: c.room.clone(),
-                        user: user.to_owned(),
-                    },
-                    place,
-                    None,
-                )
-            };
-            let panel =
-                column![container(header).padding([10, 16]).width(Fill)].push(call_stage::view(
-                    c,
-                    r,
-                    &self.matrix_id,
-                    &call_stage::Pictures {
-                        avatars: &self.avatars,
-                        own: self.own_picture(r),
-                    },
-                    &menu,
-                ));
-            let panel = container(panel)
-                .style(|_| surface(color!(0x111214), 0.))
-                .width(Fill)
-                .height(Fill);
-            return if c.theater {
-                // The same panel and user panel as in the sidebar, over the
-                // stage's bottom-left corner.
-                let dock = container(
-                    container(self.call_corner(self.user_panel()))
-                        .width(240)
-                        .style(|_| container::Style {
-                            border: Border::default().rounded(border::top_right(8)),
-                            ..surface(TRAY, 0.)
-                        })
-                        .clip(true),
-                )
-                .align_y(iced::alignment::Vertical::Bottom)
-                .height(Fill);
-                stack![panel, dock].into()
-            } else {
-                row![rail, side, panel].height(Fill).into()
-            };
+            return self.call_screen(c, r, rail, side);
         }
         let channel = room.map(|r| r.name.as_str()).unwrap_or("Rooms");
         let lead: El = match room {

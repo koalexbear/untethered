@@ -163,7 +163,11 @@ Both cameras and both microphones start first. Cancelling the KDE chooser
 must leave them alone; selecting **Prism** adds a fifth GCM track. Both the
 sharer and the recipient must render the selected content. The sharer clicks
 a different participant, changes Prism, reselects **Your screen** and enters
-**Theater**. The recipient continues to see Prism, and fresh audio travels in
+**Theater**, then **Full Screen** from the share tile's hover toolbar (calls
+plan U6): KWin must report the window covering the whole virtual output, the
+tile must cover at least 90 % of the screenshot and follow Prism as it
+changes to the board and back, and **Esc** must give the window its earlier
+geometry back. The recipient continues to see Prism, and fresh audio travels in
 both directions. Stopping the share closes its portal grant and reader,
 while the call keeps its original four camera and microphone publications.
 During the Element run, the native side sends two independent apps through
@@ -521,8 +525,9 @@ Run `sh experiments/rtc-audio/run_element.sh --room-layout` with the same
 KWin camera prerequisites. Bruno and Clara each have a private compositor,
 session bus, Camera portal and virtual PipeWire camera. Alice views both feeds
 on a third native desktop. The fixture reads Alice's Iced captions, clicks
-the actual tiles and measures two adjacent color fields per camera in **one
-screenshot per observation**. Both patterns change in the grid and again in
+the tiles through the control map (a tile to focus it, a thumbnail to switch,
+**Back to grid**, then a tile's hover-toolbar **Focus**) and measures two
+adjacent color fields per camera in **one screenshot per observation**. Both patterns change in the grid and again in
 each focus view. The selected feed must be visibly larger and the thumbnail
 must show the other camera's fresh pixels. Both GCM camera track IDs and all
 three original microphone IDs must survive switching, and the SFU must list

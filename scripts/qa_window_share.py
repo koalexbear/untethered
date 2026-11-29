@@ -524,6 +524,7 @@ def dm_share(stack,sender,user,tracks,readers,picture,audio,share_sound=None):
         kde.capture().crop((0,0,1180,850)).save(path/"own-share-stage.png")
         source.stdin.write(b"change\n");source.stdin.flush()
         wait_for("share still visible",lambda:picture(SECOND))
+    full=fullscreen(sender,user,source)
     audio()
     assert tracks()==live
     audio_closed=share_sound(live) if share_sound else None
@@ -534,5 +535,58 @@ def dm_share(stack,sender,user,tracks,readers,picture,audio,share_sound=None):
     wait_for("no stale screen tile",lambda:not picture(SECOND))
     audio()
     print(f"DM window: remote rendered Prism at {a[2]-a[0]} then {b[2]-b[0]} px wide. "
-          f"Sender refocused Your screen at {r[2]-r[0]} px and enlarged it in theater. "
+          f"Sender refocused Your screen at {r[2]-r[0]} px and enlarged it in theater, then in full screen ({full}). "
           "Cancel/stop released the grant; both cameras and both mics kept their GCM SIDs.",flush=True)
+
+
+def window_geometry(desk):
+    """KWin's (x, y, width, height) for the client's window frame."""
+    info=desk.kde.command("kdotool","getwindowgeometry",desk.win).stdout
+    pos=re.search(r"Position: (-?\d+),(-?\d+)",info);size=re.search(r"Geometry: (\d+)x(\d+)",info)
+    return (*map(int,pos.groups()),*map(int,size.groups())) if pos and size else None
+
+
+def fullscreen(sender,user,source):
+    """Full screen from the own share's hover toolbar (calls plan U6): the
+    window covers KWin's whole output, the focused tile covers at least 90 %
+    of the screenshot and follows the window as it changes, and Escape gives
+    the window its earlier geometry back. The window is SECOND's pattern."""
+    from qa_room_layout import pattern_box
+    kde,layout=sender.kde,sender.layout
+    before=window_geometry(sender)
+    screen=kde.capture().size
+    button=f"fullscreen-screen:{user}"
+    sender.close_popups(button)
+    # The toolbar shows once the pointer is over the tile; press() moves there first.
+    sender.press(*layout.wait(button))
+    try:wait_for("window covers the output",lambda:window_geometry(sender)==(0,0,*screen),10)
+    except RuntimeError:
+        print("Window geometry:",window_geometry(sender),"output:",screen,layout.missing(),flush=True);raise
+    def covered():
+        # No title bar now: the map's window coordinates are the screen's.
+        c=layout.get(f"stage-screen:{user}")
+        if not c or layout.state(button)!="on" or layout.get("stage-theater"):return None
+        share=c["w"]*c["h"]/(screen[0]*screen[1])
+        return share if share>=0.9 else None
+    share=wait_for("own share tile covers 90 % of the screen",covered,10)
+    def shows(pair):
+        hit=pattern_box(kde.capture(),pair)
+        return hit if hit and hit[3]-hit[1]>0.6*screen[1] else None
+    first=wait_for("full-screen tile shows the window",lambda:shows(SECOND),12)
+    source.stdin.write(b"board\n");source.stdin.flush()
+    wait_for("full-screen tile follows the window's change",lambda:not pattern_box(kde.capture(),SECOND),12)
+    source.stdin.write(b"change\n");source.stdin.flush()
+    again=wait_for("full-screen tile shows the pattern again",lambda:shows(SECOND),12)
+    if dest:=os.getenv("RTC_QA_SCREENSHOTS"):
+        Path(dest).mkdir(parents=True,exist_ok=True);kde.capture().save(Path(dest)/"u6-fullscreen.png")
+    kde.command("kdotool","windowactivate",sender.win)
+    kde.keys(("Down","\ue00c"),("Up","\ue00c"))  # Escape
+    try:wait_for("Escape restored the window's geometry",lambda:window_geometry(sender)==before,10)
+    except RuntimeError:
+        print("Window geometry:",window_geometry(sender),"before:",before,flush=True);raise
+    layout.wait("stage-theater","off",10)
+    assert layout.state(button)=="off"
+    print(f"Full screen: the window covered the {screen[0]}x{screen[1]} output, the own share's tile covered "
+          f"{share:.0%} of it and showed the pattern {first[3]-first[1]} px tall, then the board, then the pattern "
+          f"again ({again[3]-again[1]} px); Escape restored {before[2]}x{before[3]} at {before[0]},{before[1]}.",flush=True)
+    return f"{share:.0%} of {screen[0]}x{screen[1]}"

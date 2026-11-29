@@ -319,11 +319,13 @@ class Desktop:
         self.press(x,y)
 
     def open_stage(self):
-        """Calls start docked in the sidebar; expand this client to the stage."""
+        """Calls start docked in the sidebar; expand this client to the stage
+        from the Voice Connected panel's room link (the control map's
+        `call-room`), or the preview's "Open call view"."""
         def opened():
-            words={w for w,_,_ in self.words()}
-            if "theater" in words:return True
-            if "open" in words:self.click("open")
+            if self.layout.get("stage-theater"):return True
+            if spot:=self.layout.find("call-room"):self.press(*spot)
+            elif "open" in {w for w,_,_ in self.words()}:self.click("open")
             return False
         wait_for("call stage",opened,20)
 
@@ -454,32 +456,45 @@ def check_speaking(desks,names,users):
     print("Deafen: Bruno's red HeadphonesOff and MicOff showed on all 3 rosters and cleared when he undeafened.",flush=True)
 
 
-def check_theater(desks):
+def check_theater(desks,users):
     """Alice opens the stage from her Voice Connected panel's room link and
-    turns on Theater: the panel and her Mute and Deafen stay in the corner
-    over the stage, and work there."""
+    turns on Theater: the sidebar goes, and the stage's control bar (calls
+    plan U6) sits at its bottom centre with Mute and Deafen, which work
+    there. Bruno's muted tile shows MicOff on her stage."""
     alice=desks[0]
     for i,d in enumerate(desks):d.tone=i  # check_speaking left everyone silent
     alice.press(*alice.layout.wait("call-room"))
-    wait_for("call stage",lambda:"theater" in {w for w,_,_ in alice.words()},20)
+    alice.layout.wait("stage-theater","off",20)
     alice.click("theater")
-    def cornered():
-        # The sidebar is gone; the panel and Mute sit in the bottom-left.
-        mute,panel=alice.layout.get("mute"),alice.layout.get("call-status")
-        words={w for w,x,_ in alice.words() if x<300}
-        return mute and panel and mute["x"]<240 and "mentions" not in words and "exit" in {w for w,_,_ in alice.words()}
-    wait_for("Theater with the call panel in its corner",cornered,15)
+    width=alice.image().width
+    def centred():
+        # The sidebar is gone; the bar sits at the bottom centre, nothing
+        # overlays the stage's corner.
+        bar,mute=alice.layout.get("stage-bar"),alice.layout.get("bar-mute")
+        if not bar or not mute or alice.layout.get("call-status") or alice.layout.get("mute"):return False
+        left,top,right,bottom=alice.layout.box(bar)
+        return abs((left+right)/2-width/2)<12 and bottom>alice.image().height-90
+    wait_for("Theater with the control bar at the bottom centre",centred,15)
     evidence(desks,"voice-room-theater")
     alice.click("mute")
     wait_for("Alice muted from Theater",lambda:desks[1].hears({1030}) and desks[2].hears({670}),12)
+    wait_for("Alice's own tile shows MicOff",lambda:alice.layout.get(f"stage-muted:{users[0]}"),6)
     alice.click("unmute")
     wait_for("Alice unmuted from Theater",lambda:desks[1].hears({410,1030}) and desks[2].hears({410,670}),12)
+    wait_for("Alice's MicOff gone",lambda:not alice.layout.get(f"stage-muted:{users[0]}"),6)
+    # Bruno mutes: his badge on Alice's stage shows MicOff, then not.
+    bruno=desks[1]
+    bruno.click("mute")
+    wait_for("Bruno's MicOff on Alice's stage",lambda:alice.layout.get(f"stage-muted:{users[1]}"),8)
+    bruno.click("unmute")
+    wait_for("Bruno's MicOff gone from Alice's stage",lambda:not alice.layout.get(f"stage-muted:{users[1]}"),8)
     alice.click("exit")
-    wait_for("Theater closed",lambda:"theater" in {w for w,_,_ in alice.words()},12)
+    alice.layout.wait("stage-theater","off",12)
     alice.click("chat")
-    wait_for("back to the docked call",lambda:alice.layout.find("call-room") and "theater" not in {w for w,_,_ in alice.words()},12)
-    print("Theater: the call-room link opened the stage; in Theater the Voice Connected panel and Mute stayed in the "
-          "corner, and Mute/Unmute from there silenced and restored Alice at both peers.",flush=True)
+    wait_for("back to the docked call",lambda:alice.layout.find("call-room") and not alice.layout.get("stage-theater"),12)
+    print("Theater: the call-room link opened the stage; in Theater the control bar sat at the bottom centre with no "
+          "sidebar panel over the stage, Mute/Unmute there silenced and restored Alice at both peers, and MicOff "
+          "showed on Alice's and Bruno's tile badges while each was muted.",flush=True)
 
 
 def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=False,ptt=False,layout=False,reconnect=False,processing=False,jwt=None):
@@ -659,7 +674,7 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
                 assert publications(3)==tracks and audio_counts()==[(1,1)]*3
                 check_speaking(desks,names,users)
                 assert publications(3)==tracks
-                check_theater(desks)
+                check_theater(desks,users)
                 assert publications(3)==tracks
             if share:
                 # A room for Alice to browse while she shares. Not seeded:

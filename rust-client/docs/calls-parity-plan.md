@@ -176,7 +176,7 @@ workflow. **M** = noticeable regularly. **L** = polish. Effort: **S** ≤ a few 
 | 13 | Group DM calls (DMs must have exactly two members) | M | M | R1 |
 | 14 | Whole-system stream audio (excluding the call) | M | M-L | U4 |
 | 15 | Connection quality indicator and stats | L-M | S | U1 |
-| 16 | Stream popout window | M | L | U6 |
+| 16 | Stream popout window | M | L | C5 |
 | 17 | Windows calls | H | L | A1, K1 seams |
 | 18 | Web calls | M-H | L | engine decision |
 | — | Soundboard, activities, Krisp-grade NS, viewer counts | L | — | later, by demand |
@@ -203,7 +203,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 2 | **U3** Participant rows and right-click user menu · done | Avatars, speaking ring, state icons, LIVE, User Volume | 7 |
 | 2 | **U4** Go Live sheet and Watch Stream · done | Source/quality/fps/audio sheet, opt-in viewing, restore token | 5 |
 | 2 | **U5** Incoming call card and desktop notification · done | Name/avatar, accept with video, ring when unfocused | 9 |
-| 2 | **U6** Stage polish | Tile hover actions, badges, fullscreen, stage control bar | 10 |
+| 2 | **U6** Stage polish · done | Tile hover actions, badges, fullscreen, stage control bar | 10 |
 | 3 | **C1** Hardware encoding and codec selection | VAAPI/NVENC, 1080p60 option | 11 |
 | 3 | **C2** Whole-system stream audio | "Everything except this call" | 14 |
 | 3 | **C3** Group DM calls · done | Ring several people | 13 |
@@ -927,6 +927,73 @@ session bus. Invoke
 with zero microphone streams.
 
 ### U6 — Stage polish (Phase 2, M)
+
+> **Done** on branch `claude/u6-stage-polish-d9765f` (2026-11-29), on the
+> overnight branch (main 1a76af2 with U4, C3 and M9), not merged yet.
+> **Badges:** a tile's name badge shows a red `MicOff` while that person's
+> microphone is muted (yours from the window, theirs from U3's roster) and
+> `HeadphonesOff` while an Untethered peer is deafened (with `MicOff`, as
+> the roster shows); never on a screen share's tile. **Hover toolbar:**
+> each big tile (grid tiles and the focused one; thumbnails still click to
+> focus) has Iced's `hover` layer at its top-right: Stream settings and
+> Stop streaming on your own share (moved there from U4's tile buttons),
+> Stop watching on a watched share, the person's volume (it opens their
+> right-click menu at the toolbar, whose first entry is U3's User Volume
+> slider), Focus or Unfocus (tiles with a track; the auto-picked big tile
+> of a DM has nothing to unfocus) and Full Screen. **Watch Stream** stays
+> a visible button under an unwatched share's picture. The toolbar's
+> buttons are in the widget tree, and so the QA map, whether or not the
+> pointer is over the tile. **Control bar:** under the tiles at the bottom
+> centre, Camera, Screen (Go Live while off), Mute, Deafen, Disconnect and
+> Full Screen, all icons, in the Voice Connected panel's colours. Theater
+> is now the stage and its bar alone: the 240-px dock no longer overlays
+> its corner, and without the sidebar the Go Live sheet opens above the
+> bar. **Header:** Open Chat (today's *Open chat*), Hide Members Without
+> Video (only tiles with a camera or a share; it lasts across calls),
+> Theater and Full Screen, all icons. **Full screen** (`stage.rs`) reads
+> the window's size, position and maximised state, then sets the Iced
+> window to `Fullscreen` and shows only the stage: the focused tile alone
+> (or the grid) with the control bar floating over its foot, and the
+> incoming-call card and menus over it as ever. Escape leaves it (a new
+> step at the end of `main.rs`'s Escape chain, after the dialogs and
+> M13's composer steps), as do the bar's and toolbar's Exit Full Screen;
+> the window goes back to `Windowed` and its earlier size (and position
+> where the desktop gives one: not on Wayland, where KWin restores it), or
+> maximised. Full screen also ends with the stage it showed: the runtime's
+> update (`App::step`) leaves it after any message that took the stage
+> away (Open Chat, another room, the call ending), and closing the window
+> forgets it. QA tags: `stage-muted:`, `stage-deafened:`, `tools-<kind>:`,
+> `focus-<kind>:`, `fullscreen-<kind>:`, `volume-<kind>:` (kind `tile` or
+> `screen`, then the user ID), `stage-chat`, `stage-hide-no-video`,
+> `stage-theater`, `stage-fullscreen`, `stage-grid`, `stage-bar` and
+> `bar-camera`, `bar-screen`, `bar-mute`, `bar-deafen`, `bar-disconnect`,
+> `bar-fullscreen`; `qa_layout.WORDS` maps the old "theater", "exit",
+> "chat" and "grid" words to them, and `resolve` falls back to the bar's
+> controls when the sidebar's are gone.
+>
+> Verified 2026-11-29 (debug client, 1-minute load 4.7–9.8): `--room-layout`
+> passes (39 s), driven through the control map: clicking Bruno's
+> `stage-tile:` focuses him (820 px wide, Clara's thumbnail 156 px) and his
+> toolbar's `focus-tile:` turns to Unfocus; Clara's thumbnail switches;
+> `stage-grid` returns to the grid; Clara's hover-toolbar **Focus** focuses
+> her again, and her leaving falls back to the grid; all three speakers
+> heard both peers in 16/16 windows throughout. `--dm-window` passes (82 s):
+> Theater widens the own share past the stage's, and **Full Screen** from
+> the share tile's toolbar makes KWin report the window at 0,0 and the
+> whole 3300×1000 output (the screencast fixtures' KWin is 3300 wide, for
+> the pattern windows, not the plan's 2100), the share's tile covers 100 %
+> of the screenshot and shows Prism 835 px tall, then its board, then the
+> pattern again; Escape restores 1180×850 at 0,0. `--element-video
+> --dm-window` passes the same full-screen check (88 s). `--voice-room`
+> (73 s) checks the new Theater: no sidebar panel over the stage, the bar
+> centred at the bottom, Mute and Unmute from the bar silencing and
+> restoring Alice at both peers, and MicOff on Alice's and Bruno's badges
+> while each is muted. `--window-share` (81 s; Stop watching, Stream
+> settings and Stop streaming clicked in the toolbar, receiver CPU as
+> before), `--room-camera` (64 s), `--dm-video` (58 s) and `--group-dm`
+> (33 s) pass. [Stage](../../experiments/rtc-audio/evidence/own-share-stage.png),
+> [Theater](../../experiments/rtc-audio/evidence/own-share-theater.png),
+> [full screen](../../experiments/rtc-audio/evidence/u6-fullscreen.png).
 
 **Files:** `view/call_stage.rs`, `view.rs` (stage header and theater), and `main.rs`
 (`window::set_mode` for fullscreen).
