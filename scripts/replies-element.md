@@ -82,7 +82,7 @@ to the first screenshot or check that sees it:
 | A third account, **Jo**, joins and types through the API while Element types | **Mira and Jo are typing…**: Jo's name comes from the membership, as Jo hasn't posted. When Jo stops, **Mira is typing…** again. |
 | Untethered's composer gets one character | Element sees the Untethered user typing. It still does after a 3 s pause, and stops 4 to 9 s after the last key (the client stops after 5 idle seconds). |
 | The draft is emptied (Ctrl+A, Backspace), or sent | Element sees the typing stop. |
-| **User Settings → Privacy → Send typing indicators** off | The account data `com.untethered.typing_notices.v1` becomes `{"send": false}` and the switch shows off; 7 s of typing a draft shows nothing in Element. |
+| **User Settings → Privacy → Send typing indicators** off | The account data `io.github.koalexbear.untethered.typing_notices` becomes `{"send": false}` and the switch shows off; 7 s of typing a draft shows nothing in Element. |
 | The account data set back to `{"send": true}` (as another device would) | Typing shows in Element again. |
 
 `TYPING_QA_SHOTS=<dir>` saves the client's window when a step times out;

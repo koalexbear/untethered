@@ -13,7 +13,11 @@ import qa_events
 from qa_events import use_profile
 from qa_native_paste import child,isolated_env,start_display,wait_for
 from qa_replies import screen_words
-from qa_ui import CHAT_X, line_words
+from qa_ui import CHAT_X, SIDE, line_words
+
+# The read receipt preference's account data since S1 (engine/settings.rs
+# moves a value saved under the old com.untethered.read_receipts.v1 over).
+READ_RECEIPTS = "io.github.koalexbear.untethered.read_receipts"
 
 
 def check_read_state(stack,tmp,hs,backend,room,me,hdr,http,web,peer,web_words):
@@ -100,7 +104,8 @@ def check_read_state(stack,tmp,hs,backend,room,me,hdr,http,web,peer,web_words):
     # spent locating/clicking Search is real reading time on a visible tab.
     web.bring_to_front()
     web.mouse.click(*find("web search button",lambda ws:word(ws,"search"),web_words))
-    find("web search active",lambda ws:word(ws,"coverage"),web_words)
+    # The search panel replaces the timeline; its "Return to timeline" leaves it.
+    find("web search active",lambda ws:phrase(ws,"to","timeline"),web_words)
     second=send(room,"Amber unread",True)
     def divider(ws):
         d=new_tag(ws);a=phrase(ws,"amber","unread");s=phrase(ws,"sunrise","marker")
@@ -139,18 +144,40 @@ def check_read_state(stack,tmp,hs,backend,room,me,hdr,http,web,peer,web_words):
     assert visible not in (first,second,third)
     print(f"Web auto-read {second}. Manual unread persisted on Linux + web across restart; explicit web read "
           f"advanced both devices to {third}. Orchard retained its highlight; no public receipt reached Element.",flush=True)
+    # Send read receipts is a switch on User Settings' Privacy page (S1).
+    # Your name opens the status menu, whose last entry is User Settings.
     web.mouse.click(150,728)
-    web.mouse.click(*find("opt into public receipts",lambda ws:phrase(ws,"share","receipts"),web_words))
-    find("public sharing enabled",lambda ws:phrase(ws,"keep","receipts"),web_words)
+    web.mouse.click(*find("User Settings in the status menu",lambda ws:next(((xx,y) for w,xx,y in ws if w=="user"
+        and xx<CHAT_X and any(v=="settings" and 0<x2-xx<80 and abs(y2-y)<5 for v,x2,y2 in ws)),None),web_words))
+    web.mouse.click(*find("Privacy in User Settings' sidebar",
+                          lambda ws:next(((xx,y) for w,xx,y in ws if w=="privacy" and xx<CHAT_X),None),web_words))
+    def receipts_row(ws):
+        """The y of the Send read receipts title and the words of the detail under it."""
+        y=next((y for w,xx,y in ws if w=="send" and any(v=="receipts" and 0<x2-xx<170 and abs(y2-y)<5
+                                                         for v,x2,y2 in ws)),None)
+        return None if y is None else (y,{w for w,_,yy in ws if 8<yy-y<45})
+    def share_reads(public):
+        y,_=find("Send read receipts on the Privacy page",receipts_row,web_words)
+        # The switch is the rightmost thing on its row's card.
+        im=web_image()
+        box=[(xx,yy) for yy in range(max(0,y-12),min(im.height,y+36)) for xx in range(im.width//2,im.width-70)
+             if sum(abs(a-b) for a,b in zip(im.getpixel((xx,yy)),SIDE))>60]
+        right=max(xx for xx,_ in box);switch=[(xx,yy) for xx,yy in box if xx>right-44]
+        web.mouse.click(sum(xx for xx,_ in switch)//len(switch),sum(yy for _,yy in switch)//len(switch))
+        # The detail changes once the account data is saved (reading.rs).
+        detail={"members","can"} if public else {"private","only"}
+        find("read receipts "+("public" if public else "private")+" in User Settings",
+             lambda ws:(row:=receipts_row(ws)) and detail<=row[1],web_words)
     def pref(value):
         wait_for("native synced read receipt preference",lambda:(qa_events.account_data(
-            tmp/"seed","com.untethered.read_receipts.v1") or {}).get("public")==value)
+            tmp/"seed",READ_RECEIPTS) or {}).get("public")==value)
+    share_reads(True)
     pref(True)
     shared=send(room,"Public receipt")
     wait_for("Synapse received opted-in public receipt",lambda:receipts(room).get("m.read")==shared)
     peer.wait_for_function("""([r,u,e])=>window.mxMatrixClientPeg.get().getRoom(r).getEventReadUpTo(u)===e""",
                            arg=[room,me,shared],timeout=15000)
-    web.mouse.click(*find("return to private receipts",lambda ws:phrase(ws,"keep","receipts"),web_words))
+    share_reads(False)
     pref(False)
     again=send(room,"Private again");exact(again)
     assert receipts(room)["m.read"]==shared and peer.evaluate(
