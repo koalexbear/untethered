@@ -880,6 +880,11 @@
      "at": "2026-11-29T02:58:47Z",
      "by": "fixture-sweep",
      "text": "Ready for review: claude/fixture-sweep (from overnight adcf4e0), 5 commits 013cecc 1aa236c 5fbb1fc 03a126b dd79c10; merges cleanly into current overnight (ec7e539) and builds there. Two client bugs fixed: (1) the open mentions inbox never updated live since the gomuks removal (02367e4): engine Event::Stored from the event cache's generic updates + rescan on leave (engine/search.rs, engine/mod.rs, engine/app.rs, mentions.rs, unit test); (2) without presence the status menu had no way out of Do Not Disturb: Online offered while DND is on (view/presence.rs, 10 lines). Fixtures passing live: --room-search, --mentions-inbox native+web, --typing native+web, --account-dnd (load 1.5-6.6). fmt, clippy (0 warnings), cargo test 535, wasm32, windows-gnu clean. Observed, not fixed: the browser client doesn't learn the homeserver shares presence until it publishes Online (menu said 'doesn't share who's online' in --account-dnd); the unread banner's slot pushes a scrolled-up timeline down 35 px when it appears."
+    },
+    {
+     "at": "2026-11-29T02:59:15Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (357ce80). Not on main yet: waiting for the user's go."
     }
    ],
    "owner": "fixture-sweep",
