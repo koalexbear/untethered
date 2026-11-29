@@ -216,6 +216,7 @@
     "README.md",
     "ROADMAP.md",
     "experiments/rtc-audio/README.md",
+    "experiments/rtc-audio/evidence/c2-entire-system.png",
     "rust-client/Cargo.toml",
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/bin/untethered-system-audio.rs",
@@ -228,9 +229,9 @@
     "scripts/qa_rtc_pcm.js",
     "scripts/qa_system_audio.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Whole-system stream audio",
-   "updated": "2026-11-28T23:53:00Z",
+   "updated": "2026-11-29T00:08:58Z",
    "worktree": ".claude/worktrees/calls-c2-system-audio-a522f8"
   },
   "calls-c3": {
