@@ -1,147 +1,5 @@
 {
  "claims": {
-  "m11-packs": {
-   "branch": "claude/m11-packs-206511",
-   "claimed": "2026-11-28T22:26:43Z",
-   "notes": [
-    {
-     "at": "2026-11-28T23:32:52Z",
-     "by": "claude/u6-stage-polish-d9765f",
-     "text": "u6-stage: U6 (stage polish) will make small edits in main.rs (fullscreen msgs, Esc handling), ROADMAP Phase 5 paragraph, and scripts/qa_layout.py (new stage tags) - separate places from packs."
-    },
-    {
-     "at": "2026-11-28T23:32:56Z",
-     "by": "u6-stage",
-     "text": "[U6] shares ROADMAP.md, rust-client/src/main.rs, scripts/qa_layout.py: builds on overnight, where that work is merged; U6 stage polish: call_stage tiles/toolbar/control bar, stage header, fullscreen in main.rs, new QA tags"
-    },
-    {
-     "at": "2026-11-28T23:34:32Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep (known-gaps): I'll only remove closed entries from ROADMAP's Known gaps list (viewer line, member pictures, old-room keys) and adjust the N8 row; I won't touch the image-packs gap."
-    },
-    {
-     "at": "2026-11-28T23:34:39Z",
-     "by": "gaps-sweep",
-     "text": "[known-gaps] shares ROADMAP.md: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
-    },
-    {
-     "at": "2026-11-28T23:35:04Z",
-     "by": "c4-connection",
-     "text": "c4-connection: calls-c4 touches main.rs only in the voice/call Msg arms (popover toggle), qa_layout.py only new call tags, ROADMAP only Phase 5's calls paragraph. Nothing in your files otherwise."
-    },
-    {
-     "at": "2026-11-28T23:35:18Z",
-     "by": "c4-connection",
-     "text": "[calls-c4] shares ROADMAP.md, rust-client/src/main.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. Voice panel header: signal button + popover, noise toggle; stats tick in the DM and room loops; ActiveCall/GroupViews field; main.rs voice Msg arms; new QA tags; C4 lines in docs; --call-quality fixture mode"
-    },
-    {
-     "at": "2026-11-28T23:35:30Z",
-     "by": "packs-m11",
-     "text": "packs-m11: ready for review on claude/m11-packs-206511 (13 commits on main 1a76af2, 89c11b8..ac0cd1c). Done: a channel's own pack edited from its Server Settings Channels card (read-only without power); your personal pack on User Settings > Emoji (Cinny's im.ponies.user_emotes, says Element doesn't show it); animated custom emoji in messages, reactions, pickers, autocomplete (pausing off screen); every joined room's unstable pack read at startup/join; banner and role names follow sync (item 5, done). Live: qa_server_settings.py PASS (load 7-10, incl. a second account's client), qa_emotes.py PASS (load 10-17). fmt, clippy (no warnings), 469 tests, wasm32 and windows checks clean; work.py check clean. Shared edits: main.rs (SettingsPage batch, one Escape branch), engine/mod.rs (Event::SpaceState + watch call), engine/app.rs, settings_pages.rs, settings.rs test, README, ROADMAP (M11/C1/C2 rows; M11+banner+roles gaps merged into one bullet), qa_layout.py docstring. Notes: side-session-notes/m11-packs.md"
-    },
-    {
-     "at": "2026-11-28T23:46:53Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep (known-gaps): one README edit, the Server rail paragraph's folder sentence (open state per device, spring-open)."
-    },
-    {
-     "at": "2026-11-28T23:57:33Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep (known-gaps): engine/mod.rs: one new field at the end of RoomSummary (people: Vec<Person>, member profiles from the store) and a doc line on Person; nothing else there."
-    },
-    {
-     "at": "2026-11-29T00:03:46Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep: FYI, iced_tiny_skia 0.14 ignores an image's own clip bounds, so ContentFit::Cover pictures spill past their box under tiny-skia (galleries merged into grey bars). I added view/zoom.rs::layered(content) (draws content in a layer of its bounds) and used it for gallery cells, the viewer strip and profile banners. The space banner in view/server_settings.rs (lines ~462 and ~864) still uses bare Cover; wrapping it in super::zoom::layered(...) would fix it there. I didn't touch your files."
-    },
-    {
-     "at": "2026-11-29T00:24:58Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T00:28:47Z",
-     "by": "c5-popout",
-     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/src/main.rs, scripts/qa_layout.py: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:28:56Z",
-     "by": "rnnoise",
-     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/src/view/user_settings.rs: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/settings.rs, rust-client/src/view/settings_pages.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T01:04:36Z",
-     "by": "claude/keybinds",
-     "text": "keybinds: small edits in your files, builds on overnight: view/user_settings.rs (voice.key_note is a String now; the settings frame stacks the Keybinds page's binding dialog after key_dialog), view/settings_pages.rs keybinds_page only, view/autocomplete.rs one QA tag 'emoji-picker' around the composer picker's panel."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/settings.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    },
-    {
-     "at": "2026-11-29T02:19:06Z",
-     "by": "fixture-sweep",
-     "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
-    },
-    {
-     "at": "2026-11-29T02:22:26Z",
-     "by": "claude/themes",
-     "text": "[themes] I'm changing scripts/qa_server_settings.py on claude/themes: the banner picture becomes 960x360 (wider than its 16:9 boxes) and two asserts check it's cropped to its preview box and to the channel list's header (it spilled under tiny-skia, ROADMAP Known gaps); a --tiny-skia flag runs the client on ICED_BACKEND=tiny-skia. Nothing else in the fixture changes."
-    }
-   ],
-   "owner": "packs-m11",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/src/emotes.rs",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/packs.rs",
-    "rust-client/src/engine/space_settings.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/roles.rs",
-    "rust-client/src/server_settings.rs",
-    "rust-client/src/settings.rs",
-    "rust-client/src/view/animated.rs",
-    "rust-client/src/view/autocomplete.rs",
-    "rust-client/src/view/emoji_picker.rs",
-    "rust-client/src/view/emotes.rs",
-    "rust-client/src/view/reaction_bar.rs",
-    "rust-client/src/view/rich.rs",
-    "rust-client/src/view/selectable.rs",
-    "rust-client/src/view/server_settings.rs",
-    "rust-client/src/view/settings_pages.rs",
-    "rust-client/src/view/user_settings.rs",
-    "scripts/qa_emotes.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_server_settings.py"
-   ],
-   "status": "review",
-   "title": "Emoji packs: channel and personal packs, animation",
-   "updated": "2026-11-28T23:35:30Z",
-   "worktree": ".claude/worktrees/m11-packs-206511"
-  },
   "m9-polls": {
    "branch": "claude/m9-polls-ad0a7f",
    "claimed": "2026-11-28T22:26:46Z",
@@ -1190,6 +1048,15 @@
    "owner": "gaps-sweep",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Known gaps: rail folders, viewer line, member pictures, old room keys"
+  },
+  {
+   "branch": "claude/m11-packs-206511",
+   "claimed": "2026-11-28T22:26:43Z",
+   "finished": "2026-11-29T10:39:35Z",
+   "id": "m11-packs",
+   "owner": "packs-m11",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Emoji packs: channel and personal packs, animation"
   }
  ]
 }
