@@ -729,6 +729,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:48:29Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
     }
    ],
    "owner": "c5-popout",
