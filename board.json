@@ -1507,6 +1507,11 @@
      "at": "2026-11-29T02:51:13Z",
      "by": "fixture-sweep",
      "text": "fixture-sweep (builds on overnight): view/presence.rs menu() only: inside the existing cfg(linux/wasm32) 'if app.dnd_available()' block, before the Do Not Disturb item, one 'if !shown && app.own_status() == Status::Busy' pushing an Online item (item(Status::Online, \"Online\", None, Choose(Online))). Without presence the status menu had no way to turn DND off (README: choose Online to restore). No colour lines touched."
+    },
+    {
+     "at": "2026-11-29T02:52:10Z",
+     "by": "claude/themes",
+     "text": "themes: ready for review on claude/themes (off overnight 0c5ca65): d465a23 palette.rs + every view colour moved (Dark only), a37dbab Light/Ash/Onyx + Appearance picker (local settings.json/localStorage) + qa_themes.py, 568653c space banner in zoom::layered (tiny-skia), 4fa5809 sign-in card stays Dark (sdk_account.rs untouched), 6b859d6 docs + fixture --web/--compare. Dark proven pixel-identical vs overnight release on 8 screens (qa_themes.py --compare: lounge, hovered message, context menu, tooltip, status menu, Notifications, Privacy, Keybinds). Live PASS (load 1-8): qa_themes.py (native), qa_themes.py --web (Chromium), qa_server_settings.py (wgpu), qa_server_settings.py --tiny-skia passes the new banner asserts (baseline fails them; later :blobwave: step fails on tiny-skia on baseline too), qa_emotes.py, run_element.sh --voice-room. Checks: fmt, clippy 0 warnings, 542 tests, wasm32, windows-gnu, work.py check --base overnight clean. Follow-up: view/sdk_account.rs (J5) still uses Dark constants (My Account's recovery/devices/sign-out cards are Dark in Light)."
     }
    ],
    "owner": "themes",
