@@ -151,7 +151,7 @@ doesn't:
 | **P1. Animated images** · done | Client | Play GIF and animated WebP in the timeline and viewer, and animated custom emoji, stickers and profile pictures (pause when off screen). | A GIF sent from Element and an animated profile picture both animate here and stop using CPU when scrolled away. |
 | **P2. Inline players** · done | Client (MSC3245 waveforms) | Play videos inline in the timeline as Discord does, plus an audio player for voice notes and `m.audio`. | A short clip plays without opening the viewer; an audio file shows a waveform-less player with seek. |
 | **P3. Viewer polish** · done | Client | Zoom and pan, a thumbnail strip, copy image, preloading the neighbouring images, and a gallery layout for several attachments in one message. Matrix sends each attachment as its own message, so pictures sent together by one sender form the gallery. | Ten screenshots step without a loading pause; scroll-zoom keeps the point under the cursor. |
-| **P4. Video everywhere** · browser done | Client | Video playback on Windows (Media Foundation or bundled GStreamer) and in the browser (an HTML `<video>` element over the canvas). The browser plays videos in its own player over the viewer; Windows playback is still open. | The same MP4 plays on Linux, Windows and Chromium. |
+| **P4. Video everywhere** · browser done, Windows built (checked under Wine) | Client | Video playback on Windows (Media Foundation or bundled GStreamer) and in the browser (an HTML `<video>` element over the canvas). The browser plays videos in its own player over the viewer. Windows plays them through Media Foundation, which Windows has built in (no GStreamer to bundle): a source reader decodes the file from memory to RGB32 or NV12 pictures (converted to RGBA here) and float sound, played through WASAPI, whose clock the picture follows; the viewer and the timeline players get the same controls as on Linux, and sent videos their poster. `scripts/qa_windows_video.py` plays H.264/AAC MP4s through the Windows build under Wine (whose Media Foundation decodes with GStreamer): first picture, pause, seek, mute, end and again pass, pictures through each conversion (RGB32, NV12, I420, YUY2) are on average within two levels of ffmpeg's decode, and sound comes out at the clip's pitch, converted by Windows or resampled here. Still to do: the same on Windows itself (Microsoft's decoders and video processor, a real WASAPI device), the MSVC build, and the viewer and inline players on screen. | The same MP4 plays on Linux, Windows and Chromium. |
 | **P5. Sending video** · done | Spec (`info`, thumbnails) | Thumbnail, dimensions and duration for videos you send, so other clients show a poster. | A clip sent from here shows its poster frame in Element. |
 
 ### Phase 5 — calls
@@ -254,7 +254,14 @@ capability: hardware encoding (C1).
   A space's banner (Server Settings, the channel list's header) isn't yet,
   and spills past its box there.
 - Video plays on Linux, where it depends on the system's GStreamer codecs,
-  and in the browser; not yet on Windows (P4).
+  and in the browser. On Windows it plays through Media Foundation, checked
+  only under Wine so far (P4): Windows itself, the MSVC build and the
+  players on screen there are unverified. Under Wine, PulseAudio takes a
+  second to start a stream and Wine's audio clock crawls meanwhile, so the
+  first second of the first play is slow and silent. On Linux with an
+  NVIDIA card, playbin picks `nvh264dec`, and the H.264 test clip's
+  pictures came out washed out (video-range values shown as full range:
+  red as 237,13,15), which asking for sRGB caps doesn't change.
 - Members who never posted show their pictures once the room's state has
   loaded, read in one request when the room is first opened in a session;
   until then, and in rooms not opened, only a DM's people and whoever is in
