@@ -424,6 +424,7 @@
     "rust-client/src/rail_order.rs",
     "rust-client/src/rooms/engine.rs",
     "rust-client/src/view/gallery.rs",
+    "rust-client/src/view/profile_fields.rs",
     "rust-client/src/view/room_people.rs",
     "rust-client/src/view/server_rail.rs",
     "rust-client/src/view/viewer.rs",
@@ -437,7 +438,7 @@
    ],
    "status": "working",
    "title": "Known gaps: rail folders, viewer line, member pictures, old room keys",
-   "updated": "2026-11-29T00:02:41Z",
+   "updated": "2026-11-29T00:03:44Z",
    "worktree": ".claude/worktrees/known-gaps-sweep-9d52e0"
   },
   "m11-packs": {
