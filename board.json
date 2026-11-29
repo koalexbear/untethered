@@ -1,71 +1,5 @@
 {
  "claims": {
-  "P4": {
-   "branch": "claude/p4-windows-video",
-   "claimed": "2026-11-29T01:37:59Z",
-   "notes": [
-    {
-     "at": "2026-11-29T01:53:39Z",
-     "by": "claude/themes",
-     "text": "[themes] I'm moving every colour in rust-client/src/view* to a new palette module (rust-client/src/palette.rs) for app themes: in view.rs and most view files the colour constants/literals become pal().<role>. In view/players.rs and view/viewer.rs I'll keep edits to colour lines only (media overlays mostly stay fixed), and in main.rs only the .theme(...) call and a palette::set on boot. Branch claude/themes off overnight."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    },
-    {
-     "at": "2026-11-29T02:06:54Z",
-     "by": "web-search-index",
-     "text": "web-search-index (builds on overnight): ROADMAP.md only the N7 row's last cell (one sentence on scripts/qa_search_index_web.py) and the search known-gap bullet (browser now tested, 429 in the browser); README.md one sentence in the Search paragraph (live-test links). No other lines."
-    },
-    {
-     "at": "2026-11-29T02:19:02Z",
-     "by": "fixture-sweep",
-     "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
-    },
-    {
-     "at": "2026-11-29T02:41:53Z",
-     "by": "p4-windows",
-     "text": "p4-windows: ready for review. Commits 52f691b (code + scripts/qa_windows_video.py) and bf5f5f5 (docs) on claude/p4-windows-video, from overnight a1d25a3. Media Foundation backend (player/media_foundation.rs) behind the shared Player (player.rs); Linux GStreamer moved unchanged to player/gstreamer.rs; pure conversions in player/convert.rs (15 tests). Checks: fmt, clippy 0 warnings (Linux all-targets; windows-gnu lib, its test build has only the existing settings.rs:712), 544+2 tests, wasm32, windows-gnu check/build/release check; MSVC check can't run here (no MSVC C toolchain for ring/blake3). check --base overnight clean. Wine 11.22: qa_windows_video.py PASS on 1080p30 H.264/44.1k stereo AAC and 360p25/48k mono (RGB32 via Wine's processor; also NV12/I420/YUY2 forced; sound via AUTOCONVERTPCM and via own resampling): first picture, pause, seek while paused, mute, end, again; pictures within 0.4-1.9 levels of ffmpeg's; tone at its pitch; poster for sending. --linux PASS too. Not verified: Windows itself, MSVC, the viewer/inline players on screen (no GUI run under Wine). Shared edits: cfg widenings only in main.rs/view.rs/viewer.rs/view/viewer.rs/backend/mod.rs/engine/mod.rs/engine/media.rs, view/voice_message.rs (waveform for Windows, import split), plus the UNTETHERED_QA_PLAY hook in main()."
-    },
-    {
-     "at": "2026-11-29T02:43:22Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (c687094); five checks pass there (551 tests). Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T02:52:23Z",
-     "by": "claude/themes",
-     "text": "[themes] Merge heads-up for view/voice_message.rs: on claude/themes PLAYED and UNPLAYED are gone (pal().wave_played / pal().wave_unplayed in waveform()), and there's a new '#[cfg(target_os = \"linux\")] use crate::palette::pal;' import; when waveform() widens to Windows, that import's cfg needs widening too. view/players.rs: colour lines now read pal().text_strong / text_muted / bg_secondary / text_brand."
-    }
-   ],
-   "owner": "p4-windows",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/src/backend/mod.rs",
-    "rust-client/src/engine/media.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/inline_player.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/player.rs",
-    "rust-client/src/player/*",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/players.rs",
-    "rust-client/src/view/viewer.rs",
-    "rust-client/src/view/voice_message.rs",
-    "rust-client/src/viewer.rs",
-    "rust-client/src/voice_message.rs",
-    "scripts/qa_windows_video.py"
-   ],
-   "status": "review",
-   "title": "Video playback on Windows",
-   "updated": "2026-11-29T02:41:53Z",
-   "worktree": ".claude/worktrees/agent-ab58c911f44fc2aa7"
-  },
   "U4": {
    "branch": "claude/u4-go-live-5fc653",
    "claimed": "2026-11-28T22:26:53Z",
@@ -2195,6 +2129,15 @@
    "owner": "codex-j5",
    "result": "merged as 35748ab; Chromium CAS sign-in and restore verified; manual MAS sign-in and matrix.org account creation passed",
    "title": "Sign-in everywhere"
+  },
+  {
+   "branch": "claude/p4-windows-video",
+   "claimed": "2026-11-29T01:37:59Z",
+   "finished": "2026-11-29T10:39:12Z",
+   "id": "P4",
+   "owner": "p4-windows",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Video playback on Windows"
   }
  ]
 }
