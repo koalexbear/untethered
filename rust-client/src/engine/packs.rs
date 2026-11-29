@@ -8,10 +8,13 @@
 //! Nheko still write (`im.ponies.room_emotes`, `im.ponies.emote_rooms`).
 //! Personal packs only exist unstably (`im.ponies.user_emotes`): the spec
 //! dropped them. Sliding sync delivers the spec's room packs with every
-//! room; the unstable ones aren't in its `required_state`, so a space's and
-//! the open room's default pack (state key "") are fetched.
+//! room; the unstable ones aren't in its `required_state` (fixed inside
+//! matrix-sdk-ui), so every joined room's unstable default pack (state key
+//! "") is fetched once a session, a few rooms at a time, and changes after
+//! that arrive in the rooms' timelines.
 use super::{Event, Failure};
 use async_channel::{Receiver, Sender};
+use futures_util::future::join_all;
 use matrix_sdk::{
     Client, Room,
     deserialized_responses::RawAnySyncOrStrippedState,
@@ -170,7 +173,8 @@ async fn account(client: &Client, kind: &str) -> Option<Value> {
 }
 
 /// A room's packs from the store: the spec's name sliding sync delivers,
-/// and unstable ones seen in its timeline.
+/// and unstable ones seen in its timeline. Packs without images stay, so a
+/// pack removed since it was fetched shadows the fetched copy.
 async fn stored(room: &Room) -> Vec<Pack> {
     let mut out = Vec::new();
     for (kind, stable) in [(ROOM_PACK, true), (ROOM_PACK_UNSTABLE, false)] {
@@ -190,8 +194,7 @@ async fn stored(room: &Room) -> Vec<Pack> {
                 Some(room.room_id().as_str()),
                 key,
                 stable,
-            ) && !pack.images.is_empty()
-            {
+            ) {
                 out.push(pack);
             }
         }
@@ -199,21 +202,62 @@ async fn stored(room: &Room) -> Vec<Pack> {
     out
 }
 
-/// A room's unstable default pack, asked of the homeserver: None when it has
-/// none (or can't be read).
-async fn fetch_unstable(client: &Client, room: &RoomId) -> Option<Value> {
+/// A room's unstable default pack, asked of the homeserver: None when it
+/// has none (or won't say); Err when the homeserver couldn't be reached.
+async fn fetch_unstable(client: &Client, room: &str) -> Result<Option<Value>, ()> {
+    let Ok(id) = RoomId::parse(room) else {
+        return Ok(None);
+    };
     let request = get_state_event_for_key::v3::Request::new(
-        room.to_owned(),
+        id,
         StateEventType::from(ROOM_PACK_UNSTABLE),
         String::new(),
     );
-    let response = client.send(request).await.ok()?;
-    serde_json::from_str(response.event_or_content.get()).ok()
+    match client.send(request).await {
+        Ok(response) => Ok(serde_json::from_str(response.event_or_content.get()).ok()),
+        Err(e) if e.client_api_error_kind().is_some() => Ok(None),
+        Err(_) => Err(()),
+    }
 }
 
 /// Unstable default packs fetched so far, by room; None where a room has
 /// none.
 type Fetched = BTreeMap<String, Option<Value>>;
+
+/// Rooms whose unstable pack is fetched at once.
+const SWEEP: usize = 6;
+/// Tries for a room the homeserver couldn't be reached for, one after each
+/// sync, before it counts as having no pack.
+const TRIES: u8 = 3;
+
+/// The next rooms whose unstable pack to fetch: those asked for first (an
+/// opened room), then spaces and rooms used everywhere, whose packs serve
+/// many rooms, then the rest; none already fetched or waiting for a sync
+/// to try again.
+fn sweep(
+    first: &[String],
+    spaces: &[String],
+    everywhere: &BTreeSet<(String, String)>,
+    joined: &[String],
+    fetched: &Fetched,
+    waiting: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let candidates = first
+        .iter()
+        .chain(spaces)
+        .chain(everywhere.iter().map(|(room, _)| room))
+        .chain(joined);
+    for room in candidates {
+        if out.len() == SWEEP {
+            break;
+        }
+        if !fetched.contains_key(room) && !waiting.contains(room) && !out.contains(room) {
+            out.push(room.clone());
+        }
+    }
+    out
+}
 
 async fn snapshot(client: &Client, fetched: &Fetched) -> Packs {
     let mut packs = Vec::new();
@@ -232,10 +276,10 @@ async fn snapshot(client: &Client, fetched: &Fetched) -> Packs {
         if let Some(Some(content)) = fetched.get(id)
             && !found.iter().any(|p| !p.stable && p.key.is_empty())
             && let Some(pack) = parse(content, Some(id), "", false)
-            && !pack.images.is_empty()
         {
             found.push(pack);
         }
+        found.retain(|p| !p.images.is_empty());
         for pack in &mut found {
             if pack.name.is_empty() {
                 pack.name = room
@@ -258,9 +302,20 @@ async fn snapshot(client: &Client, fetched: &Fetched) -> Packs {
     }
 }
 
+/// Rooms used everywhere, under either name.
+async fn used_everywhere(client: &Client) -> BTreeSet<(String, String)> {
+    let mut used = BTreeSet::new();
+    for kind in [PACK_ROOMS, PACK_ROOMS_UNSTABLE] {
+        if let Some(content) = account(client, kind).await {
+            used.extend(everywhere(&content));
+        }
+    }
+    used
+}
+
 /// Keep the App's packs current: on every sync's room updates, on account
-/// data changes, and when a room's history is first asked for (`rooms`
-/// names it), whose unstable pack is then fetched once.
+/// data changes, and as each joined room's unstable pack is fetched, once a
+/// session (`rooms` names a room whose history was opened, to fetch first).
 pub async fn run(client: Client, events: Sender<Event>, rooms: Receiver<String>) {
     let changed = Arc::new(Notify::new());
     {
@@ -280,44 +335,74 @@ pub async fn run(client: Client, events: Sender<Event>, rooms: Receiver<String>)
     }
     let mut updates = client.subscribe_to_all_room_updates();
     let mut fetched = Fetched::new();
+    // Rooms the homeserver couldn't be reached for: tried again after the
+    // next sync, a few times.
+    let mut tries: BTreeMap<String, u8> = BTreeMap::new();
+    let mut waiting = BTreeSet::new();
+    let mut first: Vec<String> = Vec::new();
     let mut last = None;
+    // What the store has goes to the pickers straight away.
+    let mut stale = true;
     loop {
-        // Spaces' packs serve all their rooms, and rooms used everywhere
-        // serve every room: fetch their unstable packs once.
-        let mut wanted: Vec<String> = client
-            .joined_rooms()
-            .into_iter()
+        while let Ok(room) = rooms.try_recv() {
+            first.push(room);
+        }
+        if stale {
+            let now = snapshot(&client, &fetched).await;
+            if last.as_ref() != Some(&now) {
+                if events.send(Event::Packs(now.clone())).await.is_err() {
+                    return;
+                }
+                last = Some(now);
+            }
+            stale = false;
+        }
+        let joined = client.joined_rooms();
+        let spaces: Vec<String> = joined
+            .iter()
             .filter(|r| r.is_space())
             .map(|r| r.room_id().to_string())
             .collect();
-        for kind in [PACK_ROOMS, PACK_ROOMS_UNSTABLE] {
-            if let Some(content) = account(&client, kind).await {
-                wanted.extend(everywhere(&content).into_iter().map(|(room, _)| room));
+        let ids: Vec<String> = joined.iter().map(|r| r.room_id().to_string()).collect();
+        let used = used_everywhere(&client).await;
+        let batch = sweep(&first, &spaces, &used, &ids, &fetched, &waiting);
+        first.retain(|room| {
+            !fetched.contains_key(room) && !batch.contains(room) && !waiting.contains(room)
+        });
+        if !batch.is_empty() {
+            let answers = join_all(batch.iter().map(|room| fetch_unstable(&client, room))).await;
+            for (room, answer) in batch.into_iter().zip(answers) {
+                match answer {
+                    Ok(content) => {
+                        // A room without one changes nothing on screen.
+                        stale |= content.is_some();
+                        tries.remove(&room);
+                        fetched.insert(room, content);
+                    }
+                    Err(()) => {
+                        let n = tries.entry(room.clone()).or_default();
+                        *n += 1;
+                        if *n >= TRIES {
+                            fetched.insert(room, None);
+                        } else {
+                            waiting.insert(room);
+                        }
+                    }
+                }
             }
+            continue;
         }
-        for room in wanted {
-            if !fetched.contains_key(&room)
-                && let Ok(id) = RoomId::parse(&room)
-            {
-                let content = fetch_unstable(&client, &id).await;
-                fetched.insert(room, content);
-            }
-        }
-        let now = snapshot(&client, &fetched).await;
-        if last.as_ref() != Some(&now) {
-            if events.send(Event::Packs(now.clone())).await.is_err() {
-                return;
-            }
-            last = Some(now);
-        }
-        // Wait for something that changes the packs; a room whose history
-        // is asked for again changes nothing once its pack was read.
+        // Everything is fetched (or waits for a sync): wait for something
+        // that changes the packs. A room whose history is asked for again
+        // changes nothing once its pack was fetched.
         loop {
             tokio::select! {
                 r = updates.recv() => {
                     if matches!(r, Err(tokio::sync::broadcast::error::RecvError::Closed)) {
                         return;
                     }
+                    // Synced: the homeserver answers again.
+                    waiting.clear();
                     break;
                 }
                 _ = changed.notified() => break,
@@ -325,20 +410,20 @@ pub async fn run(client: Client, events: Sender<Event>, rooms: Receiver<String>)
                     let Ok(room) = room else {
                         return;
                     };
-                    if fetched.contains_key(&room) {
-                        continue;
+                    if !fetched.contains_key(&room) {
+                        first.push(room);
+                        break;
                     }
-                    if let Ok(id) = RoomId::parse(&room) {
-                        let content = fetch_unstable(&client, &id).await;
-                        fetched.insert(room, content);
-                    }
-                    break;
                 }
             }
+        }
+        if !first.is_empty() {
+            continue;
         }
         // Coalesce a burst of updates into one snapshot.
         super::rt::sleep(Duration::from_millis(200)).await;
         while updates.try_recv().is_ok() {}
+        stale = true;
     }
 }
 
@@ -451,6 +536,29 @@ mod tests {
         )
         .unwrap();
         assert!(plain.images[0].emoticon && plain.images[0].sticker);
+    }
+
+    #[test]
+    fn unstable_packs_are_fetched_opened_rooms_first_then_spaces_then_the_rest() {
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let joined = ids(&[
+            "!a:h", "!b:h", "!c:h", "!d:h", "!e:h", "!f:h", "!g:h", "!s:h",
+        ]);
+        let spaces = ids(&["!s:h"]);
+        let used = BTreeSet::from([("!f:h".to_owned(), "cats".to_owned())]);
+        let mut fetched = Fetched::new();
+        fetched.insert("!a:h".into(), None);
+        let waiting = BTreeSet::from(["!b:h".to_owned()]);
+        let batch = sweep(&ids(&["!g:h"]), &spaces, &used, &joined, &fetched, &waiting);
+        // Fetched and waiting rooms are skipped; each room once, SWEEP at most.
+        assert_eq!(
+            batch,
+            ids(&["!g:h", "!s:h", "!f:h", "!c:h", "!d:h", "!e:h"])
+        );
+        for room in &batch {
+            fetched.insert(room.clone(), None);
+        }
+        assert!(sweep(&[], &spaces, &used, &joined, &fetched, &waiting).is_empty());
     }
 
     #[test]

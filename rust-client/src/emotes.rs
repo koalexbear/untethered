@@ -19,7 +19,7 @@ use crate::{
     preview::Picture,
     reactions::Toggle,
 };
-use iced::{Task, widget::image::Handle};
+use iced::Task;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Pictures fetched at once.
@@ -39,8 +39,9 @@ pub struct Emotes {
 }
 
 impl Emotes {
-    pub fn get(&self, url: &str) -> Option<&Handle> {
-        self.cache.get(url)?.as_ref().map(Picture::still)
+    /// A custom emoji's picture, still or animated.
+    pub fn picture(&self, url: &str) -> Option<&Picture> {
+        self.cache.get(url)?.as_ref()
     }
     pub fn complete(&mut self, url: String, picture: Option<Picture>) {
         if self.inflight.remove(&url) {
@@ -100,6 +101,10 @@ fn rank(code: &str, query: &str) -> Option<u8> {
 
 impl App {
     pub fn set_packs(&mut self, packs: Packs) {
+        let own = |p: &Packs| p.packs.iter().find(|p| p.room.is_none()).cloned();
+        if own(&self.emotes.packs) != own(&packs) {
+            self.personal_pack_synced();
+        }
         self.emotes.packs = packs;
     }
 

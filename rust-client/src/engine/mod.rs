@@ -600,6 +600,8 @@ pub enum Event {
     Presence(Vec<(String, crate::presence::Presence)>),
     /// Every image pack this account can use (ROADMAP M11).
     Packs(packs::Packs),
+    /// A space's banner or role names changed in sync (C1, C2).
+    SpaceState(space_settings::Synced),
     /// The server rail's folders (ROADMAP N8), now and when they sync.
     Folders(Vec<rail::Folder>),
     /// Whether the homeserver shares presence (N4): Unknown when the
@@ -1324,6 +1326,7 @@ impl Engine {
         tasks.spawn(presence::run(client.clone(), self.events.clone(), requests));
         let (packs, opened) = async_channel::unbounded();
         tasks.spawn(packs::run(client.clone(), self.events.clone(), opened));
+        space_settings::watch(&client, self.events.clone());
         let (index, controls) = async_channel::unbounded();
         tasks.spawn(search_index::run(
             client.clone(),

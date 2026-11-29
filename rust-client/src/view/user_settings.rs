@@ -37,6 +37,9 @@ pub(crate) enum Page {
     Notifications,
     /// Push to talk's key and the shortcuts.
     Keybinds,
+    /// Your personal image pack (ROADMAP M11): Cinny's unstable
+    /// `im.ponies.user_emotes`, view/emotes.rs.
+    Emoji,
 }
 
 /// The page's scrolling area, scrolled back to its top when the page
@@ -90,6 +93,7 @@ impl App {
             heading("USER SETTINGS", 6.),
             item("settings-account", "My Account", Page::Account),
             item("settings-privacy", "Privacy", Page::Privacy),
+            item("settings-emoji", "Emoji", Page::Emoji),
             heading("APP SETTINGS", 18.),
             item("settings-appearance", "Appearance", Page::Appearance),
         ];

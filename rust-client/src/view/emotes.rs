@@ -1,33 +1,133 @@
 //! Custom emoji and stickers (emotes.rs) on screen: their pictures, the
-//! packs' sections in the emoji pickers, and the composer's sticker picker.
+//! packs' sections in the emoji pickers, the composer's sticker picker, and
+//! User Settings' Emoji page for your personal pack.
 use super::{
-    ACTIVE, App, BOLD, CHANNEL, El, FLOAT, Icon, LINE, Msg, icon_button, scroll_style, surface,
-    thin_scrollbar, with_tip,
+    ACTIVE, App, BOLD, CHANNEL, El, FLOAT, GREEN, Icon, LINE, MUTED, Msg, SIDE, TEXT, icon,
+    icon_button, scroll_style, surface, thin_scrollbar, with_tip,
 };
 use crate::{
     emotes::{FOUND, Input},
-    engine::packs::{Image, Pack},
+    engine::{
+        packs::{Image, Pack},
+        space_settings::PackAt,
+    },
+    preview::Picture,
+    server_settings::{Editor, pack_images},
 };
 use iced::{
     Alignment::Center,
-    Border, Fill, Length,
+    Border, Fill, Length, color,
     widget::{
         Column, Row, Space, button, checkbox, column, container, image, row, scrollable, text,
         tooltip,
     },
 };
 
+/// A custom emoji's picture at `size`, animated if it moves (pausing off
+/// screen, view/animated.rs), or room for it until it's here.
+pub(super) fn emote_picture<'a>(picture: Option<&Picture>, size: f32) -> El<'a> {
+    match picture {
+        Some(Picture::Moving(frames)) => super::animated::animated(frames.clone())
+            .width(size)
+            .height(size)
+            .into(),
+        Some(Picture::Still(handle)) => image(handle.clone())
+            .width(size)
+            .height(size)
+            .content_fit(iced::ContentFit::Contain)
+            .into(),
+        None => Space::new().width(size).height(size).into(),
+    }
+}
+
 impl App {
     /// A custom emoji's picture at `size`, or room for it until it's here.
     pub(super) fn emote_image<'a>(&'a self, url: &str, size: f32) -> El<'a> {
-        match self.emotes.get(url) {
-            Some(picture) => image(picture.clone())
-                .width(size)
-                .height(size)
-                .content_fit(iced::ContentFit::Contain)
+        emote_picture(self.emotes.picture(url), size)
+    }
+
+    /// User Settings' Emoji page: your personal pack, edited as a server's
+    /// is (server_settings.rs).
+    pub(super) fn personal_emoji_page(&self) -> Column<'_, Msg> {
+        let personal = &self.server_settings.personal;
+        let at = PackAt::Account;
+        let may = self.may_edit_pack(&at);
+        let ready = may && !self.personal_saving() && !self.personal_picking();
+        let note: El = match (&personal.note, personal.load_failed) {
+            (Some(n), _) => text(&n.text)
+                .size(14)
+                .color(if n.problem { color!(0xffc785) } else { GREEN })
                 .into(),
-            None => Space::new().width(size).height(size).into(),
+            (None, true) => text("Couldn't read your pack. Check your connection.")
+                .size(14)
+                .color(color!(0xffc785))
+                .into(),
+            (None, false) => Space::new().into(),
+        };
+        let mut page = column![
+            text("Your Emoji").size(20).font(BOLD).color(TEXT),
+            text(
+                "Custom emoji and stickers of your own, in your pickers in every room. Others \
+                 see what you send as the picture where their client reads image packs, and as \
+                 its :shortcode: elsewhere."
+            )
+            .size(14)
+            .color(MUTED),
+            container(
+                row![
+                    icon(Icon::Smile, 16., MUTED),
+                    text(
+                        "Kept in your account data as Cinny keeps a personal pack \
+                         (im.ponies.user_emotes), so Cinny, FluffyChat and Nheko show it in \
+                         their pickers too. Element doesn't: the Matrix spec has no personal \
+                         packs."
+                    )
+                    .size(14)
+                    .color(MUTED)
+                ]
+                .spacing(8)
+                .align_y(Center),
+            )
+            .padding(12)
+            .width(Fill)
+            .style(|_| surface(SIDE, 6.)),
+            note,
+        ]
+        .spacing(16);
+        let Some(docs) = &personal.docs else {
+            if !personal.load_failed {
+                page = page.push(text("Loading…").size(12).color(CHANNEL));
+            }
+            return page;
+        };
+        if may {
+            page = page.push(super::server_settings::upload_buttons(at.clone(), ready));
         }
+        if docs.is_empty() {
+            return page.push(
+                text("You have no emoji of your own yet. Upload one to start your pack.")
+                    .size(16)
+                    .font(BOLD)
+                    .color(TEXT),
+            );
+        }
+        for doc in docs {
+            let pack = pack_images(None, doc);
+            let title = if pack.name.trim().is_empty() {
+                "Your emoji".to_owned()
+            } else {
+                pack.name.clone()
+            };
+            page = page.push(self.pack_list(
+                &title,
+                &pack,
+                &at,
+                personal.rename.as_ref(),
+                Editor::Personal,
+                ready,
+            ));
+        }
+        page
     }
 
     /// The image packs' emoji for a picker in `room`: by pack, each with

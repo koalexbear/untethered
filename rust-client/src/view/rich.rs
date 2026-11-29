@@ -204,7 +204,7 @@ fn paragraph<'a>(
             spans[i] = std::mem::replace(&mut spans[i], span(""))
                 .size(size * 1.375)
                 .color(Color::TRANSPARENT);
-            if !hidden && let Some(picture) = c.app.emotes.get(url) {
+            if !hidden && let Some(picture) = c.app.emotes.picture(url) {
                 images.push((i, picture.clone()));
             }
             if let Some(name) = &r.style.emote_name {

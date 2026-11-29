@@ -1952,6 +1952,8 @@ impl App {
                     return self.setup_input(community::Input::Close);
                 } else if self.server_settings.page.is_some() {
                     return self.server_settings(server_settings::Input::Escape);
+                } else if self.account && self.server_settings.personal.rename.is_some() {
+                    self.server_settings.personal.rename = None;
                 } else if self.account && self.logged_in && self.verified {
                     self.account = false;
                 } else if self.explore.page.is_some() {
@@ -2007,6 +2009,8 @@ impl App {
                         y: Some(0.),
                     },
                 );
+                // The Emoji page reads your personal pack (server_settings.rs).
+                let top = Task::batch([top, self.schedule_settings_pictures()]);
                 #[cfg(target_os = "linux")]
                 {
                     self.voice_popup = None;

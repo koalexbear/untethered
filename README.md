@@ -234,8 +234,14 @@ The sticker button beside the emoji button sends a pack's stickers. Tick
 **Use everywhere** on a pack's header to use a room's pack in every room.
 Packs are read under the spec's names (`m.room.image_pack`,
 `m.image_pack.rooms`) and the unstable ones Cinny writes (`im.ponies.*`);
-"Use everywhere" is saved under both. A space's pack is made and edited in
-its Server Settings (below).
+"Use everywhere" is saved under both. A space's pack, and a channel's own,
+are made and edited in its Server Settings (below). Your own pack is on User
+Settings → **Emoji**: upload, rename, choose emoji, sticker or both, and
+delete, as for a server's. Matrix's spec has no personal packs, so it's kept
+as Cinny keeps one (`im.ponies.user_emotes` in your account data): Cinny,
+FluffyChat and Nheko show it, Element doesn't, as the page says. Animated
+custom emoji play on the desktop and pause off screen
+([live test](scripts/qa_emotes.py)).
 
 **Names:** as on Discord, you can have a nickname in each server: click the
 space name and **Edit Server Profile**, or right-click your own name in one
@@ -273,6 +279,9 @@ which Matrix has no event for: Untethered keeps it in its own state event
 (`io.github.koalexbear.untethered.banner`) and shows it over the channel
 list, and the page says other clients don't show it. **Channels** renames
 channels and sets their topics; their order is the drag in the channel list.
+Each channel's card counts its own emoji and opens them (**Edit Emoji**, or
+**View Emoji** without permission): a pack in that room, offered only there,
+edited like the server's below.
 **Emoji** lists the space's image packs: **Upload Emoji** and **Upload
 Sticker** add a PNG, JPEG, GIF or WebP (up to 1 MiB) under its file name,
 click a shortcode to rename it, choose what each one is offered as (emoji,

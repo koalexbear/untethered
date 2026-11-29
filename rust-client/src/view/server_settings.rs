@@ -12,10 +12,17 @@ use super::{
     MUTED, Msg, RAIL, SIDE, TEXT, face, icon, icon_button, input_style, label, line_rule, plain,
     primary, scroll_style, surface, thin_scrollbar, with_tip,
 };
+use crate::engine::packs::ROOM_PACK;
 use crate::{
-    engine::space_settings::{PackRef, Picture as Kind, Usage},
+    engine::{
+        packs::Pack,
+        space_settings::{PackAt, PackDoc, Picture as Kind, Usage},
+    },
     rooms::Room,
-    server_settings::{Field, Input, Page, Tab, Target, picture_type, settings_pack_name},
+    server_settings::{
+        ChannelPacks, Editor, Field, Input, Page, Rename, Tab, Target, picture_type,
+        settings_pack_name,
+    },
 };
 use iced::{
     Alignment::Center,
@@ -86,6 +93,32 @@ fn small_button<'a>(
         .style(style)
         .on_press_maybe(on)
         .into()
+}
+
+/// Upload Emoji and Upload Sticker for the pack at `at`, and what they
+/// take.
+pub(super) fn upload_buttons<'a>(at: PackAt, ready: bool) -> El<'a> {
+    column![
+        row![
+            small_button(
+                "Upload Emoji",
+                primary,
+                ready.then(|| msg(Input::Pick(Target::Image(at.clone(), Usage::Emoticon))))
+            ),
+            small_button(
+                "Upload Sticker",
+                secondary,
+                ready.then(|| msg(Input::Pick(Target::Image(at, Usage::Sticker))))
+            ),
+        ]
+        .spacing(12),
+        caption(
+            "PNG, JPEG, GIF or WebP, up to 1 MiB and 1024 × 1024. The file's name becomes its \
+             shortcode; click a name to change it."
+        ),
+    ]
+    .spacing(8)
+    .into()
 }
 
 fn heading(title: &str) -> El<'_> {
@@ -313,12 +346,20 @@ impl App {
             .iter()
             .any(|kind| self.may_set(space, kind)),
             Tab::Emoji => match self.settings_pack() {
-                Some(pack) => !self.may_edit_pack(space, &pack),
+                Some(at) => !self.may_edit_pack(&at),
                 None => true,
             },
-            Tab::Channels => !self.settings_channels(space).iter().any(|room| {
-                self.may_set(room, "m.room.name") || self.may_set(room, "m.room.topic")
-            }),
+            Tab::Channels => match &page.channel {
+                Some(channel) => match self.new_image_pack(&channel.room) {
+                    Some(at) => !self.may_edit_pack(&at),
+                    None => true,
+                },
+                None => !self.settings_channels(space).iter().any(|room| {
+                    self.may_set(room, "m.room.name")
+                        || self.may_set(room, "m.room.topic")
+                        || self.may_set(room, ROOM_PACK)
+                }),
+            },
             Tab::Roles => self.roles_read_only(space),
             Tab::Invites => self.invites_read_only(space),
             // Nothing there changes anything, for anyone.
@@ -459,7 +500,10 @@ impl App {
 
         // The banner: Untethered's own state event.
         let banner_url = page.snapshot.as_ref().and_then(|s| s.banner.as_deref());
-        let preview: El = match banner_url.and_then(|u| self.server_settings.picture(u)) {
+        let preview: El = match banner_url
+            .and_then(|u| self.server_settings.picture(u))
+            .map(crate::preview::Picture::still)
+        {
             Some(handle) => image(handle.clone())
                 .width(Fill)
                 .height(Fill)
@@ -522,145 +566,162 @@ impl App {
     }
 
     fn emoji_tab<'a>(&'a self, page: &'a Page) -> El<'a> {
-        let id = &page.space;
+        let intro = text(
+            "Custom emoji and stickers for everyone in this server, in the emoji and sticker \
+             pickers here and in Matrix clients that read image packs (Cinny, FluffyChat, \
+             Nheko). Other clients show the :shortcode:.",
+        )
+        .size(14)
+        .color(MUTED);
+        self.room_pack_editor(
+            page,
+            &page.space,
+            intro.into(),
+            page.snapshot.as_ref().map(|s| s.packs.as_slice()),
+            page.load_failed,
+            self.settings_value(Field::Name),
+        )
+    }
+
+    /// A room's packs with their controls: the space's on the Emoji tab, a
+    /// channel's on the Channels tab. `docs` is None until they're read;
+    /// `fallback` names a pack without a name of its own.
+    fn room_pack_editor<'a>(
+        &'a self,
+        page: &'a Page,
+        room: &'a str,
+        intro: El<'a>,
+        docs: Option<&'a [PackDoc]>,
+        load_failed: bool,
+        fallback: String,
+    ) -> El<'a> {
         let pack_saving = self.pack_saving();
         let picking = self.settings_picking();
-        let target = self.settings_pack();
-        let may = target
-            .as_ref()
-            .is_some_and(|pack| self.may_edit_pack(id, pack));
+        let target = self.new_image_pack(room);
+        let may = target.as_ref().is_some_and(|at| self.may_edit_pack(at));
         let ready = !pack_saving && !picking;
-        let mut out = column![
-            text(
-                "Custom emoji and stickers for everyone in this server, in the emoji and sticker \
-                 pickers here and in Matrix clients that read image packs (Cinny, FluffyChat, \
-                 Nheko). Other clients show the :shortcode:."
-            )
-            .size(14)
-            .color(MUTED)
-        ]
-        .spacing(20);
-        let Some(snapshot) = &page.snapshot else {
-            out = out.push(caption(if page.load_failed {
-                "Couldn't load the server's emoji."
+        let space = room == page.space;
+        let mut out = column![intro].spacing(20);
+        let Some(docs) = docs else {
+            out = out.push(caption(if load_failed {
+                "Couldn't load the emoji."
             } else {
                 "Loading…"
             }));
             return out.into();
         };
-        let creatable = snapshot.packs.is_empty();
-        if may && !creatable {
-            let pack = target.clone().expect("a pack");
-            out = out.push(
-                column![
-                    row![
-                        small_button(
-                            "Upload Emoji",
-                            primary,
-                            ready.then(|| msg(Input::Pick(Target::Image(
-                                pack.clone(),
-                                Usage::Emoticon
-                            ))))
-                        ),
-                        small_button(
-                            "Upload Sticker",
-                            secondary,
-                            ready.then(|| msg(Input::Pick(Target::Image(pack, Usage::Sticker))))
-                        ),
-                    ]
-                    .spacing(12),
-                    caption(
-                        "PNG, JPEG, GIF or WebP, up to 1 MiB and 1024 × 1024. The file's name \
-                         becomes its shortcode; click a name to change it."
-                    ),
-                ]
-                .spacing(8),
-            );
-        }
-        if creatable {
-            out = out.push(
-                column![
-                    text("This server has no emoji yet.")
+        if docs.is_empty() {
+            return out
+                .push(
+                    column![
+                        text(if space {
+                            "This server has no emoji yet."
+                        } else {
+                            "This channel has no emoji of its own."
+                        })
                         .size(16)
                         .font(BOLD)
                         .color(TEXT),
-                    if may {
-                        small_button(
-                            "Create Emoji Pack",
-                            primary,
-                            ready.then_some(msg(Input::CreatePack)),
-                        )
-                    } else {
-                        caption("Someone with permission to manage emoji can add a pack.")
-                    }
-                ]
-                .spacing(12),
-            );
-            return out.into();
+                        if may {
+                            small_button(
+                                "Create Emoji Pack",
+                                primary,
+                                ready.then(|| msg(Input::CreatePack(room.to_owned()))),
+                            )
+                        } else {
+                            caption("Someone with permission to manage emoji can add a pack.")
+                        }
+                    ]
+                    .spacing(12),
+                )
+                .into();
         }
-        let several = snapshot.packs.len() > 1;
-        for doc in &snapshot.packs {
-            let pack = crate::server_settings::pack_images(id, doc);
-            let may_pack = self.may_edit_pack(id, &doc.pack);
-            let mut title = settings_pack_name(&pack, &self.settings_value(Field::Name));
+        if may && let Some(at) = target {
+            out = out.push(upload_buttons(at, ready));
+        }
+        let several = docs.len() > 1;
+        for doc in docs {
+            let pack = crate::server_settings::pack_images(Some(room), doc);
+            let at = PackAt::Room {
+                room: room.to_owned(),
+                pack: doc.pack.clone(),
+            };
+            let editable = self.may_edit_pack(&at) && ready;
+            let mut title = settings_pack_name(&pack, &fallback);
             if !doc.pack.stable {
                 title.push_str(" (Cinny's older format)");
             } else if several && !doc.pack.key.is_empty() {
                 title = format!("{title} ({})", doc.pack.key);
             }
-            let mut rows = column![
-                row![
-                    text(format!("{} — {}", title.to_uppercase(), pack.images.len()))
-                        .size(12)
-                        .font(BOLD)
-                        .color(CHANNEL)
-                        .width(Fill),
-                ],
-                row![
-                    text("IMAGE").size(12).font(BOLD).color(CHANNEL).width(64),
-                    text("NAME").size(12).font(BOLD).color(CHANNEL).width(Fill),
-                    text("USE AS").size(12).font(BOLD).color(CHANNEL).width(190),
-                    Space::new().width(32),
-                ]
-                .spacing(12),
-                line_rule(LINE),
-            ]
-            .spacing(8);
-            if pack.images.is_empty() {
-                rows = rows.push(caption("No images yet."));
-            }
-            for img in &pack.images {
-                rows = rows.push(self.emoji_row(page, &doc.pack, img, may_pack && ready));
-            }
-            out = out.push(rows);
+            out = out.push(self.pack_list(
+                &title,
+                &pack,
+                &at,
+                page.rename.as_ref(),
+                Editor::Page,
+                editable,
+            ));
         }
         out.into()
     }
 
-    fn emoji_row<'a>(
+    /// One pack's images under its title, each with its controls when
+    /// `editable`.
+    pub(super) fn pack_list<'a>(
         &'a self,
-        page: &'a Page,
-        pack: &PackRef,
-        img: &crate::engine::packs::Image,
+        title: &str,
+        pack: &Pack,
+        at: &PackAt,
+        rename: Option<&'a Rename>,
+        editor: Editor,
         editable: bool,
     ) -> El<'a> {
-        let picture: El = match self.server_settings.picture(&img.url) {
-            Some(handle) => image(handle.clone())
-                .width(32)
-                .height(32)
-                .content_fit(iced::ContentFit::Contain)
-                .into(),
-            None => Space::new().width(32).height(32).into(),
+        let mut rows = column![
+            row![
+                text(format!("{} — {}", title.to_uppercase(), pack.images.len()))
+                    .size(12)
+                    .font(BOLD)
+                    .color(CHANNEL)
+                    .width(Fill),
+            ],
+            row![
+                text("IMAGE").size(12).font(BOLD).color(CHANNEL).width(64),
+                text("NAME").size(12).font(BOLD).color(CHANNEL).width(Fill),
+                text("USE AS").size(12).font(BOLD).color(CHANNEL).width(190),
+                Space::new().width(32),
+            ]
+            .spacing(12),
+            line_rule(LINE),
+        ]
+        .spacing(8);
+        if pack.images.is_empty() {
+            rows = rows.push(caption("No images yet."));
+        }
+        for img in &pack.images {
+            let renaming = rename.filter(|r| &r.at == at && r.from == img.shortcode);
+            rows = rows.push(self.emoji_row(at, img, renaming, editor, editable));
+        }
+        rows.into()
+    }
+
+    fn emoji_row<'a>(
+        &'a self,
+        at: &PackAt,
+        img: &crate::engine::packs::Image,
+        renaming: Option<&'a Rename>,
+        editor: Editor,
+        editable: bool,
+    ) -> El<'a> {
+        let picture = super::emotes::emote_picture(self.server_settings.picture(&img.url), 32.);
+        let field = match editor {
+            Editor::Page => crate::server_settings::RENAME_FIELD,
+            Editor::Personal => crate::server_settings::PERSONAL_RENAME_FIELD,
         };
-        let renaming = page
-            .rename
-            .as_ref()
-            .filter(|r| &r.pack == pack && r.from == img.shortcode);
         let name: El = match renaming {
             Some(r) => text_input("shortcode", &r.input)
-                .id(crate::server_settings::RENAME_FIELD)
-                .on_input(|v| msg(Input::Shortcode(v)))
-                .on_submit(msg(Input::SaveRename))
+                .id(field)
+                .on_input(move |v| msg(Input::Shortcode(editor, v)))
+                .on_submit(msg(Input::SaveRename(editor)))
                 .size(15)
                 .padding([6, 8])
                 .width(240)
@@ -669,7 +730,7 @@ impl App {
             None if editable => with_tip(
                 button(text(format!(":{}:", img.shortcode)).size(15).color(BODY))
                     .padding([6, 8])
-                    .on_press(msg(Input::Rename(pack.clone(), img.shortcode.clone())))
+                    .on_press(msg(Input::Rename(at.clone(), img.shortcode.clone())))
                     .style(|_, s| button::Style {
                         background: (s == button::Status::Hovered).then(|| RAIL.into()),
                         border: Border::default().rounded(4),
@@ -685,7 +746,7 @@ impl App {
         let usage = Usage::from_flags(img.emoticon, img.sticker);
         let choose = |u: Usage| {
             (editable && u != usage)
-                .then(|| msg(Input::Usage(pack.clone(), img.shortcode.clone(), u)))
+                .then(|| msg(Input::Usage(at.clone(), img.shortcode.clone(), u)))
         };
         let usage_control: El = if editable {
             container(
@@ -714,7 +775,7 @@ impl App {
                 Icon::Close,
                 "Delete",
                 false,
-                Some(msg(Input::Delete(pack.clone(), img.shortcode.clone()))),
+                Some(msg(Input::Delete(at.clone(), img.shortcode.clone()))),
                 tooltip::Position::Left,
             )
         } else {
@@ -732,6 +793,9 @@ impl App {
     }
 
     fn channels_tab<'a>(&'a self, page: &'a Page) -> El<'a> {
+        if let Some(channel) = &page.channel {
+            return self.channel_packs(page, channel);
+        }
         let id = &page.space;
         let saving = self.settings_saving();
         let reorder: El = if self.may_arrange(id) {
@@ -833,6 +897,7 @@ impl App {
                 column![
                     column![label("CHANNEL NAME"), name_field].spacing(6),
                     column![label("CHANNEL TOPIC"), topic_field].spacing(6),
+                    self.channel_emoji_line(room),
                 ]
                 .spacing(12)
                 .width(Fill)
@@ -844,6 +909,100 @@ impl App {
         .style(|_| surface(SIDE, 8.))
         .into()
     }
+}
+
+impl App {
+    /// A channel card's emoji: how many it has of its own, and the button
+    /// that opens them.
+    fn channel_emoji_line<'a>(&'a self, room: &'a str) -> El<'a> {
+        let count: usize = self
+            .emotes
+            .packs
+            .packs
+            .iter()
+            .filter(|p| p.room.as_deref() == Some(room))
+            .map(|p| p.images.len())
+            .sum();
+        let words = match count {
+            0 => "None of its own: the server's emoji serve it.".to_owned(),
+            1 => "1 emoji or sticker only for this channel.".to_owned(),
+            n => format!("{n} emoji and stickers only for this channel."),
+        };
+        let open = if self.may_set(room, ROOM_PACK) {
+            "Edit Emoji"
+        } else {
+            "View Emoji"
+        };
+        let button = small_button(
+            open,
+            secondary,
+            Some(msg(Input::ChannelPacks(Some(room.to_owned())))),
+        );
+        #[cfg(target_os = "linux")]
+        let button = crate::qa_layout::tag(format!("channel-emoji:{room}"), "", open, button);
+        row![
+            column![label("CHANNEL EMOJI"), caption_owned(words)]
+                .spacing(6)
+                .width(Fill),
+            button,
+        ]
+        .spacing(12)
+        .align_y(Center)
+        .into()
+    }
+
+    /// A channel's own packs, in place of the Channels tab's list.
+    fn channel_packs<'a>(&'a self, page: &'a Page, channel: &'a ChannelPacks) -> El<'a> {
+        let name = self
+            .live
+            .list
+            .get(&channel.room)
+            .map_or("", |r| r.name.as_str());
+        let back = button(
+            row![
+                icon(Icon::ChevronLeft, 16., MUTED),
+                text("Back to Channels").size(14)
+            ]
+            .spacing(4)
+            .align_y(Center),
+        )
+        .padding([4, 8])
+        .style(plain(MUTED, BODY))
+        .on_press(msg(Input::ChannelPacks(None)));
+        let intro = column![
+            row![
+                icon(Icon::Hash, 20., ICON),
+                text(name).size(18).font(BOLD).color(TEXT)
+            ]
+            .spacing(8)
+            .align_y(Center),
+            text(format!(
+                "Emoji and stickers only for #{name}: its members find them in the pickers \
+                 there, after the server's, and Cinny, FluffyChat and Nheko show them too. \
+                 Discord has no channel emoji; for the whole server, use the Emoji tab."
+            ))
+            .size(14)
+            .color(MUTED),
+        ]
+        .spacing(8);
+        column![
+            back,
+            self.room_pack_editor(
+                page,
+                &channel.room,
+                intro.into(),
+                channel.docs.as_deref(),
+                channel.load_failed,
+                name.to_owned(),
+            )
+        ]
+        .spacing(16)
+        .into()
+    }
+}
+
+fn caption_owned(s: String) -> El<'static> {
+    text(s).size(12).color(CHANNEL).into()
 }
 
 fn label_owned(s: String) -> El<'static> {
