@@ -177,6 +177,11 @@
      "at": "2026-11-29T00:06:29Z",
      "by": "u6-stage",
      "text": "u6-stage: ready for review. Commit c7f1c1b on claude/u6-stage-polish-d9765f (parent overnight aa7d87b). Badges MicOff/HeadphonesOff; hover toolbar on big tiles (Stream settings/Stop streaming moved there, Stop watching, volume=their menu, Focus/Unfocus, Full Screen); control bar (bar-*) at the stage foot, Theater no longer overlays the dock; header icons stage-chat/-hide-no-video/-theater/-fullscreen; full screen in new stage.rs (Esc at the end of the Escape chain, App::step leaves it when the stage goes). Checks: fmt, clippy 0 warnings, 483 tests, wasm32, windows-gnu; work.py check --base overnight clean. Live (debug, load 4.7-9.8): --room-layout, --dm-window (full screen: 3300x1000 output, tile 100%, Esc restored 1180x850), --element-video --dm-window, --voice-room, --window-share, --room-camera, --dm-video, --group-dm all pass. Merge: textual conflict with calls-c2 in ROADMAP Phase 5 ('Next comes U6' sentence) and maybe experiments/rtc-audio/README dm-window paragraph. Details: side-session-notes/.../u6-stage.md"
+    },
+    {
+     "at": "2026-11-29T00:25:00Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
     }
    ],
    "owner": "u6-stage",
