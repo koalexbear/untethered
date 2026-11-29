@@ -1,5 +1,5 @@
 use super::{App, Msg, Request, Section, rooms::Room};
-use crate::palette::pal;
+use crate::palette::{DARK, Palette, pal};
 mod animated;
 mod appearance;
 mod autocomplete;
@@ -82,13 +82,13 @@ use icons::{Icon, icon, icon_button, with_tip};
 // Dark's colours by their old names, the same in every theme: the media
 // viewer (view/viewer.rs) is dark in every theme, and view/sdk_account.rs
 // (J5's) hasn't moved to the palette yet.
-const BLURPLE: Color = crate::palette::DARK.accent;
-const CHANNEL: Color = crate::palette::DARK.text_muted;
-const CHAT: Color = crate::palette::DARK.bg_primary;
-const MUTED: Color = crate::palette::DARK.text_secondary;
-const RAIL: Color = crate::palette::DARK.bg_tertiary;
-const SIDE: Color = crate::palette::DARK.bg_secondary;
-const TEXT: Color = crate::palette::DARK.text_strong;
+const BLURPLE: Color = DARK.accent;
+const CHANNEL: Color = DARK.text_muted;
+const CHAT: Color = DARK.bg_primary;
+const MUTED: Color = DARK.text_secondary;
+const RAIL: Color = DARK.bg_tertiary;
+const SIDE: Color = DARK.bg_secondary;
+const TEXT: Color = DARK.text_strong;
 const BOLD: Font = Font {
     weight: font::Weight::Bold,
     ..Font::with_name("Liberation Sans")
@@ -316,17 +316,24 @@ fn composer_send_key(press: &text_editor::KeyPress) -> bool {
 }
 
 fn input_style(_: &Theme, status: text_input::Status) -> text_input::Style {
+    input_style_in(pal(), status)
+}
+/// The sign-in card's fields, in Dark's colours as the card.
+fn dark_input_style(_: &Theme, status: text_input::Status) -> text_input::Style {
+    input_style_in(&DARK, status)
+}
+fn input_style_in(p: &Palette, status: text_input::Status) -> text_input::Style {
     text_input::Style {
-        background: pal().bg_tertiary.into(),
+        background: p.bg_tertiary.into(),
         border: Border::default().rounded(4),
-        placeholder: pal().text_placeholder,
+        placeholder: p.text_placeholder,
         value: if matches!(status, text_input::Status::Disabled) {
-            pal().text_muted
+            p.text_muted
         } else {
-            pal().text_normal
+            p.text_normal
         },
-        selection: pal().selection,
-        icon: pal().text_muted,
+        selection: p.selection,
+        icon: p.text_muted,
     }
 }
 /// A settings card shown between the channel header and the timeline.
@@ -3476,6 +3483,9 @@ impl App {
         .height(Fill)
         .into()
     }
+    /// Signing in and verifying this device, on a card over Explore's blue.
+    /// The card is Dark in every theme, as the media viewer: the
+    /// matrix-sdk screens in it (view/sdk_account.rs) keep Dark's colours.
     fn account_view(&self) -> El<'_> {
         if self.logged_in && self.verified {
             return self.settings_view();
@@ -3486,13 +3496,13 @@ impl App {
                     .on_input(Msg::$kind)
                     .padding(10)
                     .size(16)
-                    .style(input_style);
+                    .style(dark_input_style);
                 #[cfg(target_arch = "wasm32")]
                 let input = input.on_paste(|_| Msg::WebPaste(super::Field::$kind));
                 input
             }};
         }
-        let caption = |s: &'static str| text(s).size(12).font(BOLD).color(pal().text_secondary);
+        let caption = |s: &'static str| text(s).size(12).font(BOLD).color(DARK.text_secondary);
         let mut form = column![].spacing(18).width(Fill);
         #[cfg(target_os = "linux")]
         if let Some(dock) = self.call_dock_compact() {
@@ -3505,10 +3515,10 @@ impl App {
                         text("Welcome back")
                             .size(24)
                             .font(BOLD)
-                            .color(pal().text_strong),
+                            .color(DARK.text_strong),
                         text("Sign in to your Matrix homeserver.")
                             .size(16)
-                            .color(pal().text_secondary)
+                            .color(DARK.text_secondary)
                     ]
                     .spacing(8)
                     .width(Fill)
@@ -3563,8 +3573,8 @@ impl App {
                             text("Verify this device")
                                 .size(24)
                                 .font(BOLD)
-                                .color(pal().text_strong),
-                            text(&self.matrix_id).size(14).color(pal().text_secondary)
+                                .color(DARK.text_strong),
+                            text(&self.matrix_id).size(14).color(DARK.text_secondary)
                         ]
                         .spacing(8)
                         .width(Fill)
@@ -3578,7 +3588,7 @@ impl App {
                                 .on_input(Msg::Recovery)
                                 .padding(10)
                                 .size(16)
-                                .style(input_style)
+                                .style(dark_input_style)
                                 .secure(true)
                                 .on_submit(Msg::Verify)
                         ]
@@ -3612,7 +3622,7 @@ impl App {
                     .push(
                         text(self.verification_feedback())
                             .size(14)
-                            .color(pal().text_normal),
+                            .color(DARK.text_normal),
                     );
             }
         }
@@ -3622,28 +3632,28 @@ impl App {
             self.sdk_login_choices()
         });
         if !self.logged_in && !self.status.is_empty() {
-            form = form.push(text(&self.status).size(14).color(pal().text_secondary));
+            form = form.push(text(&self.status).size(14).color(DARK.text_secondary));
         }
         if !self.logged_in {
             form = form.push(
                 button(text("Back to preview").size(14))
                     .padding(0)
-                    .style(plain(pal().text_link, pal().text_link_hover))
+                    .style(plain(DARK.text_link, DARK.text_link_hover))
                     .on_press(Msg::Back),
             );
         }
         let backdrop = iced::Background::Gradient(
             iced::gradient::Linear::new(iced::Radians(2.4))
-                .add_stop(0.0, pal().hero)
-                .add_stop(0.55, pal().hero_fade)
-                .add_stop(1.0, pal().bg_tertiary)
+                .add_stop(0.0, DARK.hero)
+                .add_stop(0.55, DARK.hero_fade)
+                .add_stop(1.0, DARK.bg_tertiary)
                 .into(),
         );
         container(
             container(form)
                 .padding(32)
                 .width(480)
-                .style(|_| surface(pal().bg_primary, 6.)),
+                .style(|_| surface(DARK.bg_primary, 6.)),
         )
         .center(Fill)
         .style(move |_| container::Style {
