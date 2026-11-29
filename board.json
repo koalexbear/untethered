@@ -118,6 +118,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "u4-go-live",
@@ -216,6 +221,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "u6-stage",
@@ -273,6 +283,11 @@
      "at": "2026-11-29T01:30:04Z",
      "by": "c5-popout",
      "text": "c5-popout (calls-c5): small separate edits in your files, on branch claude/calls-c5-popout (rebased on overnight 8fe6b02). room_video.rs: Previews gains Wall.drawn + Wall.popped and Wall::sight(); finish_view/hide_all now compute sight through it (same results), new pop_out(sids) and newest(user, source); uploads() and docked() skip popped feeds, frame() returns false for them; VideoInput derives Debug; one new test. Nothing in Publisher/encoding. qa_window_share.py: popout helpers added before watch(), a popout block after Stream settings, two checks after Stop streaming; nothing else moved."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "c1-encoding",
@@ -332,6 +347,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "c2-system-audio",
@@ -466,6 +486,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "c3-group-calls",
@@ -549,6 +574,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "c4-connection",
@@ -622,6 +652,11 @@
      "at": "2026-11-29T01:30:18Z",
      "by": "c5-popout",
      "text": "c5-popout: ready for review. Commit 95590fb on claude/calls-c5-popout, rebased on overnight 8fe6b02 (only ROADMAP's Phase 5 sentence conflicted; resolved keeping rnnoise's text). New popout.rs (state, reconcile after each step), view/popout.rs (window view: caption, volume slider, Full Screen, Return to stage), view/video_frame.rs (per-window upload widget; popout polls newest frame per redraw, no app update per frame; stage tiles use it too). Previews.popped keeps popped feeds at High whatever the main window shows; daemon view/title by window id; close requests/focus/Escape/file drops carry their window. Checks on the rebased tree: fmt, clippy 0 warnings, 529 tests (+2 helper), wasm32, windows-gnu; work.py check --base overnight clean. Live (debug): --window-share with new popout steps PASS x2 (load 4.4-9.8 on old base, 3.3 rebased); --dm-window PASS (rebased; one earlier OCR flake on filmstrip label), --room-layout, --voice-room PASS, --tray PASS (release; fixture now scrolls My Account to the tray switches, broken since S1). Not live: close-to-tray/reopen while a popout plays."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "c5-popout",
@@ -683,6 +718,11 @@
      "at": "2026-11-29T01:30:06Z",
      "by": "c5-popout",
      "text": "c5-popout (calls-c5): main.rs's window listen_with now names its window (|event, status, window|) and wraps the Escape, Focused/Unfocused and file-drop arms in Msg::InWindow(window, ..) so a popout window's events go to it; close_requests maps to Msg::CloseWindow(id). Merged cleanly with your keyboard changes on overnight 8fe6b02; your Escape arms still get main-window Escapes unchanged."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "keybinds",
@@ -780,6 +820,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "gaps-sweep",
@@ -897,6 +942,11 @@
      "at": "2026-11-29T01:04:36Z",
      "by": "claude/keybinds",
      "text": "keybinds: small edits in your files, builds on overnight: view/user_settings.rs (voice.key_note is a String now; the settings frame stacks the Keybinds page's binding dialog after key_dialog), view/settings_pages.rs keybinds_page only, view/autocomplete.rs one QA tag 'emoji-picker' around the composer picker's panel."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "packs-m11",
@@ -1014,6 +1064,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares ROADMAP.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "polls-m9",
@@ -1034,6 +1089,20 @@
    "title": "Polls: stable names and editing",
    "updated": "2026-11-28T22:57:28Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
+  },
+  "msc-drafts": {
+   "branch": "claude/msc-drafts",
+   "claimed": "2026-11-29T01:33:10Z",
+   "notes": [],
+   "owner": "msc-drafts",
+   "paths": [
+    "ROADMAP.md",
+    "rust-client/docs/msc"
+   ],
+   "status": "working",
+   "title": "MSC drafts for Untethered's own formats",
+   "updated": "2026-11-29T01:33:10Z",
+   "worktree": ".claude/worktrees/agent-a9cdd98fdc6ba57a3"
   },
   "rnnoise": {
    "branch": "claude/rnnoise",
@@ -1073,6 +1142,11 @@
      "at": "2026-11-29T01:21:50Z",
      "by": "rnnoise",
      "text": "rnnoise: ready for review. Commits ffa08a7 (code, fixtures, PKGBUILD licence) + 35d81cd (docs) on claude/rnnoise (from overnight 25022a8). Noise suppression Off/Standard/Strong: voice.json keeps noise_suppression + adds noise_suppressor (old files -> Standard/Off); page radios voice-noise-strong/-standard/-off; panel toggle returns to last choice. Strong chain: AEC+HPF module -> RNNoise (nnnoiseless 0.5.2) -> 2nd module (WebRTC NS + AGC) -> gate; auto gate min threshold -60 dBFS (Strong takes steady noise to ~-95 and blips lit the ring). CPU: RNNoise 30 us/frame (0.30 % core), Strong chain 81 vs Standard 42 us; live tokio workers 2.5-4.1 % across Off/Std/Strong/Off (within noise). Checks: fmt, clippy (0 warnings), 509 tests + 2, wasm32, windows-gnu; check --base overnight clean. Live (debug, load 3-10): --voice-processing PASS x4 after the stack (Standard 11-12 dB, Strong 24-30 dB = 13-18 below Standard, syllables <=0.7 dB, Off back 0.0 dB); --voice-room PASS (one earlier run failed at 'fresh two-party audio after leave', stale audio at all clients, processing off there; rerun passed); --call-controls PASS; --call-quality PASS (Strong, panel off, back to Strong)."
+    },
+    {
+     "at": "2026-11-29T01:33:10Z",
+     "by": "msc-drafts",
+     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
     }
    ],
    "owner": "rnnoise",
