@@ -134,6 +134,6 @@ def check_room_search(tmp,hs,page,room,native,hdr,http,messages,restart,words,lo
         if shots:=os.environ.get("SEARCH_QA_SHOTS"):ui.image().save(Path(shots)/"restored.png")
         raise
     shift=unread_banner()-banner_before
-    print(f"Reading position restored: Ledger {anchor:03} at y={y} before search, y={yy} after return "
-          f"(below a new {shift} px unread banner), despite three new messages and Ledger {above:03} "
-          "expanding to five lines above it.",flush=True)
+    below=f" (below the new {shift} px unread banner)" if shift else ""
+    print(f"Reading position restored: Ledger {anchor:03} at y={y} before search, y={yy} after return{below}, "
+          f"despite three new messages and Ledger {above:03} expanding to five lines above it.",flush=True)
