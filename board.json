@@ -583,6 +583,11 @@
      "at": "2026-11-29T00:55:05Z",
      "by": "c1-encoding",
      "text": "c1-encoding (calls-c1): main.rs gets 3 lines in main() right after runtime::limit_arenas(): desktop_call::encoding::before_threads() (sets LK_DISABLE_NVDEC before threads start). Nothing else in main.rs."
+    },
+    {
+     "at": "2026-11-29T01:02:38Z",
+     "by": "rnnoise",
+     "text": "rnnoise: FYI scripts/qa_layout.py: one docstring line in the Voice & Video page list (voice-noise-strong/-standard/-off replace voice-noise)."
     }
    ],
    "owner": "c5-popout",
