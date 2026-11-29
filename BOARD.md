@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| J5 | Sign-in everywhere: MAS sign-in and registration on desktop and Chromium | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:34:07Z | `rust-client/src/engine/browser.rs`, `rust-client/src/engine/session.rs`, `rust-client/web/auth-callback.html`, `rust-client/web/auth.js`, `scripts/qa_web_login.py` |
 
 ## Done
 

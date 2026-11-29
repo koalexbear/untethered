@@ -1,5 +1,23 @@
 {
- "claims": {},
+ "claims": {
+  "J5": {
+   "branch": "opencode/sign-in-and-account",
+   "claimed": "2026-11-29T14:34:07Z",
+   "notes": [],
+   "owner": "opencode/sign-in-and-account",
+   "paths": [
+    "rust-client/src/engine/browser.rs",
+    "rust-client/src/engine/session.rs",
+    "rust-client/web/auth-callback.html",
+    "rust-client/web/auth.js",
+    "scripts/qa_web_login.py"
+   ],
+   "status": "working",
+   "title": "Sign-in everywhere: MAS sign-in and registration on desktop and Chromium",
+   "updated": "2026-11-29T14:34:07Z",
+   "worktree": ".opencode/worktrees/sign-in-and-account"
+  }
+ },
  "done": [
   {
    "branch": "main",
