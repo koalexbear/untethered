@@ -767,6 +767,21 @@
    "updated": "2026-11-29T01:30:18Z",
    "worktree": ".claude/worktrees/agent-a6ea67d8cb683986d"
   },
+  "fix-read-state-qa": {
+   "branch": "claude/fix-read-state-qa",
+   "claimed": "2026-11-29T01:50:15Z",
+   "notes": [],
+   "owner": "fix-read-state-qa",
+   "paths": [
+    "rust-client/docs/matrix-sdk-migration.md",
+    "scripts/qa_read_state.py",
+    "scripts/replies-element.md"
+   ],
+   "status": "working",
+   "title": "qa_read_state.py waits for a name S1 retired",
+   "updated": "2026-11-29T01:50:15Z",
+   "worktree": ".claude/worktrees/agent-ad6e62ccbadf02096"
+  },
   "keybinds": {
    "branch": "claude/keybinds",
    "claimed": "2026-11-29T00:32:10Z",
