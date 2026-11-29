@@ -4,11 +4,11 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| S2 | Account: session verification, sign-out everywhere and recovery health | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:34:14Z | `rust-client/src/engine/account.rs`, `rust-client/src/engine/account_ui.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/verify.rs`, `rust-client/src/view/sdk_account.rs` |
 | m9-moderator-end | M9 follow-up: honor moderator endings for stable-name polls | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:35:41Z | `rust-client/src/engine/polls.rs`, `rust-client/src/polls.rs`, `rust-client/src/view/polls.rs`, `scripts/qa_polls.py` |
 
 ## Done
 
+- 2026-11-29 **S2** Account: session verification, sign-out everywhere and recovery health (opencode/sign-in-and-account): released: Withdrawn at user request; no code changes.
 - 2026-11-29 **J5** Sign-in everywhere: MAS sign-in and registration on desktop and Chromium (opencode/sign-in-and-account): released: Duplicate claim: J5 already has an owner. No code changes.
 - 2026-11-29 **web-search-index** Browser test for encrypted search indexing (web-search-index): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **themes** App themes: Dark, Light, Ash, Onyx (themes): merged as d8ea716 (via branch overnight), pushed to main
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **U3** Call participant rows and user menu (u3-call-roster): merged as 19bc876 (main 1a76af2)
 - 2026-11-28 **fix-dm-video** --dm-video: clear error with a release client, longer expand wait (main-session): merged as 0a09e1c
 - 2026-11-28 **n7-index** Index encrypted rooms in the background for search (n7-index): merged as e49f710
-- 2026-11-28 **S6** Performance budgets (s6-perf-budgets): merged as 32f1656 (main e49f710)

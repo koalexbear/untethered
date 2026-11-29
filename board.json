@@ -1,22 +1,5 @@
 {
  "claims": {
-  "S2": {
-   "branch": "opencode/sign-in-and-account",
-   "claimed": "2026-11-29T14:34:14Z",
-   "notes": [],
-   "owner": "opencode/sign-in-and-account",
-   "paths": [
-    "rust-client/src/engine/account.rs",
-    "rust-client/src/engine/account_ui.rs",
-    "rust-client/src/engine/live_test.rs",
-    "rust-client/src/engine/verify.rs",
-    "rust-client/src/view/sdk_account.rs"
-   ],
-   "status": "working",
-   "title": "Account: session verification, sign-out everywhere and recovery health",
-   "updated": "2026-11-29T14:34:14Z",
-   "worktree": ".opencode/worktrees/sign-in-and-account"
-  },
   "m9-moderator-end": {
    "branch": "opencode/sign-in-and-account",
    "claimed": "2026-11-29T14:35:41Z",
@@ -817,6 +800,15 @@
    "owner": "opencode/sign-in-and-account",
    "result": "released: Duplicate claim: J5 already has an owner. No code changes.",
    "title": "Sign-in everywhere: MAS sign-in and registration on desktop and Chromium"
+  },
+  {
+   "branch": "opencode/sign-in-and-account",
+   "claimed": "2026-11-29T14:34:14Z",
+   "finished": "2026-11-29T14:36:37Z",
+   "id": "S2",
+   "owner": "opencode/sign-in-and-account",
+   "result": "released: Withdrawn at user request; no code changes.",
+   "title": "Account: session verification, sign-out everywhere and recovery health"
   }
  ]
 }
