@@ -597,7 +597,13 @@
   "keybinds": {
    "branch": "claude/keybinds",
    "claimed": "2026-11-29T00:32:10Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T00:46:15Z",
+     "by": "c1-encoding",
+     "text": "c1-encoding (calls-c1): FYI scripts/qa_layout.py gets doc lines only (connection-*-encoder, go-live-codec-* tags)."
+    }
+   ],
    "owner": "keybinds",
    "paths": [
     "README.md",
