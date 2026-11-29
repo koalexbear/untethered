@@ -327,6 +327,126 @@ def stream_settings(sender,res,fps):
     confirm_sheet(sender)
     assert not picker_window(kde),"Stream settings opened the desktop's picker"
 
+# The popped-out share's window (calls plan C5): a KWin frame beside Decoy,
+# clear of Prism and the main window; its content starts below the 28 px
+# title bar.
+POP=(2810,290,480,300)
+POP_CONTENT=(POP[0],POP[1]+28,POP[2],POP[3]-28)
+
+def popout_window(kde):
+    return kde.window("^Your screen")
+
+def geometry(kde,wid):
+    """KWin's (x, y, width, height) for a window's frame."""
+    info=kde.command("kdotool","getwindowgeometry",wid).stdout
+    pos=re.search(r"Position: (-?\d+),(-?\d+)",info);size=re.search(r"Geometry: (\d+)x(\d+)",info)
+    return (*map(int,pos.groups()),*map(int,size.groups())) if pos and size else None
+
+def in_box(kde,pair,box):
+    """Where `pair`'s fields show inside `box` (x, y, w, h), scaled to fill
+    most of its width or height, as (left, top, right, bottom) in it."""
+    from qa_room_layout import pattern_box
+    x,y,w,h=box
+    hit=pattern_box(kde.capture().crop((x,y,x+w,y+h)),pair)
+    return hit if hit and (hit[2]-hit[0]>0.6*w or hit[3]-hit[1]>0.6*h) else None
+
+def still_moving(kde,pair,box):
+    """Prism's sweeping bar, under its fields, moves between two captures
+    of `box`: new frames keep arriving."""
+    from PIL import ImageChops
+    hit=in_box(kde,pair,box)
+    if not hit:return False
+    x,y,w,h=box
+    band=(x+hit[0],y+hit[3]+2,x+hit[2],min(y+h,y+hit[3]+max(6,(hit[3]-hit[1])*120//780)))
+    a=kde.capture().crop(band);time.sleep(.3);b=kde.capture().crop(band)
+    return ImageChops.difference(a,b).getbbox() is not None
+
+POPOUT=re.compile(r"^RTC video popout redraws=([\d.]+) asked=([\d.]+) fps=([\d.]+)$",re.M)
+def popout_rate(desk,since=0):
+    """A debug client's newest popout sample after log offset `since`:
+    redraws, uploads asked and new frames shown per second; None in a
+    release build or before one."""
+    if not desk.stats:return None
+    found=POPOUT.findall(desk.stats.read_text(errors="replace")[since:])
+    return tuple(map(float,found[-1])) if found else None
+
+def pop_out(sender,user):
+    """Pop the sharer's own share out from its tile's hover toolbar (calls
+    plan C5): a second KWin window, titled for it, shows the share while the
+    stage shows its placeholder."""
+    kde,layout=sender.kde,sender.layout
+    button=f"popout-screen:{user}"
+    sender.close_popups(button)
+    # inputsynth sometimes drops a click: press again until the window opens.
+    def opened():
+        if wid:=popout_window(kde):return wid
+        sender.press(*layout.wait(button))
+        try:return wait_for("the popout window",lambda:popout_window(kde),4)
+        except RuntimeError:return None
+    wid=wait_for("Pop Out opening a window",opened,20)
+    assert wid!=sender.win
+    kde.position(wid,*POP)
+    layout.wait(f"popped-screen:{user}")
+    layout.wait(f"popped-return-screen:{user}")
+    return wid
+
+def popout_fullscreen(sender,wid,user,pair):
+    """Full Screen from the popout's own hover controls covers the output
+    with the share; Escape in it gives the window its size back."""
+    from qa_layout import Layout
+    kde=sender.kde
+    screen=kde.capture().size
+    windowed=Layout(sender.layout.path,POP_CONTENT[:2])
+    button=f"popout-fullscreen-screen:{user}"
+    sender.press(*windowed.wait(button))
+    try:wait_for("popout covers the output",lambda:geometry(kde,wid)==(0,0,*screen),10)
+    except RuntimeError:
+        print("Popout geometry:",geometry(kde,wid),"output:",screen,flush=True);raise
+    full=Layout(sender.layout.path)
+    full.wait(button,"on",8)
+    assert full.state(f"popout-view-screen:{user}")=="fullscreen"
+    big=wait_for("full-screen popout shows the share",lambda:in_box(kde,pair,(0,0,*screen)),12)
+    wait_for("full-screen popout keeps playing",lambda:still_moving(kde,pair,(0,0,*screen)),12)
+    if dest:=os.getenv("RTC_QA_SCREENSHOTS"):
+        Path(dest).mkdir(parents=True,exist_ok=True);kde.capture().save(Path(dest)/"c5-popout-fullscreen.png")
+    kde.command("kdotool","windowactivate",wid)
+    kde.keys(("Down","\ue00c"),("Up","\ue00c"))  # Escape
+    try:wait_for("Escape gave the popout its size back",lambda:(g:=geometry(kde,wid)) and g[2:]==POP[2:],10)
+    except RuntimeError:
+        print("Popout geometry:",geometry(kde,wid),flush=True);raise
+    windowed.wait(button,"off",8)
+    return f"{big[3]-big[1]} px tall on the {screen[0]}x{screen[1]} output"
+
+def popout_share(sender,user,pair):
+    """Calls plan C5, with the sharer on the stage: pop the own share out
+    into a window of its own, which plays it."""
+    kde=sender.kde
+    from qa_room_layout import pattern_box
+    wait_for("sharer's own share on stage",lambda:(b:=pattern_box(kde.capture().crop((282,60,1180,700)),pair)) and b[2]-b[0]>500,20)
+    wid=pop_out(sender,user)
+    since=log_offsets([sender]).get(sender.i,0)
+    shown=wait_for("the popout shows the share",lambda:in_box(kde,pair,POP_CONTENT),15)
+    wait_for("the popout's frames keep changing",lambda:still_moving(kde,pair,POP_CONTENT),12)
+    if sender.stats:
+        # Stream settings left the share at 15 fps.
+        rate=wait_for("the popout's frame rate in the client log",lambda:(r:=popout_rate(sender,since)) and r[2]>=10 and r,15)
+        print(f"Popout window: {rate[2]:.1f} new frames/s shown, {rate[0]:.0f} redraws/s, read from the call's own decoded frames.",flush=True)
+    if dest:=os.getenv("RTC_QA_SCREENSHOTS"):
+        Path(dest).mkdir(parents=True,exist_ok=True);kde.capture().save(Path(dest)/"c5-popout.png")
+    print(f"Pop Out: a second window '{kde.command('kdotool','getwindowname',wid).stdout.strip()}' showed the share "
+          f"{shown[2]-shown[0]}x{shown[3]-shown[1]} px with new frames; the stage showed Popped out with Bring back.",flush=True)
+    return wid
+
+def popout_closes(sender,wid,user):
+    """The popout's close button returns the tile to the stage."""
+    kde,layout=sender.kde,sender.layout
+    kde.command("kdotool","windowclose",wid)
+    wait_for("the popout window closed",lambda:not popout_window(kde),10)
+    sender.open_stage()
+    wait_for("the tile back on stage",lambda:layout.get(f"stage-screen:{user}") and not layout.get(f"popped-screen:{user}"),10)
+    from qa_room_layout import pattern_box
+    wait_for("the stage plays the share again",lambda:(b:=pattern_box(kde.capture().crop((282,60,1180,700)),SECOND)) and b[2]-b[0]>500,20)
+
 def watch(desk,user,name="watch-stream"):
     desk.close_popups(f"{name}:{user}")
     desk.press(*desk.layout.wait(f"{name}:{user}",timeout=15))
@@ -412,6 +532,8 @@ def window_share(stack,desks,secret,original,publications,users):
               "on the new track; no picker.",flush=True)
     else:print(f"Stream settings 720p15: same portal session and KWin node {sorted(streams)}; new GCM track; no picker.",flush=True)
     share=resized
+    # (3b) Pop the own share out into its own window (calls plan C5).
+    popout=popout_share(sender,alice,FIRST)
     # (4) Clara watches from her LIVE pill; the sharer browses another room.
     sender.click("media-proof")
     wait_for("sharer is browsing another room",lambda:kde.window("Untethered.*media-proof"))
@@ -419,6 +541,10 @@ def window_share(stack,desks,secret,original,publications,users):
     fresh=[{830,1030},{530,1030},{530,830}]
     source.stdin.write(b"change\n");source.stdin.flush()
     wait_for("Bruno renders new Prism pixels after navigation",lambda:area(bruno,SECOND),18)
+    wait_for("the popout shows Prism's change while the sharer reads a text channel",lambda:in_box(kde,SECOND,POP_CONTENT),15)
+    wait_for("the popout keeps playing",lambda:still_moving(kde,SECOND,POP_CONTENT),12)
+    assert not sender.layout.get(f"popped-screen:{alice}") and kde.window("Untethered.*media-proof")
+    print("With the sharer in media-proof (a text channel), the popout followed Prism to its blue/orange pattern and kept playing.",flush=True)
     watch(clara,alice,"voice-live")
     wait_for("Clara's LIVE pill watches and shows the share",lambda:area(clara,SECOND),20)
     wait_for("new audio tones while sharing from another channel",lambda:all(d.hears(h) for d,h in zip(desks,fresh)))
@@ -431,9 +557,19 @@ def window_share(stack,desks,secret,original,publications,users):
     wait_for("Bruno's tile offers Watch Stream again",lambda:bruno.layout.get(f"watch-stream:{alice}") and not area(bruno,SECOND),12)
     assert area(clara,SECOND)
     print("Bruno's Stop watching cleared his tile back to Watch Stream; Clara kept the share.",flush=True)
-    # (5) Stop streaming.
+    # The popout's Full Screen, and its close button (calls plan C5).
+    full=popout_fullscreen(sender,popout,alice,SECOND)
+    popout_closes(sender,popout,alice)
+    print(f"Popout Full Screen covered the output ({full}); Escape gave back {POP[2]}x{POP[3]}; closing the "
+          "window returned the tile to the stage, playing.",flush=True)
+    popout=pop_out(sender,alice)
+    wait_for("the popout shows the share again",lambda:in_box(kde,SECOND,POP_CONTENT),15)
+    # (5) Stop streaming; the popout closes with the share.
     sender.click("stop")
     wait_for("screen track unpublished",lambda:not video(),12)
+    wait_for("the popout closed with the share",lambda:not popout_window(kde),10)
+    wait_for("the stage's placeholder gone",lambda:not sender.layout.get(f"popped-screen:{alice}"),5)
+    print("Stop streaming closed the popout window.",flush=True)
     wait_for("private video graph returned to baseline",lambda:pw_nodes(kde)==before,12)
     wait_for("portal session removed",lambda:sessions(kde)==before_sessions,10)
     wait_for("remote tiles cleared",lambda:all(not area(p,SECOND) and not p.layout.get(f"watch-stream:{alice}") and

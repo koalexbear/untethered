@@ -18,7 +18,7 @@ use livekit::webrtc::{
     video_stream::native::NativeVideoStream,
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     os::fd::OwnedFd,
     sync::{Arc, Mutex},
 };
@@ -230,7 +230,7 @@ impl Layer {
 /// A feed missing here is new and nothing has decided about it yet.
 pub(crate) type Sight = BTreeMap<String, Option<Layer>>;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum VideoInput {
     Window,
     Camera,
@@ -312,9 +312,32 @@ struct Wall {
     focus: Option<String>,
     /// The tiles the view being built draws, and the layer each needs.
     drawing: Option<BTreeMap<String, Layer>>,
+    /// What the window's last view drew: none while it's closed or covered.
+    drawn: BTreeMap<String, Layer>,
     /// The window closed: no view is built until it opens again, and a feed
     /// that starts meanwhile is hidden too.
     closed: bool,
+    /// Feeds popped out into windows of their own (calls plan C5,
+    /// popout.rs): on screen and large whatever the window shows. Those
+    /// windows upload their frames themselves, so the call's uploads and
+    /// redraws skip them.
+    popped: BTreeSet<String>,
+}
+impl Wall {
+    /// What's on screen: the last view's tiles and the popped-out feeds.
+    fn sight(&self) -> Sight {
+        self.feeds
+            .keys()
+            .map(|sid| {
+                let shown = if self.popped.contains(sid) {
+                    Some(Layer::High)
+                } else {
+                    self.drawn.get(sid).copied()
+                };
+                (sid.clone(), shown)
+            })
+            .collect()
+    }
 }
 #[derive(Clone)]
 pub(crate) struct Previews {
@@ -362,21 +385,40 @@ impl Previews {
     pub(crate) fn finish_view(&self, covered: bool) {
         let mut wall = self.wall.lock().unwrap();
         let drawn = wall.drawing.take().unwrap_or_default();
-        let sight = wall
-            .feeds
-            .keys()
-            .map(|sid| (sid.clone(), drawn.get(sid).copied().filter(|_| !covered)))
-            .collect();
+        wall.drawn = if covered { BTreeMap::new() } else { drawn };
+        let sight = wall.sight();
         drop(wall);
         self.show(sight);
     }
-    /// Nothing is on screen: the window closed to the tray.
+    /// Nothing is on screen: the window closed to the tray. Popped-out
+    /// feeds play on in their windows.
     pub(crate) fn hide_all(&self) {
         let mut wall = self.wall.lock().unwrap();
         wall.closed = true;
-        let sight = wall.feeds.keys().map(|sid| (sid.clone(), None)).collect();
+        wall.drawn.clear();
+        let sight = wall.sight();
         drop(wall);
         self.show(sight);
+    }
+    /// The feeds popped out into windows of their own now (popout.rs).
+    pub(crate) fn pop_out(&self, sids: BTreeSet<String>) {
+        let mut wall = self.wall.lock().unwrap();
+        if wall.popped == sids {
+            return;
+        }
+        wall.popped = sids;
+        let sight = wall.sight();
+        drop(wall);
+        self.show(sight);
+    }
+    /// The track and newest frame of `user`'s feed from `source` (your own
+    /// with an empty `user`), as a popout window draws it at each redraw.
+    pub(crate) fn newest(&self, user: &str, source: VideoInput) -> Option<(String, Handle)> {
+        let wall = self.wall.lock().unwrap();
+        wall.feeds
+            .values()
+            .find(|f| f.user == user && f.source == source)
+            .map(|f| (f.sid.clone(), f.frame.clone()))
     }
     fn show(&self, sight: Sight) {
         self.sight.send_if_modified(|shown| {
@@ -395,10 +437,13 @@ impl Previews {
     }
     /// The feed the call dock previews while the stage is closed: the
     /// focused one, else a screen share, else a remote camera.
+    /// A popped-out feed plays in its own window instead.
     pub(crate) fn docked(&self) -> Option<Feed> {
         let (focus, feeds) = self.snapshot();
+        let popped = self.wall.lock().unwrap().popped.clone();
         feeds
             .into_iter()
+            .filter(|f| !popped.contains(&f.sid))
             .filter(|f| !f.user.is_empty() || f.source == VideoInput::Window)
             .min_by(|a, b| {
                 let priority = |f: &Feed| {
@@ -425,13 +470,15 @@ impl Previews {
         self.wall.lock().unwrap().focus = Some(sid);
     }
     /// Newest frames to upload for the feeds on screen, each feed's next
-    /// once its last upload has answered.
+    /// once its last upload has answered. Popout windows upload their own.
     pub(crate) fn uploads(&self) -> Vec<(String, Handle)> {
         let sight = self.sight.borrow().clone();
         let mut wall = self.wall.lock().unwrap();
+        let wall = &mut *wall;
         let now = Instant::now();
         wall.feeds
             .values_mut()
+            .filter(|f| !wall.popped.contains(&f.sid))
             .filter(|f| sight.get(&f.sid).is_some_and(Option::is_some))
             .filter(|f| f.waiting())
             .filter(|f| {
@@ -467,13 +514,17 @@ impl Previews {
     }
     /// Keep a feed's newest frame. True when the UI should look at it now:
     /// while an upload is out, its answer picks up the newest frame instead,
-    /// so a steady stream costs the UI one update per frame, not two.
+    /// so a steady stream costs the UI one update per frame, not two. A
+    /// popout window reads a popped-out feed's frames itself: none.
     fn frame(&self, sid: &str, user: &str, source: VideoInput, frame: Handle) -> bool {
         let mut wall = self.wall.lock().unwrap();
+        let popped = wall.popped.contains(sid);
         if let Some(feed) = wall.feeds.get_mut(sid) {
             feed.frame = frame;
-            feed.uploading
-                .is_none_or(|(_, since)| since.elapsed() >= UPLOAD_PATIENCE)
+            !popped
+                && feed
+                    .uploading
+                    .is_none_or(|(_, since)| since.elapsed() >= UPLOAD_PATIENCE)
         } else {
             if source == VideoInput::Window {
                 wall.focus = Some(sid.into());
@@ -1745,6 +1796,50 @@ mod tests {
         assert_eq!(views.shown("late"), Some(Some(Layer::Low)));
         views.frame("later", "@e:h", VideoInput::Camera, frame());
         assert_eq!(views.shown("later"), None);
+    }
+
+    #[test]
+    fn a_popped_out_feed_plays_large_whatever_the_window_shows() {
+        let views = Previews::default();
+        let sight = views.watch();
+        let frame = |v: u8| Handle::from_rgba(1, 1, vec![v; 4]);
+        views.frame("cam", "@b:h", VideoInput::Camera, frame(1));
+        views.frame("share", "@c:h", VideoInput::Window, frame(2));
+        let expect = |cam, share| Sight::from([("cam".into(), cam), ("share".into(), share)]);
+        views.start_view();
+        views.draws("cam", Layer::Low);
+        views.draws("share", Layer::Low);
+        views.finish_view(false);
+        // Popped out (calls plan C5): large at once, and its window reads
+        // the newest frame itself.
+        views.pop_out(BTreeSet::from(["share".into()]));
+        assert_eq!(*sight.borrow(), expect(Some(Layer::Low), Some(Layer::High)));
+        assert_eq!(
+            views.newest("@c:h", VideoInput::Window).map(|(sid, _)| sid),
+            Some("share".into())
+        );
+        assert_eq!(views.newest("@c:h", VideoInput::Camera), None);
+        // Its frames neither wake the UI nor go to the call's uploads, and
+        // the dock previews another feed.
+        assert!(!views.frame("share", "@c:h", VideoInput::Window, frame(3)));
+        assert_eq!(
+            views
+                .uploads()
+                .iter()
+                .map(|(sid, _)| sid.as_str())
+                .collect::<Vec<_>>(),
+            ["cam"]
+        );
+        assert_eq!(views.docked().map(|f| f.sid), Some("cam".into()));
+        // The main window covered, on another channel, or in the tray.
+        views.start_view();
+        views.finish_view(true);
+        assert_eq!(*sight.borrow(), expect(None, Some(Layer::High)));
+        views.hide_all();
+        assert_eq!(*sight.borrow(), expect(None, Some(Layer::High)));
+        // Back on the stage, it's hidden like any feed the window doesn't draw.
+        views.pop_out(BTreeSet::new());
+        assert_eq!(*sight.borrow(), expect(None, None));
     }
 
     #[test]

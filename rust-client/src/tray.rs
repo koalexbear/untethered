@@ -437,6 +437,12 @@ impl App {
     pub fn window_open(&self) -> bool {
         self.tray.window.is_some()
     }
+    /// The main window, while it's open: not a popped-out stream's
+    /// (popout.rs).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    pub fn main_window_id(&self) -> Option<window::Id> {
+        self.tray.window
+    }
     /// Bring the window back if it must, and send the tray what changed.
     /// Runs after every update.
     pub fn sync_tray(&mut self) -> Task<Msg> {

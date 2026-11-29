@@ -217,8 +217,15 @@ suppression is Off, Standard or Strong, as Discord's None, Standard and
 Krisp: Strong runs RNNoise (`nnnoiseless`) between echo cancellation and
 WebRTC's own suppressor, 13–18 dB quieter than Standard between syllables
 in the voice-room fixture for 0.4 % of a core, and the panel's toggle comes
-back to the last choice. Next come the calls plan's other Phase 3
-capabilities: hardware encoding (C1) and popout stream windows (C5).
+back to the last choice. And C5: **Pop Out** on a tile's hover toolbar (or
+the stage header, for the tile shown big) opens a screen share or camera in
+a resizable window of its own, titled with whose it is and what it shows,
+with its own Full Screen, the person's volume and Return to stage; the
+stage shows Popped out with Bring back in its place, and the popout keeps
+playing while the main window shows another channel or server, or sits in
+the tray. Closing it returns the tile; the stream ending, stopping watching
+or leaving the call closes it. Next comes the calls plan's last Phase 3
+capability: hardware encoding (C1).
 
 ### Phase 6 — community management
 

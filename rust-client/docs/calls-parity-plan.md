@@ -208,7 +208,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 3 | **C2** Whole-system stream audio · done | "Everything except this call" | 14 |
 | 3 | **C3** Group DM calls · done | Ring several people | 13 |
 | 3 | **C4** Connection info · done | Ping/packet loss in the panel | 15 |
-| 3 | **C5** Popout stream window | Separate OS window per stream | 16 |
+| 3 | **C5** Popout stream window · done | Separate OS window per stream | 16 |
 | 4 | **P1** Windows calls | | 17 |
 | 4 | **P2** Web calls | | 18 |
 
@@ -1201,8 +1201,62 @@ restores the earlier geometry.
   the panel. `--voice-room` sees all three panels green with a ping;
   `--call-reconnect`, `--call-controls` and `--native-dm` still pass.
   Screenshots: `experiments/rtc-audio/evidence/c4-connection-*.png`.
-- **C5 Popout stream window:** requires moving from `iced::application` to
-  `iced::daemon` for multiple windows. Large refactor; schedule by demand.
+- **C5 Popout stream window · done** (`popout.rs`, `view/popout.rs`,
+  `view/video_frame.rs`): the app already ran as an `iced::daemon` for the
+  tray (N6), so a popout is one more window. **Pop Out** in a big tile's
+  hover toolbar (`popout-<kind>:<user ID>`, on any tile playing a camera or
+  screen share, your own too) or the stage header's (`stage-popout`, for the
+  tile shown big) opens that stream in its own resizable window, titled
+  "Alice’s screen", "Alice’s camera" or "Your screen" (· Untethered); Pop
+  Out on a stream already out raises its window. The stage shows **Popped
+  out** with **Bring back** in its place (`popped-<kind>:`,
+  `popped-return-<kind>:`), and the dock previews another feed. The window
+  has its own hover controls: whose it is, the person's volume (a slider,
+  someone else's stream only), Full Screen (its geometry measured and given
+  back as the stage's; Escape in the window leaves it) and Return to stage.
+  The daemon's `view` and `title` take the window's ID: the main window's
+  view as before, a popout's view, or nothing for a window that's closing
+  (so a closing window's view never counts the main view's video as shown);
+  close requests, focus, Escape and dropped files carry their window, so a
+  popout's close button returns its tile and its focus doesn't mark the open
+  room read. The stage's full screen now takes the main window by ID, not
+  the latest window opened.
+  While a feed is popped out, `Previews` keeps it on screen at the large
+  layer whatever the main window shows (another channel, the media viewer
+  over it, or closed to the tray), so the call keeps it subscribed and
+  decoded. Decoding happens once, as before: the popout draws the call's
+  newest decoded frame. Uploading it differs: iced keeps one image cache per
+  window and `image::allocate` uploads to the first window only, so the
+  popout uploads to its own renderer, one frame at a time, drawing the last
+  one it has meanwhile, and reads the newest frame at each redraw (60 Hz for
+  a share, 30 for a camera) without an app update; the call neither uploads
+  a popped feed nor wakes the UI for its frames, so a popout costs no main
+  view rebuilds. The stage's tiles draw through the same widget, which shows
+  a frame already on the window's GPU at once and uploads it itself where
+  it isn't (the main window reopened from the tray after a popout, so no
+  longer the first). A popout follows the person and the kind of stream,
+  not one track: it stays open while a share starts over on a new track
+  (Stream settings), and closes, returning its tile, when the window's close
+  button or Return to stage is pressed, the call ends or you leave it, the
+  share or camera stops, or you stop watching it. Quitting from the tray
+  closes every window.
+  *Verified:* `--window-share` pops Alice's own share out from its tile's
+  toolbar (debug client, load 4.4-9.8, 2026-11-29): a second KWin window
+  "Your screen · Untethered" shows Prism 468×227 px in its 480×300 frame,
+  its sweeping bar moving between captures, the client logging 15.2 new
+  frames/s shown at 60 redraws/s (the share is at 15 fps after Stream
+  settings) while the stage shows Popped out with Bring back; Alice then
+  opens media-proof, a text channel, and the popout follows Prism to its
+  blue/orange pattern and keeps moving; its Full Screen covers the
+  3300×1000 output with the share 836 px tall, Escape gives back 480×300;
+  KWin's close (`kdotool windowclose`) returns the tile to the stage,
+  playing; popped out again, Stop streaming closes the window.
+  `--room-layout`, `--dm-window` (the stage's full screen on the main
+  window), `--voice-room` and `--tray` still pass (the tray fixture now
+  scrolls My Account to its switches, below the fold since S1). Not run
+  live: closing the main window to the tray, and reopening it, while a
+  popout plays (the window-share KWin has no tray host); unit tests cover
+  the feed staying on screen.
 
 ### Phase 4 — platforms
 

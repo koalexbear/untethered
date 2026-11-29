@@ -65,6 +65,9 @@ mod places;
 #[cfg(target_os = "linux")]
 mod player;
 mod polls;
+/// Streams popped out into windows of their own (calls plan C5).
+#[cfg(target_os = "linux")]
+mod popout;
 mod presence;
 mod preview;
 mod profile_fields;
@@ -226,6 +229,9 @@ enum Msg {
     /// without video (calls plan U6, stage.rs).
     #[cfg(target_os = "linux")]
     Stage(stage::StageMsg),
+    /// A stream popped out into a window of its own (calls plan C5).
+    #[cfg(target_os = "linux")]
+    Popout(popout::PopoutMsg),
     /// A call video frame is on the GPU, or couldn't be put there.
     #[cfg(target_os = "linux")]
     VideoUploaded(
@@ -478,6 +484,13 @@ enum Msg {
     SubmitWebRecovery(String),
     Tab(bool),
     Close,
+    /// A window's close button: the main window's (Close), or a popout's.
+    #[cfg(not(target_arch = "wasm32"))]
+    CloseWindow(iced::window::Id),
+    /// Focus, Escape and dropped files, with the window they happened in:
+    /// the main window's go on as they are, a popout's to it.
+    #[cfg(not(target_arch = "wasm32"))]
+    InWindow(iced::window::Id, Box<Msg>),
     /// The system tray and its settings (tray.rs).
     #[cfg(not(target_arch = "wasm32"))]
     Tray(tray::Event),
@@ -1220,6 +1233,9 @@ impl App {
         let task = self.update(msg);
         #[cfg(target_os = "linux")]
         let task = self.fit_window(task);
+        // Popped-out streams that ended close (popout.rs).
+        #[cfg(target_os = "linux")]
+        let task = self.keep_popouts(task);
         task
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
@@ -1427,6 +1443,24 @@ impl App {
             #[cfg(target_arch = "wasm32")]
             Msg::Close => return self.quit(),
             #[cfg(not(target_arch = "wasm32"))]
+            Msg::CloseWindow(window) => {
+                #[cfg(target_os = "linux")]
+                if self.popout_in(window).is_some() {
+                    return self.popout(popout::PopoutMsg::Close(window));
+                }
+                let _ = window;
+                return self.update(Msg::Close);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Msg::InWindow(window, msg) => {
+                #[cfg(target_os = "linux")]
+                if self.popout_in(window).is_some() {
+                    return self.popout_window_event(window, *msg);
+                }
+                let _ = window;
+                return self.update(*msg);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
             Msg::Tray(event) => return self.tray_event(event),
             #[cfg(target_os = "linux")]
             Msg::DecideRing(id, answer) => self.decide_ring(&id, answer),
@@ -1559,6 +1593,8 @@ impl App {
             }
             #[cfg(target_os = "linux")]
             Msg::Stage(msg) => return self.stage(msg),
+            #[cfg(target_os = "linux")]
+            Msg::Popout(msg) => return self.popout(msg),
             #[cfg(target_os = "linux")]
             Msg::HideCallPreview(id, hidden) => {
                 if let Some(c) = &mut self.call
@@ -2463,17 +2499,36 @@ impl App {
             if self.logged_in { "" } else { "  ·  Preview" }
         )
     }
-    /// The daemon's view and title for its one window.
+    /// The daemon's view and title for each window: the main window's, or
+    /// a popped-out stream's (popout.rs).
     #[cfg(not(target_arch = "wasm32"))]
-    fn window_view(&self, _: iced::window::Id) -> iced::Element<'_, Msg> {
-        // Call video plays only for the tiles this view draws.
+    fn window_view(&self, window: iced::window::Id) -> iced::Element<'_, Msg> {
         #[cfg(target_os = "linux")]
-        return self.watch_video(|| self.view());
+        {
+            if self.popout_in(window).is_some() {
+                return self.popout_view(window);
+            }
+            // A window closing: a popout's, or a main window opened anew.
+            // The main view built there would count its video as shown.
+            if self.main_window_id() != Some(window) {
+                return iced::widget::Space::new().into();
+            }
+            // Call video plays only for the tiles this view draws.
+            self.watch_video(|| self.view())
+        }
         #[cfg(not(target_os = "linux"))]
-        self.view()
+        {
+            let _ = window;
+            self.view()
+        }
     }
     #[cfg(not(target_arch = "wasm32"))]
-    fn window_title(&self, _: iced::window::Id) -> String {
+    fn window_title(&self, window: iced::window::Id) -> String {
+        #[cfg(target_os = "linux")]
+        if let Some(p) = self.popout_in(window) {
+            return self.popout_title(p);
+        }
+        let _ = window;
         self.title()
     }
 }
@@ -2597,7 +2652,7 @@ fn main() -> iced::Result {
                     iced::Subscription::none()
                 },
                 #[cfg(not(target_arch = "wasm32"))]
-                iced::event::listen_with(|event, status, _| match event {
+                iced::event::listen_with(|event, status, window| match event {
                     // Page Up and Down scroll the messages, also while typing, as on Discord.
                     iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
                         key: iced::keyboard::Key::Named(iced::keyboard::key::Named::PageUp),
@@ -2615,29 +2670,38 @@ fn main() -> iced::Result {
                         key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Escape),
                         modifiers,
                         ..
-                    }) if !modifiers.shift() => Some(if status == iced::event::Status::Ignored {
-                        Msg::FreeEscape
-                    } else {
-                        Msg::Escape
-                    }),
+                    }) if !modifiers.shift() => Some(Msg::InWindow(
+                        window,
+                        Box::new(if status == iced::event::Status::Ignored {
+                            Msg::FreeEscape
+                        } else {
+                            Msg::Escape
+                        }),
+                    )),
                     iced::Event::Window(iced::window::Event::Unfocused) => {
-                        Some(Msg::WindowFocus(false))
+                        Some(Msg::InWindow(window, Box::new(Msg::WindowFocus(false))))
                     }
                     iced::Event::Window(iced::window::Event::Focused) => {
-                        Some(Msg::WindowFocus(true))
+                        Some(Msg::InWindow(window, Box::new(Msg::WindowFocus(true))))
                     }
                     iced::Event::Window(iced::window::Event::FileDropped(path)) => {
-                        Some(Msg::DropPaths(vec![path]))
+                        Some(Msg::InWindow(window, Box::new(Msg::DropPaths(vec![path]))))
                     }
                     iced::Event::Window(iced::window::Event::FileHovered(_)) => {
-                        Some(Msg::HoverFiles(true))
+                        Some(Msg::InWindow(window, Box::new(Msg::HoverFiles(true))))
                     }
                     iced::Event::Window(iced::window::Event::FilesHoveredLeft) => {
-                        Some(Msg::HoverFiles(false))
+                        Some(Msg::InWindow(window, Box::new(Msg::HoverFiles(false))))
                     }
                     _ => None,
                 }),
+                #[cfg(not(target_arch = "wasm32"))]
+                iced::window::close_requests().map(Msg::CloseWindow),
+                #[cfg(target_arch = "wasm32")]
                 iced::window::close_requests().map(|_| Msg::Close),
+                // A popout window the desktop closed itself.
+                #[cfg(target_os = "linux")]
+                app.popout_subscription(),
                 #[cfg(target_os = "linux")]
                 hotkeys::subscription(app.global_shortcuts()).map(Msg::Hotkey),
                 // The push-to-talk key while Untethered has focus.

@@ -8,15 +8,20 @@
 //! (calls plan U4). Someone else's share shows their picture and Watch
 //! Stream until you watch it (voice rooms; DMs watch at once). In full
 //! screen (stage.rs) the stage is the whole window: the focused tile or the
-//! grid, with the control bar floating over its foot.
+//! grid, with the control bar floating over its foot. A tile with video
+//! pops out into a window of its own (calls plan C5, popout.rs) from its
+//! toolbar's Pop Out, or the header's for the focused tile; the stage then
+//! shows "Popped out" in its place, with Bring back.
 use super::icons::{ICON, Icon, hover_icon, icon, with_tip};
 use super::{
     ACTIVE, BOLD, El, HOVER, MUTED, Msg, RAIL, RED, Room, TEXT, TRAY, face, nav, primary, surface,
+    video_frame,
 };
 use crate::avatars::Avatars;
 use crate::desktop_call::{
     ActiveCall, Feed, GoLiveMsg, Layer, Peer, Scroll, Scrolled, StageScroll, VideoInput,
 };
+use crate::popout::{Popout, PopoutMsg};
 use crate::qa_layout::tag;
 use crate::stage::StageMsg;
 use iced::widget::image::Handle;
@@ -24,8 +29,8 @@ use iced::{
     Alignment::Center,
     Border, Color, Fill, Length, color,
     widget::{
-        Column, Row, Space, button, column, container, hover, image, row, scrollable, sensor,
-        stack, text, tooltip,
+        Column, Row, Space, button, column, container, hover, row, scrollable, sensor, stack, text,
+        tooltip,
     },
 };
 
@@ -98,6 +103,8 @@ struct Card {
     /// Without a feed yet, its tile offers Watch Stream, or waits for the
     /// first frame of a stream we watch.
     share: Option<(String, bool)>,
+    /// The window its video is popped out into (calls plan C5).
+    popped: Option<iced::window::Id>,
 }
 impl Card {
     /// The track this tile shows: its feed's, or the share's it offers.
@@ -109,7 +116,15 @@ impl Card {
     }
     /// "screen" or "tile", for its QA names.
     fn kind(&self) -> &'static str {
-        if self.live { "screen" } else { "tile" }
+        kind(self.live)
+    }
+    /// What its video comes from.
+    fn source(&self) -> VideoInput {
+        if self.live {
+            VideoInput::Window
+        } else {
+            VideoInput::Camera
+        }
     }
     /// Whether it has video, or offers some: what Hide members without
     /// video keeps.
@@ -117,6 +132,12 @@ impl Card {
         self.feed.is_some() || self.share.is_some()
     }
 }
+/// "screen" for a screen share's tile, "tile" for a camera's or picture's:
+/// the kind in their QA names, and in a popout's.
+pub(super) fn kind(live: bool) -> &'static str {
+    if live { "screen" } else { "tile" }
+}
+
 /// A tile, tagged for the QA control map: `stage-tile:<user ID>` for their
 /// camera or picture, `stage-screen:<user ID>` for their screen; on the
 /// badge `stage-muted:` and `stage-deafened:`; on an unwatched share
@@ -158,9 +179,10 @@ struct Tools {
     room: String,
 }
 
-/// A button of the hover toolbar or the control bar: an icon on `fill`,
-/// lighter while hovered, with its tooltip, tagged `name` in `state`.
-fn tool(
+/// A button of the hover toolbar or the control bar (or a popout's, view/
+/// popout.rs): an icon on `fill`, lighter while hovered, with its tooltip,
+/// tagged `name` in `state`.
+pub(super) fn tool(
     name: String,
     state: &'static str,
     tip: &'static str,
@@ -207,16 +229,18 @@ fn tool(
 }
 
 /// Toolbar buttons: neutral, and red for Stop streaming.
-const TOOL: (Color, Color, f32) = (color!(0x1e1f22, 0.92), TEXT, 30.);
+pub(super) const TOOL: (Color, Color, f32) = (color!(0x1e1f22, 0.92), TEXT, 30.);
 const TOOL_STOP: (Color, Color, f32) = (color!(0xd83c3e), Color::WHITE, 30.);
 
 /// A big tile's hover toolbar, at its top-right corner: Stream settings and
 /// Stop streaming on your own share, Stop watching on someone's watched
 /// share, their volume (their menu, with User Volume) on someone else's
-/// tile, Focus or Unfocus, and Full screen. Tagged `stream-settings`,
-/// `stream-stop`, `stop-watching:<user ID>`, and `volume-<kind>:`,
-/// `focus-<kind>:` (state on while focused) and `fullscreen-<kind>:`
-/// (state on in full screen) with the tile's kind and user ID.
+/// tile, Focus or Unfocus, Pop Out on a tile with video (calls plan C5), and
+/// Full screen; a popped-out tile has neither of the last two. Tagged
+/// `stream-settings`, `stream-stop`, `stop-watching:<user ID>`, and
+/// `volume-<kind>:`, `focus-<kind>:` (state on while focused),
+/// `popout-<kind>:` and `fullscreen-<kind>:` (state on in full screen) with
+/// the tile's kind and user ID.
 fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
     let kind = c.kind();
     let mut bar = row![].spacing(4);
@@ -277,6 +301,19 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
             Some(Msg::FocusVideo(id, (!focused).then(|| sid.clone()))),
         ));
     }
+    if c.popped.is_some() {
+        return toolbar_at_corner(kind, c, bar);
+    }
+    if c.feed.is_some() {
+        bar = bar.push(tool(
+            format!("popout-{kind}:{}", c.user),
+            "",
+            "Pop Out",
+            Icon::PopOut,
+            TOOL,
+            Some(Msg::Popout(PopoutMsg::Open(id, c.user.clone(), c.source()))),
+        ));
+    }
     bar = bar.push(tool(
         format!("fullscreen-{kind}:{}", c.user),
         if tools.fullscreen { "on" } else { "off" },
@@ -296,12 +333,46 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
             c.sid().cloned(),
         ))),
     ));
+    toolbar_at_corner(kind, c, bar)
+}
+
+fn toolbar_at_corner(kind: &str, c: &Card, bar: Row<'static, Msg>) -> El<'static> {
     container(tag(format!("tools-{kind}:{}", c.user), "", "", bar))
         .width(Fill)
         .height(Fill)
         .padding(8)
         .align_x(iced::alignment::Horizontal::Right)
         .align_y(iced::alignment::Vertical::Top)
+        .into()
+}
+
+/// What a popped-out tile shows in its place (calls plan C5): "Popped out"
+/// and, on a big tile, Bring back, which closes the window. Tagged
+/// `popped-<kind>:<user ID>` and `popped-return-<kind>:`.
+fn popped_out(c: &Card, window: iced::window::Id, small: bool) -> El<'static> {
+    let kind = c.kind();
+    let mut middle = column![
+        icon(Icon::PopOut, if small { 22. } else { 36. }, MUTED),
+        text("Popped out")
+            .size(if small { 12 } else { 15 })
+            .font(BOLD)
+            .color(TEXT),
+    ]
+    .spacing(if small { 4 } else { 10 })
+    .align_x(Center);
+    if !small {
+        middle = middle.push(tag(
+            format!("popped-return-{kind}:{}", c.user),
+            "",
+            "Return to stage",
+            button(text("Bring back").size(13).font(BOLD))
+                .padding([6, 12])
+                .style(primary)
+                .on_press(Msg::Popout(PopoutMsg::Close(window))),
+        ));
+    }
+    container(tag(format!("popped-{kind}:{}", c.user), "", "", middle))
+        .center(Fill)
         .into()
 }
 
@@ -332,12 +403,10 @@ fn tile(
     tools: Option<El<'static>>,
 ) -> El<'static> {
     let watch = c.share.as_ref().filter(|_| c.feed.is_none());
-    let body: El = if let Some(frame) = c.feed.as_ref().and_then(Feed::picture) {
-        image(frame.clone())
-            .content_fit(iced::ContentFit::Contain)
-            .width(Fill)
-            .height(Fill)
-            .into()
+    let body: El = if let Some(window) = c.popped {
+        popped_out(c, window, small)
+    } else if let Some(frame) = c.feed.as_ref().and_then(Feed::picture) {
+        video_frame::frame(frame.clone()).into()
     } else {
         let mut middle = column![face(
             &c.person,
@@ -470,6 +539,8 @@ pub(super) struct Context<'a> {
     pub deafened: bool,
     pub hide_no_video: bool,
     pub fullscreen: bool,
+    /// The streams popped out into windows of their own (calls plan C5).
+    pub popouts: &'a [Popout],
 }
 
 fn cards(
@@ -555,6 +626,11 @@ fn cards(
                 speaking: !live && speaking(u),
                 feed: Some(f.clone()),
                 share: (live && !local).then(|| (f.sid.clone(), true)),
+                popped: pictures
+                    .popouts
+                    .iter()
+                    .find(|p| p.shows(call.id, u, f.source))
+                    .map(|p| p.window),
             });
         }
         // Their share, while we don't receive it: Watch Stream.
@@ -574,6 +650,7 @@ fn cards(
                 speaking: false,
                 feed: None,
                 share: Some((sid, watching.watches(u))),
+                popped: None,
             });
         }
         if !camera {
@@ -589,11 +666,53 @@ fn cards(
                 speaking: speaking(u),
                 feed: None,
                 share: None,
+                popped: None,
             });
         }
     }
     out.sort_by_key(|c| (!c.live, c.feed.is_none(), c.local, c.name.clone()));
     (focus, out)
+}
+
+/// The focused tile, if one is (pinned, chosen by Focus), and the tile the
+/// stage shows big: the pinned one, or in a DM a share or the other
+/// person. A voice room without one shows the grid.
+fn select(
+    call: &ActiveCall,
+    cards: &[Card],
+    focus: Option<&String>,
+) -> (Option<usize>, Option<usize>) {
+    let pinned = cards
+        .iter()
+        .position(|c| c.sid().is_some_and(|sid| Some(sid) == focus));
+    let selected = pinned.or_else(|| {
+        if call.group {
+            None
+        } else {
+            cards
+                .iter()
+                .position(|c| c.live)
+                .or_else(|| cards.iter().position(|c| !c.local))
+        }
+    });
+    (pinned, selected)
+}
+
+/// The stream the stage shows big, for the header's Pop Out: whose it is
+/// and what it shows, while it plays and isn't popped out already.
+pub(super) fn focused_stream(
+    call: &ActiveCall,
+    room: &Room,
+    me: &str,
+    ctx: &Context,
+) -> Option<(String, VideoInput)> {
+    let (focus, mut cards) = cards(call, room, me, ctx);
+    if ctx.hide_no_video {
+        cards.retain(Card::video);
+    }
+    let (_, selected) = select(call, &cards, focus.as_ref());
+    let c = &cards[selected?];
+    (c.feed.is_some() && c.popped.is_none()).then(|| (c.user.clone(), c.source()))
 }
 
 /// Wraps a tile in its person's right-click menu: the tile, their user ID,
@@ -625,19 +744,7 @@ pub(super) fn view<'a>(
         let tools = tools.map(|t| toolbar(c, id, &t));
         menu(card(c, id, small, selectable, tools), &c.user, place(c))
     };
-    let pinned = cards
-        .iter()
-        .position(|c| c.sid().is_some_and(|sid| Some(sid) == focus.as_ref()));
-    let selected = pinned.or_else(|| {
-        if call.group {
-            None
-        } else {
-            cards
-                .iter()
-                .position(|c| c.live)
-                .or_else(|| cards.iter().position(|c| !c.local))
-        }
-    });
+    let (pinned, selected) = select(call, &cards, focus.as_ref());
     let content: El = if cards.is_empty() {
         container(text("Nobody here has their video on").size(14).color(MUTED))
             .center(Fill)
@@ -913,15 +1020,10 @@ pub(super) fn popover(
         .and_then(|f| f.picture().cloned());
     let preview: El<'static> = if let Some(frame) = frame {
         column![
-            container(
-                image(frame)
-                    .width(Fill)
-                    .height(Fill)
-                    .content_fit(iced::ContentFit::Contain)
-            )
-            .width(Fill)
-            .height(56)
-            .style(|_| surface(RAIL, 5.)),
+            container(video_frame::frame(frame))
+                .width(Fill)
+                .height(56)
+                .style(|_| surface(RAIL, 5.)),
             hint
         ]
         .spacing(4)
@@ -1020,6 +1122,7 @@ mod tests {
             deafened: false,
             hide_no_video: false,
             fullscreen: false,
+            popouts: &[],
         };
         let share = |app: &crate::App| {
             let call = app.call.as_ref().unwrap();
@@ -1106,6 +1209,7 @@ mod tests {
             deafened: true,
             hide_no_video: false,
             fullscreen: false,
+            popouts: &[],
         };
         let call = app.call.as_ref().unwrap();
         let (_, mut all) = cards(call, &room, "@me:x", &ctx);

@@ -518,6 +518,22 @@ keeps the picture), and after **Stop sharing** Alice goes live again with
 **Share last selection**: the portal's restore token reshares Prism without
 any picker, and Clara must click Watch Stream again to see it.
 
+The popout window (calls plan C5) runs in the same test, on Alice's own
+share after Stream settings. **Pop Out** in her share tile's hover toolbar
+must open a second KWin window titled "Your screen · Untethered", which the
+test places at 2810,290 (480×300, beside Decoy, clear of Prism and the main
+window); it must show Prism's fields across most of its width with the
+sweeping bar moving between two captures, a debug client must log at least
+10 new frames shown per second (`RTC video popout … fps=`), and the stage
+must show **Popped out** with **Bring back**. While Alice then reads
+media-proof and Prism turns blue/orange, the popout must follow and keep
+moving. Its own **Full Screen** must make KWin report the popout covering
+the whole output with the share at least 60 % of its height, and **Esc** in
+it must give back 480×300. KWin's close (`kdotool windowclose`) must close
+the window and return the tile to the stage, playing; popped out again,
+**Stop sharing** must close it. `RTC_QA_SCREENSHOTS` keeps `c5-popout.png`
+and `c5-popout-fullscreen.png` (the whole output).
+
 ### Verify voice-room camera video
 
 Use `sh experiments/rtc-audio/run_element.sh --room-camera` with the same
