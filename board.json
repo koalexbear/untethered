@@ -268,6 +268,11 @@
      "at": "2026-11-29T01:18:51Z",
      "by": "keybinds",
      "text": "keybinds: experiments/rtc-audio/README.md, only the 'Verify push-to-talk' section: one sentence added to the --room-ptt --global paragraph (Toggle mute in any app as F7) and the wayland paragraph's dialog now lists Push to talk alone. Builds on overnight."
+    },
+    {
+     "at": "2026-11-29T01:30:04Z",
+     "by": "c5-popout",
+     "text": "c5-popout (calls-c5): small separate edits in your files, on branch claude/calls-c5-popout (rebased on overnight 8fe6b02). room_video.rs: Previews gains Wall.drawn + Wall.popped and Wall::sight(); finish_view/hide_all now compute sight through it (same results), new pop_out(sids) and newest(user, source); uploads() and docked() skip popped feeds, frame() returns false for them; VideoInput derives Debug; one new test. Nothing in Publisher/encoding. qa_window_share.py: popout helpers added before watch(), a popout block after Stream settings, two checks after Stop streaming; nothing else moved."
     }
    ],
    "owner": "c1-encoding",
