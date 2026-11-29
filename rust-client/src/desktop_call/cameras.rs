@@ -17,16 +17,21 @@ impl fmt::Display for CameraChoice {
         }
     }
 }
+/// A helper binary's path: beside the client in a build, under
+/// `/usr/lib/untethered` when the package installed it as `untethered`.
+pub(super) fn helper(name: &str) -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    Some(if exe.file_name().is_some_and(|n| n == "untethered") {
+        dir.join("../lib/untethered").join(name)
+    } else {
+        dir.join(name)
+    })
+}
 pub(crate) async fn list_cameras() -> Result<Vec<CameraChoice>> {
     // libwebrtc embeds incompatible PipeWire symbols. Keep the native PW
     // registry client in its own process, just like the GStreamer reader.
-    let exe = std::env::current_exe().map_err(|_| "Could not locate camera helper.")?;
-    let dir = exe.parent().ok_or("Could not locate camera helper.")?;
-    let helper = if exe.file_name().is_some_and(|n| n == "untethered") {
-        dir.join("../lib/untethered/untethered-cameras")
-    } else {
-        dir.join("untethered-cameras")
-    };
+    let helper = helper("untethered-cameras").ok_or("Could not locate camera helper.")?;
     let fd = camera_remote().await?;
     let proc = tokio::process::Command::new(helper)
         .stdin(Stdio::from(fd))

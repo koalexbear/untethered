@@ -196,7 +196,11 @@ The calls plan's C3 is done too: a group DM's header calls it over the
 voice-room path and rings everyone else, in Untethered and in Element;
 declining stops only your own ring, and while the call runs the header
 offers Join call to anyone not in it (above ten members it starts without
-ringing). Next comes U6: stage polish.
+ringing). C2 is done as well: Go Live's Audio offers Entire system, every
+app's sound but never Untethered's own (the call, ringing, notifications),
+through a PipeWire virtual sink that a helper links each app to as it starts
+and removes, with its links, when the sound, the share or the app stops.
+Next comes U6: stage polish.
 
 ### Phase 6 — community management
 

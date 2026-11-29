@@ -167,19 +167,44 @@ a different participant, changes Prism, reselects **Your screen** and enters
 both directions. Stopping the share closes its portal grant and reader,
 while the call keeps its original four camera and microphone publications.
 During the Element run, the native side sends two independent apps through
-one private output sink. Selecting **Prism** under **Voice Settings → Screen
-share audio** must deliver its 730→830 Hz
+one private output sink. Selecting **Prism** under **Audio** in **Stream
+settings** must deliver its 730→830 Hz
 signal on an additional GCM screen-share audio track. Element separately
 decodes the 410 Hz microphone and checks for the unselected app’s 1030 Hz
 signal on all inbound audio tracks. The test stops app audio, restarts it,
 exits the selected app, and deliberately selects its replacement. Neither
 source disappearance nor window stop may fall back to recording the sink.
-Check directly with either native audio server:
+
+Then **Entire system** in Stream settings (calls plan C2,
+`scripts/qa_system_audio.py`) replaces Prism's track with the whole
+system's sound. Element must hear Prism's 730 Hz and Decoy's 1030 Hz together
+on one GCM track and never its own 670 Hz microphone, which the desktop is
+playing on its call stream meanwhile (the speaker check runs alongside).
+`pw-dump` in the private audio PipeWire must show one
+`untethered-system-audio-<pid>` virtual sink (`Audio/Sink/Internal`, absent
+from `pactl`'s sinks) linked to both apps and to the microphone feeder, but
+not to Untethered's stream. A third app (1230 Hz) started mid-share must be
+linked and heard, then unlinked and silent once it stops. As a control, an
+app playing 670 Hz at the level Element's voice has in our speaker (~900 PCM
+peak) must register on the track, so an echo of the call would have been
+caught: present means above −50 dB in ten consecutive 100 ms windows, absent
+below −55 dB (measured: tones −27 to −33 dB, Opus's noise at 670 Hz up to
+−59 dB, the control −48 to −45 dB). Switching to Prism
+and back keeps the window share and its portal session, and the switch to
+Prism removes the virtual sink; stopping the share leaves no virtual sink,
+link or recorder. Entire system needs PipeWire, so this run uses
+PipeWire-Pulse unless told otherwise, and the client's helper reaches it
+through `UNTETHERED_SYSTEM_AUDIO_REMOTE`. Check directly with either native
+audio server (PulseAudio skips the Entire system steps):
 
 ```sh
-sh experiments/rtc-audio/run_element.sh --element-video --dm-window --incoming-dm
-RTC_QA_AUDIO_SERVER=pipewire-pulse sh experiments/rtc-audio/run_element.sh --element-video --dm-window
+sh experiments/rtc-audio/run_element.sh --element-video --dm-window
+RTC_QA_AUDIO_SERVER=pulseaudio sh experiments/rtc-audio/run_element.sh --element-video --dm-window --incoming-dm
 ```
+
+Build `untethered-system-audio` beside the tested client (`cargo build`
+builds both) or Entire system reports the helper missing.
+[Stream settings with Entire system](evidence/c2-entire-system.png).
 
 Element also shares a changing browser tab with audio back to Untethered.
 The tab plays 1030 Hz independently of the 670 Hz Element microphone. The

@@ -4,7 +4,7 @@
     let peerConnections = 0;
     const pcs = new Set();
     const decoded=new Map();
-    window.qaAudioMix=()=>Array.from(decoded.values()).map(s=>({...s}));
+    window.qaAudioMix=()=>Array.from(decoded.values()).map(s=>({...s,levels:{...s.levels}}));
     // Resolve the transport used by each active audio RTP report, not a
     // gathered candidate that the ICE agent might never have selected.
     window.qaIceRoutes = async () => (await Promise.all([...pcs].map(async pc => {
@@ -43,7 +43,12 @@
                 ssrc:rtp?.ssrc, packets:rtp?.packetsReceived ?? 0};
         };
         if (!window.qaMultipleAudio || !decoded.size) window.qaAudioStats=stats;
-        const meter={receiverId,ticks:0,clean730:0,clean830:0,decoy:false,run410:0};
+        // Whole-system share audio (calls plan C2) mixes several tones:
+        // levels[Hz] holds that tone's level (dB) over the last ten ticks,
+        // whatever else plays.
+        const TONES=[410,670,730,830,1030,1230];
+        const meter={receiverId,ticks:0,clean730:0,clean830:0,decoy:false,run410:0,levels:{}};
+        for(const t of TONES)meter.levels[t]=[];
         decoded.set(receiverId,meter);
         const ctx = new AudioContext(), stream = new MediaStream([track]);
         const src = ctx.createMediaStreamSource(stream), fft = ctx.createAnalyser();
@@ -61,6 +66,11 @@
             const energy=hz=>bins[Math.round(hz*fft.fftSize/ctx.sampleRate)];
             meter.ticks++;meter.run410=heard(410)?meter.run410+1:0;
             if(energy(1030)>-40)meter.decoy=true;
+            for(const t of TONES){
+                const step=ctx.sampleRate/fft.fftSize;
+                const e=Math.max(energy(t-step),energy(t),energy(t+step));
+                meter.levels[t]=[...meter.levels[t].slice(-9),Math.round(e)];
+            }
             for (const tone of [730,830]) {
                 const k=`clean${tone}`;
                 meter[k]=heard(tone)&&energy(1030)<-55&&energy(410)<-55?meter[k]+1:0;

@@ -1,7 +1,44 @@
-//! Share one explicitly selected playback stream, never the whole output mix.
+//! The screen share's sound: one explicitly chosen application's playback
+//! stream, or everything the desktop plays except Untethered (calls plan C2),
+//! never the plain output mix, which has the call in it.
 use super::*;
 use crate::call_devices::AppStream;
+use std::fmt;
 use uuid::Uuid;
+
+/// The sound that goes with a screen share (Go Live's Audio).
+#[derive(Clone, PartialEq, Eq)]
+pub enum ShareSound {
+    /// One application's playback stream.
+    App(AppStream),
+    /// Every application's playback except Untethered's own: the call,
+    /// ringing and notification sounds never reach it. The
+    /// `untethered-system-audio` helper links each app to a virtual sink
+    /// of its own and records that.
+    System,
+}
+impl fmt::Display for ShareSound {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::App(app) => app.fmt(f),
+            Self::System => f.write_str("Entire system"),
+        }
+    }
+}
+impl fmt::Debug for ShareSound {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+impl ShareSound {
+    /// The panel's note while it starts.
+    pub fn starting(&self) -> &'static str {
+        match self {
+            Self::App(_) => "Starting application audio…",
+            Self::System => "Starting system audio…",
+        }
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Publisher {
@@ -79,9 +116,11 @@ impl Publisher {
         mode: watch::Receiver<AudioMode>,
         window: (Uuid, watch::Receiver<()>),
         id: Uuid,
-        app: AppStream,
+        sound: ShareSound,
     ) -> Result<()> {
-        if !app.present().await {
+        if let ShareSound::App(app) = &sound
+            && !app.present().await
+        {
             return Err("Playback stream disappeared. Refresh and choose again.");
         }
         let src = NativeAudioSource::new(AudioSourceOptions::default(), 48000, 1, 50);
@@ -113,7 +152,7 @@ impl Publisher {
         if fc.key_index() != i32::from(key) {
             return Err("Cannot encrypt application audio.");
         }
-        self.worker.spawn(record(src, app, mode, window, id));
+        self.worker.spawn(record(src, sound, mode, window, id));
         Ok(())
     }
     /// A LiveKit restart republished our track under a new SID.
@@ -149,7 +188,7 @@ impl Publisher {
 }
 async fn record(
     src: NativeAudioSource,
-    app: AppStream,
+    sound: ShareSound,
     mut mode: watch::Receiver<AudioMode>,
     (window, mut capture_lifetime): (Uuid, watch::Receiver<()>),
     id: Uuid,
@@ -159,61 +198,104 @@ async fn record(
             || m.send_app.as_ref().is_none_or(|r| r.0 != id)
     };
     let capture = async {
-        let mut child = Command::new("parec")
-            .args([
-                "--raw",
-                "--format=s16le",
-                "--rate=48000",
-                "--channels=1",
-                "--latency-msec=40",
-                "--client-name=Untethered",
-                "--stream-name=Shared application audio",
-            ])
-            .arg(format!("--monitor-stream={}", app.index))
-            .arg(format!("--device={}", app.monitor))
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|_| "Cannot open application audio. Is parec installed?")?;
-        let mut pipe = child.stdout.take().unwrap();
-        // Verify again after binding. The recorder stays bound to this individual sink input.
-        if !app.present().await {
-            return Err("Selected playback stream is no longer available.");
+        match sound {
+            ShareSound::App(app) => record_app(&src, app).await,
+            ShareSound::System => record_system(&src).await,
         }
-        let read = async {
-            let mut buf = [0; 960];
-            loop {
-                pipe.read_exact(&mut buf)
-                    .await
-                    .map_err(|_| "Selected application audio ended.")?;
-                let data = buf
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .copied()
-                    .map(i16::from_le_bytes)
-                    .collect::<Vec<_>>();
-                src.capture_frame(&AudioFrame {
-                    data: data.into(),
-                    sample_rate: 48000,
-                    num_channels: 1,
-                    samples_per_channel: 480,
-                })
-                .await
-                .map_err(|_| "Application audio capture failed.")?;
-            }
-        };
-        let watch_source = async {
-            loop {
-                time::sleep(SECOND * 2).await;
-                if !app.present().await {
-                    return Err("Selected playback stream ended. Choose another to resume.");
-                }
-            }
-        };
-        tokio::select! {r=read=>r,r=watch_source=>r}
     };
     tokio::select! {biased;_=capture_lifetime.changed()=>Ok(()),_=mode.wait_for(stop)=>Ok(()),r=capture=>r}
+}
+/// One application's stream, until it ends.
+async fn record_app(src: &NativeAudioSource, app: AppStream) -> Result<()> {
+    let mut child = Command::new("parec")
+        .args([
+            "--raw",
+            "--format=s16le",
+            "--rate=48000",
+            "--channels=1",
+            "--latency-msec=40",
+            "--client-name=Untethered",
+            "--stream-name=Shared application audio",
+        ])
+        .arg(format!("--monitor-stream={}", app.index))
+        .arg(format!("--device={}", app.monitor))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|_| "Cannot open application audio. Is parec installed?")?;
+    let mut pipe = child.stdout.take().unwrap();
+    // Verify again after binding. The recorder stays bound to this individual sink input.
+    if !app.present().await {
+        return Err("Selected playback stream is no longer available.");
+    }
+    let read = pump(&mut pipe, src, "Selected application audio ended.");
+    let watch_source = async {
+        loop {
+            time::sleep(SECOND * 2).await;
+            if !app.present().await {
+                return Err("Selected playback stream ended. Choose another to resume.");
+            }
+        }
+    };
+    tokio::select! {r=read=>r,r=watch_source=>r}
+}
+/// Everything the desktop plays except Untethered, from the
+/// `untethered-system-audio` helper (calls plan C2). It exits with us: its
+/// stdin is a pipe from this process, and stopping kills it. Its virtual
+/// sink and links go with it.
+async fn record_system(src: &NativeAudioSource) -> Result<()> {
+    let helper = super::cameras::helper("untethered-system-audio")
+        .ok_or("Could not locate the system audio helper.")?;
+    let mut child = Command::new(helper)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        // Its few lines (what it links) go to our log.
+        .stderr(Stdio::inherit())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(
+            |_| "System audio helper unavailable. Build or install untethered-system-audio.",
+        )?;
+    // Held, never written: it closes when this task ends, or we do.
+    let _stdin = child.stdin.take();
+    let mut pipe = child.stdout.take().unwrap();
+    let ended = pump(&mut pipe, src, "System audio ended.").await;
+    drop(pipe);
+    let status = time::timeout(SECOND, child.wait()).await;
+    Err(
+        match status.ok().and_then(|s| s.ok()).and_then(|s| s.code()) {
+            Some(2) => "Entire system needs PipeWire.",
+            Some(3) => "Could not set up system audio.",
+            Some(4) => "System audio stopped: PipeWire went away.",
+            _ => ended.err().unwrap_or("System audio ended."),
+        },
+    )
+}
+/// 10 ms frames of 48 kHz mono PCM from a recorder's stdout, until it ends.
+async fn pump(
+    pipe: &mut tokio::process::ChildStdout,
+    src: &NativeAudioSource,
+    ended: &'static str,
+) -> Result<()> {
+    let mut buf = [0; 960];
+    loop {
+        pipe.read_exact(&mut buf).await.map_err(|_| ended)?;
+        let data = buf
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(i16::from_le_bytes)
+            .collect::<Vec<_>>();
+        src.capture_frame(&AudioFrame {
+            data: data.into(),
+            sample_rate: 48000,
+            num_channels: 1,
+            samples_per_channel: 480,
+        })
+        .await
+        .map_err(|_| "Application audio capture failed.")?;
+    }
 }

@@ -205,7 +205,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 2 | **U5** Incoming call card and desktop notification · done | Name/avatar, accept with video, ring when unfocused | 9 |
 | 2 | **U6** Stage polish | Tile hover actions, badges, fullscreen, stage control bar | 10 |
 | 3 | **C1** Hardware encoding and codec selection | VAAPI/NVENC, 1080p60 option | 11 |
-| 3 | **C2** Whole-system stream audio | "Everything except this call" | 14 |
+| 3 | **C2** Whole-system stream audio · done | "Everything except this call" | 14 |
 | 3 | **C3** Group DM calls · done | Ring several people | 13 |
 | 3 | **C4** Connection info | Ping/packet loss in the panel | 15 |
 | 3 | **C5** Popout stream window | Separate OS window per stream | 16 |
@@ -767,7 +767,7 @@ overlapping-speaker and mute cases. When Clara mutes, all three sidebars show he
 > **Resolution** 720p / 1080p / Source (cap 2560×1440), **Frame rate**
 > 15 / 30 / 60 (60 shows a note: software encoding, heavy CPU), and
 > **Audio**: no audio or one of the apps playing (read when the sheet
-> opens, Refresh apps), with *Entire system* shown disabled (C2). Each
+> opens, Refresh apps), with *Entire system* shown disabled (C2, since done). Each
 > resolution and rate pair has its own bitrate cap (`ShareSettings::quality`:
 > 720p15 1 Mbps … 1080p30 2.5 Mbps, the default … Source60 6 Mbps).
 > While sharing, your own tile has **Stream settings** and **Stop
@@ -954,12 +954,72 @@ restores the earlier geometry.
   `--window-share` at 1080p30 with software and hardware encoders. Element interop
   `--element-video --dm-window` decodes each codec with E2EE. The test VMs may have
   no VAAPI device, so the fallback path must be what the harness asserts.
-- **C2 Whole-system stream audio** (new helper binary like `untethered-cameras`):
-  build a PipeWire virtual sink and link every application output except
-  Untethered's own call playback (the venmic approach), then record its monitor.
+- **C2 Whole-system stream audio · done** (`src/bin/untethered-system-audio.rs`,
+  `desktop_call/share_audio.rs` `ShareSound`, `desktop_call/go_live.rs`,
+  `view/go_live.rs`). Go Live's and Stream settings' **Audio** offers
+  **Entire system** second, after No audio (a stable slot however many apps
+  play); switching between No audio, an app and Entire system while live
+  swaps only the sound track, on the same portal session, as U4 does for apps.
+  Go Live starts with Entire system again when the last stream had it.
+  The `untethered-system-audio` helper (installed beside `untethered-cameras`
+  in `/usr/lib/untethered`; libwebrtc's own PipeWire symbols keep system
+  libpipewire out of the client) is the venmic approach: it creates a
+  `support.null-audio-sink` of its own, links every `Stream/Output/Audio`
+  node's output ports to it (FL/FR by channel, mono and centre to both) as
+  well as to wherever they already play, links apps that start while live
+  and forgets those that stop, and records the sink's monitor (a stream with
+  `target.object` and `stream.capture.sink`, `node.dont-fallback` so it can
+  never get the microphone instead), writing s16le 48 kHz mono to stdout,
+  which the client publishes as `ScreenshareAudio` like an app's sound.
+  **Untethered's own sounds never reach it:** the call, ringing and
+  notification sounds all play through `pacat --client-name=Untethered…`,
+  and a stream is left out if its application name starts with
+  "Untethered" or its `application.process.id` is the client or descends
+  from it (in-process GStreamer playback too). Exclusion is sticky: a node
+  info event without properties (a state change) once flipped our own
+  stream back to linked, so only property updates count, and a stream once
+  found to be ours is never linked. **Changed from the plan:** the sink's
+  media class is `Audio/Sink/Internal`, not `Audio/Sink`. As an output device,
+  WirePlumber made it the default sink when the real sinks went away and
+  moved every stream into it, Untethered's call too, so participants would
+  hear themselves; an internal sink is never a default, and sound settings
+  and `pactl` don't list it (so it can't be picked as the call's speaker
+  either). **Tidy-up:** nothing is created to linger, so the sink, links and
+  recorder belong to the helper's PipeWire connection and go when it exits.
+  The client kills it when the sound or the share stops or the call ends
+  (`kill_on_drop`); its stdin is a pipe from the client, so it also exits
+  when the client dies, and when its parent changes or stdout closes. Exit
+  status 2 (no PipeWire), 3 (sink or recorder failed) or 4 (PipeWire or the
+  sink went away) becomes the panel's note. `UNTETHERED_SYSTEM_AUDIO_REMOTE`
+  points it at another PipeWire (the fixtures' private audio server; the
+  client reaches KWin's only through the portal).
   *Verify:* extend the `--dm-window` two-app fixture. Element must hear both apps'
   tones (730 Hz and 1030 Hz) on the screen-share audio track and **not** its own
-  960 Hz echoed back from the native speaker.
+  echoed back from the native speaker (670 Hz in `--element-video`; 960 Hz is
+  `qa_desktop_dm`'s tone).
+  *Verified* 2026-11-29 (debug client; `--element-video --dm-window` now runs
+  PipeWire 1.6.12 and WirePlumber 0.5.19 as its private audio server,
+  `scripts/qa_system_audio.py` after `qa_app_sound`): passed three times
+  (load 4–10), the last with the final thresholds. Stream settings → Entire system republished the sound track
+  (new SID) on the same screen track and portal session. `pw-dump` showed one
+  `untethered-system-audio-<pid>` (`Audio/Sink/Internal`, not among `pactl`'s
+  sinks) linked to Prism, Decoy and the microphone feeder, never to
+  Untethered's call stream (the helper logged leaving it out). Element heard
+  730 and 1030 Hz at −27 to −33 dB and its own 670 Hz never above −59 dB while
+  our speaker played it; a third app (1230 Hz) started mid-share was linked
+  and heard, then unlinked and gone; a control app playing 670 Hz at the
+  speaker's level (~900 PCM peak, as an echo would) registered at −48 to
+  −45 dB, so the absence check (below −55 dB) would catch an echo. Switching
+  to Prism removed the sink and back re-created it, with no portal prompt;
+  stopping the share left no sink, link or recorder. One earlier run failed
+  only because the first draft's absence line (−62 dB) sat inside Opus's
+  noise with four tones playing. The helper alone, on a private PipeWire: a
+  SIGKILLed parent → it exits and the graph is empty; a stream from the
+  parent's own child process is left out; destroying the sink → exit 4; no
+  PipeWire → exit 2. `--window-share` and
+  `RTC_QA_AUDIO_SERVER=pulseaudio … --element-video --dm-window` (app sound
+  only; Entire system skipped) pass.
+  [Screenshot](../../experiments/rtc-audio/evidence/c2-entire-system.png).
 - **C3 Group DM calls · done** (`desktop_call.rs` `Target::Group`,
   `check_group_dm`, `ring_targets`; `desktop_call/channel.rs` `GroupDm`,
   `Ringing`; `incoming.rs`; `view.rs`; `view/incoming.rs`). A group DM is a

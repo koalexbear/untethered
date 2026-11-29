@@ -3,13 +3,13 @@
 //!
 //! The Screen button opens the sheet: where the share comes from (the
 //! desktop's picker, or the screen or window shared last, through the
-//! portal's restore token), its resolution and frame rate, and which
-//! application's sound goes with it. Go Live starts the share with them.
+//! portal's restore token), its resolution and frame rate, and the sound
+//! that goes with it: one application's, or the entire system's except
+//! Untethered's (calls plan C2). Go Live starts the share with them.
 //! While sharing, the same sheet is Stream settings: a new size or rate
 //! reads the same portal session again (no new prompt), and a new sound
 //! source swaps only the sound.
-use super::{Resolution, ShareSettings, VideoInput, VoiceMenu};
-use crate::call_devices::AppStream;
+use super::{Resolution, ShareSettings, ShareSound, VideoInput, VoiceMenu};
 use uuid::Uuid;
 
 /// Where the next share comes from.
@@ -27,7 +27,7 @@ pub enum Pick {
 pub struct Draft {
     pub pick: Pick,
     pub settings: ShareSettings,
-    pub audio: Option<AppStream>,
+    pub audio: Option<ShareSound>,
 }
 
 /// The sheet, and what it remembers between shares while the app runs.
@@ -36,6 +36,9 @@ pub struct GoLive {
     pub draft: Draft,
     /// The settings last streamed with: the sheet opens on them.
     pub last: ShareSettings,
+    /// Whether the last stream had the entire system's sound, which the
+    /// next one starts with too (an app's stream is gone by then).
+    pub system: bool,
     /// The desktop's token for sharing the last screen or window again.
     pub token: Option<String>,
 }
@@ -47,7 +50,7 @@ pub enum GoLiveMsg {
     Pick(Pick),
     Resolution(Resolution),
     Fps(u32),
-    Audio(Option<AppStream>),
+    Audio(Option<ShareSound>),
     /// Go Live with the sheet's choices, or apply them to the share.
     Confirm,
     /// Stop streaming.
@@ -75,11 +78,13 @@ impl crate::App {
                     Draft {
                         pick: Pick::Picker,
                         settings: mode.share,
-                        audio: mode.send_app.as_ref().map(|(_, app)| app.clone()),
+                        audio: mode.send_app.as_ref().map(|(_, sound)| sound.clone()),
                     }
                 } else {
+                    let state = &self.local_audio.go_live;
                     Draft {
-                        settings: self.local_audio.go_live.last,
+                        settings: state.last,
+                        audio: state.system.then_some(ShareSound::System),
                         ..Draft::default()
                     }
                 };
@@ -99,9 +104,9 @@ impl crate::App {
                     state.draft.settings.fps = fps;
                 }
             }
-            GoLiveMsg::Audio(app) => {
-                if app.as_ref().is_none_or(|app| streams.contains(app)) {
-                    state.draft.audio = app;
+            GoLiveMsg::Audio(sound) => {
+                if sound.as_ref().is_none_or(|s| available(s, streams)) {
+                    state.draft.audio = sound;
                 }
             }
             GoLiveMsg::Confirm => self.confirm_go_live(),
@@ -126,27 +131,22 @@ impl crate::App {
         // An app that stopped playing since the list was read isn't sent.
         let audio = draft
             .audio
-            .filter(|app| self.local_audio.devices.streams.contains(app));
+            .filter(|s| available(s, &self.local_audio.devices.streams));
         let Some(call) = self.call.as_mut().filter(|c| !c.cancel.is_closed()) else {
             return;
         };
         let mode = call.audio.borrow();
         let sharing = mode.video[screen].is_some();
-        let new_audio = mode.send_app.as_ref().map(|(_, app)| app) != audio.as_ref();
+        let new_audio = mode.send_app.as_ref().map(|(_, sound)| sound) != audio.as_ref();
         drop(mode);
-        let starting = |audio: &Option<AppStream>| {
-            if audio.is_some() {
-                "Starting application audio…".to_owned()
-            } else {
-                String::new()
-            }
-        };
+        let starting =
+            |audio: &Option<ShareSound>| audio.as_ref().map_or("", |s| s.starting()).to_owned();
         if sharing {
             call.audio.send_if_modified(|m| {
                 let resize = m.share != draft.settings;
                 m.share = draft.settings;
                 if new_audio {
-                    m.send_app = audio.clone().map(|app| (Uuid::new_v4(), app));
+                    m.send_app = audio.clone().map(|sound| (Uuid::new_v4(), sound));
                 }
                 resize || new_audio
             });
@@ -158,7 +158,7 @@ impl crate::App {
                 m.share = draft.settings;
                 m.restore = token.clone();
                 // The sound starts once the share is live.
-                m.send_app = audio.clone().map(|app| (Uuid::new_v4(), app));
+                m.send_app = audio.clone().map(|sound| (Uuid::new_v4(), sound));
                 m.video[screen] = Some(Uuid::new_v4());
             });
             call.video_status[screen].live = false;
@@ -170,7 +170,17 @@ impl crate::App {
             call.app_note = starting(&audio);
         }
         self.local_audio.go_live.last = draft.settings;
+        self.local_audio.go_live.system = audio == Some(ShareSound::System);
         self.voice_popup = None;
+    }
+}
+
+/// Whether a sound can be shared now: an app only while it plays (the list
+/// read when the sheet opened); the entire system always.
+fn available(sound: &ShareSound, streams: &[crate::call_devices::AppStream]) -> bool {
+    match sound {
+        ShareSound::App(app) => streams.contains(app),
+        ShareSound::System => true,
     }
 }
 
@@ -178,6 +188,7 @@ impl crate::App {
 mod tests {
     use super::*;
     use crate::Msg;
+    use crate::call_devices::AppStream;
     use crate::desktop_call::{Participant, Peer, Roster};
 
     /// A running voice room call, and the controls the backend got.
@@ -213,9 +224,10 @@ mod tests {
     fn go_live_starts_with_the_sheets_choices_and_stream_settings_change_them() {
         let (mut app, _controls) = call();
         let screen = VideoInput::Window as usize;
-        let prism = AppStream::for_test(7, "Prism (#7)");
-        let gone = AppStream::for_test(9, "Gone (#9)");
-        app.local_audio.devices.streams = vec![prism.clone()];
+        let stream = AppStream::for_test(7, "Prism (#7)");
+        let prism = ShareSound::App(stream.clone());
+        let gone = ShareSound::App(AppStream::for_test(9, "Gone (#9)"));
+        app.local_audio.devices.streams = vec![stream];
         let go = |app: &mut crate::App, msg| {
             let _ = app.update(Msg::GoLive(msg));
         };
@@ -305,6 +317,78 @@ mod tests {
             app.call.as_ref().unwrap().video_status[screen].label,
             "Sharing your last selection…"
         );
+    }
+
+    #[test]
+    fn entire_system_switches_with_apps_while_live_and_is_remembered() {
+        let (mut app, _controls) = call();
+        let screen = VideoInput::Window as usize;
+        let stream = AppStream::for_test(7, "Prism (#7)");
+        app.local_audio.devices.streams = vec![stream.clone()];
+        let go = |app: &mut crate::App, msg| {
+            let _ = app.update(Msg::GoLive(msg));
+        };
+        let sound = |app: &crate::App| mode(app).send_app;
+        // Entire system needs no app playing.
+        app.local_audio.devices.streams.clear();
+        go(&mut app, GoLiveMsg::Open);
+        go(&mut app, GoLiveMsg::Audio(Some(ShareSound::System)));
+        assert_eq!(
+            app.local_audio.go_live.draft.audio,
+            Some(ShareSound::System)
+        );
+        go(&mut app, GoLiveMsg::Confirm);
+        let request = mode(&app).video[screen].expect("a share request");
+        let (system, chosen) = sound(&app).expect("the system's sound");
+        assert_eq!(chosen, ShareSound::System);
+        assert_eq!(
+            app.call.as_ref().unwrap().app_note,
+            "Starting system audio…"
+        );
+
+        // Stream settings: an app, back to the system, then none, all on
+        // the same share (no new portal request).
+        app.local_audio.devices.streams = vec![stream.clone()];
+        go(&mut app, GoLiveMsg::Open);
+        assert_eq!(
+            app.local_audio.go_live.draft.audio,
+            Some(ShareSound::System)
+        );
+        go(
+            &mut app,
+            GoLiveMsg::Audio(Some(ShareSound::App(stream.clone()))),
+        );
+        go(&mut app, GoLiveMsg::Confirm);
+        let (to_app, chosen) = sound(&app).unwrap();
+        assert_eq!(chosen, ShareSound::App(stream.clone()));
+        assert_ne!(to_app, system);
+        go(&mut app, GoLiveMsg::Open);
+        go(&mut app, GoLiveMsg::Audio(Some(ShareSound::System)));
+        go(&mut app, GoLiveMsg::Confirm);
+        let (back, chosen) = sound(&app).unwrap();
+        assert_eq!(chosen, ShareSound::System);
+        assert_ne!(back, to_app);
+        // Applying the same sound again keeps its request.
+        go(&mut app, GoLiveMsg::Open);
+        go(&mut app, GoLiveMsg::Fps(15));
+        go(&mut app, GoLiveMsg::Confirm);
+        assert_eq!(sound(&app).unwrap().0, back);
+        assert_eq!(mode(&app).video[screen], Some(request));
+
+        // The next Go Live starts with the entire system again.
+        go(&mut app, GoLiveMsg::Stop);
+        assert!(sound(&app).is_none());
+        go(&mut app, GoLiveMsg::Open);
+        assert_eq!(
+            app.local_audio.go_live.draft.audio,
+            Some(ShareSound::System)
+        );
+        // Until a share goes without it.
+        go(&mut app, GoLiveMsg::Audio(None));
+        go(&mut app, GoLiveMsg::Confirm);
+        go(&mut app, GoLiveMsg::Stop);
+        go(&mut app, GoLiveMsg::Open);
+        assert_eq!(app.local_audio.go_live.draft.audio, None);
     }
 
     #[test]
