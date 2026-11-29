@@ -1,5 +1,29 @@
 {
- "claims": {},
+ "claims": {
+  "s5-web-push": {
+   "branch": "opencode/s5-web-push",
+   "claimed": "2026-11-29T15:56:49Z",
+   "notes": [],
+   "owner": "opencode/s5-web-push",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/src/engine/app.rs",
+    "rust-client/src/engine/mod.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/notifications.rs",
+    "rust-client/src/notifications/browser.rs",
+    "rust-client/src/settings.rs",
+    "rust-client/src/view/settings_pages.rs",
+    "rust-client/web",
+    "scripts/qa_web_push.py"
+   ],
+   "status": "working",
+   "title": "S5: closed-tab Chromium notifications via Matrix WebPush",
+   "updated": "2026-11-29T15:56:49Z",
+   "worktree": ".opencode/worktrees/s5-web-push"
+  }
+ },
  "done": [
   {
    "branch": "main",
