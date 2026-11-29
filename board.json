@@ -1375,6 +1375,11 @@
      "at": "2026-11-29T02:06:50Z",
      "by": "web-search-index",
      "text": "web-search-index (builds on overnight): ROADMAP.md only the N7 row's last cell (one sentence on scripts/qa_search_index_web.py) and the search known-gap bullet (browser now tested, 429 in the browser); README.md one sentence in the Search paragraph (live-test links). No other lines."
+    },
+    {
+     "at": "2026-11-29T02:43:16Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (c687094); five checks pass there (551 tests). Not on main yet: waiting for the user's go to land and push."
     }
    ],
    "owner": "msc-drafts",
