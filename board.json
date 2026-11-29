@@ -458,9 +458,9 @@
     "scripts/qa_server_rail.py",
     "scripts/qa_viewer_polish.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Known gaps: rail folders, viewer line, member pictures, old room keys",
-   "updated": "2026-11-29T00:03:44Z",
+   "updated": "2026-11-29T00:21:44Z",
    "worktree": ".claude/worktrees/known-gaps-sweep-9d52e0"
   },
   "m11-packs": {
