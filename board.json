@@ -18,6 +18,11 @@
      "at": "2026-11-29T02:06:54Z",
      "by": "web-search-index",
      "text": "web-search-index (builds on overnight): ROADMAP.md only the N7 row's last cell (one sentence on scripts/qa_search_index_web.py) and the search known-gap bullet (browser now tested, 429 in the browser); README.md one sentence in the Search paragraph (live-test links). No other lines."
+    },
+    {
+     "at": "2026-11-29T02:19:02Z",
+     "by": "fixture-sweep",
+     "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
     }
    ],
    "owner": "p4-windows",
