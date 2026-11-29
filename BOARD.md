@@ -4,7 +4,6 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| calls-c1 | Hardware video encoding and codec | c1-encoding | `claude/calls-c1-encoding` | review | 2026-11-29T01:47:19Z | `README.md`, `ROADMAP.md`, `experiments/rtc-audio/README.md`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/connection.rs`, `rust-client/src/desktop_call/encoding.rs`, `rust-client/src/desktop_call/go_live.rs`, `rust-client/src/desktop_call/room_video.rs`, `rust-client/src/engine/qa.rs`, `rust-client/src/main.rs`, `rust-client/src/view/go_live.rs`, `rust-client/src/view/voice_panel.rs`, `scripts/qa_events.py`, `scripts/qa_layout.py`, `scripts/qa_window_share.py` |
 | calls-c2 | Whole-system stream audio | c2-system-audio | `claude/calls-c2-system-audio-a522f8` | review | 2026-11-29T00:09:00Z | `PKGBUILD`, `README.md`, `ROADMAP.md`, `experiments/rtc-audio/README.md`, `experiments/rtc-audio/evidence/c2-entire-system.png`, `rust-client/Cargo.toml`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/bin/untethered-system-audio.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/cameras.rs`, `rust-client/src/desktop_call/go_live.rs`, `rust-client/src/desktop_call/share_audio.rs`, `rust-client/src/view/go_live.rs`, `scripts/qa_element_video.py`, `scripts/qa_rtc_pcm.js`, `scripts/qa_system_audio.py` |
 | calls-c3 | Group DM calls | c3-group-calls | `claude/calls-c3-group-dm-0745b2` | review | 2026-11-28T23:23:22Z | `README.md`, `ROADMAP.md`, `experiments/rtc-audio/README.md`, `experiments/rtc-audio/run_element.sh`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/engine/rooms.rs`, `rust-client/src/incoming.rs`, `rust-client/src/main.rs`, `rust-client/src/rooms.rs`, `rust-client/src/view.rs`, `rust-client/src/view/incoming.rs`, `scripts/qa_group_call.py`, `scripts/test-media-interop.py` |
 | calls-c4 | Call connection info | c4-connection | `claude/calls-c4-connection-e7783a` | review | 2026-11-29T00:08:46Z | `ROADMAP.md`, `experiments/rtc-audio/README.md`, `experiments/rtc-audio/evidence/c4-*.png`, `experiments/rtc-audio/run_element.sh`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/desktop_call/connection.rs`, `rust-client/src/desktop_call/link.rs`, `rust-client/src/main.rs`, `rust-client/src/qa_layout.rs`, `rust-client/src/view/icons.rs`, `rust-client/src/view/voice_panel.rs`, `scripts/qa_call_quality.py`, `scripts/qa_desktop_dm.py`, `scripts/qa_layout.py`, `scripts/qa_rtc_audio.py`, `scripts/qa_rtc_link.py`, `scripts/qa_voice_room.py`, `scripts/test-media-interop.py` |
@@ -22,6 +21,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 ## Done
 
+- 2026-11-29 **calls-c1** Hardware video encoding and codec (c1-encoding): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **U6** Call stage polish (u6-stage): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **U4** Go Live sheet and Watch Stream (u4-go-live): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **P4** Video playback on Windows (p4-windows): merged as d8ea716 (via branch overnight), pushed to main
@@ -51,4 +51,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **fix-room-ptt** Fix --room-ptt: open Atrium without joining (fix-room-ptt): merged as b6f46ea
 - 2026-11-28 **A2** Voice processing and input sensitivity (a2-voice): merged as f785f79 (main b6f46ea)
 - 2026-11-27 **M12** Per-server nicknames and role badges (m12-names): merged as cfffeab
-- 2026-11-27 **N5** Drag to reorder channels and categories (n5-order): merged as b5422a0

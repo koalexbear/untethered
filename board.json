@@ -1,89 +1,5 @@
 {
  "claims": {
-  "calls-c1": {
-   "branch": "claude/calls-c1-encoding",
-   "claimed": "2026-11-29T00:29:04Z",
-   "notes": [
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T01:02:36Z",
-     "by": "rnnoise",
-     "text": "rnnoise: FYI experiments/rtc-audio/README.md: 'Verify voice processing' Noise and Defaults bullets, and the C4 call-quality paragraph's last sentence (noise toggle); scripts/qa_layout.py: one docstring line (voice-noise-*). Separate spots from encoding."
-    },
-    {
-     "at": "2026-11-29T01:11:53Z",
-     "by": "codex-j5",
-     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
-    },
-    {
-     "at": "2026-11-29T01:18:51Z",
-     "by": "keybinds",
-     "text": "keybinds: experiments/rtc-audio/README.md, only the 'Verify push-to-talk' section: one sentence added to the --room-ptt --global paragraph (Toggle mute in any app as F7) and the wayland paragraph's dialog now lists Push to talk alone. Builds on overnight."
-    },
-    {
-     "at": "2026-11-29T01:30:04Z",
-     "by": "c5-popout",
-     "text": "c5-popout (calls-c5): small separate edits in your files, on branch claude/calls-c5-popout (rebased on overnight 8fe6b02). room_video.rs: Previews gains Wall.drawn + Wall.popped and Wall::sight(); finish_view/hide_all now compute sight through it (same results), new pop_out(sids) and newest(user, source); uploads() and docked() skip popped feeds, frame() returns false for them; VideoInput derives Debug; one new test. Nothing in Publisher/encoding. qa_window_share.py: popout helpers added before watch(), a popout block after Stream settings, two checks after Stop streaming; nothing else moved."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:57Z",
-     "by": "p4-windows",
-     "text": "p4-windows (P4, Windows video): builds on overnight. In main.rs I only change the cfg(target_os = \"linux\") lines on the media player items (mod player/inline_player, Msg::ViewerVideo/Player*/Inline*, their update arms, the player subscriptions, the viewer's Space key) to also cover Windows; nothing in calls. README/ROADMAP: only the P4 row, the Known gaps video line and README's viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:47:19Z",
-     "by": "c1-encoding",
-     "text": "c1-encoding: ready for review. Commits on claude/calls-c1-encoding, rebased on overnight a1d25a3: 55b7fbd codec choice + encoder plumbing + popover/QA lines + LK_DISABLE_NVDEC; baa1524 NVENC only within H.264 level 3.1 (720p30); 5bbabd8 docs. C1 PARTLY done: webrtc-sys 0.3.55 NVENC wrapper passes level 3.1 (42e01f) and an uninitialised profile GUID, so above 720p30 nvEncInitializeEncoder fails (INVALID_PARAM) in 5/6 processes and libwebrtc falls back to OpenH264; NVDEC corrupted a receiver's heap on simulcast layer switches (now off). Checks: fmt, clippy (0 warnings), 534 tests, wasm32, windows-gnu; work.py check --base overnight clean. Live (debug, load 2-8): --window-share (also on the rebased tree), --room-camera, --dm-video, --room-layout, --element-video --dm-window with Auto(VP8 share)/vp9/h264 shares + NVENC H.264 camera, all GCM. CPU 60 s: 1596x928@30 VP8 29%, OpenH264 31-32%, NVENC 25% (8 s); 1236x720@30 VP8 22% (enc 4%), NVENC 22% (enc 1%). Shared edits: main.rs +3 lines after limit_arenas; desktop_call.rs mod/use lines; voice_panel.rs import + two popover lines; qa_window_share.py (go_live codec/res, check_encoder, CPU seconds)."
-    },
-    {
-     "at": "2026-11-29T01:48:31Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    }
-   ],
-   "owner": "c1-encoding",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/connection.rs",
-    "rust-client/src/desktop_call/encoding.rs",
-    "rust-client/src/desktop_call/go_live.rs",
-    "rust-client/src/desktop_call/room_video.rs",
-    "rust-client/src/engine/qa.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/view/go_live.rs",
-    "rust-client/src/view/voice_panel.rs",
-    "scripts/qa_events.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_window_share.py"
-   ],
-   "status": "review",
-   "title": "Hardware video encoding and codec",
-   "updated": "2026-11-29T01:47:19Z",
-   "worktree": ".claude/worktrees/agent-a975a952054823b02"
-  },
   "calls-c2": {
    "branch": "claude/calls-c2-system-audio-a522f8",
    "claimed": "2026-11-28T23:33:02Z",
@@ -1881,6 +1797,15 @@
    "owner": "u6-stage",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Call stage polish"
+  },
+  {
+   "branch": "claude/calls-c1-encoding",
+   "claimed": "2026-11-29T00:29:04Z",
+   "finished": "2026-11-29T10:39:18Z",
+   "id": "calls-c1",
+   "owner": "c1-encoding",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Hardware video encoding and codec"
   }
  ]
 }
