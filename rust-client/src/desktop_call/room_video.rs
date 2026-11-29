@@ -88,19 +88,22 @@ impl Resolution {
         }
     }
 }
-/// What Go Live sends: a size and a frame rate. Each pair has its own
-/// bitrate cap, so a smaller stream also costs its viewers less. Quality is
-/// free: there are no tiers.
+/// What Go Live sends: a size, a frame rate and a codec. Each size and rate
+/// has its own bitrate cap, so a smaller stream also costs its viewers less.
+/// Quality is free: there are no tiers. The codec (calls plan C1) decides
+/// whether a hardware encoder can take it (`encoding.rs`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ShareSettings {
     pub resolution: Resolution,
     pub fps: u32,
+    pub codec: Codec,
 }
 impl Default for ShareSettings {
     fn default() -> Self {
         Self {
             resolution: Resolution::P1080,
             fps: 30,
+            codec: Codec::Auto,
         }
     }
 }
@@ -1432,6 +1435,8 @@ impl Publisher {
         (alive.has_changed().is_ok()).then_some((self.request?, alive.clone()))
     }
     pub(super) fn new(input: VideoInput) -> Self {
+        // Which hardware encoders there are, before anything is published.
+        encoding::warm();
         Self {
             local_preview: None,
             input,
@@ -1521,6 +1526,19 @@ impl Publisher {
                 restore = cap.restore.take();
                 let settings = cap.screen.as_ref().map(|s| s.settings);
                 let quality = settings.map_or(Quality::CAMERA, ShareSettings::quality);
+                // The probe started with the call; this waits only if it
+                // hasn't finished (calls plan C1).
+                let input = self.input;
+                let codec = settings.map_or(Codec::Auto, |s| s.codec);
+                let frame = encoding::Frame {
+                    width: cap.layout.width,
+                    height: cap.layout.height,
+                    fps: quality.fps,
+                };
+                let choice =
+                    tokio::task::spawn_blocking(move || encoding::choose(input, codec, frame))
+                        .await
+                        .unwrap_or_else(|_| encoding::plan(input, codec, None, frame));
                 let src = NativeVideoSource::new(
                     VideoResolution {
                         width: cap.layout.width,
@@ -1542,11 +1560,15 @@ impl Publisher {
                         // thumbnail costs its viewer a thumbnail's worth;
                         // with dynacast the SFU pauses layers nobody watches.
                         // Shares send one, at the source's resolution.
+                        // H.264 where a hardware encoder takes it, else
+                        // VP8, or the share's own codec (`encoding.rs`).
                         TrackPublishOptions {
                             source: self.input.source(),
                             simulcast: self.input == VideoInput::Camera,
                             simulcast_layers: Some(CAMERA_LAYERS.to_vec()),
                             video_encoding: Some(quality.encoding()),
+                            video_codec: choice.codec,
+                            video_encoder: choice.backend,
                             ..Default::default()
                         },
                     )
@@ -1648,6 +1670,24 @@ pub(super) async fn trace_video_stats(lk: &Room) {
             }
         }
     }
+    let codec = |report: &[RtcStats], id: &str| {
+        report
+            .iter()
+            .find_map(|c| match c {
+                RtcStats::Codec(c) if c.rtc.id == id => {
+                    Some(c.codec.mime_type.trim_start_matches("video/").to_owned())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| "-".into())
+    };
+    let word = |name: &str| {
+        if name.is_empty() {
+            "-".to_owned()
+        } else {
+            name.replace(' ', "_")
+        }
+    };
     // With LiveKit's single peer connection both directions are in one report.
     for report in [&stats.publisher_stats, &stats.subscriber_stats] {
         for r in report {
@@ -1661,19 +1701,19 @@ pub(super) async fn trace_video_stats(lk: &Room) {
                     });
                     let (sid, kind) = track.map_or(("?", "unknown"), |(s, k)| (s.as_str(), *k));
                     let x = &o.outbound;
+                    // The encoder's name has spaces ("NVIDIA H264 Encoder"):
+                    // fixtures split these lines on them.
                     eprintln!(
-                        "RTC video outbound sid={sid} source={kind} rid={} width={} height={} fps={:.1} bytes={} limit={:?} encoder={}",
+                        "RTC video outbound sid={sid} source={kind} rid={} width={} height={} fps={:.1} bytes={} limit={:?} codec={} hw={} encoder={}",
                         if x.rid.is_empty() { "-" } else { &x.rid },
                         x.frame_width,
                         x.frame_height,
                         x.frames_per_second,
                         o.sent.bytes_sent,
                         x.quality_limitation_reason,
-                        if x.encoder_implementation.is_empty() {
-                            "-"
-                        } else {
-                            &x.encoder_implementation
-                        },
+                        codec(report, &o.stream.codec_id),
+                        u8::from(x.power_efficient_encoder),
+                        word(&x.encoder_implementation),
                     );
                 }
                 RtcStats::InboundRtp(i) if i.stream.kind == "video" => {
@@ -1682,13 +1722,15 @@ pub(super) async fn trace_video_stats(lk: &Room) {
                         .get(&x.track_identifier)
                         .map_or(("?", "unknown"), |(s, k)| (s.as_str(), *k));
                     eprintln!(
-                        "RTC video inbound sid={sid} source={kind} width={} height={} fps={:.1} bytes={} decoded={} dropped={}",
+                        "RTC video inbound sid={sid} source={kind} width={} height={} fps={:.1} bytes={} decoded={} dropped={} codec={} decoder={}",
                         x.frame_width,
                         x.frame_height,
                         x.frames_per_second,
                         x.bytes_received,
                         x.frames_decoded,
                         x.frames_dropped,
+                        codec(report, &i.stream.codec_id),
+                        word(&x.decoder_implementation),
                     );
                 }
                 _ => (),
@@ -1919,7 +1961,14 @@ mod tests {
 
     #[test]
     fn go_live_settings_cap_size_rate_and_bitrate() {
-        let at = |resolution, fps| ShareSettings { resolution, fps }.quality();
+        let at = |resolution, fps| {
+            ShareSettings {
+                resolution,
+                fps,
+                codec: Codec::Auto,
+            }
+            .quality()
+        };
         // 720p fits a 1598×928 window into 1280×720; Source keeps it.
         let window = Some((1598, 928));
         assert_eq!(at(Resolution::P720, 15).fit(window), (1238, 720));

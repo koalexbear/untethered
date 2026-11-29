@@ -518,6 +518,19 @@ keeps the picture), and after **Stop sharing** Alice goes live again with
 **Share last selection**: the portal's restore token reshares Prism without
 any picker, and Clara must click Watch Stream again to see it.
 
+The share's encoder (calls plan C1) is checked in the same run: on Go
+Live's Auto codec, a share a hardware encoder takes goes out in H.264 on it
+and any other in VP8 (with webrtc-sys 0.3.55 NVENC takes up to 720p30, so
+the fixture's 1080p share is VP8), and libwebrtc's OpenH264 fallback for an
+NVENC that didn't start is accepted and printed. The video stats line
+(`codec=`, `hw=`, `encoder=`), the client's QA event log (`video_encoder`)
+and the connection popover's **Screen encoder** line must agree.
+`RTC_QA_SHARE_CODEC=h264|vp9|vp8` picks the codec in the sheet (also for
+`--element-video --dm-window`, where Element must decode it under E2EE),
+`RTC_QA_SHARE_RES=720p` shares at 720p, `RTC_QA_CPU_SECONDS=60` samples CPU
+for a minute, and `UNTETHERED_VIDEO_ENCODER=software` (or `nvenc`) is
+passed to the clients. The figures are in the calls plan's C1 step.
+
 The popout window (calls plan C5) runs in the same test, on Alice's own
 share after Stream settings. **Pop Out** in her share tile's hover toolbar
 must open a second KWin window titled "Your screen · Untethered", which the

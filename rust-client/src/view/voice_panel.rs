@@ -13,7 +13,8 @@
 //!
 //! The signal beside "Voice Connected" takes the connection's colour (calls
 //! plan C4, desktop_call/connection.rs): hovering shows the ping, clicking
-//! opens ping, packet loss, the last minute's graph and the server. Under
+//! opens ping, packet loss, the last minute's graph, the server and the
+//! encoder of each video we send (calls plan C1). Under
 //! Disconnect, Discord's noise suppression toggle switches A2's setting,
 //! which the Voice & Video page shows and saves too.
 //!
@@ -27,7 +28,9 @@ use crate::{
     App,
     call_devices::Port,
     call_settings::{Change, Event, Noise},
-    desktop_call::{ActiveCall, Connection, GoLiveMsg, Quality, TalkGate, VideoInput, VoiceMenu},
+    desktop_call::{
+        ActiveCall, Connection, Encoder, GoLiveMsg, Quality, TalkGate, VideoInput, VoiceMenu,
+    },
     qa_layout::tag,
 };
 use iced::{
@@ -826,6 +829,28 @@ fn connection_info(link: &Connection) -> El<'static> {
             .spacing(8),
         )
     };
+    // Which encoder each video we send runs on (calls plan C1): the map's
+    // state says hardware or software, its tip the codec and libwebrtc's
+    // name for the encoder.
+    let encoder = |name: &'static str, label: &'static str, e: Option<&Encoder>| -> El<'static> {
+        let value = e.map_or("—".to_owned(), Encoder::describe);
+        tag(
+            name,
+            match e {
+                Some(e) if e.hardware => "hardware",
+                Some(_) => "software",
+                None => "",
+            },
+            e.map_or(String::new(), |e| {
+                format!("{}: {}", e.codec, e.implementation)
+            }),
+            row![
+                text(label).size(12).color(MUTED).width(Fill),
+                text(value).size(12).color(TEXT),
+            ]
+            .spacing(8),
+        )
+    };
     let body = column![
         row![
             text("Connection")
@@ -879,6 +904,16 @@ fn connection_info(link: &Connection) -> El<'static> {
             "connection-route",
             "Route",
             link.route.unwrap_or("—").to_owned(),
+        ),
+        encoder(
+            "connection-screen-encoder",
+            "Screen encoder",
+            link.screen.as_ref()
+        ),
+        encoder(
+            "connection-camera-encoder",
+            "Camera encoder",
+            link.camera.as_ref()
         ),
     ]
     .spacing(6);

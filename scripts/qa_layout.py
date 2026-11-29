@@ -26,7 +26,9 @@ The call's controls (calls plan U1, U2, U3, U4, U6):
                     connection-average (tip "42 ms"), connection-outbound-loss,
                     connection-inbound-loss (tip "0.0 %"), connection-server,
                     connection-route (tip "UDP", "TURN over TLS"…); "—" until
-                    measured
+                    measured; connection-screen-encoder and
+                    connection-camera-encoder (C1: state hardware/software,
+                    tip "H.264: NVIDIA H264 Encoder"; "" while not sending)
   Voice Settings    voice-settings, voice-settings-page (opens the page),
                     share-sound
   Go Live (U4)      go-live (the sheet; state "live" while it's Stream
@@ -34,7 +36,10 @@ The call's controls (calls plan U1, U2, U3, U4, U6):
                     go-live-pick-last (Share last selection, once the desktop
                     gave a restore token), go-live-res-720p, -1080p, -source,
                     go-live-fps-15, -30, -60 (state "selected"),
-                    go-live-fps-warning, go-live-audio-none and go-live-audio-N
+                    go-live-fps-warning (60 FPS in software), go-live-codec-
+                    auto, -h264, -vp9, -vp8 (C1; state "selected"),
+                    go-live-codec-note (state hardware/software),
+                    go-live-audio-none and go-live-audio-N
                     (text: the app; state "selected"), go-live-audio-system
                     (state "disabled"), go-live-apps-refresh, go-live-cancel,
                     go-live-confirm (text: Go Live or Apply), go-live-stop

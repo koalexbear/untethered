@@ -177,6 +177,21 @@ pub fn sound(name: &str) {
     }
 }
 
+/// Log the encoder a video track we send runs on, when it changes (calls
+/// plan C1, `desktop_call/connection.rs`): `{"kind":"video_encoder",
+/// "source":"screen"|"camera","codec":"H.264","implementation":"NVIDIA
+/// H264 Encoder","hardware":true}`.
+#[cfg(target_os = "linux")]
+pub fn video_encoder(source: &str, codec: &str, implementation: &str, hardware: bool) {
+    if let Some(path) = sink() {
+        append(
+            &path,
+            json!({"kind": "video_encoder", "source": source, "codec": codec,
+                "implementation": implementation, "hardware": hardware}),
+        );
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn seed(seed: &str) -> i32 {
     use super::{Command, Event, run};

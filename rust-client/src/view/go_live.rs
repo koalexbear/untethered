@@ -3,9 +3,12 @@
 //! the screen or window shared last), its resolution and frame rate, and
 //! which application's sound goes with it; then Go Live. While sharing,
 //! the same sheet is Stream settings, from your own tile on the stage or
-//! the panel's link: it applies a new size, rate or sound to the share
-//! without asking the desktop again. The sound is one app's, or the entire
-//! system's except Untethered's own (calls plan C2).
+//! the panel's link: it applies a new size, rate, codec or sound to the
+//! share without asking the desktop again. The sound is one app's, or the
+//! entire system's except Untethered's own (calls plan C2). The codec
+//! (calls plan C1) is Auto (H.264 on a hardware encoder, else VP8), H.264,
+//! VP9 or VP8; a line under it says what will encode it (while live, what
+//! does), and 60 FPS warns about CPU only when that's software.
 //!
 //! It floats beside the sidebar's foot like Voice Settings, on the same
 //! surface as the device menus. Its state and actions are
@@ -13,7 +16,9 @@
 //! map: `go-live` (the sheet; state "live" while it's Stream settings),
 //! `go-live-pick-picker` and `go-live-pick-last`, `go-live-res-720p`,
 //! `-1080p`, `-source`, `go-live-fps-15`, `-30`, `-60` (state "selected"),
-//! `go-live-fps-warning`, `go-live-audio-none`, `go-live-audio-system`
+//! `go-live-fps-warning`, `go-live-codec-auto`, `-h264`, `-vp9`, `-vp8`
+//! (state "selected"), `go-live-codec-note` (state "hardware" or
+//! "software"; tip the line), `go-live-audio-none`, `go-live-audio-system`
 //! and `go-live-audio-N` (text: the app; state "selected"),
 //! `go-live-apps-refresh`, `go-live-cancel`, `go-live-confirm` (text: Go
 //! Live or Apply) and, while sharing, `go-live-stop`.
@@ -24,7 +29,10 @@ use super::{
 };
 use crate::{
     App,
-    desktop_call::{GoLiveMsg, Pick, Resolution, ShareSettings, ShareSound, VideoInput},
+    desktop_call::{
+        Codec, Encoder, GoLiveMsg, Pick, Resolution, ShareSettings, ShareSound, VideoInput,
+        encoding::{self, Choice, Hardware},
+    },
     qa_layout::tag,
 };
 use iced::{
@@ -36,7 +44,11 @@ use iced::{
 use super::icons::{ICON, Icon, hover_icon, icon};
 
 pub(super) const SHEET_WIDTH: f32 = 360.;
-/// The note under 60 fps: there's no hardware encoder yet (calls plan C1).
+/// The sheet's tallest, and what its padding, the footer's buttons and the
+/// gap above them take of it.
+const SHEET_HEIGHT: f32 = 700.;
+const FOOTER_ROOM: f32 = 28. + 14. + 40.;
+/// The note under 60 fps when software encodes it (calls plan C1).
 const WARN: Color = color!(0xf0b232);
 
 impl App {
@@ -117,50 +129,76 @@ impl App {
             )
         }))]
         .spacing(6);
-        if settings.fps == 60 {
+        // What will encode the share: the probe's finding (it started with
+        // the call; until it's done, assume software), for the largest
+        // frames these settings send. While live with the same codec, what
+        // does (the stats): a smaller window may fit a hardware encoder
+        // after all, or one may fail to start.
+        let bounds = settings.quality();
+        let frame = encoding::Frame {
+            width: bounds.width,
+            height: bounds.height,
+            fps: bounds.fps,
+        };
+        let planned = encoding::plan(VideoInput::Window, settings.codec, encoding::known(), frame);
+        let running = (sharing && call.audio.borrow().share.codec == settings.codec)
+            .then(|| call.connection.borrow().screen.clone())
+            .flatten();
+        let hardware = running
+            .as_ref()
+            .map_or(planned.hardware.is_some(), |e| e.hardware);
+        if settings.fps == 60 && !hardware {
             rate = rate.push(tag(
                 "go-live-fps-warning",
                 "",
                 "",
-                text("60 FPS is encoded in software for now: expect heavy CPU use.")
+                text("60 FPS is encoded in software: expect heavy CPU use.")
                     .size(12)
                     .color(WARN),
             ));
         }
         body = body.push(section("FRAME RATE", rate));
+        body = body.push(section(
+            "CODEC",
+            codec_choice(settings.codec, planned, running.as_ref()),
+        ));
         body = body.push(section("AUDIO", self.go_live_audio()));
-        body = body.push(footer(sharing));
         let scrollbar = scrollable::Scrollbar::new()
             .width(4)
             .scroller_width(4)
             .spacing(4);
+        let gutter = Padding {
+            right: 10.,
+            ..Padding::ZERO
+        };
+        // Go Live and Apply stay in view under the choices, however many
+        // apps the audio list holds: only the choices scroll.
+        let choices = container(
+            scrollable(container(body).padding(gutter))
+                .direction(scrollable::Direction::Vertical(scrollbar)),
+        )
+        .max_height(SHEET_HEIGHT - FOOTER_ROOM);
         Some(tag(
             "go-live",
             if sharing { "live" } else { "" },
             title,
-            container(
-                scrollable(container(body).padding(Padding {
-                    right: 10.,
-                    ..Padding::ZERO
-                }))
-                .direction(scrollable::Direction::Vertical(scrollbar)),
-            )
-            .width(SHEET_WIDTH)
-            .max_height(700)
-            .padding(Padding {
-                top: 14.,
-                bottom: 14.,
-                left: 16.,
-                right: 6.,
-            })
-            .style(|_| container::Style {
-                border: Border {
-                    color: color!(0x26272b),
-                    width: 1.,
-                    radius: 8.0.into(),
-                },
-                ..surface(FLOAT, 8.)
-            }),
+            container(column![choices, container(footer(sharing)).padding(gutter)].spacing(14))
+                .width(SHEET_WIDTH)
+                .max_height(SHEET_HEIGHT)
+                .padding(Padding {
+                    top: 14.,
+                    bottom: 14.,
+                    left: 16.,
+                    right: 6.,
+                })
+                .style(|_| container::Style {
+                    border: Border {
+                        color: color!(0x26272b),
+                        width: 1.,
+                        radius: 8.0.into(),
+                    },
+                    ..surface(FLOAT, 8.)
+                }),
         ))
     }
 
@@ -236,6 +274,53 @@ impl App {
         .spacing(6)
         .into()
     }
+}
+
+/// Auto, H.264, VP9 and VP8, and a line saying what will encode the
+/// chosen one: `encoder` is the hardware encoder it would run on.
+fn codec_choice<'a>(codec: Codec, planned: Choice, running: Option<&Encoder>) -> El<'a> {
+    // What a hardware encoder found can't take (calls plan C1): NVENC with
+    // this webrtc-sys, past 720p at 30 FPS.
+    let limit = |h: Hardware| format!("{} takes up to 720p at 30 FPS here", h.name());
+    let note = match (running, codec, planned.hardware, planned.too_big) {
+        (Some(e), _, Some(_), _) if !e.hardware => {
+            format!(
+                "Now {}: the graphics card's encoder didn't start.",
+                e.describe()
+            )
+        }
+        (Some(e), ..) => format!("Now {}.", e.describe()),
+        (None, _, Some(h), _) => format!("H.264 on your graphics card ({}).", h.name()),
+        (None, Codec::Auto, None, Some(h)) => format!("VP8 in software: {}.", limit(h)),
+        (None, Codec::H264, None, Some(h)) => format!("In software (OpenH264): {}.", limit(h)),
+        (None, Codec::Auto, None, None) => "VP8 in software: no hardware encoder found.".to_owned(),
+        (None, Codec::H264, None, None) => {
+            "In software (OpenH264): no hardware encoder found.".to_owned()
+        }
+        (None, Codec::Vp9, None, _) => {
+            "In software: sharper text than VP8, for more CPU.".to_owned()
+        }
+        (None, Codec::Vp8, None, _) => "In software, as most clients send.".to_owned(),
+    };
+    let hardware = running.map_or(planned.hardware.is_some(), |e| e.hardware);
+    column![
+        segmented(Codec::ALL.map(|c| {
+            (
+                format!("go-live-codec-{}", c.tag()),
+                c.label().to_owned(),
+                codec == c,
+                GoLiveMsg::Codec(c),
+            )
+        })),
+        tag(
+            "go-live-codec-note",
+            if hardware { "hardware" } else { "software" },
+            note.clone(),
+            text(note).size(12).color(MUTED),
+        ),
+    ]
+    .spacing(6)
+    .into()
 }
 
 fn section<'a>(title: &'a str, content: impl Into<El<'a>>) -> El<'a> {

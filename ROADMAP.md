@@ -224,8 +224,17 @@ with its own Full Screen, the person's volume and Return to stage; the
 stage shows Popped out with Bring back in its place, and the popout keeps
 playing while the main window shows another channel or server, or sits in
 the tray. Closing it returns the tile; the stream ending, stopping watching
-or leaving the call closes it. Next comes the calls plan's last Phase 3
-capability: hardware encoding (C1).
+or leaving the call closes it. C1, the last Phase 3 capability, is
+partly done: cameras, and shares on Auto, go out in H.264 on the graphics
+card where libwebrtc found NVENC or VA-API and in VP8 otherwise, Go Live has
+a Codec choice (Auto, H.264, VP9, VP8) that says what will encode it, the
+connection popover shows each video's encoder, and Element decodes every
+codec offered under E2EE. With webrtc-sys 0.3.55 NVENC takes only up to
+720p at 30 fps (its wrapper passes LiveKit's H.264 level 3.1 to NVENC and
+leaves the profile unset; past that libwebrtc falls back to OpenH264), so
+1080p and 60 fps stay in software, with Go Live's CPU warning, until
+webrtc-sys sets the level and profile itself; its NVDEC decoder, which
+crashed a client on a camera's layer switch, is turned off.
 
 ### Phase 6 — community management
 

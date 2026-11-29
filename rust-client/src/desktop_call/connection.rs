@@ -11,8 +11,15 @@
 //! against the packets we sent, inbound from the packets we received against
 //! those the sequence numbers promised. The panel's colour takes the average
 //! ping and the worse direction's loss over the last ten seconds.
+//!
+//! The same stats say which encoder each video track we send runs on (calls
+//! plan C1): its codec, libwebrtc's name for the encoder
+//! (`encoderImplementation`) and whether it's a GPU's
+//! (`powerEfficientEncoder`). Debug builds log each change to the QA event
+//! log.
 use livekit::{
     Room,
+    prelude::{LocalTrack, TrackSource},
     webrtc::stats::{IceCandidateType, IceServerTransportProtocol, RtcStats},
 };
 use serde_json::{Value, json};
@@ -108,8 +115,37 @@ pub struct Sample {
     pub received: Count,
 }
 
+/// The encoder of one video track we send (calls plan C1).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Encoder {
+    /// "H.264", "VP8"…
+    pub codec: String,
+    /// libwebrtc's name for it: "NVIDIA H264 Encoder", "libvpx",
+    /// "OpenH264"…; one name for all of a simulcast track's layers.
+    pub implementation: String,
+    /// A GPU's encoder.
+    pub hardware: bool,
+}
+
+impl Encoder {
+    /// "H.264 · NVENC (GPU)", "VP8 · libvpx (CPU)": for the popover.
+    pub fn describe(&self) -> String {
+        let name = &self.implementation;
+        let short = if name.contains("NVIDIA") {
+            "NVENC"
+        } else if name.contains("VAAPI") {
+            "VA-API"
+        } else {
+            name.split_whitespace().next().unwrap_or("?")
+        };
+        let unit = if self.hardware { "GPU" } else { "CPU" };
+        format!("{} · {short} ({unit})", self.codec)
+    }
+}
+
 /// What the panel shows of the call's connection: the last minute of
-/// samples, the server, and how media gets there.
+/// samples, the server, and how media gets there; and the encoders of the
+/// video we send.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Connection {
     samples: VecDeque<Sample>,
@@ -117,6 +153,10 @@ pub struct Connection {
     pub server: Option<String>,
     /// How media reaches it: "UDP", "TCP", "TURN over TLS"…
     pub route: Option<&'static str>,
+    /// The encoder of the screen or window we share, while we do.
+    pub screen: Option<Encoder>,
+    /// The encoder of our camera, while it's on.
+    pub camera: Option<Encoder>,
 }
 
 impl Connection {
@@ -297,6 +337,79 @@ fn selected_pair(report: &[RtcStats]) -> Option<(Option<f32>, Option<&'static st
     Some((ping, route))
 }
 
+/// The encoders of the video tracks we send, the screen's and the camera's,
+/// from the publisher's stats. `source` names each local track's source by
+/// its track ID. A track that hasn't encoded a frame yet has none.
+pub(super) fn encoders(
+    report: &[RtcStats],
+    source: impl Fn(&str) -> Option<TrackSource>,
+) -> (Option<Encoder>, Option<Encoder>) {
+    let (mut screen, mut camera) = (None, None);
+    for s in report {
+        let RtcStats::OutboundRtp(o) = s else {
+            continue;
+        };
+        let x = &o.outbound;
+        if o.stream.kind != "video" || x.encoder_implementation.is_empty() {
+            continue;
+        }
+        let track = report.iter().find_map(|m| match m {
+            RtcStats::MediaSource(m) if m.rtc.id == x.media_source_id => {
+                Some(m.source.track_identifier.as_str())
+            }
+            _ => None,
+        });
+        let slot = match track.and_then(&source) {
+            Some(TrackSource::Screenshare) => &mut screen,
+            Some(TrackSource::Camera) => &mut camera,
+            _ => continue,
+        };
+        let codec = report
+            .iter()
+            .find_map(|c| match c {
+                RtcStats::Codec(c) if c.rtc.id == o.stream.codec_id => {
+                    Some(super::encoding::codec_name(&c.codec.mime_type))
+                }
+                _ => None,
+            })
+            .unwrap_or_default();
+        let implementation = implementation(&x.encoder_implementation);
+        // Not every build reports powerEfficientEncoder; the GPU encoders'
+        // names say it too.
+        let hardware = x.power_efficient_encoder
+            || ["NVIDIA", "VAAPI", "VideoToolbox", "MediaCodec"]
+                .iter()
+                .any(|n| implementation.contains(n));
+        // A simulcast track's layers: the first active one.
+        if slot.is_none() || x.active {
+            *slot = Some(Encoder {
+                codec,
+                implementation,
+                hardware,
+            });
+        }
+    }
+    (screen, camera)
+}
+
+/// libwebrtc's encoder name without the simulcast wrapper:
+/// "SimulcastEncoderAdapter (libvpx, libvpx)" is "libvpx".
+fn implementation(raw: &str) -> String {
+    let Some(inner) = raw
+        .strip_prefix("SimulcastEncoderAdapter (")
+        .and_then(|r| r.strip_suffix(')'))
+    else {
+        return raw.to_owned();
+    };
+    let mut names: Vec<&str> = Vec::new();
+    for name in inner.split(", ") {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names.join(", ")
+}
+
 /// The host (and port, if any) of the SFU's URL.
 pub(super) fn server_host(sfu: &str) -> Option<String> {
     let url = url::Url::parse(sfu).ok()?;
@@ -361,10 +474,41 @@ impl Sampler {
                 (Sample::default(), None)
             }
         };
+        let video = stats.as_ref().map(|stats| {
+            let sources: HashMap<String, TrackSource> = lk
+                .local_participant()
+                .track_publications()
+                .into_values()
+                .filter_map(|p| match p.track() {
+                    Some(LocalTrack::Video(t)) => Some((t.rtc_track().id(), p.source())),
+                    _ => None,
+                })
+                .collect();
+            encoders(&stats.publisher_stats, |id| sources.get(id).copied())
+        });
         self.link.send_modify(|l| {
             l.push(sample);
             if route.is_some() {
                 l.route = route;
+            }
+            // A gap keeps the encoders it last knew.
+            if let Some((screen, camera)) = video {
+                #[cfg(debug_assertions)]
+                for (source, before, now) in [
+                    ("screen", &l.screen, &screen),
+                    ("camera", &l.camera, &camera),
+                ] {
+                    if let Some(e) = now.as_ref().filter(|_| before != now) {
+                        crate::engine::qa::video_encoder(
+                            source,
+                            &e.codec,
+                            &e.implementation,
+                            e.hardware,
+                        );
+                    }
+                }
+                l.screen = screen;
+                l.camera = camera;
             }
         });
         let _ = events.send(json!({"command": "voice_redraw"})).await;
@@ -375,8 +519,8 @@ impl Sampler {
 mod tests {
     use super::*;
     use livekit::webrtc::stats::{
-        CandidatePairStats, InboundRtpStats, LocalCandidateStats, OutboundRtpStats,
-        RemoteInboundRtpStats, TransportStats,
+        CandidatePairStats, CodecStats, InboundRtpStats, LocalCandidateStats, MediaSourceStats,
+        OutboundRtpStats, RemoteInboundRtpStats, TransportStats,
     };
 
     fn sample(ping: f32, sent: (u64, u64), received: (u64, u64)) -> Sample {
@@ -548,6 +692,69 @@ mod tests {
         let unmeasured = report(0., 10, 0, 10, 0);
         let (s, _) = read([&unmeasured, &[]], &mut counters);
         assert_eq!(s.ping, Some(900.));
+    }
+
+    /// An outbound video stream of track `track` in `codec`, with this
+    /// encoder, and the media source and codec entries it points at.
+    fn video_out(track: &str, codec: &str, encoder: &str, active: bool) -> [RtcStats; 3] {
+        let mut out = OutboundRtpStats::default();
+        out.stream.kind = "video".into();
+        out.stream.codec_id = format!("codec-{track}");
+        out.outbound.media_source_id = format!("source-{track}");
+        out.outbound.encoder_implementation = encoder.into();
+        out.outbound.active = active;
+        let mut source = MediaSourceStats::default();
+        source.rtc.id = format!("source-{track}");
+        source.source.track_identifier = track.into();
+        let mut c = CodecStats::default();
+        c.rtc.id = format!("codec-{track}");
+        c.codec.mime_type = format!("video/{codec}");
+        [
+            RtcStats::OutboundRtp(out),
+            RtcStats::MediaSource(source),
+            RtcStats::Codec(c),
+        ]
+    }
+
+    #[test]
+    fn each_sent_videos_encoder_by_source() {
+        let simulcast = "SimulcastEncoderAdapter (libvpx, libvpx)";
+        let mut report = Vec::new();
+        report.extend(video_out("share", "H264", "NVIDIA H264 Encoder", true));
+        // A simulcast camera: one stream per layer, the paused low one first.
+        report.extend(video_out("cam", "VP8", simulcast, false));
+        report.extend(video_out("cam", "VP8", simulcast, true));
+        // A track that hasn't encoded yet, and one that isn't ours.
+        report.extend(video_out("new", "VP8", "", true));
+        report.extend(video_out("other", "VP8", "libvpx", true));
+        let source = |id: &str| match id {
+            "share" | "new" => Some(TrackSource::Screenshare),
+            "cam" => Some(TrackSource::Camera),
+            _ => None,
+        };
+        let (screen, camera) = encoders(&report, source);
+        let screen = screen.expect("the share's encoder");
+        // The GPU's encoder by its name, even without powerEfficientEncoder.
+        assert_eq!(
+            screen,
+            Encoder {
+                codec: "H.264".into(),
+                implementation: "NVIDIA H264 Encoder".into(),
+                hardware: true,
+            }
+        );
+        assert_eq!(screen.describe(), "H.264 · NVENC (GPU)");
+        let camera = camera.expect("the camera's encoder");
+        assert_eq!(camera.implementation, "libvpx");
+        assert_eq!(camera.describe(), "VP8 · libvpx (CPU)");
+        // Nothing sent, nothing shown.
+        assert_eq!(encoders(&report[..3], |_| None), (None, None));
+        let open = Encoder {
+            codec: "H.264".into(),
+            implementation: "OpenH264".into(),
+            hardware: false,
+        };
+        assert_eq!(open.describe(), "H.264 · OpenH264 (CPU)");
     }
 
     #[test]
