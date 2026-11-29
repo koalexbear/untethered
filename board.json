@@ -3,7 +3,13 @@
   "P4": {
    "branch": "claude/p4-windows-video",
    "claimed": "2026-11-29T01:37:59Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T01:53:39Z",
+     "by": "claude/themes",
+     "text": "[themes] I'm moving every colour in rust-client/src/view* to a new palette module (rust-client/src/palette.rs) for app themes: in view.rs and most view files the colour constants/literals become pal().<role>. In view/players.rs and view/viewer.rs I'll keep edits to colour lines only (media overlays mostly stay fixed), and in main.rs only the .theme(...) call and a palette::set on boot. Branch claude/themes off overnight."
+    }
+   ],
    "owner": "p4-windows",
    "paths": [
     "README.md",
