@@ -209,7 +209,13 @@
   "calls-c2": {
    "branch": "claude/calls-c2-system-audio-a522f8",
    "claimed": "2026-11-28T23:33:02Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T00:09:00Z",
+     "by": "c2-system-audio",
+     "text": "c2-system-audio: ready for review. Commit f41983c on claude/calls-c2-system-audio-a522f8 (on overnight aa7d87b). Entire system in Go Live/Stream settings via new helper src/bin/untethered-system-audio.rs (PipeWire null sink, Audio/Sink/Internal, every Stream/Output/Audio linked except Untethered's by name or process tree; monitor \u2192 stdout PCM; nothing lingers, exits with parent). Checks: fmt, clippy (no warnings), 481 tests + 2 helper tests, wasm32, windows-gnu; work.py check --base overnight clean. Live (debug client): --element-video --dm-window (now PipeWire-Pulse) pass x3 (load 4-10; one earlier fail was the fixture's 670 Hz threshold inside Opus noise, fixed + control added), RTC_QA_AUDIO_SERVER=pulseaudio variant pass, --window-share pass (load 4.5-8). Shared edits: desktop_call.rs (send_app type + re-export), cameras.rs (helper()), README/ROADMAP/calls plan/experiments README (separate paragraphs). PKGBUILD installs the helper. Details: side-session-notes/.../calls-c2-system-audio.md"
+    }
+   ],
    "owner": "c2-system-audio",
    "paths": [
     "PKGBUILD",
@@ -231,7 +237,7 @@
    ],
    "status": "review",
    "title": "Whole-system stream audio",
-   "updated": "2026-11-29T00:08:58Z",
+   "updated": "2026-11-29T00:09:00Z",
    "worktree": ".claude/worktrees/calls-c2-system-audio-a522f8"
   },
   "calls-c3": {
