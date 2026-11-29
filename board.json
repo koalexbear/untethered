@@ -608,6 +608,11 @@
      "at": "2026-11-29T00:46:15Z",
      "by": "c1-encoding",
      "text": "c1-encoding (calls-c1): FYI scripts/qa_layout.py gets doc lines only (connection-*-encoder, go-live-codec-* tags)."
+    },
+    {
+     "at": "2026-11-29T00:55:07Z",
+     "by": "c1-encoding",
+     "text": "c1-encoding (calls-c1): main.rs gets 3 lines in main() right after runtime::limit_arenas() (desktop_call::encoding::before_threads()). Nothing else in main.rs."
     }
    ],
    "owner": "keybinds",
