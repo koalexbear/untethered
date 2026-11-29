@@ -6,6 +6,7 @@
    "notes": [],
    "owner": "opencode/m10-web-voice",
    "paths": [
+    "README.md",
     "ROADMAP.md",
     "rust-client/Cargo.lock",
     "rust-client/Cargo.toml",
@@ -20,7 +21,7 @@
    ],
    "status": "working",
    "title": "Record and send Ogg Opus voice messages in Chromium",
-   "updated": "2026-11-29T15:40:38Z",
+   "updated": "2026-11-29T15:46:10Z",
    "worktree": ".opencode/worktrees/m10-web-voice"
   }
  },

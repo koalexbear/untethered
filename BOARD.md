@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| m10-web-voice | Record and send Ogg Opus voice messages in Chromium | opencode/m10-web-voice | `opencode/m10-web-voice` | working | 2026-11-29T15:40:38Z | `ROADMAP.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/src/engine/app.rs`, `rust-client/src/main.rs`, `rust-client/src/view/voice_message.rs`, `rust-client/src/voice_message`, `rust-client/src/voice_message.rs`, `rust-client/web/voice-recorder.js`, `scripts/qa_voice_messages.py`, `scripts/qa_web_voice_messages.py` |
+| m10-web-voice | Record and send Ogg Opus voice messages in Chromium | opencode/m10-web-voice | `opencode/m10-web-voice` | working | 2026-11-29T15:46:10Z | `README.md`, `ROADMAP.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/src/engine/app.rs`, `rust-client/src/main.rs`, `rust-client/src/view/voice_message.rs`, `rust-client/src/voice_message`, `rust-client/src/voice_message.rs`, `rust-client/web/voice-recorder.js`, `scripts/qa_voice_messages.py`, `scripts/qa_web_voice_messages.py` |
 
 ## Done
 
