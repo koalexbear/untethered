@@ -17,9 +17,11 @@ tests and `qa_events.RAW_VOICE`).
   Alice's 410 Hz still reaches him: at half its level or more in the median
   window, never more than 26 dB down (the canceller ducks the near end while
   the far end talks).
-- Noise: pink noise under 410 Hz syllables. Noise suppression lowers the
-  noise between syllables at Bruno by at least 10 dB and keeps the
-  syllables within 3 dB.
+- Noise: pink noise under voiced 410 Hz syllables, with noise suppression
+  Off, Standard, Strong and Off again, chosen on the page. Standard lowers
+  the noise between syllables at Bruno by at least 10 dB, Strong (RNNoise)
+  at least 6 dB further, both keeping the syllables within 3 dB; Off brings
+  the noise back within 3 dB. Alice's client's CPU use is printed for each.
 - Gate, manual threshold at -40 dB: quiet noise sends silence to Bruno and
   Clara, no roster shows Alice speaking, her microphone stays unmuted at the
   SFU, and the meter stays below the threshold. A loud onset passes at most
@@ -27,15 +29,18 @@ tests and `qa_events.RAW_VOICE`).
 - All processing on with the gate open: a steady tone holds within 3 dB.
 - Defaults (all on, automatic sensitivity): steady noise is learned and
   gated; syllables over it pass and light Alice's ring on every roster, hers
-  from her own gate. Then every switch goes back off from the panel for the
-  voice-room fixture's steady tones that follow.
+  from her own gate. The same with Strong noise suppression. Then every
+  switch goes back off from the page for the voice-room fixture's steady
+  tones that follow.
 """
 import array
 import cmath
 import json
 import math
+import os
 import time
 from collections import deque
+from pathlib import Path
 from statistics import median
 
 from qa_desktop_dm import sfu_participants
@@ -138,6 +143,38 @@ def latest(desk, n):
     return windows[-n:] if len(windows) >= n else None
 
 
+def client_pid(desk):
+    """The client's process: the fixture's child, or the first descendant
+    named untethered-iced if a wrapper started it."""
+    todo = [desk.client.pid]
+    while todo:
+        pid = todo.pop(0)
+        proc = Path(f"/proc/{pid}")
+        if (proc / "comm").read_text().strip().startswith("untethered-ice"):
+            return pid
+        for task in (proc / "task").iterdir():
+            todo += map(int, (task / "children").read_text().split())
+    raise RuntimeError("no untethered-iced process under the fixture's client")
+
+
+def cpu_seconds(pid):
+    """CPU time so far (user and system), in seconds: the client's whole
+    process, and its tokio worker threads, where capture processes the
+    microphone."""
+    def used(stat):
+        fields = stat.rsplit(")", 1)[1].split()
+        return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+    workers = 0.0
+    for task in Path(f"/proc/{pid}/task").iterdir():
+        try:
+            stat = (task / "stat").read_text()
+        except OSError:
+            continue
+        if stat[stat.index("(") + 1:stat.rindex(")")].startswith(("tokio-rt-worker", "tokio-runtime")):
+            workers += used(stat)
+    return used(Path(f"/proc/{pid}/stat").read_text()), workers
+
+
 class Panel:
     """Alice's voice settings, on her Voice & Video settings page (U2). Its
     switches are found through the control map (qa_layout.py)."""
@@ -147,7 +184,9 @@ class Panel:
         ("input", "sensitivity"): "voice-auto",
         ("automatically", "determine"): "voice-auto",
         ("echo", "cancellation"): "voice-echo",
-        ("noise", "suppression"): "voice-noise",
+        ("noise", "suppression", "off"): "voice-noise-off",
+        ("noise", "suppression", "standard"): "voice-noise-standard",
+        ("noise", "suppression", "strong"): "voice-noise-strong",
         ("automatic", "gain", "control"): "voice-gain",
         ("threshold",): "voice-slider",
     }
@@ -182,6 +221,18 @@ class Panel:
         self.desk.press(x, y)
         self.wait_saved(**{key: on})
         print(f"Alice's Voice & Video page: {' '.join(line).capitalize()} {'on' if on else 'off'}; voice.json saved it.", flush=True)
+
+    def noise(self, choice):
+        """Noise suppression's choice: off, standard or strong."""
+        x, y = self.find("noise", "suppression", choice)
+        self.desk.press(x, y)
+        expected = {"noise_suppression": choice != "off"}
+        if choice != "off":
+            expected["noise_suppressor"] = choice
+        self.wait_saved(**expected)
+        wait_for(f"{choice} selected on the page",
+                 lambda: self.desk.layout.state(self.LINES["noise", "suppression", choice]) == "selected", 8)
+        print(f"Alice's Voice & Video page: Noise suppression {choice.capitalize()}; voice.json saved it.", flush=True)
 
     def threshold(self, target):
         """Move the manual threshold with the arrow keys over its slider."""
@@ -241,11 +292,13 @@ def check_processing(desks, names, secret, users, dirs):
     panel = Panel(alice, dirs[0] / "seed")
     assert panel.saved() == RAW, panel.saved()
     panel.toggle()
-    for line in (("input", "sensitivity"), ("echo", "cancellation"), ("noise", "suppression"),
+    for line in (("input", "sensitivity"), ("echo", "cancellation"), ("noise", "suppression", "strong"),
+                 ("noise", "suppression", "standard"), ("noise", "suppression", "off"),
                  ("automatic", "gain", "control")):
         panel.find(*line)
-    print("Alice's Voice & Video page shows Input sensitivity, Echo cancellation, Noise suppression and "
-          "Automatic gain control; all off as her saved voice.json says.", flush=True)
+    assert alice.layout.state("voice-noise-off") == "selected", alice.layout.get("voice-noise-off")
+    print("Alice's Voice & Video page shows Input sensitivity, Echo cancellation, Noise suppression "
+          "(Strong, Standard, Off) and Automatic gain control; all off as her saved voice.json says.", flush=True)
 
     # Echo: Alice's speaker plays into her microphone.
     voiced = pcm(syllables(670, 4000, harmonics=4))
@@ -293,26 +346,48 @@ def check_processing(desks, names, secret, users, dirs):
     finally:
         alice.cmd("pactl", "unload-module", module)
 
-    # Noise: pink noise under syllables, no far end.
+    # Noise: pink noise under speech-like syllables, no far end. Off,
+    # Standard, Strong, then Off again; Alice's client's CPU time with each.
     bruno.tone = SILENCE
-    alice.tone = pcm(mix(pink(-30), syllables(410, 5000, on=0.4, period=0.8, seconds=4.0)))
+    alice.tone = pcm(mix(pink(-30), syllables(410, 5000, on=0.4, period=0.8, harmonics=3, seconds=4.0)))
+    pid = client_pid(alice)
 
     def noise_and_speech():
         time.sleep(3)
+        used, started = cpu_seconds(pid), time.monotonic()
         windows = record(bruno, 8)
+        elapsed = time.monotonic() - started
+        load = tuple((now - then) / elapsed * 100 for now, then in zip(cpu_seconds(pid), used))
         tones = [amplitude(w, 410) for w in windows]
         loud = percentile(tones, 0.75)
         floor = median(rms(w) for w, a in zip(windows, tones) if a < loud / 10)
         speech = median(a for a in tones if a > loud / 2)
-        return floor, speech
-    floor, speech = noise_and_speech()
-    panel.switch(("noise", "suppression"), "noise_suppression", True)
-    quiet, kept = noise_and_speech()
-    print(f"Noise suppression: noise between syllables at Bruno {floor:.0f} to {quiet:.0f} RMS "
+        return floor, speech, load
+    measured = [noise_and_speech()]
+    for choice in ("standard", "strong", "off"):
+        panel.noise(choice)
+        measured.append(noise_and_speech())
+    (floor, speech, _), (quiet, kept, _), (quieter, strong, _), (back, again, _) = measured
+    loads = [m[2] for m in measured]
+    print(f"Noise suppression Standard: noise between syllables at Bruno {floor:.0f} to {quiet:.0f} RMS "
           f"({db(floor / quiet):.1f} dB down); syllables {speech:.0f} to {kept:.0f} ({db(kept / speech):+.1f} dB).",
           flush=True)
+    print(f"Noise suppression Strong: noise between syllables {quieter:.0f} RMS ({db(floor / quieter):.1f} dB down, "
+          f"{db(quiet / quieter):.1f} dB below Standard); syllables {strong:.0f} ({db(strong / speech):+.1f} dB).",
+          flush=True)
+    print(f"Noise suppression Off again: noise between syllables {back:.0f} RMS ({db(back / floor):+.1f} dB from "
+          f"the first Off), syllables {again:.0f}.", flush=True)
+    print("Alice's client's CPU use, % of a core, whole process (tokio workers, where capture runs): "
+          + ", ".join(f"{name} {total:.1f} ({workers:.1f})" for name, (total, workers)
+                      in zip(("off", "Standard", "Strong", "off again"), loads))
+          + f"; 8 s each, load average {open('/proc/loadavg').read().split()[0]}.", flush=True)
     assert db(floor / quiet) >= 10, "noise suppression lowered the noise less than 10 dB"
     assert abs(db(kept / speech)) <= 3, "noise suppression changed the syllables by more than 3 dB"
+    assert db(quiet / quieter) >= 6, "Strong lowered the noise less than 6 dB below Standard"
+    assert abs(db(strong / speech)) <= 3, "Strong changed the syllables by more than 3 dB"
+    assert abs(db(back / floor)) <= 3, "Off didn't bring the noise back"
+    # The steps below run with Standard, as before Strong existed.
+    panel.noise("standard")
 
     # The gate, with a manual threshold.
     panel.find("automatically", "determine")
@@ -418,6 +493,25 @@ def check_processing(desks, names, secret, users, dirs):
     rosters("Alice speaking on every roster", desks, {0})
     print("Defaults, syllables over that noise: they reach Bruno and every roster shows Alice speaking, "
           "her own from the gate.", flush=True)
+
+    # Strong noise suppression under the same gate: the noise is still
+    # gated, and the syllables stay above the gate.
+    alice.tone = pcm(pink(-35))
+    panel.toggle()
+    panel.noise("strong")
+    panel.toggle()
+    try:
+        worst, = wait_for("steady noise gated with Strong", silent, 20)
+    except RuntimeError:
+        for d in (bruno, clara):
+            print(f"{names[d.i]}'s last windows, RMS:", [round(rms(w)) for w in latest(d, 30) or []], flush=True)
+        raise
+    rosters("nobody speaking on any roster with Strong", desks, set())
+    alice.tone = pcm(mix(pink(-35), syllables(410, 6000, harmonics=3, seconds=4.0)))
+    wait_for("syllables over the noise at Bruno with Strong", speech, 10)
+    rosters("Alice speaking on every roster with Strong", desks, {0})
+    print(f"Strong, the automatic gate: the steady noise decoded as silence at Bruno and Clara (worst {worst:.0f}); "
+          "syllables over it reach Bruno and every roster shows Alice speaking, her own from the gate.", flush=True)
     for d in (bruno, clara):
         d.capture = None
 
@@ -425,7 +519,7 @@ def check_processing(desks, names, secret, users, dirs):
     alice.tone, bruno.tone, clara.tone = 0, 1, 2
     panel.toggle()
     panel.switch(("echo", "cancellation"), "echo_cancellation", False)
-    panel.switch(("noise", "suppression"), "noise_suppression", False)
+    panel.noise("off")
     panel.switch(("automatic", "gain", "control"), "gain_control", False)
     panel.switch(("automatically", "determine"), "auto_sensitivity", False)
     panel.threshold(RAW["threshold"])

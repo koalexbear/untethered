@@ -10,7 +10,8 @@ loss 5/15 %), and the popover's figures must follow, read through the QA
 control map (`connection`, `connection-ping`, …).
 
 Then the panel's noise suppression toggle: voice.json and the Voice & Video
-page's switch must follow it, and the panel must follow the page.
+page's choice must follow it, it must come back to the page's last choice
+(Strong here), and the panel must follow the page.
 """
 import json
 import re
@@ -93,28 +94,44 @@ def connection_quality(layout, press, link, settings, profile, evidence=lambda n
     wait_for("connection info closed", lambda: not layout.get("connection-info"), 8)
     print("A second click on the signal closed the popover.", flush=True)
 
-    # Noise suppression: the panel's toggle, voice.json and the page agree.
+    # Noise suppression: the panel's toggle, voice.json and the page agree,
+    # and the toggle comes back to the page's last choice (off, standard or
+    # strong).
     voice = Path(profile) / "voice.json"
 
     def saved():
         try:
-            return json.loads(voice.read_text()).get("noise_suppression")
+            chosen = json.loads(voice.read_text())
         except (FileNotFoundError, ValueError):
             return None
+        on = chosen.get("noise_suppression", True)
+        return chosen.get("noise_suppressor", "standard") if on else "off"
 
-    before = saved()
-    before = True if before is None else before
-    state = lambda on: "on" if on else "off"
+    def page(choice):
+        settings.open()
+        settings.click(f"voice-noise-{choice}", "selected")
+        settings.close()
+        wait_for(f"voice.json saves {choice}", lambda: saved() == choice, 8)
+
+    before = saved() or "standard"
+    state = lambda choice: "off" if choice == "off" else "on"
+    tip = lambda: (layout.get("noise-suppression") or {}).get("tip")
     layout.wait("noise-suppression", state(before))
+    page("strong")
+    layout.wait("noise-suppression", "on")
+    assert tip() == "Noise suppression: Strong", tip()
     press(*layout.find("noise-suppression"))
-    layout.wait("noise-suppression", state(not before))
-    wait_for("voice.json follows the panel", lambda: saved() == (not before), 8)
+    layout.wait("noise-suppression", "off")
+    wait_for("voice.json follows the panel", lambda: saved() == "off", 8)
     settings.open()
-    wait_for("the page's switch follows the panel", lambda: layout.state("voice-noise") == state(not before), 8)
-    settings.click("voice-noise", state(before))
+    wait_for("the page follows the panel", lambda: layout.state("voice-noise-off") == "selected", 8)
     settings.close()
+    press(*layout.find("noise-suppression"))
+    layout.wait("noise-suppression", "on")
+    wait_for("the toggle comes back to Strong", lambda: saved() == "strong", 8)
+    assert tip() == "Noise suppression: Strong", tip()
+    page(before)
     layout.wait("noise-suppression", state(before))
-    wait_for("voice.json follows the page", lambda: saved() == before, 8)
-    print(f"Noise suppression: the panel's toggle turned it {state(not before)} (voice.json and the "
-          f"Voice & Video page followed), the page turned it {state(before)} again (the panel followed).",
-          flush=True)
+    print(f"Noise suppression: Strong chosen on the Voice & Video page; the panel's toggle turned it off "
+          f"(voice.json and the page followed) and back to Strong; the page set {before} again (the panel "
+          f"followed).", flush=True)

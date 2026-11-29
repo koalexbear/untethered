@@ -95,8 +95,9 @@ The call's controls (calls plan U1, U2, U3, U4, U6):
                     (tip the threshold), voice-meter; ptt-key (text: the key),
                     ptt-key-record, ptt-key-default, ptt-key-dialog,
                     ptt-key-cancel, ptt-release (tip "100 ms") and
-                    ptt-release-slider; voice-echo, voice-noise, voice-gain
-                    (on/off); camera-item-N (text: the camera; state
+                    ptt-release-slider; voice-echo, voice-gain (on/off);
+                    voice-noise-strong, voice-noise-standard, voice-noise-off
+                    (state "selected"); camera-item-N (text: the camera; state
                     "selected"), cameras-refresh, camera-preview
                     (off/starting/live), camera-test (on/off)
   incoming call     incoming-card (state "voice" or "video"; text: the
