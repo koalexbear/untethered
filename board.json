@@ -1,31 +1,5 @@
 {
  "claims": {
-  "J5": {
-   "branch": "main",
-   "claimed": "2026-11-27T22:26:13Z",
-   "notes": [],
-   "owner": "codex-j5",
-   "paths": [
-    "rust-client/src/engine/account_ui.rs",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/browser.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/session.rs",
-    "rust-client/src/engine/worker.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/view/sdk_account.rs",
-    "rust-client/web/auth-callback.html",
-    "rust-client/web/auth.js",
-    "rust-client/web/engine.js",
-    "rust-client/web/index.html",
-    "scripts/qa_matrix_sdk.py",
-    "scripts/qa_web_login.py"
-   ],
-   "status": "review",
-   "title": "Sign-in everywhere",
-   "updated": "2026-11-29T01:11:53Z",
-   "worktree": "."
-  },
   "U4": {
    "branch": "claude/u4-go-live-5fc653",
    "claimed": "2026-11-28T22:26:53Z",
@@ -1710,6 +1684,15 @@
    "owner": "ringtone-egg",
    "result": "merged as 30b7661 and pushed to origin/main",
    "title": "Secret incoming ringtone (one in ten calls)"
+  },
+  {
+   "branch": "main",
+   "claimed": "2026-11-27T22:26:13Z",
+   "finished": "2026-11-29T01:22:01Z",
+   "id": "J5",
+   "owner": "codex-j5",
+   "result": "merged as 35748ab; Chromium CAS sign-in and restore verified; manual MAS sign-in and matrix.org account creation passed",
+   "title": "Sign-in everywhere"
   }
  ]
 }
