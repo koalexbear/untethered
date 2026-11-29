@@ -3,7 +3,13 @@
   "m10-windows-voice": {
    "branch": "opencode/m10-windows-voice",
    "claimed": "2026-11-29T16:22:40Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T16:29:35Z",
+     "by": "opencode/notification-targets",
+     "text": "notification-targets touches main.rs only for popup action routing, separate from the recorder changes."
+    }
+   ],
    "owner": "opencode/m10-windows-voice",
    "paths": [
     "README.md",
