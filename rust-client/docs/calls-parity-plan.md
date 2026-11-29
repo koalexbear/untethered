@@ -95,7 +95,7 @@ bottom-left of the stage.
 | **Call stage** | Grid or focus, speaking border, name + mute badge, hover controls on each tile (pin/focus, fullscreen, popout for streams, volume). Bottom bar (camera, screen, mute, deafen, disconnect). Chat toggle, "hide non-video members", full screen, popout window | Grid/focus, green border while speaking, name + LIVE badge, click to focus, **Theater**, **Open chat** ([call_stage.rs](../rust-client/src/view/call_stage.rs)) | Tile hover actions, mute badges, stage control bar, fullscreen, popout, hide-non-video |
 | **Go Live** | Screen button → sheet with **Screens / Applications** thumbnails, resolution (720p / 1080p / Source) and fps (15 / 30 / 60). Then Go Live. Own preview tile, viewer count and avatars, Stream settings / Stop. Viewers opt in with **Watch Stream** | **Share window** goes straight to the portal picker. App audio is a pick-list in the call drawer after sharing starts. Everyone auto-subscribes | Screen source, quality/fps, inline audio choice, opt-in watching, viewer list |
 | **Incoming call** | A ringing card with a large avatar and pulse, **Join Call** (with or without video) / Decline. Ringing header in the DM. OS notification when unfocused | A one-line banner, "Incoming voice call · @raw:mxid", Decline / Accept ([view.rs:577-637](../rust-client/src/view.rs)). Foreground only | Display name/avatar, accept-with-video, ring card, desktop notification |
-| **Voice & Video settings** | Persistent input/output device and volume, mic test, **Voice Activity vs Push-to-Talk**, input sensitivity (auto or slider with a live meter), PTT keybind and release delay, echo cancellation, noise suppression (Krisp/standard/off), AGC, attenuation, camera preview, hardware acceleration | Per-call pick-lists, lost after the call. PTT checkbox kept until quit | A whole settings page plus persistence |
+| **Voice & Video settings** | Persistent input/output device and volume, mic test, **Voice Activity vs Push-to-Talk**, input sensitivity (auto or slider with a live meter), PTT keybind and release delay, echo cancellation, noise suppression (Krisp/standard/off), AGC, attenuation, camera preview, hardware acceleration | Per-call pick-lists, lost after the call. PTT checkbox kept until quit | A whole settings page plus persistence. **Done:** U2; noise suppression Off / Standard / Strong (A2b) |
 | **Keybinds** | Global PTT, toggle mute, toggle deafen. Wayland support via the GlobalShortcuts portal landed in November 2026 | Right Ctrl, focused window only | Configurable global bindings |
 
 ### 2.2 Technical capability
@@ -107,7 +107,7 @@ bottom-left of the stage.
 | Adaptive bitrate | Simulcast plus per-viewer layer choice. Streams are opt-in | None. Full-quality auto-subscribe | `RoomOptions { dynacast, adaptive_stream }`, `RemoteTrackPublication::{set_video_quality, set_enabled, set_subscribed}`. Server-side congestion control |
 | Full-monitor capture | Yes | No | Portal `SourceType::Monitor` and restore tokens (ashpd 0.11.1). libwebrtc `DesktopCapturer` (Screen/Window, Generic = portal on Linux) |
 | Stream audio | Windows per-app. Linux Wayland: **whole system or nothing**; per-app is waiting on upstream portal work | **Per-app** sink-input capture (ahead of Discord on Linux). No whole-system option | `parec --monitor-stream`. A PipeWire graph helper process (same pattern as `untethered-cameras`) for "everything except the call" |
-| Voice processing | AEC, Krisp NS, AGC, VAD sensitivity | AEC, NS, AGC and the sensitivity gate since A2 (libwebrtc's APM) | `libwebrtc::native::apm::AudioProcessingModule` (AEC/AGC/HPF/NS, `process_reverse_stream`), `audio_mixer`, `audio_resampler`. RNNoise in pure Rust (`nnnoiseless`) as a stronger NS option |
+| Voice processing | AEC, Krisp NS, AGC, VAD sensitivity | AEC, NS, AGC and the sensitivity gate since A2 (libwebrtc's APM); Strong NS with RNNoise since A2b | `libwebrtc::native::apm::AudioProcessingModule` (AEC/AGC/HPF/NS, `process_reverse_stream`), `audio_mixer`, `audio_resampler`. RNNoise in pure Rust (`nnnoiseless`) as a stronger NS option |
 | Global PTT | Windows/X11/Wayland portal | Focused window | ashpd 0.11.1 `desktop::global_shortcuts` (`bind_shortcuts`, `receive_activated`/`receive_deactivated`). X11 key grab fallback |
 | Reconnection | Automatic with visible RTC states and rejoin | DM short outages only. Voice rooms none | DM `LeaseWatch` / `encrypted_tracks` logic, SDK `Reconnecting`/`Reconnected` events |
 | Windows | Native | Cross-builds without calls | LiveKit Rust SDK supports Windows. libwebrtc `DesktopCapturer` (WGC/DXGI). WASAPI process loopback for app audio |
@@ -179,7 +179,7 @@ workflow. **M** = noticeable regularly. **L** = polish. Effort: **S** ≤ a few 
 | 16 | Stream popout window | M | L | C5 |
 | 17 | Windows calls | H | L | A1, K1 seams |
 | 18 | Web calls | M-H | L | engine decision |
-| — | Soundboard, activities, Krisp-grade NS, viewer counts | L | — | later, by demand |
+| — | Soundboard, activities, viewer counts (Krisp-grade NS: A2b's Strong) | L | — | later, by demand |
 
 ---
 
@@ -434,6 +434,41 @@ and drive the local **Speaking** state from it instead of the SFU's round trip.
 
 Optional **A2b**: an RNNoise-based "Strong" noise suppression via the pure-Rust
 `nnnoiseless`, at 48 kHz on 480-sample frames, which match our frame size.
+
+> **Done** on branch `claude/rnnoise` (2026-11-29), not merged yet. Noise
+> suppression is **Off / Standard / Strong** (`call_settings::Noise`): the
+> page shows three choices with a line each, saved as A2's
+> `noise_suppression` switch plus `noise_suppressor` ("standard" or
+> "strong"), so A2's and U2's files load as Standard or Off and older builds
+> still read the switch. The voice panel's toggle (C4) flips the switch, so
+> it comes back to the last choice. Strong splits the chain
+> (`desktop_call/voice.rs`): libwebrtc's echo canceller and high-pass
+> filter, then RNNoise, then a second module with libwebrtc's suppressor and
+> gain control, then the gate. Echo cancellation comes first because
+> RNNoise's gains, changing every frame, would keep changing the echo path
+> AEC3 models (RNNoise alone keeps an echo: it sounds like a voice), and
+> RNNoise is trained on raw noisy speech, so it comes before any other
+> suppressor. libwebrtc's suppressor after it, as Mumble's "both", takes
+> the steady residue RNNoise leaves: with RNNoise alone the fixture's pauses
+> were only 3-5 dB below Standard. Gain control then levels the voice that
+> is sent rather than noise about to be removed. RNNoise's output is one
+> frame (10 ms) late and its first frame is silenced. Strong leaves steady
+> noise near digital silence (−95 dBFS within seconds), so the automatic
+> gate now never opens below −60 dBFS: an inaudible flicker lit the ring.
+> Cost: RNNoise takes 30 µs a frame (0.30 % of a core on a Ryzen 9 9950X3D),
+> the Strong chain 81 µs against Standard's 42; unoptimized RNNoise takes 26
+> times that, so debug builds optimize `nnnoiseless` and its FFT crates.
+> During the fixture's call that is below what can be told apart: Alice's
+> tokio workers, where capture runs, used 2.5, 4.1, 3.5 and 3.1 % of a core
+> with Off, Standard, Strong and Off again (the whole debug client 37–47 %,
+> its settings page open). `--voice-processing` now measures those four
+> under pink noise with voiced syllables: Standard 11–12 dB down, Strong
+> 24–30 dB (13–18 dB below Standard, three runs) with the syllables within
+> 0.6 dB, Off back within 0.1 dB; under the defaults' automatic gate Strong
+> still gates the steady noise and passes the syllables, lighting every
+> ring. `--call-quality` chooses Strong on the page and turns it off and
+> back on from the panel. `--voice-room` and `--call-controls` pass. The
+> licence (BSD-3-Clause) is installed by the PKGBUILD.
 
 **Verify:** add a `qa_voice_processing.py` mode to the private PulseAudio fixture
 behind `--voice-room`:

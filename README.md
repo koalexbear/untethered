@@ -854,10 +854,17 @@ follows the room's noise by default (**Automatically determine input
 sensitivity**). Turn that
 off to set the threshold with the slider over the live level meter, which
 turns green above it; at −100 dB everything is sent and your ring stays lit,
-as on Discord. Each processing switch is under **Voice processing**. Changes
-apply to the call at once and stay on this computer for later calls
-(`voice.json` in the profile directory). While push-to-talk is on, the key is
-the gate.
+as on Discord. Each processing switch is under **Voice processing**, where
+**Noise suppression** has three choices, as Discord's Krisp, Standard and
+None: **Strong** runs RNNoise (a small neural network, `nnnoiseless`) and
+then WebRTC's suppressor on what it leaves, and also takes noise that isn't
+steady, such as typing; **Standard** is WebRTC's suppressor alone, for steady
+noise such as fans and hum; **Off** sends your microphone as it is. Strong
+costs about 0.4 % of one core more than Standard. The noise-suppression
+toggle under **Disconnect** in the Voice Connected panel turns it off and
+back to the last of Strong or Standard. Changes apply to the call at once
+and stay on this computer for later calls (`voice.json` in the profile
+directory). While push-to-talk is on, the key is the gate.
 [Voice processing test](experiments/rtc-audio/README.md#verify-voice-processing).
 
 On Linux, choose **List cameras** on the Voice & Video page to list sources

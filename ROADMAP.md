@@ -212,9 +212,13 @@ noise suppression toggle switches the same setting as the Voice & Video
 page. So is C2: Go Live's Audio offers Entire system, every app's sound but
 never Untethered's own (the call, ringing, notifications), through a
 PipeWire virtual sink that a helper links each app to as it starts and
-removes, with its links, when the sound, the share or the app stops. Next
-come the calls plan's other Phase 3 capabilities: hardware encoding (C1)
-and popout stream windows (C5).
+removes, with its links, when the sound, the share or the app stops. Noise
+suppression is Off, Standard or Strong, as Discord's None, Standard and
+Krisp: Strong runs RNNoise (`nnnoiseless`) between echo cancellation and
+WebRTC's own suppressor, 13–18 dB quieter than Standard between syllables
+in the voice-room fixture for 0.4 % of a core, and the panel's toggle comes
+back to the last choice. Next come the calls plan's other Phase 3
+capabilities: hardware encoding (C1) and popout stream windows (C5).
 
 ### Phase 6 — community management
 
