@@ -4,7 +4,6 @@ use crate::{App, Msg, Section, media::LocalFile};
 use iced::Task;
 use matrix_sdk::{Client, ruma::UserId};
 
-#[cfg(target_arch = "wasm32")]
 pub(crate) const AVATAR_PICKER: &str = "profile-avatar:";
 const AVATAR_LIMIT: u64 = 8 * 1024 * 1024;
 
@@ -208,28 +207,10 @@ impl App {
                 ui.note = None;
                 ui.picker_id = id;
                 ui.picking = true;
-                #[cfg(target_arch = "wasm32")]
-                crate::web_files::pick_avatar(&format!("{AVATAR_PICKER}{id}"));
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    return Task::perform(
-                        async {
-                            #[cfg(target_os = "linux")]
-                            crate::app_id::portal_ready().await;
-                            let Some(file) = rfd::AsyncFileDialog::new()
-                                .add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp"])
-                                .pick_file()
-                                .await
-                            else {
-                                return Ok(None);
-                            };
-                            let file = LocalFile::from_path(file.path().to_path_buf())
-                                .ok_or("Could not read the selected image.")?;
-                            avatar_bytes(file).await.map(Some)
-                        },
-                        move |result| msg(Action::Picked(id, result)),
-                    );
-                }
+                return crate::profile_fields::pick_picture(
+                    format!("{AVATAR_PICKER}{id}"),
+                    "Choose a profile picture",
+                );
             }
             Action::Picked(id, result)
                 if self.sdk_ui.profile.picking && id == self.sdk_ui.profile.picker_id =>
@@ -248,7 +229,6 @@ impl App {
         Task::none()
     }
 
-    #[cfg(target_arch = "wasm32")]
     pub(crate) fn profile_picked(&mut self, id: i64, file: Option<LocalFile>) -> Task<Msg> {
         let ui = &self.sdk_ui.profile;
         if !ui.picking || ui.picker_id != id {
@@ -360,28 +340,7 @@ pub(crate) async fn avatar_bytes(file: LocalFile) -> Result<Vec<u8>, &'static st
     if file.size > AVATAR_LIMIT {
         return Err("Choose an image smaller than 8 MiB.");
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    let bytes = {
-        use tokio::io::AsyncReadExt;
-        let path = file.origin.read_path().ok_or(READ)?;
-        let f = tokio::fs::File::open(path).await.map_err(|_| READ)?;
-        let mut bytes = Vec::new();
-        f.take(AVATAR_LIMIT + 1)
-            .read_to_end(&mut bytes)
-            .await
-            .map_err(|_| READ)?;
-        bytes
-    };
-    #[cfg(target_arch = "wasm32")]
-    let bytes = {
-        let buffer = wasm_bindgen_futures::JsFuture::from(file.file.array_buffer())
-            .await
-            .map_err(|_| READ)?;
-        js_sys::Uint8Array::new(&buffer).to_vec()
-    };
-    if bytes.len() as u64 > AVATAR_LIMIT {
-        return Err("Choose an image smaller than 8 MiB.");
-    }
+    let bytes = file.read_bytes(AVATAR_LIMIT).await?;
     let reader = image::ImageReader::new(std::io::Cursor::new(&bytes))
         .with_guessed_format()
         .map_err(|_| READ)?;

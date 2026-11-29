@@ -462,9 +462,14 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
             .into()
     } else {
         container(
-            container(text(ext).size(13).font(BOLD).color(pal().bg_tertiary))
-                .padding([5, 8])
-                .style(move |_| surface(tint, 5.)),
+            container(
+                text(ext.clone())
+                    .size(13)
+                    .font(BOLD)
+                    .color(pal().bg_tertiary),
+            )
+            .padding([5, 8])
+            .style(move |_| surface(tint, 5.)),
         )
         .center_x(Fill)
         .center_y(76)
@@ -509,6 +514,23 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
             .style(|_| surface(pal().bg_tertiary, 6.)),
         container(remove).padding(3).align_right(Fill)
     ];
+    let edit = ((a.thumbnail.is_some()
+        || matches!(ext.as_str(), "PNG" | "JPEG" | "JPG" | "GIF" | "WEBP"))
+        && !a.busy
+        && a.descriptor.is_none())
+    .then(|| {
+        button(text("Edit image").size(14))
+            .padding([1, 6])
+            .on_press(Msg::ImageEdit(crate::image_editor::Input::Attachment(
+                room.to_owned(),
+                a.id,
+            )))
+    });
+    let picture = if let Some(edit) = edit {
+        picture.push(container(edit).padding(3))
+    } else {
+        picture
+    };
     let short = if name.chars().count() > 21 {
         let head: String = name.chars().take(13).collect();
         let tail: String = name
@@ -980,6 +1002,10 @@ impl App {
             viewer,
             menu,
             profile.unwrap_or_else(none),
+            self.image_editor
+                .as_ref()
+                .map(|e| e.view())
+                .unwrap_or_else(none),
             incoming
         ]
         .into()
