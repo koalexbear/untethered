@@ -98,7 +98,8 @@ doesn't:
    link previews, call servers) and hide what it doesn't, rather than show
    a button that fails.
 6. **Write it up:** a format we invent gets an MSC under our own unstable
-   name, so other clients can adopt it.
+   name, so other clients can adopt it. The drafts, not yet submitted, are
+   in [rust-client/docs/msc/](rust-client/docs/msc/README.md).
 
 ### Phase 1 — messages that feel like Discord
 
