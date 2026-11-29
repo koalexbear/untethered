@@ -33,6 +33,11 @@
      "at": "2026-11-29T02:43:22Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (c687094); five checks pass there (551 tests). Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T02:52:23Z",
+     "by": "claude/themes",
+     "text": "[themes] Merge heads-up for view/voice_message.rs: on claude/themes PLAYED and UNPLAYED are gone (pal().wave_played / pal().wave_unplayed in waveform()), and there's a new '#[cfg(target_os = \"linux\")] use crate::palette::pal;' import; when waveform() widens to Windows, that import's cfg needs widening too. view/players.rs: colour lines now read pal().text_strong / text_muted / bg_secondary / text_brand."
     }
    ],
    "owner": "p4-windows",
