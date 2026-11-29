@@ -638,6 +638,11 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
             for i,heard in enumerate(expected):
                 print(f"Client {i+1}: input {TONES[i]} Hz; speaker received {sorted(heard)} Hz, no self tone (12 consecutive 100 ms windows).",flush=True)
             print("Three joined devices, three GCM microphones, one mixed playback stream per client; zero ring or other non-state events.",flush=True)
+            # Connection info (calls plan C4): every panel's signal measured its SFU link.
+            def signals():
+                tips=[(d.layout.get("connection") or {}).get("tip","") for d in desks]
+                return all(d.layout.state("connection")=="good" for d in desks) and all(t.startswith("Ping: ") for t in tips) and tips
+            print("Voice Connected signals: good,",", ".join(wait_for("every panel's connection signal",signals,15)),flush=True)
             if ptt:
                 from qa_room_ptt import check_ptt
                 keys=check_ptt(stack,desks,audio_counts,lambda:publications(3)==tracks,None if ptt=="window" else ptt)

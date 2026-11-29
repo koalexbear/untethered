@@ -618,6 +618,24 @@ ring, and both audio devices released. If Element kept its session, the test
 instead requires a rejoin with a newer membership, two-way audio and still one
 ring. `--native-dm` covers the rejoin between two Linux desktops.
 
+### Verify connection info
+
+`sh experiments/rtc-audio/run_element.sh --call-quality` (calls plan C4) runs
+the `--call-reconnect` setup, the desktop on its own namespace and veth, and
+shapes that veth with `tc netem` during the call with Element, which also
+needs `tc`. The run's user namespace owns both ends, so no privileges beyond
+`unshare -Urn` are needed. Delay and loss on the gateway's end reach what the
+desktop receives and its STUN answers; loss inside the namespace reaches what
+it sends. Through the control map (`connection`, `connection-ping`, …) the
+Voice Connected panel's signal must turn amber at 300 ms of added delay, red
+at 650 ms, red at 25 % loss either way and amber at 10 %, then green again,
+and the open popover's ping and loss figures must follow (loss again once its
+ten-second window holds only the new conditions). Last, the panel's noise
+suppression toggle must change `voice.json` and the Voice & Video page's
+switch, and the page's switch the panel. With `RTC_QA_SCREENSHOTS` it saves
+`c4-connection-fair.png` and `c4-connection-poor.png`. `--voice-room` checks
+that each panel's signal measured its link too.
+
 ### Verify voice-room recovery
 
 `sh experiments/rtc-audio/run_element.sh --room-reconnect` runs the three-client

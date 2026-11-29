@@ -19,6 +19,14 @@ The call's controls (calls plan U1, U2, U3, U4):
                     call-notes (text), share-sound-panel (Play shared audio,
                     while someone shares), stream-settings-panel (while
                     sharing: opens Stream settings)
+  connection (C4)   connection (the signal: state good/fair/poor/unknown;
+                    tip "Ping: 42 ms"; opens the popover), noise-suppression
+                    (on/off); the popover connection-info (state the bucket),
+                    connection-quality (tip Good/Fair/Poor), connection-ping,
+                    connection-average (tip "42 ms"), connection-outbound-loss,
+                    connection-inbound-loss (tip "0.0 %"), connection-server,
+                    connection-route (tip "UDP", "TURN over TLS"…); "—" until
+                    measured
   Voice Settings    voice-settings, voice-settings-page (opens the page),
                     share-sound
   Go Live (U4)      go-live (the sheet; state "live" while it's Stream

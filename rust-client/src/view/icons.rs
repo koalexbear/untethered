@@ -84,6 +84,12 @@ pub(super) enum Icon {
     /// A handset laid down: leave the call.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     PhoneOff,
+    /// A sound wave, struck through when off: the panel's noise
+    /// suppression toggle (calls plan C4).
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Waveform,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    WaveformOff,
     /// Rising bars: the call's connection.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Signal,
@@ -483,6 +489,14 @@ fn outline(icon: Icon) -> Path {
             b.line_to(p(8.4, 12.6));
             b.line_to(p(7.2, 16.2));
             b.close();
+        }
+        Icon::Waveform | Icon::WaveformOff => {
+            for (x, half) in [(4., 2.), (8., 5.), (12., 8.), (16., 4.), (20., 2.)] {
+                poly(b, &[(x, 12. - half), (x, 12. + half)]);
+            }
+            if icon == Icon::WaveformOff {
+                poly(b, &[(3., 3.), (21., 21.)]);
+            }
         }
         Icon::Signal => {
             poly(b, &[(6., 20.), (6., 16.)]);

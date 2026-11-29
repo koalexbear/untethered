@@ -196,7 +196,13 @@ The calls plan's C3 is done too: a group DM's header calls it over the
 voice-room path and rings everyone else, in Untethered and in Element;
 declining stops only your own ring, and while the call runs the header
 offers Join call to anyone not in it (above ten members it starts without
-ringing). Next comes U6: stage polish.
+ringing). C4 is done as well: the signal beside "Voice Connected" turns
+green, amber or red with the ping and packet loss to the SFU (read from
+libwebrtc's stats every two seconds, only during a call), hovering it shows
+the ping, and clicking it opens the last minute's ping graph with ping,
+average, loss each way, the server and the route; beside the room's name, a
+noise suppression toggle switches the same setting as the Voice & Video
+page. Next comes U6: stage polish.
 
 ### Phase 6 — community management
 

@@ -11,6 +11,12 @@
 //! sound sent with the share. A Voice Settings popup from the panel's gear
 //! links to the page and says whether shared audio plays.
 //!
+//! The signal beside "Voice Connected" takes the connection's colour (calls
+//! plan C4, desktop_call/connection.rs): hovering shows the ping, clicking
+//! opens ping, packet loss, the last minute's graph and the server. Under
+//! Disconnect, Discord's noise suppression toggle switches A2's setting,
+//! which the Voice & Video page shows and saves too.
+//!
 //! Every control is tagged for the QA control map (qa_layout.rs).
 use super::{
     ACTIVE, BOLD, El, FLOAT, GREEN, LINE, MUTED, Msg, RED, TEXT, TRAY, label, popover, surface,
@@ -20,13 +26,18 @@ use crate::hotkeys;
 use crate::{
     App,
     call_devices::Port,
-    desktop_call::{ActiveCall, GoLiveMsg, TalkGate, VideoInput, VoiceMenu},
+    call_settings::{Change, Event},
+    desktop_call::{ActiveCall, Connection, GoLiveMsg, Quality, TalkGate, VideoInput, VoiceMenu},
     qa_layout::tag,
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Length, Padding, color,
-    widget::{Column, Space, button, checkbox, column, container, row, scrollable, text, tooltip},
+    Border, Color, Fill, Length, Padding, Point, Rectangle, Renderer, Theme, color, mouse,
+    widget::{
+        Column, Space, button,
+        canvas::{self, Canvas, Path, Stroke},
+        checkbox, column, container, row, scrollable, text, tooltip,
+    },
 };
 
 use super::go_live::SHEET_WIDTH;
@@ -41,6 +52,7 @@ const LIVE: Color = color!(0x23764e);
 /// A menu item under the pointer.
 const PICK: Color = color!(0x4752c4);
 const SETTINGS_WIDTH: f32 = 300.;
+const CONNECTION_WIDTH: f32 = 260.;
 
 /// The call is running: not ending or ended.
 fn running(call: &ActiveCall) -> bool {
@@ -105,7 +117,7 @@ impl App {
             (!settings_open).then_some(VoiceMenu::Settings),
         ));
         let header = row![
-            icon(Icon::Signal, 18., color),
+            self.connection_signal(call, color),
             tag(
                 "call-status",
                 if active && connected(call) {
@@ -154,11 +166,46 @@ impl App {
         })
         .on_press_maybe(active.then_some(Msg::ReturnToCall(call.id)));
         let place = container(tag("call-room", "", "Open the call", place))
+            .width(Fill)
             .padding(Padding {
                 left: 24.,
                 ..Padding::ZERO
             })
             .clip(true);
+        // Noise suppression at hand, as on Discord: A2's setting, which the
+        // Voice & Video page shows and saves too.
+        let noise_on = self.voice.voice.noise_suppression;
+        let noise_tip = if noise_on {
+            "Noise suppression: on"
+        } else {
+            "Noise suppression: off"
+        };
+        let noise = button(hover_icon(
+            if noise_on {
+                Icon::Waveform
+            } else {
+                Icon::WaveformOff
+            },
+            18.,
+            24.,
+            ICON,
+            TEXT,
+        ))
+        .padding(0)
+        .style(plain)
+        .on_press_maybe(
+            active.then_some(Msg::Voice(Event::Set(Change::NoiseSuppression(!noise_on)))),
+        );
+        let place = row![
+            place,
+            tag(
+                "noise-suppression",
+                if noise_on { "on" } else { "off" },
+                noise_tip,
+                with_tip(noise, noise_tip, tooltip::Position::Top),
+            ),
+        ]
+        .align_y(Center);
         let mut media = row![].spacing(8);
         for (input, glyph, name) in [
             (VideoInput::Camera, Icon::Video, "camera"),
@@ -234,6 +281,50 @@ impl App {
                 })
                 .style(|_| surface(TRAY, 0.))
                 .into(),
+        )
+    }
+
+    /// The panel's signal: the connection's colour once connected, its ping
+    /// on hover, and connection info on a click.
+    fn connection_signal<'a>(&'a self, call: &'a ActiveCall, status: Color) -> El<'a> {
+        let live = running(call) && connected(call);
+        let (quality, ping) = {
+            let link = call.connection.borrow();
+            (link.quality(), link.ping())
+        };
+        let color = match quality {
+            _ if !live => status,
+            Quality::Unknown => status,
+            quality => quality_color(quality),
+        };
+        let open = running(call) && self.voice_popup == Some(VoiceMenu::Connection);
+        let tip = match ping {
+            Some(ping) if live => format!("Ping: {} ms", ping.round()),
+            _ if live => "Checking the connection…".to_owned(),
+            _ => "Connection info".to_owned(),
+        };
+        let signal = button(icon(Icon::Signal, 18., color))
+            .padding(0)
+            .style(plain)
+            .on_press_maybe(
+                running(call).then_some(Msg::VoiceMenu((!open).then_some(VoiceMenu::Connection))),
+            );
+        // No tooltip over its own open popover.
+        let signal: El<'a> = if open {
+            signal.into()
+        } else {
+            with_tip(signal, tip.clone(), tooltip::Position::Top)
+        };
+        popover::popover(
+            tag(
+                "connection",
+                if live { quality.name() } else { "unknown" },
+                tip,
+                signal,
+            ),
+            open.then(|| connection_info(&call.connection.borrow())),
+            popover::Place::Below,
+            Msg::VoiceMenu(None),
         )
     }
 
@@ -699,6 +790,190 @@ pub(super) fn choice_item(label: String, chosen: bool, action: Option<Msg>) -> E
         .into()
 }
 
+/// The signal's colour for a measured connection, as Discord's.
+fn quality_color(quality: Quality) -> Color {
+    match quality {
+        Quality::Good => GREEN,
+        Quality::Fair => YELLOW,
+        Quality::Poor => RED,
+        Quality::Unknown => MUTED,
+    }
+}
+
+/// The signal's popover: the connection's verdict, the last minute's ping,
+/// then ping, loss each way, the server and the route. Each figure is
+/// tagged for the QA control map with its value as the tooltip.
+fn connection_info(link: &Connection) -> El<'static> {
+    let quality = link.quality();
+    let verdict = match quality {
+        Quality::Good => "Good",
+        Quality::Fair => "Fair",
+        Quality::Poor => "Poor",
+        Quality::Unknown => "Measuring…",
+    };
+    let ms = |ping: Option<f32>| ping.map_or("—".to_owned(), |p| format!("{} ms", p.round()));
+    let share = |loss: Option<f32>| loss.map_or("—".to_owned(), |l| format!("{:.1} %", l * 100.));
+    let line = |name: &'static str, label: &'static str, value: String| -> El<'static> {
+        tag(
+            name,
+            "",
+            value.clone(),
+            row![
+                text(label).size(12).color(MUTED).width(Fill),
+                text(value).size(12).color(TEXT),
+            ]
+            .spacing(8),
+        )
+    };
+    let body = column![
+        row![
+            text("Connection")
+                .size(14)
+                .font(BOLD)
+                .color(TEXT)
+                .width(Fill),
+            tag(
+                "connection-quality",
+                quality.name(),
+                verdict,
+                text(verdict)
+                    .size(12)
+                    .font(BOLD)
+                    .color(if quality == Quality::Unknown {
+                        MUTED
+                    } else {
+                        quality_color(quality)
+                    }),
+            ),
+        ]
+        .align_y(Center),
+        Canvas::new(Graph {
+            pings: link.pings().collect(),
+        })
+        .width(Fill)
+        .height(64),
+        text("Ping over the last minute").size(11).color(MUTED),
+        line("connection-ping", "Ping", ms(link.ping())),
+        line(
+            "connection-average",
+            "Average ping",
+            ms(link.average_ping())
+        ),
+        line(
+            "connection-outbound-loss",
+            "Outbound packet loss",
+            share(link.outbound_loss()),
+        ),
+        line(
+            "connection-inbound-loss",
+            "Inbound packet loss",
+            share(link.inbound_loss()),
+        ),
+        line(
+            "connection-server",
+            "Server",
+            link.server.clone().unwrap_or_else(|| "Unknown".into()),
+        ),
+        line(
+            "connection-route",
+            "Route",
+            link.route.unwrap_or("—").to_owned(),
+        ),
+    ]
+    .spacing(6);
+    tag(
+        "connection-info",
+        quality.name(),
+        "",
+        container(body)
+            .width(CONNECTION_WIDTH)
+            .padding(12)
+            .style(|_| container::Style {
+                border: Border {
+                    color: color!(0x26272b),
+                    width: 1.,
+                    radius: 8.0.into(),
+                },
+                ..surface(FLOAT, 8.)
+            }),
+    )
+}
+
+/// The last minute's ping as a line, newest at the right, coloured by
+/// bucket, with the amber and red thresholds where the scale reaches them.
+/// Gaps (reconnecting) break the line.
+struct Graph {
+    pings: Vec<Option<f32>>,
+}
+
+/// The graph's top: a round figure above the minute's worst ping.
+fn graph_scale(pings: &[Option<f32>]) -> f32 {
+    let worst = pings.iter().flatten().copied().fold(0., f32::max) * 1.1;
+    [
+        100., 200., 300., 500., 750., 1000., 1500., 2000., 3000., 5000.,
+    ]
+    .into_iter()
+    .find(|step| worst <= *step)
+    .unwrap_or_else(|| (worst / 1000.).ceil() * 1000.)
+}
+
+impl canvas::Program<Msg> for Graph {
+    type State = ();
+    fn draw(
+        &self,
+        _: &(),
+        renderer: &Renderer,
+        _: &Theme,
+        bounds: Rectangle,
+        _: mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        use crate::desktop_call::{FAIR_PING, POOR_PING, WINDOW};
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let (w, h) = (bounds.width, bounds.height);
+        frame.fill(
+            &Path::rounded_rectangle(Point::ORIGIN, bounds.size(), 4.0.into()),
+            color!(0x1e1f22),
+        );
+        let scale = graph_scale(&self.pings);
+        let y = |ping: f32| h - 4. - (h - 8.) * (ping / scale).min(1.);
+        for (limit, line) in [(FAIR_PING, YELLOW), (POOR_PING, RED)] {
+            if limit < scale {
+                frame.stroke(
+                    &Path::line(Point::new(0., y(limit)), Point::new(w, y(limit))),
+                    Stroke::default()
+                        .with_width(1.)
+                        .with_color(Color { a: 0.35, ..line }),
+                );
+            }
+        }
+        frame.fill_text(canvas::Text {
+            content: format!("{scale} ms"),
+            position: Point::new(4., 2.),
+            color: MUTED,
+            size: 10.into(),
+            ..canvas::Text::default()
+        });
+        let step = w / (WINDOW - 1) as f32;
+        let n = self.pings.len();
+        let at = |i: usize, ping: f32| Point::new(w - (n - 1 - i) as f32 * step, y(ping));
+        for (i, ping) in self.pings.iter().enumerate() {
+            let Some(ping) = *ping else { continue };
+            let color = quality_color(Quality::of(Some(ping), None));
+            match self.pings.get(i + 1).copied().flatten() {
+                Some(next) => frame.stroke(
+                    &Path::line(at(i, ping), at(i + 1, next)),
+                    Stroke::default()
+                        .with_width(2.)
+                        .with_color(quality_color(Quality::of(Some(ping.max(next)), None))),
+                ),
+                // A lone reading, or the newest: a dot.
+                None => frame.fill(&Path::circle(at(i, ping), 2.), color),
+            }
+        }
+        vec![frame.into_geometry()]
+    }
+}
+
 fn separator() -> El<'static> {
     container(
         container(Space::new())
@@ -736,5 +1011,20 @@ pub(super) fn menu_item(_: &iced::Theme, s: button::Status) -> button::Style {
         },
         border: Border::default().rounded(4),
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_graph_tops_out_at_a_round_figure_over_the_worst_ping() {
+        assert_eq!(graph_scale(&[]), 100.);
+        assert_eq!(graph_scale(&[None, Some(12.), Some(80.)]), 100.);
+        assert_eq!(graph_scale(&[Some(95.)]), 200.);
+        assert_eq!(graph_scale(&[Some(310.), None]), 500.);
+        assert_eq!(graph_scale(&[Some(650.)]), 750.);
+        assert_eq!(graph_scale(&[Some(4800.)]), 6000.);
     }
 }

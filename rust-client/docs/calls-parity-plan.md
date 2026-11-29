@@ -88,7 +88,7 @@ bottom-left of the stage.
 
 | Area | Discord | Untethered today | Gap |
 |---|---|---|---|
-| **Voice Connected panel** | A compact block above the user panel. Green "Voice Connected" with a signal icon (click for ping and packet loss), "#channel / Server" link, Disconnect, noise-suppression toggle. Then Camera / Screen (/Activity / Soundboard) buttons | `call_bar` stacks status, room name, Mic/Camera/Screen/Hang-up icons, text buttons Deafen/Devices/Mixer, the PTT checkbox and a scrolling drawer of pick-lists and sliders ([view.rs:246-560](../rust-client/src/view.rs)) | Too tall and settings-heavy. Mute sits in the call block. No connection quality. No link back to the channel |
+| **Voice Connected panel** | A compact block above the user panel. Green "Voice Connected" with a signal icon (click for ping and packet loss), "#channel / Server" link, Disconnect, noise-suppression toggle. Then Camera / Screen (/Activity / Soundboard) buttons | `call_bar` stacks status, room name, Mic/Camera/Screen/Hang-up icons, text buttons Deafen/Devices/Mixer, the PTT checkbox and a scrolling drawer of pick-lists and sliders ([view.rs:246-560](../rust-client/src/view.rs)) | Too tall and settings-heavy. Mute sits in the call block. No connection quality. No link back to the channel. **Done:** layout, link and Disconnect (U1); signal colour, ping popover and noise-suppression toggle (C4) |
 | **Mute / Deafen** | In the user panel next to Settings, always visible, each with a chevron menu for input/output device. Also used outside calls (pre-mute before joining) | In the call block only. Deafen is a text button | Move into the restyled user panel. Allow muting before joining |
 | **Voice channel rows** | 24-px avatar, green speaking ring, red slashed mic/headphones icons, camera icon, red **LIVE** pill. Click LIVE to watch | Indented name. Bold green "Speaking" text ([view.rs:740-757](../rust-client/src/view.rs)) | Avatars, ring, state icons, LIVE, click-to-watch |
 | **Per-user volume** | Right-click a user → **User Volume** 0–200 %, Mute, Disable Video, Profile/Message | **Mixer** drawer in the call bar, voice rooms only | Context menu on rows and tiles. Local mute. DMs too |
@@ -207,7 +207,7 @@ modifies `main.rs`. **Phase 2** starts after the restyle is committed to `main`.
 | 3 | **C1** Hardware encoding and codec selection | VAAPI/NVENC, 1080p60 option | 11 |
 | 3 | **C2** Whole-system stream audio | "Everything except this call" | 14 |
 | 3 | **C3** Group DM calls · done | Ring several people | 13 |
-| 3 | **C4** Connection info | Ping/packet loss in the panel | 15 |
+| 3 | **C4** Connection info · done | Ping/packet loss in the panel | 15 |
 | 3 | **C5** Popout stream window | Separate OS window per stream | 16 |
 | 4 | **P1** Windows calls | | 17 |
 | 4 | **P2** Web calls | | 18 |
@@ -1006,11 +1006,39 @@ restores the earlier geometry.
   Alice's call carries on when Bob hangs up. Element logs one MissingKey as
   it joins (our first frames arrive before our rotated key) and decodes from
   then on. The other direction (Element calling a group DM) isn't tested.
-- **C4 Connection info** (`desktop_call.rs` stats summary, `view.rs` panel): RTT and
-  packet loss from the selected candidate pair, colored by thresholds, with a
-  popover graph. *Verify:* add delay and loss with `tc netem` on the
-  `--call-reconnect` namespace's veth. The indicator must move to the expected
-  bucket.
+- **C4 Connection info · done** (`desktop_call/connection.rs`,
+  `view/voice_panel.rs`): RTT and packet loss from the selected candidate
+  pair, colored by thresholds, with a popover graph. Both call loops (DMs and
+  voice rooms, all on LiveKit) read libwebrtc's stats every 2 s, only while
+  the call's room is up, into a watched one-minute window. Ping is the
+  selected candidate pair's current round trip (publisher first, then
+  subscriber, then the SFU's receiver reports); loss is counted per RTP
+  stream between samples, outbound from the SFU's receiver reports against
+  packets sent, inbound from packets received against those expected. The
+  signal beside "Voice Connected" is green, amber from an average ping of
+  250 ms or 5 % loss either way over the last 10 s, red from 500 ms or 15 %
+  (Discord publishes no cut-offs; these are our choice), and keeps the
+  status colour until the first ping. Hovering shows "Ping: N ms"; clicking
+  opens a popover with the minute's ping graph (coloured by bucket, the
+  thresholds drawn), ping, average, outbound and inbound loss, the server
+  (the SFU URL's host; LiveKit's SDK exposes no region) and the route (UDP,
+  TCP or TURN over UDP/TCP/TLS). A reconnect leaves a gap. Beside the room's
+  name, Discord's noise suppression toggle switches A2's setting, which
+  applies to the call at once and saves as the Voice & Video page does; the
+  two stay in sync.
+  *Verified:* `--call-quality` adds delay and loss with `tc netem` on the
+  `--call-reconnect` namespace's veth (the run's user namespace owns both
+  ends; no extra privileges). Debug client, load 3.6-7.6 (2026-11-29):
+  clean link green, "Ping: 1 ms", server 127.0.0.1:18820, route UDP;
+  300 ms toward the desktop amber after 9.9 s (popover 300 ms); 650 ms red
+  after 8.2 s (650 ms); back to green in 11.4 s; 25 % loss toward the
+  desktop red after 8.4 s, inbound loss 26.2 % once settled; 10 % amber
+  after 9.1 s, 8.6 % settled; 25 % loss from the desktop red after 6.0 s,
+  outbound loss 23.0 % settled; green again in 9.0 s. The panel's noise
+  toggle changed `voice.json` and the page's switch, and the page's switch
+  the panel. `--voice-room` sees all three panels green with a ping;
+  `--call-reconnect`, `--call-controls` and `--native-dm` still pass.
+  Screenshots: `experiments/rtc-audio/evidence/c4-connection-*.png`.
 - **C5 Popout stream window:** requires moving from `iced::application` to
   `iced::daemon` for multiple windows. Large refactor; schedule by demand.
 

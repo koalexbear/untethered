@@ -58,7 +58,7 @@ def sfu_audio(secret):
     return result
 
 
-def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=False,controls=False,devices=False,network_ports=None,outage_seconds=None,relay_links=None,sibling=None,set_dnd=None,muted_peer=False,notify=False):
+def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=False,controls=False,devices=False,network_ports=None,outage_seconds=None,relay_links=None,sibling=None,set_dnd=None,muted_peer=False,notify=False,quality=False):
     env=isolated_env(tmp,backend,"x11")
     start_display(stack,tmp,env,"x11",1280,900)
     if notify:
@@ -134,7 +134,7 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
     prefix=[]
     if network_ports:
         from qa_rtc_link import desktop_network
-        prefix,outage=desktop_network(stack,network_ports)
+        prefix,outage,veth=desktop_network(stack,network_ports)
     native_log=tmp/"native-rtc.log"
     layout=Layout(env["UNTETHERED_QA_LAYOUT"])
     logs={}
@@ -293,6 +293,10 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
         evidence("dm-call")
         if relay_links:
             check_relay(widget)
+        elif network_ports and quality:
+            # Connection info (calls plan C4) under tc netem on the veth.
+            from qa_call_quality import connection_quality
+            connection_quality(layout,lambda x,y:press((x,y)),veth,settings,env["UNTETHERED_PROFILE"],evidence)
         elif network_ports:
             if outage_seconds<LEASE:
                 reconnect_call(page,widget,room,lambda:speakers[0],new_tone,outage,find,streams,secret,alice,bob,outage_seconds)
