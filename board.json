@@ -525,6 +525,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares ROADMAP.md, experiments/rtc-audio/run_element.sh, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T01:02:40Z",
+     "by": "rnnoise",
+     "text": "rnnoise: builds on overnight. scripts/qa_call_quality.py noise section rewritten: page choices voice-noise-strong/-standard/-off replace the voice-noise switch; it now picks Strong, toggles off and back (must return to Strong), restores. view/voice_panel.rs: tooltip says 'Noise suppression: Standard/Strong/off' (Noise import); the toggle still sends Change::NoiseSuppression."
     }
    ],
    "owner": "c4-connection",
