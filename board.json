@@ -1465,9 +1465,9 @@
     "scripts/qa_search_index.py",
     "scripts/qa_search_index_web.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Browser test for encrypted search indexing",
-   "updated": "2026-11-29T02:06:31Z",
+   "updated": "2026-11-29T02:07:18Z",
    "worktree": ".claude/worktrees/agent-a90bc4126fc264a42"
   }
  },
