@@ -2558,6 +2558,9 @@ fn main() -> iced::Result {
     perf::start();
     #[cfg(not(target_arch = "wasm32"))]
     runtime::limit_arenas();
+    // Hardware video decoding off while still single-threaded (calls plan C1).
+    #[cfg(target_os = "linux")]
+    desktop_call::encoding::before_threads();
     // Call fixtures (debug builds): prepare a matrix-sdk profile and exit.
     #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     if let Some(seed) = std::env::var_os("UNTETHERED_QA_SEED") {

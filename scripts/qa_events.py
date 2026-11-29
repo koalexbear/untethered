@@ -16,6 +16,9 @@ Entries:
   {"kind":"alert", room_id, event_id, sender, body, sound}
      the notifications the engine passed to the app.
   {"kind":"account_data", type, content}
+  {"kind":"video_encoder", source, codec, implementation, hardware}
+     the encoder a video track we send ("screen" or "camera") runs on,
+     each time it changes (calls plan C1).
 """
 import json
 import os

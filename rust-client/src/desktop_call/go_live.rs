@@ -3,13 +3,14 @@
 //!
 //! The Screen button opens the sheet: where the share comes from (the
 //! desktop's picker, or the screen or window shared last, through the
-//! portal's restore token), its resolution and frame rate, and the sound
-//! that goes with it: one application's, or the entire system's except
-//! Untethered's (calls plan C2). Go Live starts the share with them.
-//! While sharing, the same sheet is Stream settings: a new size or rate
-//! reads the same portal session again (no new prompt), and a new sound
-//! source swaps only the sound.
-use super::{Resolution, ShareSettings, ShareSound, VideoInput, VoiceMenu};
+//! portal's restore token), its resolution, frame rate and codec (calls
+//! plan C1, `encoding.rs`), and the sound that goes with it: one
+//! application's, or the entire system's except Untethered's (calls plan
+//! C2). Go Live starts the share with them. While sharing, the same sheet
+//! is Stream settings: a new size, rate or codec reads the same portal
+//! session again (no new prompt), and a new sound source swaps only the
+//! sound.
+use super::{Codec, Resolution, ShareSettings, ShareSound, VideoInput, VoiceMenu};
 use uuid::Uuid;
 
 /// Where the next share comes from.
@@ -50,6 +51,7 @@ pub enum GoLiveMsg {
     Pick(Pick),
     Resolution(Resolution),
     Fps(u32),
+    Codec(Codec),
     Audio(Option<ShareSound>),
     /// Go Live with the sheet's choices, or apply them to the share.
     Confirm,
@@ -104,6 +106,7 @@ impl crate::App {
                     state.draft.settings.fps = fps;
                 }
             }
+            GoLiveMsg::Codec(codec) => state.draft.settings.codec = codec,
             GoLiveMsg::Audio(sound) => {
                 if sound.as_ref().is_none_or(|s| available(s, streams)) {
                     state.draft.audio = sound;
@@ -243,12 +246,14 @@ mod tests {
         go(&mut app, GoLiveMsg::Resolution(Resolution::P720));
         go(&mut app, GoLiveMsg::Fps(60));
         go(&mut app, GoLiveMsg::Fps(24));
+        go(&mut app, GoLiveMsg::Codec(Codec::Vp9));
         go(&mut app, GoLiveMsg::Audio(Some(gone.clone())));
         assert!(draft(&app).audio.is_none());
         go(&mut app, GoLiveMsg::Audio(Some(prism.clone())));
         let chosen = ShareSettings {
             resolution: Resolution::P720,
             fps: 60,
+            codec: Codec::Vp9,
         };
         assert_eq!(draft(&app).settings, chosen);
         go(&mut app, GoLiveMsg::Confirm);
@@ -273,10 +278,14 @@ mod tests {
         // Applying the same sound keeps its request (it doesn't restart).
         let sound = started.send_app.as_ref().unwrap().0;
         go(&mut app, GoLiveMsg::Resolution(Resolution::P1080));
+        go(&mut app, GoLiveMsg::Codec(Codec::H264));
         go(&mut app, GoLiveMsg::Confirm);
         let applied = mode(&app);
         assert_eq!(applied.video[screen], Some(request));
         assert_eq!(applied.share.resolution, Resolution::P1080);
+        // A new codec, like a new size, republishes on the same portal
+        // session: the share's request stays.
+        assert_eq!(applied.share.codec, Codec::H264);
         assert_eq!(applied.send_app.as_ref().unwrap().0, sound);
         // No sound: only the sound stops.
         go(&mut app, GoLiveMsg::Open);

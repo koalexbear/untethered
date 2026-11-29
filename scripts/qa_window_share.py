@@ -91,6 +91,53 @@ def debug_stats(desk):
         desk.stats=None
         return False
 
+def share_codec():
+    """Go Live's codec for the fixtures' shares (calls plan C1):
+    RTC_QA_SHARE_CODEC=auto (the default), h264, vp9 or vp8."""
+    return os.getenv("RTC_QA_SHARE_CODEC","auto").lower()
+
+def check_encoder(sender,out):
+    """The share's encoder follows calls plan C1: on Auto, H.264 on a
+    hardware encoder where there is one and VP8 in software where there
+    isn't (or UNTETHERED_VIDEO_ENCODER=software turns it off); a chosen
+    codec as chosen, VP8 and VP9 always in software. Where webrtc-sys's
+    NVENC fails to start (its uninitialised profile GUID), libwebrtc falls
+    back to OpenH264: Auto's H.264 in software, said so. The stats, the QA
+    event log and the connection popover agree."""
+    codec,enc=out.get("codec","-"),out.get("encoder","-").replace("_"," ")
+    hardware=out.get("hw")=="1" or any(n in enc for n in ("NVIDIA","VAAPI"))
+    want=share_codec();forced=os.getenv("UNTETHERED_VIDEO_ENCODER","").lower()
+    print(f"Share encoder: {codec} on {enc} ({'hardware' if hardware else 'software'}); Go Live codec {want}"
+          +(f", UNTETHERED_VIDEO_ENCODER={forced}" if forced else "")+".",flush=True)
+    assert enc!="-",out
+    if forced in ("software","off","0"):
+        assert not hardware,("hardware encoding was turned off",out)
+        if want=="auto":assert codec=="VP8",("Auto without hardware: VP8",out)
+    if want=="auto":
+        assert (codec,hardware) in (("H264",True),("VP8",False),("H264",False)),("Auto: H.264 on hardware, else VP8",out)
+        if codec=="H264" and not hardware:
+            assert "OpenH264" in enc,out
+            print("Note: a hardware encoder was found but didn't start; libwebrtc fell back to OpenH264.",flush=True)
+    else:assert codec.lower()==want,(want,out)
+    if want in ("vp8","vp9"):assert not hardware,out
+    from qa_events import entries
+    from pathlib import Path
+    def logged():
+        found=[e for e in entries(Path(sender.env["UNTETHERED_QA_EVENTS"]).parent,"video_encoder") if e["source"]=="screen"]
+        return found and found[-1]
+    event=wait_for("the share's encoder in the QA event log",logged,10)
+    assert event["implementation"] in enc and event["hardware"]==hardware,(event,out)
+    layout=sender.layout
+    sender.close_popups("connection")
+    sender.press(*layout.wait("connection"))
+    tip=f"{event['codec']}: {event['implementation']}"
+    wait_for("the connection popover shows the share's encoder",lambda:(c:=layout.get("connection-screen-encoder"))
+             and c["tip"]==tip and c["state"]==("hardware" if hardware else "software"),8)
+    shown=layout.get("connection-screen-encoder")
+    print(f"Connection popover: {shown['text']!r} (state {shown['state']}).",flush=True)
+    sender.press(*layout.wait("connection"))
+    wait_for("connection info closed",lambda:not layout.get("connection-info"),8)
+
 def check_video_rate(sender,peers,others=()):
     """Sender encodes the share at >=1280 px and >=24 fps; each receiver decodes >=24 fps.
 
@@ -102,8 +149,11 @@ def check_video_rate(sender,peers,others=()):
         return (out[0],[g[0] for g in got]) if len(out)==1 and all(len(g)==1 for g in got) else None
     wait_for("video stats from the sender and both receivers",sample,30)
     pids=[sender.client.pid,*children(sender.client.pid),*(p.client.pid for p in peers),*(pid for _,pid in others)]
-    usage=process_cpu(pids)
+    # RTC_QA_CPU_SECONDS lengthens the window, for calls plan C1's 60 s figures.
+    seconds=int(os.getenv("RTC_QA_CPU_SECONDS","8"))
+    usage=process_cpu(pids,seconds)
     out,inbound=sample()
+    check_encoder(sender,out)
     capture=re.findall(r"^RTC video capture .* fps=([\d.]+)$",sender.stats.read_text(errors="replace"),re.M)
     rendered=[list(video_stats(p,"render").values()) for p in peers]
     print(f"Video: sender captures {capture[-1] if capture else '?'} fps and encodes {out['width']}x{out['height']} "
@@ -113,7 +163,7 @@ def check_video_rate(sender,peers,others=()):
           +" / ".join(f"{r[0]['fps']:.1f} fps, {r[0]['convert_ms']} ms per frame" if r else "n/a" for r in rendered),flush=True)
     n=len(peers)
     children_of=pids[1:len(pids)-n-len(others)]
-    print("CPU over 8 s (100% = one core): "+"; ".join([cpu_line("sender client",usage[pids[0]]),
+    print(f"CPU over {seconds} s (100% = one core): "+"; ".join([cpu_line("sender client",usage[pids[0]]),
           *(cpu_line("sender child "+comm(c),usage[c]) for c in children_of if usage[c][0]>=1),
           *(cpu_line(f"receiver {i+1}",usage[p.client.pid]) for i,p in enumerate(peers)),
           *(cpu_line(label,usage[pid]) for label,pid in others)]),flush=True)
@@ -244,7 +294,7 @@ def go_live(desk,res="1080p",fps=30,pick="picker"):
     selection. Nothing to do while a share is starting or live already."""
     if desk.layout.state("screen") not in (None,"off"):return
     open_sheet(desk)
-    sheet_choose(desk,f"go-live-pick-{pick}",f"go-live-res-{res}",f"go-live-fps-{fps}")
+    sheet_choose(desk,f"go-live-pick-{pick}",f"go-live-res-{res}",f"go-live-fps-{fps}",f"go-live-codec-{share_codec()}")
     evidence([desk],f"go-live-{pick}")
     confirm_sheet(desk)
 
