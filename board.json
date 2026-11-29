@@ -196,9 +196,9 @@
     "scripts/qa_voice_room.py",
     "scripts/qa_window_share.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Call stage polish",
-   "updated": "2026-11-28T23:55:49Z",
+   "updated": "2026-11-29T00:06:27Z",
    "worktree": ".claude/worktrees/u6-stage-polish-d9765f"
   },
   "calls-c2": {
