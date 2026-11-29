@@ -1,45 +1,5 @@
 {
  "claims": {
-  "msc-drafts": {
-   "branch": "claude/msc-drafts",
-   "claimed": "2026-11-29T01:33:10Z",
-   "notes": [
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares ROADMAP.md: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:49:24Z",
-     "by": "claude/msc-drafts",
-     "text": "msc-drafts: ready for review. Commit 7acaaf8 on claude/msc-drafts (from overnight a1d25a3), docs only: rust-client/docs/msc/ with README index + 9 drafts (space-folders, space-banner, role-names, profile-fields, call-participant-state, account-preferences, saved-status, space-notifications, posting-restore), each from the code that writes/reads it; ROADMAP rule 6 gains one sentence pointing there. Open questions in the index: three namespaces (io.github.koalexbear.untethered.*, io.untethered.call.state, com.untethered.*.v1 for space alerts + posting restore), .banner names both a state event and a profile field, scripts/qa_read_state.py still waits for com.untethered.read_receipts.v1 (likely broken since S1). No code renamed. check --base overnight clean; no cargo run (no code changed)."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares ROADMAP.md: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    },
-    {
-     "at": "2026-11-29T02:06:50Z",
-     "by": "web-search-index",
-     "text": "web-search-index (builds on overnight): ROADMAP.md only the N7 row's last cell (one sentence on scripts/qa_search_index_web.py) and the search known-gap bullet (browser now tested, 429 in the browser); README.md one sentence in the Search paragraph (live-test links). No other lines."
-    },
-    {
-     "at": "2026-11-29T02:43:16Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (c687094); five checks pass there (551 tests). Not on main yet: waiting for the user's go to land and push."
-    }
-   ],
-   "owner": "msc-drafts",
-   "paths": [
-    "ROADMAP.md",
-    "rust-client/docs/msc"
-   ],
-   "status": "review",
-   "title": "MSC drafts for Untethered's own formats",
-   "updated": "2026-11-29T01:49:30Z",
-   "worktree": ".claude/worktrees/agent-a9cdd98fdc6ba57a3"
-  },
   "rnnoise": {
    "branch": "claude/rnnoise",
    "claimed": "2026-11-29T00:28:56Z",
@@ -942,6 +902,15 @@
    "owner": "polls-m9",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Polls: stable names and editing"
+  },
+  {
+   "branch": "claude/msc-drafts",
+   "claimed": "2026-11-29T01:33:10Z",
+   "finished": "2026-11-29T10:39:39Z",
+   "id": "msc-drafts",
+   "owner": "msc-drafts",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "MSC drafts for Untethered's own formats"
   }
  ]
 }
