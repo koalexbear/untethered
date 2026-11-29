@@ -1456,7 +1456,13 @@
   "web-search-index": {
    "branch": "claude/web-search-index",
    "claimed": "2026-11-29T01:33:06Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T02:07:20Z",
+     "by": "web-search-index",
+     "text": "web-search-index: ready for review. Commit 787f772 on claude/web-search-index (from overnight a1d25a3). New scripts/qa_search_index_web.py (Chromium, release wasm, through qa_search_index.py's proxy). Fix in engine/search_index.rs: in the browser the SDK returns a 429 instead of waiting it out; the indexer cooled the room 5 min, now waits 2x Retry-After and asks the same page again (Page::again, unit-tested). Proxy counts GET /messages only (CORS preflights) and its 429 has ACAO. Docs: ROADMAP N7 row + known gap, README Search links. Checks: fmt, clippy 0 warnings, 529+2 tests, wasm32, windows-gnu; check --base overnight clean. Live: web fixture PASS x2 (load 3-8.5), FAIL without the fix (no 4 pages in 120 s); desktop qa_search_index.py PASS (load 3-7). Untested: hidden-tab timer throttling."
+    }
+   ],
    "owner": "web-search-index",
    "paths": [
     "README.md",
@@ -1467,7 +1473,7 @@
    ],
    "status": "review",
    "title": "Browser test for encrypted search indexing",
-   "updated": "2026-11-29T02:07:18Z",
+   "updated": "2026-11-29T02:07:20Z",
    "worktree": ".claude/worktrees/agent-a90bc4126fc264a42"
   }
  },
