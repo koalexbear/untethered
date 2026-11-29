@@ -114,6 +114,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, rust-client/src/view.rs, rust-client/src/view/call_stage.rs, scripts/qa_layout.py, scripts/qa_window_share.py: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
     }
    ],
    "owner": "u4-go-live",
@@ -192,6 +197,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, rust-client/src/stage.rs, rust-client/src/view.rs, rust-client/src/view/call_stage.rs, scripts/qa_layout.py, scripts/qa_window_share.py: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
     }
    ],
    "owner": "u6-stage",
@@ -239,6 +249,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares PKGBUILD, README.md, ROADMAP.md, rust-client/Cargo.toml, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
     }
    ],
    "owner": "c2-system-audio",
@@ -353,6 +368,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
     }
    ],
    "owner": "c3-group-calls",
@@ -411,6 +431,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/view/voice_panel.rs: builds on overnight, where that work is merged"
     }
    ],
    "owner": "c4-connection",
@@ -444,7 +469,13 @@
   "calls-c5": {
    "branch": "claude/calls-c5-popout",
    "claimed": "2026-11-29T00:28:47Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
+    }
+   ],
    "owner": "c5-popout",
    "paths": [
     "README.md",
@@ -508,6 +539,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
     }
    ],
    "owner": "gaps-sweep",
@@ -605,6 +641,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/src/main.rs, scripts/qa_layout.py: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/src/view/user_settings.rs: builds on overnight, where that work is merged"
     }
    ],
    "owner": "packs-m11",
@@ -707,6 +748,11 @@
      "at": "2026-11-29T00:28:47Z",
      "by": "c5-popout",
      "text": "[calls-c5] shares ROADMAP.md, rust-client/src/view.rs: builds on overnight, where that work is merged"
+    },
+    {
+     "at": "2026-11-29T00:28:56Z",
+     "by": "rnnoise",
+     "text": "[rnnoise] shares ROADMAP.md: builds on overnight, where that work is merged"
     }
    ],
    "owner": "polls-m9",
@@ -727,6 +773,30 @@
    "title": "Polls: stable names and editing",
    "updated": "2026-11-28T22:57:28Z",
    "worktree": ".claude/worktrees/m9-polls-ad0a7f"
+  },
+  "rnnoise": {
+   "branch": "claude/rnnoise",
+   "claimed": "2026-11-29T00:28:56Z",
+   "notes": [],
+   "owner": "rnnoise",
+   "paths": [
+    "PKGBUILD",
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/Cargo.lock",
+    "rust-client/Cargo.toml",
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/call_settings.rs",
+    "rust-client/src/desktop_call/audio.rs",
+    "rust-client/src/view/user_settings.rs",
+    "rust-client/src/view/voice_panel.rs",
+    "rust-client/src/view/voice_settings.rs",
+    "scripts/qa_voice_processing.py"
+   ],
+   "status": "working",
+   "title": "Strong noise suppression (RNNoise)",
+   "updated": "2026-11-29T00:28:56Z",
+   "worktree": ".claude/worktrees/agent-a9a7ecefd8c023166"
   }
  },
  "done": [
