@@ -1,26 +1,5 @@
 {
- "claims": {
-  "notification-targets": {
-   "branch": "opencode/notification-targets",
-   "claimed": "2026-11-29T16:29:37Z",
-   "notes": [],
-   "owner": "opencode/notification-targets",
-   "paths": [
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/src/incoming.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/notifications.rs",
-    "rust-client/src/notifications/activation.rs",
-    "rust-client/src/notifications/desktop.rs",
-    "scripts/qa_notification_click.py"
-   ],
-   "status": "review",
-   "title": "Open the notified message or call when a Linux desktop popup is clicked",
-   "updated": "2026-11-29T16:39:07Z",
-   "worktree": ".opencode/worktrees/notification-targets"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -876,6 +855,15 @@
    "owner": "opencode/m10-windows-voice",
    "result": "merged as 2bf9a6f and pushed to main; Windows executable tested under Wine for cancellation, microphone release and encrypted Element playback; native Windows capture unverified",
    "title": "M10: record and send voice messages on Windows"
+  },
+  {
+   "branch": "opencode/notification-targets",
+   "claimed": "2026-11-29T16:29:37Z",
+   "finished": "2026-11-29T16:43:16Z",
+   "id": "notification-targets",
+   "owner": "opencode/notification-targets",
+   "result": "merged as e413710 and pushed to main; message popup click focused the target message on Plasma 6.8.3, including from the tray",
+   "title": "Open the notified message or call when a Linux desktop popup is clicked"
   }
  ]
 }
