@@ -1,31 +1,5 @@
 {
  "claims": {
-  "fix-read-state-qa": {
-   "branch": "claude/fix-read-state-qa",
-   "claimed": "2026-11-29T01:50:15Z",
-   "notes": [
-    {
-     "at": "2026-11-29T02:00:24Z",
-     "by": "claude/fix-read-state-qa",
-     "text": "fix-read-state-qa: ready for review, c015148 on claude/fix-read-state-qa (from overnight b111696). Scripts/docs only, no Rust. The unmodified fixture failed EARLIER than the account-data step: 'web search active' waited for N7's removed 'Check coverage'. Fixed that (Return to timeline), then the opt-in step: name now opens the N4 status menu -> User Settings -> Privacy -> Send read receipts switch (pixel-located), waits for the detail text, reads io.github.koalexbear.untethered.read_receipts from the native QA log. --read-state passed twice (load 6.0-7.2). No client bug. Docs: replies-element.md and matrix-sdk-migration.md name S1's keys (migration doc keeps the old key as history). work.py check --base overnight clean. Not mine but likely broken the same way: qa_room_search.py and qa_mentions_inbox.py still look for 'coverage'; qa_typing.py clicks the name (status menu since N4) to open User Settings."
-    },
-    {
-     "at": "2026-11-29T02:43:18Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (c687094); five checks pass there (551 tests). Not on main yet: waiting for the user's go to land and push."
-    }
-   ],
-   "owner": "fix-read-state-qa",
-   "paths": [
-    "rust-client/docs/matrix-sdk-migration.md",
-    "scripts/qa_read_state.py",
-    "scripts/replies-element.md"
-   ],
-   "status": "review",
-   "title": "qa_read_state.py waits for a name S1 retired",
-   "updated": "2026-11-29T02:00:30Z",
-   "worktree": ".claude/worktrees/agent-ad6e62ccbadf02096"
-  },
   "fixture-sweep": {
    "branch": "claude/fixture-sweep",
    "claimed": "2026-11-29T02:01:11Z",
@@ -1426,6 +1400,15 @@
    "owner": "c5-popout",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Popout stream window"
+  },
+  {
+   "branch": "claude/fix-read-state-qa",
+   "claimed": "2026-11-29T01:50:15Z",
+   "finished": "2026-11-29T10:39:28Z",
+   "id": "fix-read-state-qa",
+   "owner": "fix-read-state-qa",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "qa_read_state.py waits for a name S1 retired"
   }
  ]
 }
