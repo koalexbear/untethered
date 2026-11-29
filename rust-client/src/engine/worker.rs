@@ -218,13 +218,11 @@ async fn relay(
                         if let Some((result, fit)) = previews.remove(&request) {
                             let image = bytes(&data);
                             rt::spawn(async move {
-                                let handle = match image {
-                                    Some(image) => crate::preview::inline(image, fit)
-                                        .await
-                                        .map(crate::preview::Picture::Still),
+                                let picture = match image {
+                                    Some(image) => crate::preview::inline(image, fit).await,
                                     None => None,
                                 };
-                                let _ = result.send(handle).await;
+                                let _ = result.send(picture).await;
                             });
                         }
                     }

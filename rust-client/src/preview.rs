@@ -8,8 +8,6 @@ use std::{sync::Arc, time::Duration};
 #[derive(Clone, Debug)]
 pub enum Picture {
     Still(Handle),
-    /// Desktop only: the browser decodes pictures still.
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Moving(Arc<Frames>),
 }
 impl Picture {
@@ -113,11 +111,9 @@ pub const INLINE_WIDTH: u32 = 400;
 pub const INLINE_HEIGHT: u32 = 260;
 
 /// Frames an animation keeps at most.
-#[cfg(not(target_arch = "wasm32"))]
 const MAX_FRAMES: usize = 300;
 
 /// The memory an animation's frames may take, by what they're for.
-#[cfg(not(target_arch = "wasm32"))]
 fn frame_budget(fit: crate::media::Fit) -> usize {
     use crate::media::Fit;
     match fit {
@@ -201,26 +197,54 @@ pub async fn inline(bytes: Vec<u8>, fit: crate::media::Fit) -> Option<Picture> {
 
 /// An inline timeline image from fetched bytes, decoded by the browser.
 #[cfg(target_arch = "wasm32")]
-pub async fn inline(bytes: Vec<u8>, fit: crate::media::Fit) -> Option<Handle> {
+pub async fn inline(bytes: Vec<u8>, fit: crate::media::Fit) -> Option<Picture> {
+    use wasm_bindgen::JsCast;
     let _permit = DECODERS.acquire().await;
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes.as_slice()));
+    let (width, height) = browser_size(&bytes, fit.bounds())?;
+    let mime = match image::guess_format(&bytes) {
+        Ok(image::ImageFormat::Gif) => Some("image/gif"),
+        Ok(image::ImageFormat::WebP) => Some("image/webp"),
+        _ => None,
+    };
+    let data = js_sys::Uint8Array::from(bytes.as_slice());
+    if let Some(mime) = mime {
+        let frame_bytes = (width * height * 4) as usize;
+        let limit = MAX_FRAMES.min(frame_budget(fit) / frame_bytes);
+        if let Ok(decoded) =
+            crate::web_files::animation_frames(&data, mime, width, height, limit).await
+            && decoded.length() > 1
+        {
+            let mut frames = Vec::with_capacity(decoded.length() as usize);
+            for pair in decoded {
+                let pair: js_sys::Array = pair.unchecked_into();
+                let pixels = pair.get(0).unchecked_into::<js_sys::Uint8Array>().to_vec();
+                let ms = pair.get(1).as_f64().unwrap_or_default() as u64;
+                let delay = Duration::from_millis(if ms < 20 { 100 } else { ms });
+                frames.push((Handle::from_rgba(width, height, pixels), delay));
+            }
+            return Some(Picture::Moving(Arc::new(Frames { frames })));
+        }
+    }
+    let parts = js_sys::Array::of1(&data);
     let blob = web_sys::Blob::new_with_u8_array_sequence(&parts).ok()?;
-    let (width, height) = fit.bounds();
-    blob_thumbnail(&blob, width, height).await
+    browser_still(&blob, width, height)
+        .await
+        .map(Picture::Still)
 }
 
 #[cfg(target_arch = "wasm32")]
 async fn browser_thumbnail(source: &LocalFile) -> Option<Handle> {
-    blob_thumbnail(&source.file, WIDTH, HEIGHT).await
-}
-#[cfg(target_arch = "wasm32")]
-pub async fn blob_thumbnail(source: &web_sys::Blob, width: u32, height: u32) -> Option<Handle> {
     use wasm_bindgen_futures::JsFuture;
     // Read only the header before letting the browser decode the raster. In
     // particular a renamed SVG or a huge raster never enters the drawing path.
-    let head = source.slice_with_f64_and_f64(0., 262144.).ok()?;
+    let head = source.file.slice_with_f64_and_f64(0., 262144.).ok()?;
     let bytes = js_sys::Uint8Array::new(&JsFuture::from(head.array_buffer()).await.ok()?).to_vec();
-    let dims = imagesize::blob_size(&bytes).ok()?;
+    let (width, height) = browser_size(&bytes, (WIDTH, HEIGHT))?;
+    browser_still(&source.file, width, height).await
+}
+#[cfg(target_arch = "wasm32")]
+fn browser_size(bytes: &[u8], (width, height): (u32, u32)) -> Option<(u32, u32)> {
+    let dims = imagesize::blob_size(bytes).ok()?;
     let (w, h): (u32, u32) = (dims.width.try_into().ok()?, dims.height.try_into().ok()?);
     if !valid_size(w, h) {
         return None;
@@ -232,6 +256,10 @@ pub async fn blob_thumbnail(source: &web_sys::Blob, width: u32, height: u32) -> 
         .min(1.);
     let width = ((f64::from(w) * scale).round() as u32).max(1);
     let height = ((f64::from(h) * scale).round() as u32).max(1);
+    Some((width, height))
+}
+#[cfg(target_arch = "wasm32")]
+async fn browser_still(source: &web_sys::Blob, width: u32, height: u32) -> Option<Handle> {
     let pixels = crate::web_files::thumbnail(source, width, height)
         .await
         .ok()?;
