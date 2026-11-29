@@ -16,6 +16,22 @@
    "title": "Account: session verification, sign-out everywhere and recovery health",
    "updated": "2026-11-29T14:34:14Z",
    "worktree": ".opencode/worktrees/sign-in-and-account"
+  },
+  "m9-moderator-end": {
+   "branch": "opencode/sign-in-and-account",
+   "claimed": "2026-11-29T14:35:41Z",
+   "notes": [],
+   "owner": "opencode/sign-in-and-account",
+   "paths": [
+    "rust-client/src/engine/polls.rs",
+    "rust-client/src/polls.rs",
+    "rust-client/src/view/polls.rs",
+    "scripts/qa_polls.py"
+   ],
+   "status": "working",
+   "title": "M9 follow-up: honor moderator endings for stable-name polls",
+   "updated": "2026-11-29T14:35:41Z",
+   "worktree": ".opencode/worktrees/sign-in-and-account"
   }
  },
  "done": [

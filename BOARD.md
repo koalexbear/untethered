@@ -5,6 +5,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | S2 | Account: session verification, sign-out everywhere and recovery health | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:34:14Z | `rust-client/src/engine/account.rs`, `rust-client/src/engine/account_ui.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/verify.rs`, `rust-client/src/view/sdk_account.rs` |
+| m9-moderator-end | M9 follow-up: honor moderator endings for stable-name polls | opencode/sign-in-and-account | `opencode/sign-in-and-account` | working | 2026-11-29T14:35:41Z | `rust-client/src/engine/polls.rs`, `rust-client/src/polls.rs`, `rust-client/src/view/polls.rs`, `scripts/qa_polls.py` |
 
 ## Done
 
