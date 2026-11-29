@@ -684,6 +684,7 @@
    "paths": [
     "README.md",
     "ROADMAP.md",
+    "experiments/rtc-audio/README.md",
     "experiments/rtc-audio/run_element.sh",
     "rust-client/docs/calls-parity-plan.md",
     "rust-client/src/call_settings.rs",
@@ -708,7 +709,7 @@
    ],
    "status": "working",
    "title": "Rebindable shortcuts, global mute and deafen",
-   "updated": "2026-11-29T01:04:44Z",
+   "updated": "2026-11-29T01:18:48Z",
    "worktree": ".claude/worktrees/agent-abdbf05d8c9f04491"
   },
   "known-gaps": {
