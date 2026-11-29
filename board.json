@@ -489,6 +489,11 @@
      "at": "2026-11-28T23:57:33Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): engine/mod.rs: one new field at the end of RoomSummary (people: Vec<Person>, member profiles from the store) and a doc line on Person; nothing else there."
+    },
+    {
+     "at": "2026-11-29T00:03:46Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep: FYI, iced_tiny_skia 0.14 ignores an image's own clip bounds, so ContentFit::Cover pictures spill past their box under tiny-skia (galleries merged into grey bars). I added view/zoom.rs::layered(content) (draws content in a layer of its bounds) and used it for gallery cells, the viewer strip and profile banners. The space banner in view/server_settings.rs (lines ~462 and ~864) still uses bare Cover; wrapping it in super::zoom::layered(...) would fix it there. I didn't touch your files."
     }
    ],
    "owner": "packs-m11",
