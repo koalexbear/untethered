@@ -7,10 +7,13 @@
 //! - Order: the rooms of the latest search first, then the most recently
 //!   active. A room open in the App is left to its timeline.
 //! - Pace: a burst of a few pages with a pause after each, then a rest. A
-//!   page that took long (the SDK waits out a 429's Retry-After inside the
-//!   request before it asks again; a busy homeserver answers slowly) or
-//!   failed makes the pauses longer; fast pages shorten them again. Nothing
-//!   is fetched while the user scrolls a timeline or a call runs.
+//!   page that took long (on the desktop the SDK waits out a 429's
+//!   Retry-After inside the request before it asks again; a busy homeserver
+//!   answers slowly) or failed makes the pauses longer; fast pages shorten
+//!   them again. In the browser the SDK asks once, so the 429 itself comes
+//!   back: the indexer waits twice its Retry-After and asks for the same
+//!   page again. Nothing is fetched while the user scrolls a timeline or a
+//!   call runs.
 //! - Resuming: where each room stands comes from the event cache store,
 //!   which persists: its chunks of events and the gaps between them, each
 //!   with the homeserver's token to fill it. After a restart a room goes on
@@ -177,7 +180,8 @@ enum Page {
     /// It took long: the SDK waited out a 429 before asking again, or the
     /// homeserver is busy.
     Slow,
-    /// A 429 the SDK gave up on, with the homeserver's wait.
+    /// A 429 that came back, with the homeserver's wait: the SDK gave up
+    /// waiting it out, or (in the browser) never does.
     Limited(Option<Duration>),
     Failed,
 }
@@ -200,6 +204,12 @@ impl Page {
             }),
             _ => Page::Failed,
         }
+    }
+    /// After a page that went wrong: whether to ask for it again once the
+    /// pause is over (the homeserver asked to wait) rather than let the room
+    /// sit out.
+    fn again(self) -> bool {
+        matches!(self, Page::Limited(_))
     }
 }
 
@@ -771,7 +781,18 @@ impl Indexer {
             let outcome = match result {
                 Ok(outcome) => outcome,
                 Err(e) => {
-                    let pause = self.pace.after(Page::failed(&e));
+                    let page = Page::failed(&e);
+                    let pause = self.pace.after(page);
+                    if page.again() {
+                        // A 429 (in the browser the SDK asks only once, so
+                        // it comes back here): wait twice what the homeserver
+                        // asked and try the same page again.
+                        self.report(Status::Slowed).await;
+                        if !self.pause(pause).await {
+                            return End::Stopped;
+                        }
+                        continue;
+                    }
                     self.cool(room);
                     self.report(Status::Slowed).await;
                     return if self.pause(pause).await {
@@ -955,5 +976,9 @@ mod tests {
         );
         assert_eq!(Page::refused(Some(&ErrorKind::Forbidden)), Page::Failed);
         assert_eq!(Page::refused(None), Page::Failed);
+        // A 429 asks for the same page again after the pause; a failure lets
+        // the room sit out.
+        assert!(Page::Limited(None).again());
+        assert!(!Page::Failed.again());
     }
 }

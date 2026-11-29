@@ -565,7 +565,9 @@ recently active, a few pages at a time with pauses. It waits while you scroll
 or a call runs, slows down when the homeserver pushes back (a 429), stops at
 the start of each room's history or at **back to** (all history, or a year,
 six months, three months or a month), and goes on where it stopped after a
-restart; switched off, it asks the homeserver nothing. Below the query,
+restart (or a reload in the browser); switched off, it asks the homeserver
+nothing ([live test on KWin](scripts/qa_search_index.py),
+[in Chromium](scripts/qa_search_index_web.py)). Below the query,
 Untethered says which rooms were searched where and how far back (an
 encrypted room "from its start" once all of it is here), and an open search
 runs again as indexing reaches further. **Load older history** loads more of

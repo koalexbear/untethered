@@ -24,7 +24,7 @@ needs) starts with indexing switched off in its profile and must:
   without anyone clicking Load older history, in a search that was open
   before it got there.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
-client build.
+client build. qa_search_index_web.py is the same test in Chromium.
 """
 import argparse
 import contextlib
@@ -105,7 +105,8 @@ class Proxy:
         body = h.rfile.read(length) if length else None
         url = urlsplit(h.path)
         entry = {"t0": time.monotonic(), "method": h.command, "path": url.path}
-        match = re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", url.path)
+        # Not a browser's CORS preflight (OPTIONS) before each one.
+        match = h.command == "GET" and re.fullmatch(r"/_matrix/client/v3/rooms/([^/]+)/messages", url.path)
         if match:
             query = parse_qs(url.query)
             entry.update(room=unquote(match[1]), dir=(query.get("dir") or [""])[0],
@@ -119,6 +120,8 @@ class Proxy:
                                   "retry_after_ms": int(RETRY_AFTER * 1000)}).encode()
             entry.update(status=429, t1=time.monotonic())
             h.send_response(429)
+            # As Synapse's own: without it a browser hides the answer.
+            h.send_header("Access-Control-Allow-Origin", "*")
             h.send_header("Content-Type", "application/json")
             h.send_header("Retry-After", str(int(RETRY_AFTER)))
             h.send_header("Content-Length", str(len(payload)))
@@ -153,32 +156,23 @@ class Proxy:
         h.wfile.write(content)
 
 
-def main():
-    args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    args.add_argument("--shots", type=Path)
-    args = args.parse_args()
-    os.umask(0o077)
-    tmp = Path(tempfile.mkdtemp(prefix="untethered-index-"))
-    synapse = None
-    peer = None
-    proxy = None
+def history(tmp, hs, hdr):
+    """The test account's encrypted room, vault, with Enzo's long history from
+    a gomuks device: an oldest message with "aubergine" in it and HISTORY
+    after it. The room's ID and Enzo's gomuks peer, to close."""
+    enzo, enzo_pwd, enzo_hdr = register(hs, "enzo" + secrets.token_hex(3))
+
+    def path(room):
+        return f"{hs}/_matrix/client/v3/rooms/{quote(room, safe='')}"
+
+    vault = http("POST", hs + "/_matrix/client/v3/createRoom", headers=hdr, json={
+        "name": "vault", "preset": "private_chat", "invite": [enzo], "initial_state": [
+            {"type": "m.room.encryption", "state_key": "", "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]
+    }).json()["room_id"]
+    http("POST", f"{path(vault)}/join", headers=enzo_hdr, json={})
+
+    peer = Gomuks(tmp / "enzo", hs, enzo, enzo_pwd)
     try:
-        synapse, hs = homeserver(tmp)
-        proxy = Proxy(hs)
-        # The client's session (and so everything it asks) goes through the proxy.
-        _, hdr = interop().seed(tmp, proxy.url, encrypted=False)
-        enzo, enzo_pwd, enzo_hdr = register(hs, "enzo" + secrets.token_hex(3))
-
-        def path(room):
-            return f"{hs}/_matrix/client/v3/rooms/{quote(room, safe='')}"
-
-        vault = http("POST", hs + "/_matrix/client/v3/createRoom", headers=hdr, json={
-            "name": "vault", "preset": "private_chat", "invite": [enzo], "initial_state": [
-                {"type": "m.room.encryption", "state_key": "", "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]
-        }).json()["room_id"]
-        http("POST", f"{path(vault)}/join", headers=enzo_hdr, json={})
-
-        peer = Gomuks(tmp / "enzo", hs, enzo, enzo_pwd)
         peer.recovery(enzo_pwd)  # gomuks syncs rooms once its encryption is set up
         peer.joined(vault)
         started = time.monotonic()
@@ -197,8 +191,29 @@ def main():
             if n % 50 == 49:
                 sent(f"vault chatter {n:03}")
         sent(f"vault chatter {HISTORY - 1:03}")
-        print(f"Enzo posted {HISTORY + 1} encrypted messages in vault in {time.monotonic() - started:.0f} s",
-              flush=True)
+    except BaseException:
+        peer.close()
+        raise
+    print(f"Enzo posted {HISTORY + 1} encrypted messages in vault in {time.monotonic() - started:.0f} s",
+          flush=True)
+    return vault, peer
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    args.add_argument("--shots", type=Path)
+    args = args.parse_args()
+    os.umask(0o077)
+    tmp = Path(tempfile.mkdtemp(prefix="untethered-index-"))
+    synapse = None
+    peer = None
+    proxy = None
+    try:
+        synapse, hs = homeserver(tmp)
+        proxy = Proxy(hs)
+        # The client's session (and so everything it asks) goes through the proxy.
+        _, hdr = interop().seed(tmp, proxy.url, encrypted=False)
+        vault, peer = history(tmp, hs, hdr)
         # Off at the start: the client must ask nothing until switched on.
         (tmp / "seed" / "search_index.json").write_text(json.dumps({"on": False, "days": None}))
         look(tmp, proxy, vault, args.shots)
