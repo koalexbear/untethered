@@ -41,10 +41,12 @@ def browser_input(client, ui):
     return dict(type_text=lambda s: client.keyboard.type(s, delay=5), keys=keys, wheel=wheel, browser=True)
 
 
-def check_typing(page, room, me, hs, hdr, http, *, click, type_text, keys, wheel, browser, words, ui, capture):
+def check_typing(page, room, me, hs, hdr, http, *, click, type_text, keys, wheel, browser, words, ui, capture,
+                 layout=None):
     """`page` is Element's. The client under test is driven through `click`,
     `type_text`, `keys` (xdotool key names), `wheel` (scroll down a little
-    under the pointer) and read through `capture` and `words` (OCR)."""
+    under the pointer) and read through `capture` and `words` (OCR), and
+    `layout`, the native client's control map (qa_layout.py), if given."""
     editor = page.locator('[contenteditable=true]:visible').last
 
     def footer():
@@ -56,8 +58,10 @@ def check_typing(page, room, me, hs, hdr, http, *, click, type_text, keys, wheel
         """`name` is among the footer's words. In headless Chromium (WebGL on
         SwiftShader, where the client's SVG icons don't draw either) the
         line's first glyph sometimes comes out garbled, so the browser run
-        also takes the name without its first letter."""
-        return name in w or browser and name[1:] in w
+        also takes a word ending in the name without its first letter
+        ("Mira" read as "ira" or "wiira"), for names of three letters or more."""
+        return name in w or browser and len(name) > 2 and any(
+            x.endswith(name[1:]) and len(x) <= len(name) + 1 for x in w)
 
     def until(what, check, limit):
         """Seconds until `check()` holds, measured to the start of the poll
@@ -196,16 +200,32 @@ def check_typing(page, room, me, hs, hdr, http, *, click, type_text, keys, wheel
     # 4. The switch: off in User Settings → Privacy, synced as account data;
     #    then Element sees no typing.
     account_data = hs + "/_matrix/client/v3/user/" + quote(me, safe="") + "/account_data/" + TYPING_DATA
-    click(ui.settings())
-    locate("User Settings", lambda ws: {"privacy", "receipts"} & {w for w, _, _ in ws} or None)
-    # The switch is on the Privacy page (S1), in User Settings' sidebar.
-    click(locate("Privacy in User Settings' sidebar",
-                 lambda ws: next(((x, y) for w, x, y in ws if w == "privacy" and x < ui.width // 3), None)))
-    locate("the Privacy page", lambda ws: "indicators" in {w for w, _, _ in ws} or None)
+    # The switch is on User Settings' Privacy page (S1).
+    if layout:
+        click(layout.wait("user-settings"))
+        click(layout.wait("settings-privacy"))
+        layout.wait("typing-notices", timeout=20)
+    else:
+        # The browser has no control map. Your name opens the status menu
+        # (N4), whose last entry is User Settings.
+        click(ui.settings())
+        click(locate("User Settings in the status menu", lambda ws: next(
+            ((x, y) for w, x, y in ws if w == "user" and x < ui.width // 3
+             and any(v == "settings" and 0 < x2 - x < 80 and abs(y2 - y) < 5 for v, x2, y2 in ws)), None)))
+        click(locate("Privacy in User Settings' sidebar",
+                     lambda ws: next(((x, y) for w, x, y in ws if w == "privacy" and x < ui.width // 3), None)))
+        locate("the Privacy page", lambda ws: "indicators" in {w for w, _, _ in ws} or None)
 
     def switch():
-        """The Send typing indicators switch: its centre, and whether it's on.
-        Scrolls down a little at a time until the row is on screen."""
+        """The Send typing indicators switch: its centre, and whether it's on."""
+        if layout:
+            # The map's typing-notices is the whole row; its switch (22 px
+            # high, 44 wide) ends the row, centred.
+            c = layout.get("typing-notices")
+            left, top, right, bottom = layout.box(c)
+            return (right - 22, (top + bottom) // 2), c["state"] == "on"
+        # Without the map, scroll down a little at a time until the row is
+        # on screen, and find the switch by its pixels.
         for _ in range(12):
             ws = words()
             rows = [y for w, xx, y in ws if w == "indicators"

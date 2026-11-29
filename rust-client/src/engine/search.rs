@@ -576,6 +576,33 @@ pub async fn mentions(client: &Client, rooms: &[String]) -> Result<Vec<Found>, F
     Ok(hits)
 }
 
+/// Send [`Event::Stored`](super::Event::Stored) whenever a room's stored
+/// events change (sync brought some, history was paginated, a late room key
+/// decrypted some), a burst as one, so an open mentions inbox looks again
+/// (mentions.rs). Runs for the session.
+pub async fn stored_changes(client: Client, events: async_channel::Sender<super::Event>) {
+    use tokio::sync::broadcast::error::{RecvError, TryRecvError};
+    let Some(cache) = client.event_cache().cloned() else {
+        return;
+    };
+    // The cache, not the client, so this doesn't keep the session alive.
+    drop(client);
+    let mut updates = cache.subscribe_to_room_generic_updates();
+    loop {
+        if let Err(RecvError::Closed) = updates.recv().await {
+            return;
+        }
+        super::rt::sleep(std::time::Duration::from_millis(200)).await;
+        while !matches!(
+            updates.try_recv(),
+            Err(TryRecvError::Empty | TryRecvError::Closed)
+        ) {}
+        if events.send(super::Event::Stored).await.is_err() {
+            return;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

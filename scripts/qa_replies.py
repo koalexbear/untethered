@@ -110,7 +110,9 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                     client=reporter_ctx.new_page()
                     client.goto(client_web,wait_until="commit")
                     client.wait_for_function("document.title.includes('media-proof')",timeout=45000)
-                check_inbox(hs,page,room,hdr,http,restart,locate,lambda pos:client.mouse.click(*pos),paths)
+                def search(q):
+                    client.keyboard.press("Control+a");client.keyboard.type(q,delay=5);client.keyboard.press("Enter")
+                check_inbox(hs,page,room,hdr,http,restart,locate,lambda pos:client.mouse.click(*pos),paths,search)
                 return
             def enter(n=1):
                 for _ in range(n):client.keyboard.press("Enter")
@@ -167,9 +169,12 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                 background,restart,native_sender(tmp,hs,page,hdr,http),desktop,"Untethered",ui=ui)
             return
         if typing:
+            from qa_layout import Layout
             from qa_typing import check_typing,xdotool_input
+            # isolated_env has the client write its control map there.
             check_typing(page,room,"@"+native["username"]+":test.invalid",hs,hdr,http,click=click,
-                         **xdotool_input(x,ui),words=words,ui=ui,capture=capture)
+                         **xdotool_input(x,ui),words=words,ui=ui,capture=capture,
+                         layout=Layout(env["UNTETHERED_QA_LAYOUT"]))
             return
         if composer:
             from qa_composer_mentions import check_composer
@@ -186,7 +191,9 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                 nonlocal win
                 native_life.close()
                 win=launch()
-            check_inbox(hs,page,room,hdr,http,restart,locate,click,paths)
+            def search(q):
+                x("key","ctrl+a");x("type","--clearmodifiers",q);x("key","Return")
+            check_inbox(hs,page,room,hdr,http,restart,locate,click,paths,search)
             return
         if report:
             from qa_message_report import check_reports
