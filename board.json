@@ -11,9 +11,9 @@
     "rust-client/src/engine/timeline.rs",
     "scripts/qa_polls.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "M9 follow-up: recognize authorized moderator end events for stable-name polls",
-   "updated": "2026-11-29T14:48:23Z",
+   "updated": "2026-11-29T14:50:03Z",
    "worktree": ".opencode/worktrees/m9-moderator-end"
   }
  },
