@@ -418,16 +418,13 @@ impl App {
     fn keybinds_page(&self) -> Column<'_, Msg> {
         // Under the title, why a change didn't happen (a refused Reset, a
         // failed save); the slot is always there.
-        let why = self.shortcuts.note.clone().unwrap_or_default();
-        let heading = column![
-            title("Keybinds"),
-            tagged(
-                "kb-page-note",
-                "",
-                text(why.clone()).size(13).color(iced::color!(0xfa777c))
-            )
-        ]
-        .spacing(if why.is_empty() { 0 } else { 8 });
+        let why = self.shortcuts.note.clone();
+        let spacing = if why.is_some() { 8 } else { 0 };
+        let why: El<'_> = match why {
+            Some(why) => text(why).size(13).color(iced::color!(0xfa777c)).into(),
+            None => Space::new().into(),
+        };
+        let heading = column![title("Keybinds"), tagged("kb-page-note", "", why)].spacing(spacing);
         #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
         let mut page = column![heading].spacing(20);
         #[cfg(target_os = "linux")]

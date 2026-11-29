@@ -117,15 +117,32 @@ press **Enter**. Unread rooms come first, mentions before them. Start with `#`
 for text channels, `!` for voice channels, `@` for DMs or `*` for spaces.
 **Escape** or **Ctrl+K** again closes it.
 
-**Keyboard shortcuts:** as on Discord, **Alt+Shift+↓** opens the next unread
+**Keyboard shortcuts:** as on Discord, **Alt+↓** and **Alt+↑** open the next
+and previous channel of the open server's list (text channels, then direct
+messages; around at the ends), and **Ctrl+Alt+↓** and **Ctrl+Alt+↑** the next
+and previous server in the rail. **Alt+Shift+↓** opens the next unread
 channel and **Alt+Shift+↑** the previous one: down the open server's channel
-list (text channels, then direct messages), then on through the servers below
-it in the rail and around. Voice channels are skipped, since opening one joins
-its call. With **Ctrl** as well, only channels with mentions count (every
-unread direct message does). **Shift+Escape** marks every room of the open
-server read, as each room's **Mark as Read** does. **Ctrl+/** lists every
-shortcut, and so does **User Settings → Keybinds**, with push to talk on the key
-you chose. They all work while typing a message.
+list, then on through the servers below it in the rail and around. Voice
+channels are skipped, since opening one joins its call. With **Ctrl** as
+well, only channels with mentions count (every unread direct message does).
+**Shift+Escape** marks every room of the open server read, as each room's
+**Mark as Read** does. **Ctrl+I** opens the mentions inbox, **Ctrl+P** the
+pinned messages, **Ctrl+U** the member list and **Ctrl+F** search; **Ctrl+E**
+the emoji picker and **Ctrl+Shift+U** the file chooser; **Ctrl+Shift+M** and
+**Ctrl+Shift+D** toggle mute and deafen, in a call or before one. **Ctrl+/**
+lists every shortcut. They all work while typing a message.
+
+**User Settings → Keybinds** changes them: **Record** takes the next
+combination you press (with Ctrl, Alt or Super, unless it's a key that types
+nothing, such as F1 to F24), **Reset** goes back to the default and **Clear**
+leaves a shortcut without one. A combination another shortcut, push to talk
+or Copy and Paste already has is refused, naming which. Changes apply at once
+and are kept on this computer (`keybinds.json` in the profile directory, the
+browser's storage on the web), as keyboards differ. The page also has push to
+talk's key and **Toggle mute, in any app** and **Toggle deafen, in any app**,
+which work while another application has focus; they start unset, as on
+Discord (see push-to-talk below for how the desktop takes them).
+[Live test on KWin](scripts/qa_keybinds.py).
 
 **Where you were:** a room you leave scrolled up into its history opens at
 the same message when you come back, also after restarting Untethered; Jump to
@@ -384,10 +401,11 @@ and the chat font size, 12 to 24 px. **Voice & Video** is below.
 **Notifications** has desktop notifications, the default for group rooms
 (**All messages** or **Only @mentions and keywords**), keywords, the sounds
 and a link to Do Not Disturb in your status. **Keybinds** has push to talk's
-key, which you can record there too, and lists every shortcut; the others
-can't be changed yet. Each setting is kept by who needs it: the font size,
-desktop notifications, sounds, push to talk and background indexing on this
-device (the profile directory, or the browser's storage on the web);
+key, which you can record there too, and every other shortcut to record,
+reset or clear (see Keyboard shortcuts above). Each setting is kept by who
+needs it: the font size, desktop notifications, sounds, shortcuts, push to
+talk and background indexing on this device (the profile directory, or the
+browser's storage on the web);
 Compact, read receipts and typing indicators in your account
 (`io.github.koalexbear.untethered.*` account data, where values an earlier
 Untethered saved as `com.untethered.*` move on first start); the group room
@@ -944,15 +962,18 @@ and after either you press it again to talk. The input mode, key and delay
 are saved with the other Voice & Video settings.
 
 While push-to-talk is on, the key also works when another application has
-focus:
+focus, and so do **Toggle mute, in any app** and **Toggle deafen, in any
+app** once you record them on the Keybinds page (they start unset; before a
+call they mute or deafen the call to come, as the user panel's buttons do):
 
 - **X11:** hold your key (**Right Ctrl** unless you recorded another).
   Untethered only listens (XInput2 raw key events), so the focused
-  application still gets the key too.
-- **Wayland:** turning push-to-talk on asks your desktop to bind three
-  shortcuts: **Push to talk** (your recorded key suggested, else Pause), **Toggle mute**
-  (Ctrl+Shift+M) and **Toggle deafen** (Ctrl+Shift+D). Change or clear them
-  in that dialog (on KDE, *Global Shortcuts Requested*; later under System
+  application still gets the key too. A toggle fires only with exactly its
+  modifiers held.
+- **Wayland:** turning push-to-talk on asks your desktop to bind **Push to
+  talk** (your recorded key suggested, else Pause); recording a toggle asks
+  for that one, with your combination suggested. Change or clear them in
+  that dialog (on KDE, *Global Shortcuts Requested*; later under System
   Settings › Shortcuts). It needs the GlobalShortcuts portal (KDE Plasma
   5.27 or later, GNOME 48 or later). The installed package names itself
   to the portal as `io.github.koalexbear.Untethered`, so the dialog says
@@ -963,11 +984,12 @@ focus:
   don't type with. A modifier on its own, such as Right Ctrl, can't hold
   the microphone open there, because KDE fires those shortcuts on release.
 - Your key (**Right Ctrl** by default) always works while Untethered is
-  focused. Without a desktop-wide key (no portal, or you cancel the dialog),
+  focused, and so do the toggles while no desktop-wide listener runs.
+  Without a desktop-wide key (no portal, or you cancel the dialog),
   switching applications closes your microphone. On Wayland the desktop
   keeps the key you first confirmed; change it in its shortcut settings.
 
-`UNTETHERED_GLOBAL_SHORTCUTS=0` keeps only the in-window key.
+`UNTETHERED_GLOBAL_SHORTCUTS=0` keeps only the in-window keys.
 `UNTETHERED_PTT_KEY` sets the push-to-talk key while none is recorded on the
 page, written as the desktop shortcut format writes it (`Pause`, `F9`,
 `CTRL+grave`); recorded keys are saved in that format too. On X11
