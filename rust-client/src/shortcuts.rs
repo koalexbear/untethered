@@ -273,16 +273,19 @@ impl App {
             .collect()
     }
 
-    /// The subscriptions: shortcut keys, and the binding dialog's.
+    /// The shortcut keys, or while a binding dialog listens, its keys
+    /// instead. Never both: two subscriptions hear a key in no fixed order,
+    /// and a press handled after the dialog bound it would run the
+    /// shortcut it just got.
     pub fn shortcut_subscription(&self) -> Subscription<Msg> {
-        Subscription::batch([
-            presses(),
-            if self.shortcut_recording().is_some() {
-                recorder()
-            } else {
-                Subscription::none()
-            },
-        ])
+        if self.shortcut_recording().is_some() {
+            recorder()
+        } else if self.recording_shortcut() {
+            // Push to talk's dialog listens (call_settings.rs).
+            Subscription::none()
+        } else {
+            presses()
+        }
     }
 
     pub fn shortcut(&mut self, input: Input) -> Task<Msg> {
