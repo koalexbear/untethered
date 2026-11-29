@@ -62,6 +62,13 @@ impl App {
         });
         self.refresh_mentions();
     }
+    /// Stored events changed (the engine's `Event::Stored`), or rooms were
+    /// left: an open inbox looks again, so it updates while open.
+    pub fn stored_changed(&mut self) {
+        if self.mentions.is_some() {
+            self.refresh_mentions();
+        }
+    }
     pub fn refresh_mentions(&mut self) {
         let Some(i) = &mut self.mentions else { return };
         i.hits.retain(|h| self.live.list.contains_key(&h.room));
@@ -153,5 +160,89 @@ impl App {
         self.open(room);
         self.jump(id);
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::App;
+    use crate::engine::{Command, Event, RoomList, RoomSummary};
+
+    fn app() -> (App, async_channel::Receiver<Command>) {
+        let (gomuks, _) = async_channel::bounded(1);
+        let (tx, rx) = async_channel::bounded(64);
+        let mut app = App::new(gomuks);
+        app.sdk = Some(tx);
+        app.logged_in = true;
+        app.verified = true;
+        app.connected = true;
+        app.matrix_id = "@me:example".into();
+        (app, rx)
+    }
+
+    fn rooms(app: &mut App, ids: &[&str]) {
+        app.engine_event(Event::Rooms(RoomList {
+            rooms: ids
+                .iter()
+                .map(|id| RoomSummary {
+                    id: (*id).into(),
+                    name: (*id).into(),
+                    ..Default::default()
+                })
+                .collect(),
+            children: Default::default(),
+            invites: Vec::new(),
+        }));
+    }
+
+    /// The IDs of the mention scans sent since the last call.
+    fn scans(rx: &async_channel::Receiver<Command>) -> Vec<i64> {
+        std::iter::from_fn(|| rx.try_recv().ok())
+            .filter_map(|c| match c {
+                Command::Mentions { id, .. } => Some(id),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn answer(app: &mut App, id: i64) {
+        app.engine_event(Event::Mentions {
+            id,
+            result: Ok(Vec::new()),
+        });
+    }
+
+    #[test]
+    fn an_open_inbox_looks_again_when_stored_events_change() {
+        let (mut app, rx) = app();
+        rooms(&mut app, &["!a:h", "!b:h"]);
+        app.engine_event(Event::Stored);
+        assert!(scans(&rx).is_empty(), "no inbox, no scan");
+
+        app.open_mentions();
+        let [first] = scans(&rx)[..] else {
+            panic!("opening scans once")
+        };
+        // A change while a scan runs asks for one more once it's answered.
+        app.engine_event(Event::Stored);
+        assert!(scans(&rx).is_empty());
+        answer(&mut app, first);
+        let [again] = scans(&rx)[..] else {
+            panic!("the change seen during the scan scans again")
+        };
+        answer(&mut app, again);
+        app.engine_event(Event::Stored);
+        let [changed] = scans(&rx)[..] else {
+            panic!("a change with the inbox open scans")
+        };
+        answer(&mut app, changed);
+
+        // Leaving a room looks again too: its entries go.
+        rooms(&mut app, &["!a:h"]);
+        assert_eq!(scans(&rx).len(), 1, "a room left with the inbox open");
+
+        app.close_mentions();
+        app.engine_event(Event::Stored);
+        assert!(scans(&rx).is_empty(), "closed again");
     }
 }

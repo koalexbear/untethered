@@ -110,7 +110,9 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                     client=reporter_ctx.new_page()
                     client.goto(client_web,wait_until="commit")
                     client.wait_for_function("document.title.includes('media-proof')",timeout=45000)
-                check_inbox(hs,page,room,hdr,http,restart,locate,lambda pos:client.mouse.click(*pos),paths)
+                def search(q):
+                    client.keyboard.press("Control+a");client.keyboard.type(q,delay=5);client.keyboard.press("Enter")
+                check_inbox(hs,page,room,hdr,http,restart,locate,lambda pos:client.mouse.click(*pos),paths,search)
                 return
             def enter(n=1):
                 for _ in range(n):client.keyboard.press("Enter")
@@ -186,7 +188,9 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                 nonlocal win
                 native_life.close()
                 win=launch()
-            check_inbox(hs,page,room,hdr,http,restart,locate,click,paths)
+            def search(q):
+                x("key","ctrl+a");x("type","--clearmodifiers",q);x("key","Return")
+            check_inbox(hs,page,room,hdr,http,restart,locate,click,paths,search)
             return
         if report:
             from qa_message_report import check_reports

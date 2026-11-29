@@ -343,6 +343,9 @@ impl App {
                 crate::perf::rooms(self.live.list.len());
                 self.hide_blocked_invites();
                 self.keep_link_preview_switches();
+                if !left.is_empty() {
+                    self.stored_changed();
+                }
                 for left in left {
                     self.reply_drafts.remove(&left);
                     if self.drafts.remove(&left).is_some() {
@@ -499,6 +502,7 @@ impl App {
                 (Some(Request::Mentions), Err(_)) => self.mentions_failed(),
                 _ => {}
             },
+            Event::Stored => self.stored_changed(),
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Event::PushRules(content) => self.engine_push_rules(&content),
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]

@@ -4,7 +4,9 @@ from urllib.parse import quote
 from qa_ui import CHAT_X
 
 
-def check_inbox(hs,peer,one,hdr,http,restart,locate,click,paths):
+def check_inbox(hs,peer,one,hdr,http,restart,locate,click,paths,search):
+    """`search(q)` replaces what the focused field holds with `q` and presses
+    Enter."""
     me=http("GET",hs+"/_matrix/client/v3/account/whoami",headers=hdr).json()["user_id"]
     them=peer.evaluate("window.mxMatrixClientPeg.get().getSafeUserId()")
     assert me!=them
@@ -16,8 +18,19 @@ def check_inbox(hs,peer,one,hdr,http,restart,locate,click,paths):
     peer.wait_for_function("([r,u])=>window.mxMatrixClientPeg.get().getRoom(r)?.getMember(u)?.membership==='join'",arg=[two,me])
 
     def points(ws,w,left=False):
-        return [(xx,y) for word,xx,y in ws if word==w and ((70<xx<CHAT_X) if left else xx>CHAT_X)]
-    def tap_inbox():click(locate("global Mentions sidebar",lambda ws:next(iter(points(ws,"mentions",True)),None)))
+        # An entry names its channel with a #, as "#orchard".
+        return [(xx,y) for word,xx,y in ws if word.removeprefix("#")==w and ((70<xx<CHAT_X) if left else xx>CHAT_X)]
+    def tap_inbox():
+        at=locate("global Mentions sidebar",lambda ws:next(iter(points(ws,"mentions",True)),None))
+        # After a restart the window shows before the client is connected,
+        # and Mentions does nothing until it is: click again until it opens.
+        polls=[0]
+        def opened(ws):
+            if points(ws,"inbox"):return True
+            polls[0]+=1
+            if polls[0]%3==0:click(at)
+            return None
+        click(at);locate("the mentions inbox open",opened)
     tap_inbox()
     locate("empty mentions surface",lambda ws:points(ws,"inbox") and points(ws,"no"))
     ids=peer.evaluate("""async ([a,b,me,other])=>{
@@ -74,13 +87,17 @@ def check_inbox(hs,peer,one,hdr,http,restart,locate,click,paths):
         assert len(chunk)==len({e["event_id"] for e in chunk})==65 and chunk[0]["event_id"]==final
         assert all(e["type"]=="m.room.encrypted" and e["content"]["algorithm"]=="m.megolm.v1.aes-sha2" for e in chunk)
     for channel in ("media-proof","orchard"):
-        # Coverage counts locally readable base messages, not server events:
-        # five original messages plus sixty-five filler per room.
+        # Search in an encrypted room reads only what this device decrypted
+        # (N7 dropped Check coverage and its count): all sixty-five fillers.
+        # Opening a channel closes an open search, so the panel starts empty.
         click(locate("channel "+channel,lambda ws:next(iter(points(ws,channel,True)),None)))
         click(locate("room search",lambda ws:next(iter(points(ws,"search")),None)))
-        click(locate("local coverage",lambda ws:next(iter(points(ws,"coverage")),None)))
-        locate("70 messages decrypted in "+channel,lambda ws:points(ws,"70") and points(ws,"cached"))
-    print("Before restart: 70 readable messages on this device in each room; 130 newer non-recipient messages.",flush=True)
+        # Its background indexing switch: in the browser OCR misreads
+        # "Return to timeline".
+        locate("search panel",lambda ws:points(ws,"index") and points(ws,"background") and not points(ws,"matches"))
+        search("Ledger")
+        locate("65 fillers decrypted in "+channel,lambda ws:points(ws,"65") and points(ws,"matches"))
+    print("Before restart: all 65 fillers searchable on this device in each room; 130 newer non-recipient messages.",flush=True)
     restart()
     paths.clear();tap_inbox();locate("persisted inbox after restart",entries)
     assert not paths,paths
@@ -88,10 +105,16 @@ def check_inbox(hs,peer,one,hdr,http,restart,locate,click,paths):
                                    (two,"violet","jade",ids["base"])]:
         hits=locate("inbox before target selection",entries)
         paths.clear();click(hits[(room,w)])
-        locate("highlighted target and correct neighbor",lambda ws:points(ws,"older") and points(ws,"original")
+        # "You're viewing older messages" over the context: OCR reads its
+        # "older" as "alder" at times.
+        locate("highlighted target and correct neighbor",lambda ws:points(ws,"viewing") and points(ws,"original")
                and points(ws,w) and points(ws,neighbor))
-        assert paths==[f"/_matrix/client/v3/rooms/{room}/context/{target}"],paths
-        print(f"Cold inbox selected {room} → {target}; original and {neighbor.title()} marker visible.",flush=True)
+        # The engine's timeline, built from the event cache, may hold the
+        # message already: then it opens in place (replies.rs jump()).
+        # Otherwise the one /context is for it, the base of an edited hit.
+        assert paths in ([],[f"/_matrix/client/v3/rooms/{room}/context/{target}"]),paths
+        how="fetched its context" if paths else "opened in place, no context fetch"
+        print(f"Cold inbox selected {room} → {target} ({how}); original and {neighbor.title()} marker visible.",flush=True)
         tap_inbox()
     locate("return shows exactly those same three mentions",entries)
     http("POST",api(two)+"/leave",headers=hdr,json={})

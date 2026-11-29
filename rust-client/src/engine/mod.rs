@@ -698,6 +698,8 @@ pub enum Event {
         id: i64,
         result: Result<Vec<Found>, Failure>,
     },
+    /// Some room's stored events changed (`search::stored_changes`).
+    Stored,
     /// MSC4143 transports as the homeserver describes them.
     RtcTransports {
         id: i64,
@@ -1340,6 +1342,7 @@ impl Engine {
             self.events.clone(),
             controls,
         ));
+        tasks.spawn(search::stored_changes(client.clone(), self.events.clone()));
         #[cfg(target_os = "linux")]
         calls::watch(&client, self.events.clone());
         alerts::register(&client, self.events.clone()).await;
