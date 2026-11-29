@@ -1,32 +1,5 @@
 {
- "claims": {
-  "upload-image-editor": {
-   "branch": "opencode/upload-image-editor",
-   "claimed": "2026-11-29T19:54:32Z",
-   "notes": [],
-   "owner": "opencode/upload-image-editor",
-   "paths": [
-    "rust-client/src/account.rs",
-    "rust-client/src/engine/profile.rs",
-    "rust-client/src/image_editor.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/media.rs",
-    "rust-client/src/names.rs",
-    "rust-client/src/profile_fields.rs",
-    "rust-client/src/server_settings.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/discussions.rs",
-    "scripts/qa_emotes.py",
-    "scripts/qa_image_editor.py",
-    "scripts/qa_profiles.py",
-    "scripts/qa_server_settings.py"
-   ],
-   "status": "review",
-   "title": "Crop, zoom and rotate upload previews across profile, banner and attachment pickers",
-   "updated": "2026-11-29T20:15:59Z",
-   "worktree": ".opencode/worktrees/upload-image-editor"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -900,6 +873,15 @@
    "owner": "opencode/s5-windows-updates",
    "result": "merged as 654a069 and pushed to main; signed MSIX pairs and tamper detection checked, native Windows install/upgrade with session preservation still unverified",
    "title": "Package signed Windows builds with App Installer updates and upgrade QA"
+  },
+  {
+   "branch": "opencode/upload-image-editor",
+   "claimed": "2026-11-29T19:54:32Z",
+   "finished": "2026-11-29T21:04:07Z",
+   "id": "upload-image-editor",
+   "owner": "opencode/upload-image-editor",
+   "result": "merged as 7492c59 and pushed to main; Chromium upload pixels and local staging verified, desktop server-image QA passed",
+   "title": "Crop, zoom and rotate upload previews across profile, banner and attachment pickers"
   }
  ]
 }
