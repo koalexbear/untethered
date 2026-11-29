@@ -376,6 +376,11 @@
      "at": "2026-11-29T00:08:46Z",
      "by": "c4-connection",
      "text": "c4-connection: ready for review. Commit f3511bb on claude/calls-c4-connection-e7783a (on overnight aa7d87b). desktop_call/connection.rs: Sampler ticked every 2 s in the DM loop and channel.rs's room loop (only while the room is up), ping from the selected candidate pair, per-stream loss deltas, 60 s window; thresholds 250/500 ms, 5/15 %. voice_panel.rs: signal coloured by bucket, tooltip 'Ping: N ms', popover (graph, ping, average, loss out/in, server, route), noise-suppression toggle on the room-link row bound to A2's setting. VoiceMenu::Connection (no device re-list). Checks: fmt, clippy clean, 488 tests (8 new), wasm32, windows-gnu; work.py check --base overnight clean. Live (debug, load 3.6-7.6): --call-quality (new; tc netem on the desktop veth: amber at 300 ms, red at 650 ms, red at 25 % loss each way, amber at 10 %, figures settle at 26.2/8.6/23.0 %; noise toggle vs voice.json and page) x2, --voice-room (now checks every panel's signal), --call-reconnect, --call-controls, --native-dm pass. Merge: ROADMAP Phase 5 sentence before 'Next comes U6' collides textually with calls-c2's (keep both); icons.rs mine before Signal, U6's after; qa_voice_room.py +5 lines (U4's file). Unused claim path: link.rs (renamed connection.rs), main.rs/qa_layout.rs/run_element.sh untouched. Details: side-session-notes/.../calls-c4-connection.md"
+    },
+    {
+     "at": "2026-11-29T00:25:02Z",
+     "by": "main-session",
+     "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
     }
    ],
    "owner": "c4-connection",
