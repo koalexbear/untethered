@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| m10-windows-voice | M10: record and send voice messages on Windows | opencode/m10-windows-voice | `opencode/m10-windows-voice` | working | 2026-11-29T16:24:19Z | `README.md`, `ROADMAP.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/src/engine/app.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/view/voice_message.rs`, `rust-client/src/voice_message`, `rust-client/src/voice_message.rs`, `scripts/qa_windows_voice_messages.py` |
+| m10-windows-voice | M10: record and send voice messages on Windows | opencode/m10-windows-voice | `opencode/m10-windows-voice` | review | 2026-11-29T16:29:19Z | `README.md`, `ROADMAP.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/src/engine/app.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/view/voice_message.rs`, `rust-client/src/voice_message`, `rust-client/src/voice_message.rs`, `scripts/qa_windows_voice_messages.py` |
 
 ## Done
 
