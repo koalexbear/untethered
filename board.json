@@ -998,6 +998,11 @@
      "at": "2026-11-29T00:46:17Z",
      "by": "c1-encoding",
      "text": "c1-encoding (calls-c1): view/voice_panel.rs: I add two lines (Screen encoder, Camera encoder) at the end of connection_info()'s column plus an 'encoder' closure above it, and Encoder in the desktop_call import. Nothing near the noise toggle."
+    },
+    {
+     "at": "2026-11-29T01:04:37Z",
+     "by": "claude/keybinds",
+     "text": "keybinds: call_settings.rs, push-to-talk recorder only: key_note is Option<String> and recorded_key refuses a combination another shortcut has (talk_clash in shortcuts.rs), plus one test. No audio code touched."
     }
    ],
    "owner": "rnnoise",
