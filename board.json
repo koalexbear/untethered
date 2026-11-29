@@ -265,17 +265,23 @@
    "paths": [
     "README.md",
     "ROADMAP.md",
+    "experiments/rtc-audio/README.md",
     "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/desktop_call.rs",
     "rust-client/src/desktop_call/connection.rs",
     "rust-client/src/desktop_call/encoding.rs",
     "rust-client/src/desktop_call/go_live.rs",
     "rust-client/src/desktop_call/room_video.rs",
+    "rust-client/src/engine/qa.rs",
     "rust-client/src/view/go_live.rs",
-    "rust-client/src/view/voice_panel.rs"
+    "rust-client/src/view/voice_panel.rs",
+    "scripts/qa_events.py",
+    "scripts/qa_layout.py",
+    "scripts/qa_window_share.py"
    ],
    "status": "working",
    "title": "Hardware video encoding and codec",
-   "updated": "2026-11-29T00:29:04Z",
+   "updated": "2026-11-29T00:46:04Z",
    "worktree": ".claude/worktrees/agent-a975a952054823b02"
   },
   "calls-c2": {
