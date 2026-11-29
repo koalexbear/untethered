@@ -1173,6 +1173,11 @@
      "at": "2026-11-29T02:19:06Z",
      "by": "fixture-sweep",
      "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
+    },
+    {
+     "at": "2026-11-29T02:22:26Z",
+     "by": "claude/themes",
+     "text": "[themes] I'm changing scripts/qa_server_settings.py on claude/themes: the banner picture becomes 960x360 (wider than its 16:9 boxes) and two asserts check it's cropped to its preview box and to the channel list's header (it spilled under tiny-skia, ROADMAP Known gaps); a --tiny-skia flag runs the client on ICED_BACKEND=tiny-skia. Nothing else in the fixture changes."
     }
    ],
    "owner": "packs-m11",
