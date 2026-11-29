@@ -48,8 +48,10 @@ RIGHT = ""
 LEFT = ""
 # The wide and tall pictures, in colours the backdrop never has.
 WIDE, TALL = (230, 30, 30), (30, 200, 40)
-# The viewer's stage, between its header and the strip.
-STAGE = (0, 60, 1180, 760)
+# The viewer's stage: between its arrows, and between its header (whose
+# sender picture can be any colour) and the strip. The rail's icons show
+# through the backdrop more brightly on some renderers.
+STAGE = (72, 90, 1108, 798)
 
 
 def near(pixel, colour, slack=45):
@@ -139,7 +141,7 @@ def left_over(im, was, now, test):
     wx0, wy0, wx1, wy1 = was[0] - 3, was[1] - 3, was[2] + 3, was[3] + 3
     nx0, ny0, nx1, ny1 = now[0] - 3, now[1] - 3, now[2] + 3, now[3] + 3
     for y in range(max(wy0, STAGE[1]), min(wy1, STAGE[3])):
-        for x in range(max(wx0, 0), min(wx1, im.size[0])):
+        for x in range(max(wx0, STAGE[0]), min(wx1, STAGE[2])):
             if nx0 <= x < nx1 and ny0 <= y < ny1:
                 continue
             if test(px[x, y]):
@@ -224,7 +226,14 @@ def look(tmp, shots, more, tiny_skia):
         # A wide picture and a tall one: switching between them leaves
         # nothing of the previous one around the new one.
         more()
-        time.sleep(4)  # they come in, and load ahead
+
+        def next_arrow():
+            """The right arrow's white chevron: there's a next picture."""
+            im = kde.capture().crop(WINDOW).convert("RGB")
+            px = im.load()
+            return sum(min(px[x, y]) > 200 for x in range(1110, 1170) for y in range(415, 470)) > 20
+        wait_for("the new pictures after the tenth (the right arrow)", next_arrow, 60)
+        time.sleep(2)  # they load ahead
 
         def showing(test, wide):
             def ok():
@@ -234,7 +243,12 @@ def look(tmp, shots, more, tiny_skia):
                     return None
                 w, h = box[2] - box[0], box[3] - box[1]
                 return (im, box) if (w > 4 * h if wide else h > 4 * w) else None
-            return wait_for("the wide picture" if wide else "the tall picture", ok, 30)
+            what = "the wide picture" if wide else "the tall picture"
+            try:
+                return wait_for(what, ok, 30)
+            except RuntimeError:
+                shot("no-" + what.split()[-2])
+                raise
 
         kde.keys(("Down", RIGHT), ("Up", RIGHT))
         im, was = showing(red, True)
