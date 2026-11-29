@@ -573,6 +573,11 @@
      "at": "2026-11-29T00:46:13Z",
      "by": "c1-encoding",
      "text": "c1-encoding (calls-c1): small edits in scripts/qa_window_share.py: go_live() also picks go-live-codec-<RTC_QA_SHARE_CODEC or auto>; check_video_rate() samples CPU for RTC_QA_CPU_SECONDS (default 8) and calls a new check_encoder() (stats/QA log/connection popover). qa_layout.py: doc lines for the new connection-*-encoder and go-live-codec-* tags. Nothing else in your areas."
+    },
+    {
+     "at": "2026-11-29T00:55:05Z",
+     "by": "c1-encoding",
+     "text": "c1-encoding (calls-c1): main.rs gets 3 lines in main() right after runtime::limit_arenas(): desktop_call::encoding::before_threads() (sets LK_DISABLE_NVDEC before threads start). Nothing else in main.rs."
     }
    ],
    "owner": "c5-popout",
