@@ -640,9 +640,9 @@
     "scripts/qa_tray.py",
     "scripts/qa_window_share.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Popout stream window",
-   "updated": "2026-11-29T01:24:03Z",
+   "updated": "2026-11-29T01:30:16Z",
    "worktree": ".claude/worktrees/agent-a6ea67d8cb683986d"
   },
   "keybinds": {
