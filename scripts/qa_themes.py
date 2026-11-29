@@ -21,10 +21,15 @@ link and a reaction. Quinn's client, through the QA control map:
 
 --compare BASE NEW proves a change draws Dark unchanged: it runs BASE, NEW
 and BASE again on one profile and screenshots lounge (with a hovered
-message) and User Settings' Appearance, Notifications and Privacy pages in
-each, then compares NEW's screenshots with the second BASE
-run's pixel for pixel (the first run only reads the room, so both start
-alike).
+message, its context menu, a tooltip and the status menu) and User
+Settings' Notifications, Privacy and Keybinds pages in each, then compares
+NEW's screenshots with the second BASE run's pixel for pixel (the first run
+only reads the room, so both start alike).
+
+--web checks the browser build (`bash scripts/rust-web.sh` first) in
+Chromium (CHROMIUM, or chromium on the PATH): Quinn signs in, starts in
+Dark, picks Light on Appearance, which applies at once and lands in the
+page's localStorage, and is still Light after a reload.
 
 --shots DIR keeps screenshots. UNTETHERED_QA_UI_CLIENT runs another client
 build. From a worktree, point UNTETHERED_BACKEND at the main checkout's
@@ -85,6 +90,7 @@ def main():
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument("--shots", type=Path)
     args.add_argument("--compare", nargs=2, type=Path, metavar=("BASE", "NEW"))
+    args.add_argument("--web", action="store_true", help="the browser build (rust-client/web/dist) in Chromium")
     args = args.parse_args()
     os.umask(0o077)
     tmp = Path(tempfile.mkdtemp(prefix="untethered-themes-"))
@@ -132,9 +138,11 @@ def main():
         send(theo_hdr, {"m.relates_to": {"rel_type": "m.annotation", "event_id": first, "key": "👍"}},
              "m.reaction")
         print(f"Synapse at {hs}: {me} (Quinn) in lounge with {pippa} (Pippa) and {theo} (Theodore)", flush=True)
-        world = dict(tmp=tmp, profile=tmp / "seed")
+        world = dict(tmp=tmp, profile=tmp / "seed", fixture=fixture)
         if args.compare:
             compare(args.shots, world, *args.compare)
+        elif args.web:
+            web(args.shots, world)
         else:
             themes(args.shots, world)
     finally:
@@ -207,6 +215,10 @@ class Client:
             ((x, y) for w, x, y in self.words(self.sidebar(), dark) if w == "lounge"), None), 90)
         tap(self.kde, *at)
         self.wait_for("lounge's messages", lambda: "zephyr" in {w for w, _, _ in self.words(self.feed(), dark)}, 30)
+        # The user panel says Online once presence has come (your ID until
+        # then), so screenshots to compare wait for it.
+        self.wait_for("Quinn online in the user panel", lambda: "online" in {
+            w for w, _, _ in self.words((RAIL, BOX[3] - 60, RAIL + SIDE, BOX[3]), dark)}, 30)
 
     def page(self, page, ready):
         if not self.layout.get("settings-close"):
@@ -337,7 +349,8 @@ def menus(kde, c, shots):
     kde.keys(("Down", ESCAPE), ("Up", ESCAPE))
     time.sleep(.6)
     c.park()
-    print(f"Light: the hover toolbar, the context menu ({', '.join(sorted(entries)[:6])}, …) and the status menu "
+    menu = [w for w in ("reply", "forward", "copy", "unread", "report") if w in entries]
+    print(f"Light: the hover toolbar, the context menu ({', '.join(menu)}, …) and the status menu "
           "read", flush=True)
 
 
@@ -384,8 +397,27 @@ def compare(shots, world, base, new):
         kde.actions("pointer", [{"type": "pointerMove", "x": at[0], "y": at[1]}])
         time.sleep(1.2)
         out["hover"] = c.grab()
-        for page, ready in (("appearance", "display-compact"), ("notifications", "notify-all"),
-                            ("privacy", "read-receipts")):
+        # Its context menu.
+        kde.actions("pointer", [{"type": "pointerDown", "button": 2}, {"type": "pause", "duration": 80},
+                                {"type": "pointerUp", "button": 2}])
+        time.sleep(1.2)
+        out["menu"] = c.grab()
+        kde.keys(("Down", ESCAPE), ("Up", ESCAPE))
+        # A header control's tooltip.
+        c.park()
+        kde.actions("pointer", [{"type": "pointerMove", "x": 700, "y": TITLE_BAR + 23}])
+        time.sleep(1.5)
+        out["tooltip"] = c.grab()
+        # The status menu, over the user panel.
+        tap(kde, 140, BOX[3] - 30)
+        time.sleep(1.2)
+        c.park()
+        out["status"] = c.grab()
+        kde.keys(("Down", ESCAPE), ("Up", ESCAPE))
+        time.sleep(.6)
+        # Settings pages (Appearance gained the theme picker).
+        for page, ready in (("notifications", "notify-all"), ("privacy", "read-receipts"),
+                            ("keybinds", "ptt-key")):
             c.page(page, ready)
             c.park()
             out[page] = c.grab()
@@ -411,6 +443,95 @@ def compare(shots, world, base, new):
             raise AssertionError(f"{name}: {n} pixels differ, within {box}")
         same.append(name)
     print(f"PASS: {new} draws {', '.join(same)} pixel for pixel as {base}", flush=True)
+
+
+def web(shots, world):
+    """The browser build: Light picked on Appearance applies at once, is kept
+    in the page's localStorage, and comes back after a reload."""
+    import functools
+    import io
+    import threading
+    from http.server import ThreadingHTTPServer
+    from playwright.sync_api import sync_playwright
+    from qa_matrix_sdk_web import NOTIFICATIONS, VIEWPORT, Quiet, field, title, wait_for, words
+    dist = ROOT / "rust-client/web/dist"
+    assert (dist / "index.html").is_file(), "bash scripts/rust-web.sh first"
+    chromium = os.environ.get("CHROMIUM") or shutil.which("chromium")
+    assert chromium, "Set CHROMIUM or install chromium"
+    fixture = world["fixture"]
+    w, h = VIEWPORT["width"], VIEWPORT["height"]
+
+    def grab(page):
+        return Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+
+    def backgrounds(page):
+        im = grab(page)
+
+        def common(rect):
+            return max(im.crop(rect).getcolors(1 << 16))[1]
+        return (common((4, h - 200, 68, h - 140)), common((RAIL + 20, h - 200, RAIL + SIDE - 20, h - 160)),
+                common((w - 140, 120, w - 30, 180)))
+
+    def tap_word(page, word, rect=(0, 0, w, h)):
+        at = wait_for(f"{word!r} on the page", lambda: next(
+            ((x, y) for t, x, y in words(page) if t == word and rect[0] <= x < rect[2] and rect[1] <= y < rect[3]),
+            None))
+        page.mouse.click(*at)
+
+    with contextlib.ExitStack() as stack:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(dist)))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        stack.callback(server.shutdown)
+        pw = stack.enter_context(sync_playwright())
+        browser = pw.chromium.launch(executable_path=chromium, args=["--disable-dev-shm-usage"])
+        stack.callback(browser.close)
+        context = browser.new_context(viewport=VIEWPORT)
+        context.add_init_script(NOTIFICATIONS)
+        page = context.new_page()
+        page.goto(f"http://127.0.0.1:{server.server_address[1]}/", wait_until="commit")
+        try:
+            title(page, "Preview", 90)
+            page.mouse.click(1095, 73)  # Account
+            title(page, "Account")
+            for caption, value in [("HOMESERVER", "server"), ("USERNAME", "username"), ("PASSWORD", "password")]:
+                page.mouse.click(*field(page, caption))
+                page.keyboard.type(fixture[value], delay=6)
+            page.keyboard.press("Enter")
+            secret = page.get_by_label("Recovery key or passphrase")
+            secret.fill(fixture["key"], timeout=90000)
+            secret.press("Enter")
+            page.wait_for_function("!document.title.includes('Account')", timeout=90000)
+            wait_for("lounge in the sidebar", lambda: any(t == "lounge" for t, x, _ in words(page) if x < RAIL + SIDE),
+                     60)
+            dark = backgrounds(page)
+            assert dark == tuple(map(rgb, THEMES["dark"])), f"the browser starts in {dark}"
+            save(shots, "web-dark", grab(page))
+            page.mouse.click(288, h - 29)  # User Settings: the gear at the user panel's end
+            tap_word(page, "appearance", (0, 0, 400, h))
+            tap_word(page, "light", (400, 0, w, 400))
+            wait_for("Light in localStorage", lambda: '"theme":"light"' in (page.evaluate(
+                "localStorage.getItem('untethered:settings:v1')") or "").replace(" ", ""), 10)
+            save(shots, "web-light-appearance", grab(page))
+            page.keyboard.press("Escape")
+            light = wait_for("the room list in Light", lambda: (lambda got: got if got == tuple(
+                map(rgb, THEMES["light"])) else None)(backgrounds(page)), 10)
+            save(shots, "web-light", grab(page))
+            print(f"Browser: Light picked on Appearance applied at once (rail, sidebar, chat "
+                  f"{' '.join('#%02x%02x%02x' % x for x in light)}) and is in localStorage", flush=True)
+            page.reload(wait_until="commit")
+            page.wait_for_function("document.title.includes('Untethered') && !document.title.includes('Account')",
+                                   timeout=90000)
+            wait_for("lounge after the reload", lambda: any(t == "lounge" for t, x, _ in words(page) if x < RAIL + SIDE),
+                     60)
+            again = backgrounds(page)
+            assert again == tuple(map(rgb, THEMES["light"])), f"after a reload: {again}"
+            save(shots, "web-reloaded", grab(page))
+            print("Browser: reloaded, still Light", flush=True)
+        except Exception:
+            save(shots, "web-failure", grab(page))
+            raise
+    print("PASS: the browser build applies a theme from Appearance at once and keeps it in localStorage across a "
+          "reload", flush=True)
 
 
 if __name__ == "__main__":
