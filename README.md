@@ -778,15 +778,23 @@ keeps the conversation going; **Disconnect** releases capture.
 asks where the share comes from (**Screen or window**, which opens your
 desktop's picker, or **Share last selection** once you've shared something:
 the desktop shares it again without asking), the **Resolution** (720p,
-1080p, or **Source**, your screen's own size up to 1440p) and **Frame rate**
-(15, 30 or 60 fps; 60 is encoded in software for now and costs a lot of CPU),
-and the **Audio** sent with it: none, **Entire system**, or one app that's
-playing. Then **Go Live**. Quality is free: there are no tiers.
+1080p, or **Source**, your screen's own size up to 1440p), **Frame rate**
+(15, 30 or 60 fps), **Codec** and the **Audio** sent with it: none,
+**Entire system**, or one app that's playing. Then **Go Live**. Quality is
+free: there are no tiers. **Codec** is **Auto** (H.264 on your graphics
+card where it can take the stream, else VP8), **H.264**, **VP9** (sharper
+text for more CPU) or **VP8**; the line under it says what will encode it.
+With NVIDIA's encoder that's up to 720p at 30 fps for now: larger, and 60
+fps, are encoded in software, which the sheet warns costs a lot of CPU. A
+camera uses the graphics card the same way. The connection signal's
+popover shows the encoder each video you send runs on (**Screen encoder**,
+**Camera encoder**: "H.264 · NVENC (GPU)", "VP8 · libvpx (CPU)").
+`UNTETHERED_VIDEO_ENCODER=software` turns hardware encoding off.
 Your own tile, **Your screen · LIVE**, opens on the stage; hover it for
 **Stream settings** and **Stop streaming**. **Stream settings** (also a link
-in the Voice Connected panel) changes the resolution, frame rate or sound
+in the Voice Connected panel) changes the resolution, frame rate, codec or sound
 while you stream, without asking the desktop again, and viewers keep
-watching.
+watching; a new codec starts a new stream for them, as a new size does.
 If you switch to someone’s camera, click **Your screen** in the strip to watch
 it again. Your choice of view doesn’t change what anyone else receives.
 
