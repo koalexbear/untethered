@@ -10,9 +10,9 @@
     "docs",
     "scripts/room-alerts.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Rewrite the README for new readers and move the detailed reference into topic guides",
-   "updated": "2026-11-29T21:09:54Z",
+   "updated": "2026-11-29T21:15:01Z",
    "worktree": ".opencode/worktrees/readme-guide"
   }
  },
