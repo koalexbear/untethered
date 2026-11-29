@@ -133,7 +133,7 @@ fn image_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) -> El<'a> {
     use crate::player::{Control, clock};
     const BAR: f32 = 44.;
@@ -249,7 +249,7 @@ fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "linux", windows, target_arch = "wasm32")))]
 fn video_stage<'a>(app: &'a App, _: &'a Viewer, media: &'a Media, room: Size) -> El<'a> {
     match media.preview.as_ref().and_then(|p| app.inline.ready(p)) {
         Some(h) => {

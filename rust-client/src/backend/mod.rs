@@ -35,7 +35,7 @@ pub enum Command {
         play: bool,
     },
     /// Save an attachment (decrypted) for the media viewer to play.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     Fetch {
         media: crate::media::Media,
         destination: std::path::PathBuf,

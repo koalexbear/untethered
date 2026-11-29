@@ -169,7 +169,7 @@ pub fn shape(content: &Value) -> Option<Shape> {
 
 /// `bars` resampled to `n` heights from 0 to 1, for drawing: each the
 /// loudest of its share, or a repeat when there are fewer bars than `n`.
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "linux", windows)), allow(dead_code))]
 pub fn heights(bars: &[u16], n: usize) -> Vec<f32> {
     if bars.is_empty() || n == 0 {
         return vec![0.; n];

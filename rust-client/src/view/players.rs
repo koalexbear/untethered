@@ -1,7 +1,7 @@
 //! Playing in the timeline (inline_player.rs) on screen: a video in its
 //! poster's place, at the same size, with its controls over it as on
 //! Discord, and a card with play, seek and time for audio files and voice
-//! messages (ROADMAP P2). Linux only, like the viewer's video.
+//! messages (ROADMAP P2). Linux and Windows, like the viewer's video.
 use super::{App, BOLD, CHANNEL, El, Icon, Msg, SIDE, TEXT, icon, surface};
 use crate::{media::Media, player::Control};
 use iced::{
