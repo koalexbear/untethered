@@ -8,6 +8,11 @@
      "at": "2026-11-29T16:29:35Z",
      "by": "opencode/notification-targets",
      "text": "notification-targets touches main.rs only for popup action routing, separate from the recorder changes."
+    },
+    {
+     "at": "2026-11-29T16:29:37Z",
+     "by": "opencode/notification-targets",
+     "text": "[notification-targets] shares rust-client/src/main.rs: Separate main.rs notification action dispatch from recorder changes"
     }
    ],
    "owner": "opencode/m10-windows-voice",
@@ -28,6 +33,23 @@
    "title": "M10: record and send voice messages on Windows",
    "updated": "2026-11-29T16:29:19Z",
    "worktree": ".opencode/worktrees/m10-windows-voice"
+  },
+  "notification-targets": {
+   "branch": "opencode/notification-targets",
+   "claimed": "2026-11-29T16:29:37Z",
+   "notes": [],
+   "owner": "opencode/notification-targets",
+   "paths": [
+    "rust-client/src/incoming.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/notifications.rs",
+    "rust-client/src/notifications/desktop.rs",
+    "scripts/qa_notification_click.py"
+   ],
+   "status": "working",
+   "title": "Open the notified message or call when a Linux desktop popup is clicked",
+   "updated": "2026-11-29T16:29:37Z",
+   "worktree": ".opencode/worktrees/notification-targets"
   }
  },
  "done": [
