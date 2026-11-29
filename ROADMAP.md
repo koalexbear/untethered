@@ -287,8 +287,9 @@ crashed a client on a camera's layer switch, is turned off.
 - Polls under MSC3381's stable `m.poll.*` names (M9) are tallied by
   Untethered itself from the timeline's raw events, since matrix-sdk reads
   only the unstable ones: a vote sent here counts once its event comes back
-  from the server, not at once as in an unstable poll. Only the creator's
-  end closes a stable poll; MSC3381 also lets moderators end one.
+  from the server, not at once as in an unstable poll. A stable poll's creator
+  can end it; for anyone else the client checks the room's redaction permission
+  at the end event before closing the poll.
 - Search in encrypted rooms covers what this device has loaded, which
   background indexing fills slowly (live tests on the desktop and in
   Chromium; the browser's runs in a visible tab, so how a hidden tab's

@@ -7,11 +7,13 @@
 //! timeline through [`event_filter`] as items of no particular kind, and
 //! [`Stable`] tallies them from their raw events. A vote, an edit or an end
 //! goes out under the names of the poll it's for.
-use super::Failure;
+use super::{Failure, rt};
 use matrix_sdk::{
     room::edit::EditedContent,
     ruma::{
-        MilliSecondsSinceUnixEpoch, OwnedEventId, OwnedUserId, TransactionId, UInt,
+        EventId, MilliSecondsSinceUnixEpoch, OwnedEventId, OwnedUserId, TransactionId, UInt,
+        UserId,
+        api::client::{context::get_context, filter::RoomEventFilter},
         events::{
             AnyMessageLikeEventContent, AnySyncMessageLikeEvent, AnySyncTimelineEvent,
             MessageLikeEventType, SyncMessageLikeEvent,
@@ -32,7 +34,10 @@ use matrix_sdk::{
                 },
             },
             relation::{RelationType, Replacement},
-            room::message::Relation,
+            room::{
+                message::Relation,
+                power_levels::{RoomPowerLevels, RoomPowerLevelsSource, SyncRoomPowerLevelsEvent},
+            },
         },
         room_version_rules::RoomVersionRules,
         serde::Raw,
@@ -41,7 +46,11 @@ use matrix_sdk::{
 use matrix_sdk_ui::timeline::{
     EventTimelineItem, MsgLikeKind, PollState, TimelineItemContent, default_event_filter,
 };
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 /// The most answers a poll may have (MSC3381).
 pub const MAX_ANSWERS: usize = 20;
@@ -378,6 +387,107 @@ pub(super) struct Stable {
     hidden: HashSet<OwnedEventId>,
 }
 
+/// A non-creator can end a poll only if they could redact others' events
+/// **at the end event**. Resolve those rare events off the timeline's render
+/// path, once per event per open room, one request at a time.
+pub(super) struct EndPermissions {
+    checks: Arc<Mutex<HashMap<OwnedEventId, Permission>>>,
+    requests: async_channel::Sender<(OwnedEventId, OwnedUserId)>,
+    task: rt::JoinHandle<()>,
+}
+
+enum Permission {
+    Pending,
+    Known(bool),
+    RetryAfter(rt::Instant),
+}
+
+impl EndPermissions {
+    pub(super) fn new(room: matrix_sdk::Room, refresh: Arc<tokio::sync::Notify>) -> Self {
+        let (requests, queue) = async_channel::unbounded::<(OwnedEventId, OwnedUserId)>();
+        let checks = Arc::new(Mutex::new(HashMap::new()));
+        let results = checks.clone();
+        let task = rt::spawn(async move {
+            while let Ok((id, sender)) = queue.recv().await {
+                let allowed = can_end_at(&room, &id, &sender).await;
+                let result = match allowed {
+                    Some(value) => Permission::Known(value),
+                    None => Permission::RetryAfter(rt::Instant::now() + Duration::from_secs(30)),
+                };
+                results.lock().unwrap().insert(id, result);
+                if allowed == Some(true) {
+                    refresh.notify_one();
+                }
+            }
+        });
+        Self {
+            checks,
+            requests,
+            task,
+        }
+    }
+
+    fn allows(&self, id: &EventId, sender: &UserId) -> bool {
+        let mut checks = self.checks.lock().unwrap();
+        match checks.get(id) {
+            Some(Permission::Known(value)) => return *value,
+            Some(Permission::Pending) => return false,
+            Some(Permission::RetryAfter(at)) if rt::Instant::now() < *at => return false,
+            _ => {}
+        }
+        checks.insert(id.to_owned(), Permission::Pending);
+        let _ = self.requests.try_send((id.to_owned(), sender.to_owned()));
+        false
+    }
+}
+
+impl Drop for EndPermissions {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+async fn can_end_at(room: &matrix_sdk::Room, id: &EventId, sender: &UserId) -> Option<bool> {
+    let rules = room.version()?.rules()?;
+    let creators = room.creators()?;
+    // /context gives state at the last event returned. With no surrounding
+    // events that is the end itself, even after a later promotion or demotion.
+    let mut req = get_context::v3::Request::new(room.room_id().to_owned(), id.to_owned());
+    req.limit = UInt::from(0u8);
+    req.filter = RoomEventFilter::with_lazy_loading();
+    req.filter.types = Some(vec!["m.room.power_levels".into(), "m.room.create".into()]);
+    let context = room
+        .client()
+        .send(req)
+        .with_request_config(matrix_sdk::config::RequestConfig::short_retry())
+        .await
+        .ok()?;
+    let mut has_create = false;
+    for raw in context.state {
+        if raw.get_field::<&str>("state_key").ok().flatten() != Some("") {
+            continue;
+        }
+        match raw.get_field::<&str>("type").ok().flatten() {
+            Some("m.room.power_levels") => {
+                let event: SyncRoomPowerLevelsEvent = raw.deserialize_as_unchecked().ok()?;
+                return Some(
+                    event
+                        .power_levels(&rules.authorization, creators)
+                        .user_can_redact_event_of_other(sender),
+                );
+            }
+            Some("m.room.create") => has_create = true,
+            _ => {}
+        }
+    }
+    // A room can have no power-level event. Use its version's defaults only
+    // with a state snapshot, not when the server returned no state at all.
+    has_create.then(|| {
+        RoomPowerLevels::new(RoomPowerLevelsSource::None, &rules.authorization, creators)
+            .user_can_redact_event_of_other(sender)
+    })
+}
+
 /// A stable poll event, read from its item's raw event.
 struct Seen {
     id: OwnedEventId,
@@ -501,7 +611,10 @@ fn plain(text: &TextContentBlock) -> Option<String> {
 
 impl Stable {
     /// The stable polls among a timeline's event items.
-    pub(super) fn read<'a>(items: impl IntoIterator<Item = &'a EventTimelineItem>) -> Self {
+    pub(super) fn read<'a>(
+        items: impl IntoIterator<Item = &'a EventTimelineItem>,
+        permissions: &EndPermissions,
+    ) -> Self {
         Self::tally(
             items
                 .into_iter()
@@ -516,11 +629,12 @@ impl Stable {
                 })
                 .filter_map(|item| Seen::parse(item.original_json()?))
                 .collect(),
+            |id, sender| permissions.allows(id, sender),
         )
     }
 
     /// `seen` in timeline order.
-    fn tally(seen: Vec<Seen>) -> Self {
+    fn tally(seen: Vec<Seen>, moderator_end: impl Fn(&EventId, &UserId) -> bool) -> Self {
         let mut related: HashMap<&OwnedEventId, Vec<&Seen>> = HashMap::new();
         let mut hidden = HashSet::new();
         for s in &seen {
@@ -538,11 +652,13 @@ impl Stable {
                 .get(&start.id)
                 .map(Vec::as_slice)
                 .unwrap_or_default();
-            // The first end its creator sent. MSC3381 also lets moderators
-            // end a poll; their ends aren't told apart here.
+            // An unauthorized earlier end must not cut off later ballots.
             let end = related
                 .iter()
-                .filter(|r| matches!(r.read, Read::End { .. }) && r.sender == start.sender)
+                .filter(|r| {
+                    matches!(r.read, Read::End { .. })
+                        && (r.sender == start.sender || moderator_end(&r.id, &r.sender))
+                })
                 .map(|r| r.ts)
                 .min();
             // Its creator's latest edit before that, as the SDK takes an
@@ -875,7 +991,7 @@ mod tests {
     }
 
     fn tally(raws: &[Raw<AnySyncTimelineEvent>]) -> Stable {
-        Stable::tally(raws.iter().filter_map(Seen::parse).collect())
+        Stable::tally(raws.iter().filter_map(Seen::parse).collect(), |_, _| false)
     }
 
     fn eid(id: &str) -> OwnedEventId {
@@ -899,7 +1015,7 @@ mod tests {
             // A change of mind counts; a vote for no answer is spoilt.
             vote("$3:x", "@me:x", 22, "$poll:x", &["s"]),
             vote("$4:x", "@ann:x", 23, "$poll:x", &["nope"]),
-            // Only the creator ends it.
+            // Ann has no moderation permission.
             ending("$5:x", "@ann:x", 24, "$poll:x"),
             vote("$6:x", "@bob:x", 25, "$poll:x", &["p"]),
             ending("$7:x", "@enzo:x", 30, "$poll:x"),
@@ -923,6 +1039,35 @@ mod tests {
         // Votes whose poll isn't loaded still have no rows.
         let orphan = tally(&[vote("$1:x", "@me:x", 20, "$gone:x", &["p"])]);
         assert!(orphan.polls.is_empty() && orphan.hidden.contains(&eid("$1:x")));
+    }
+
+    #[test]
+    fn stable_poll_closes_at_the_first_authorized_end_even_if_events_arrive_out_of_order() {
+        let events = [
+            start(
+                "$poll:x",
+                "@creator:x",
+                10,
+                "Lunch?",
+                &[("p", "Pizza"), ("s", "Soup")],
+            ),
+            ending("$before-promotion:x", "@mod:x", 12, "$poll:x"),
+            vote("$early:x", "@one:x", 15, "$poll:x", &["p"]),
+            ending("$creator:x", "@creator:x", 30, "$poll:x"),
+            ending("$moderator:x", "@mod:x", 20, "$poll:x"),
+            vote("$ontime:x", "@two:x", 20, "$poll:x", &["s"]),
+            vote("$late:x", "@three:x", 21, "$poll:x", &["s"]),
+        ];
+        let stable = Stable::tally(
+            events.iter().filter_map(Seen::parse).collect(),
+            |id, sender| {
+                assert_eq!(sender.as_str(), "@mod:x");
+                id.as_str() == "$moderator:x"
+            },
+        );
+        let poll = stable.poll(&eid("$poll:x")).unwrap();
+        assert!(poll.ended);
+        assert_eq!(counts(poll), [("Pizza", 1), ("Soup", 1)]);
     }
 
     #[test]
