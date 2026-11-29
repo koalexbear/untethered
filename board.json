@@ -891,11 +891,12 @@
     "scripts/qa_room_search.py",
     "scripts/qa_typing.py",
     "scripts/qa_ui.py",
+    "scripts/room-alerts.md",
     "scripts/room-search.md"
    ],
    "status": "working",
    "title": "Fixtures that rotted under N4, N7 and S1",
-   "updated": "2026-11-29T02:51:11Z",
+   "updated": "2026-11-29T02:55:01Z",
    "worktree": ".claude/worktrees/agent-a2c3ea99dfcf530c6"
   },
   "keybinds": {
