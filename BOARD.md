@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| m10-web-voice | Record and send Ogg Opus voice messages in Chromium | opencode/m10-web-voice | `opencode/m10-web-voice` | working | 2026-11-29T15:51:13Z | `README.md`, `ROADMAP.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/src/engine/app.rs`, `rust-client/src/main.rs`, `rust-client/src/view/voice_message.rs`, `rust-client/src/voice_message`, `rust-client/src/voice_message.rs`, `rust-client/web/voice-recorder.js`, `scripts/qa_voice_messages.py`, `scripts/qa_web_voice_messages.py` |
+Nothing claimed.
 
 ## Done
 
+- 2026-11-29 **m10-web-voice** Record and send Ogg Opus voice messages in Chromium (opencode/m10-web-voice): merged as eb6290f and pushed to main; encrypted Chromium Ogg Opus recording played with waveform and duration in Element Web; cancellation released the mic and sent nothing
 - 2026-11-29 **fix-sso-server-switch** Restore SSO discovery when switching homeservers (codex-j5): merged as 627b9dbc931a0ea31291f2bf95299b73568f8323; regression test and 462 Rust tests passed before rebase
 - 2026-11-29 **web-animated-images** P1/M11 browser follow-up: animate GIFs and WebP emoji while visible (opencode/web-animated-images): merged as 11b007b and pushed to main; Chromium GIF and WebP play, pause off screen and resume
 - 2026-11-29 **m9-moderator-end** M9 follow-up: recognize authorized moderator end events for stable-name polls (opencode/m9-moderator-end): merged as ba768ce and pushed to main; live Synapse poll fixture passed
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **fix-context-menus-qa** --context-menus fixture fails on main (u3-call-roster): merged as 1a76af2
 - 2026-11-28 **timeline-drift** Scrolled-up timeline stays put as messages arrive (fix-scrollbar-drag): merged as 267bf71 (main 1a76af2)
 - 2026-11-28 **fix-scrollbar-drag** Timeline scrollbar drag snaps back (fix-scrollbar-drag): merged as 267bf71 (main 1a76af2): no client bug, fixture added
-- 2026-11-28 **S1** Settings pages (s1-settings): merged as d7765bf (main 1a76af2)

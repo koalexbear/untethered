@@ -1,30 +1,5 @@
 {
- "claims": {
-  "m10-web-voice": {
-   "branch": "opencode/m10-web-voice",
-   "claimed": "2026-11-29T15:40:38Z",
-   "notes": [],
-   "owner": "opencode/m10-web-voice",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/view/voice_message.rs",
-    "rust-client/src/voice_message",
-    "rust-client/src/voice_message.rs",
-    "rust-client/web/voice-recorder.js",
-    "scripts/qa_voice_messages.py",
-    "scripts/qa_web_voice_messages.py"
-   ],
-   "status": "working",
-   "title": "Record and send Ogg Opus voice messages in Chromium",
-   "updated": "2026-11-29T15:51:13Z",
-   "worktree": ".opencode/worktrees/m10-web-voice"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -853,6 +828,15 @@
    "owner": "codex-j5",
    "result": "merged as 627b9dbc931a0ea31291f2bf95299b73568f8323; regression test and 462 Rust tests passed before rebase",
    "title": "Restore SSO discovery when switching homeservers"
+  },
+  {
+   "branch": "opencode/m10-web-voice",
+   "claimed": "2026-11-29T15:40:38Z",
+   "finished": "2026-11-29T15:52:23Z",
+   "id": "m10-web-voice",
+   "owner": "opencode/m10-web-voice",
+   "result": "merged as eb6290f and pushed to main; encrypted Chromium Ogg Opus recording played with waveform and duration in Element Web; cancellation released the mic and sent nothing",
+   "title": "Record and send Ogg Opus voice messages in Chromium"
   }
  ]
 }
