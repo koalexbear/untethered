@@ -617,6 +617,11 @@
      "at": "2026-11-29T01:11:53Z",
      "by": "codex-j5",
      "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
+    },
+    {
+     "at": "2026-11-29T01:30:18Z",
+     "by": "c5-popout",
+     "text": "c5-popout: ready for review. Commit 95590fb on claude/calls-c5-popout, rebased on overnight 8fe6b02 (only ROADMAP's Phase 5 sentence conflicted; resolved keeping rnnoise's text). New popout.rs (state, reconcile after each step), view/popout.rs (window view: caption, volume slider, Full Screen, Return to stage), view/video_frame.rs (per-window upload widget; popout polls newest frame per redraw, no app update per frame; stage tiles use it too). Previews.popped keeps popped feeds at High whatever the main window shows; daemon view/title by window id; close requests/focus/Escape/file drops carry their window. Checks on the rebased tree: fmt, clippy 0 warnings, 529 tests (+2 helper), wasm32, windows-gnu; work.py check --base overnight clean. Live (debug): --window-share with new popout steps PASS x2 (load 4.4-9.8 on old base, 3.3 rebased); --dm-window PASS (rebased; one earlier OCR flake on filmstrip label), --room-layout, --voice-room PASS, --tray PASS (release; fixture now scrolls My Account to the tray switches, broken since S1). Not live: close-to-tray/reopen while a popout plays."
     }
    ],
    "owner": "c5-popout",
@@ -642,7 +647,7 @@
    ],
    "status": "review",
    "title": "Popout stream window",
-   "updated": "2026-11-29T01:30:16Z",
+   "updated": "2026-11-29T01:30:18Z",
    "worktree": ".claude/worktrees/agent-a6ea67d8cb683986d"
   },
   "keybinds": {
