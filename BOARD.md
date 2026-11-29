@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| s5-web-push | S5: closed-tab Chromium notifications via Matrix WebPush | opencode/s5-web-push | `opencode/s5-web-push` | working | 2026-11-29T15:56:49Z | `README.md`, `ROADMAP.md`, `rust-client/src/engine/app.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/main.rs`, `rust-client/src/notifications.rs`, `rust-client/src/notifications/browser.rs`, `rust-client/src/settings.rs`, `rust-client/src/view/settings_pages.rs`, `rust-client/web`, `scripts/qa_web_push.py` |
+| s5-web-push | S5: closed-tab Chromium notifications via Matrix WebPush | opencode/s5-web-push | `opencode/s5-web-push` | working | 2026-11-29T16:16:01Z | `README.md`, `ROADMAP.md`, `rust-client/src/engine/app.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/main.rs`, `rust-client/src/notifications.rs`, `rust-client/src/notifications/browser.rs`, `rust-client/src/settings.rs`, `rust-client/src/view/settings_pages.rs`, `rust-client/web`, `scripts/qa_web_push.py` |
 
 ## Done
 
