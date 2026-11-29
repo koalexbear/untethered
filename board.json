@@ -23,6 +23,11 @@
      "at": "2026-11-29T02:19:02Z",
      "by": "fixture-sweep",
      "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
+    },
+    {
+     "at": "2026-11-29T02:41:53Z",
+     "by": "p4-windows",
+     "text": "p4-windows: ready for review. Commits 52f691b (code + scripts/qa_windows_video.py) and bf5f5f5 (docs) on claude/p4-windows-video, from overnight a1d25a3. Media Foundation backend (player/media_foundation.rs) behind the shared Player (player.rs); Linux GStreamer moved unchanged to player/gstreamer.rs; pure conversions in player/convert.rs (15 tests). Checks: fmt, clippy 0 warnings (Linux all-targets; windows-gnu lib, its test build has only the existing settings.rs:712), 544+2 tests, wasm32, windows-gnu check/build/release check; MSVC check can't run here (no MSVC C toolchain for ring/blake3). check --base overnight clean. Wine 11.22: qa_windows_video.py PASS on 1080p30 H.264/44.1k stereo AAC and 360p25/48k mono (RGB32 via Wine's processor; also NV12/I420/YUY2 forced; sound via AUTOCONVERTPCM and via own resampling): first picture, pause, seek while paused, mute, end, again; pictures within 0.4-1.9 levels of ffmpeg's; tone at its pitch; poster for sending. --linux PASS too. Not verified: Windows itself, MSVC, the viewer/inline players on screen (no GUI run under Wine). Shared edits: cfg widenings only in main.rs/view.rs/viewer.rs/view/viewer.rs/backend/mod.rs/engine/mod.rs/engine/media.rs, view/voice_message.rs (waveform for Windows, import split), plus the UNTETHERED_QA_PLAY hook in main()."
     }
    ],
    "owner": "p4-windows",
@@ -48,7 +53,7 @@
    ],
    "status": "review",
    "title": "Video playback on Windows",
-   "updated": "2026-11-29T02:41:51Z",
+   "updated": "2026-11-29T02:41:53Z",
    "worktree": ".claude/worktrees/agent-ab58c911f44fc2aa7"
   },
   "U4": {
