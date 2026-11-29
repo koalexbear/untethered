@@ -41,9 +41,9 @@
     "scripts/qa_web_animated_images.py",
     "scripts/qa_web_login.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "P1/M11 browser follow-up: animate GIFs and WebP emoji while visible",
-   "updated": "2026-11-29T15:11:07Z",
+   "updated": "2026-11-29T15:11:46Z",
    "worktree": ".opencode/worktrees/web-animated-images"
   }
  },
