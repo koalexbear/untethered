@@ -47,6 +47,7 @@ mod instance;
 mod invites;
 mod joining;
 mod jumbo;
+mod keybinds;
 mod link_previews;
 mod media;
 mod mentions;
@@ -397,7 +398,8 @@ enum Msg {
     /// An Escape no widget captured: the same, then cancel a reply or mark
     /// the channel read (composer.rs).
     FreeEscape,
-    /// Alt+Shift+↓, Shift+Escape and Ctrl+/ (shortcuts.rs).
+    /// The keyboard shortcuts and the Keybinds page's changes to them
+    /// (shortcuts.rs, keybinds.rs).
     Shortcut(shortcuts::Input),
     /// The sounds' switches (sounds.rs).
     #[cfg(target_os = "linux")]
@@ -783,6 +785,7 @@ impl App {
             app.sounds.settings = sounds::Settings::load();
             app.load_voice();
         }
+        app.shortcuts.keys = keybinds::Keybinds::load();
         // The window, unless this is a start at sign-in, and the tray icon.
         #[cfg(not(target_arch = "wasm32"))]
         let task = Task::batch([task, app.boot_tray(launches)]);
@@ -1958,6 +1961,8 @@ impl App {
             Msg::Escape if self.voice.recording && self.key_binding_open() => {
                 return self.voice_event(call_settings::Event::RecordKey(false));
             }
+            // The Keybinds page's binding dialog (shortcuts.rs).
+            Msg::Escape if self.shortcut_recording().is_some() => self.shortcuts.recording = None,
             #[cfg(target_os = "linux")]
             Msg::Escape if self.voice_popup.is_some() => self.voice_popup = None,
             Msg::FreeEscape => return self.free_escape(),
@@ -2033,6 +2038,7 @@ impl App {
                     self.reset_voice_page();
                 }
                 self.close_mentions();
+                self.shortcuts.recording = None;
                 self.account = true;
                 self.settings_page = view::user_settings::Page::Account;
             }
@@ -2570,20 +2576,11 @@ fn main() -> iced::Result {
                 } else {
                     iced::Subscription::none()
                 },
-                // Ctrl+K opens the quick switcher, also while typing, as on
-                // Discord; while it's open, the arrow keys move through it.
-                iced::event::listen_with(|event, _, _| match event {
-                    iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
-                        key: iced::keyboard::Key::Character(c),
-                        modifiers,
-                        ..
-                    }) if modifiers.command() && c.as_str().eq_ignore_ascii_case("k") => {
-                        Some(Msg::Switcher(switcher::Input::Toggle))
-                    }
-                    _ => None,
-                }),
-                // Alt+Shift+↓, Shift+Escape and Ctrl+/ (shortcuts.rs).
-                shortcuts::subscription(),
+                // Every rebindable shortcut, Ctrl+K among them, also while
+                // typing, and the Keybinds page's recorder (shortcuts.rs).
+                // While the quick switcher is open, the arrow keys move
+                // through it.
+                app.shortcut_subscription(),
                 if app.switcher.is_some() {
                     iced::event::listen_with(|event, _, _| match event {
                         iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
@@ -2642,8 +2639,7 @@ fn main() -> iced::Result {
                 }),
                 iced::window::close_requests().map(|_| Msg::Close),
                 #[cfg(target_os = "linux")]
-                hotkeys::subscription(app.push_to_talk(), app.voice.talk_key.clone())
-                    .map(Msg::Hotkey),
+                hotkeys::subscription(app.global_shortcuts()).map(Msg::Hotkey),
                 // The push-to-talk key while Untethered has focus.
                 #[cfg(target_os = "linux")]
                 hotkeys::window(

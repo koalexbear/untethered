@@ -82,7 +82,16 @@ The call's controls (calls plan U1, U2, U3, U4, U6):
                     sound-deafen (on/off); dnd-link (state on/off: Do Not
                     Disturb; opens the status menu)
   Keybinds (S1)     ptt-key, ptt-key-record and the binding dialog as on
-                    Voice & Video; keybinds-voice-link (while Voice Activity)
+                    Voice & Video; keybinds-voice-link (while Voice Activity);
+                    for every other shortcut (ids as in keybinds.json:
+                    quick-switcher, global-mute…) kb-keys:<id> (state
+                    set/unset; tip the keys, "Ctrl+K"), kb-record:<id>,
+                    kb-reset:<id> (state "changed" while it differs from the
+                    default), kb-clear:<id>; the binding dialog kb-dialog (tip
+                    the id), kb-note (state "refused"; tip why), kb-cancel;
+                    kb-page-note (text: a refused Reset, a failed save)
+  shortcuts         switcher (Ctrl+K's quick switcher), shortcuts-dialog
+                    (Ctrl+/'s list), emoji-picker (the composer's picker)
   Privacy (S1)      read-receipts, typing-notices, link-previews,
                     search-indexing (on/off)
   Voice & Video     settings-input (text: the device; state on while its list

@@ -9,11 +9,14 @@
 //!
 //! The push-to-talk key is the one chosen on the Voice & Video page (U2),
 //! saved in call_settings.rs; the page's binding dialog names keys with
-//! [`name`] and [`combine`].
+//! [`name`] and [`combine`] (keybinds.rs). Toggle mute and Toggle deafen in
+//! any app are bound on the Keybinds page (keybinds.rs); they start unset,
+//! as on Discord, and are listened for only once bound.
 mod portal;
 mod x11;
 
-use crate::Msg;
+pub(crate) use crate::keybinds::{NAMED, combine, is_modifier, label, name};
+use crate::{Msg, keybinds::Action};
 use iced::{Subscription, Task, futures::Stream};
 
 /// Shortcut ids. The portal stores the user's bindings under them.
@@ -29,8 +32,8 @@ struct Shortcut {
     /// Suggested to the portal; the compositor's dialog has the final say.
     portal: String,
     /// Listened for on X11. Raw events don't take the key from other
-    /// applications, so only push-to-talk listens by default.
-    x11: Option<String>,
+    /// applications.
+    x11: String,
 }
 
 /// KWin's kglobalaccel fires a modifier-only shortcut (Right Ctrl alone) when
@@ -57,51 +60,80 @@ pub fn window_key(saved: Option<&str>) -> String {
     chosen(saved).unwrap_or_else(|| WINDOW_TALK.into())
 }
 
-fn shortcuts(saved: Option<&str>) -> [Shortcut; 3] {
-    let talk = chosen(saved);
-    [
-        Shortcut {
+/// What to listen for desktop-wide: push to talk while it's the input
+/// mode, and the toggles bound on the Keybinds page. Any change starts the
+/// listener again with the new set.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Global {
+    /// Push to talk is the input mode.
+    pub talk: bool,
+    /// Its saved key while it is (None: the default).
+    pub talk_key: Option<String>,
+    /// Toggle mute and Toggle deafen in any app, as triggers.
+    pub mute: Option<String>,
+    pub deafen: Option<String>,
+}
+
+impl Global {
+    fn any(&self) -> bool {
+        self.talk || self.mute.is_some() || self.deafen.is_some()
+    }
+}
+
+fn shortcuts(global: &Global) -> Vec<Shortcut> {
+    let mut list = Vec::new();
+    if global.talk {
+        let talk = chosen(global.talk_key.as_deref());
+        list.push(Shortcut {
             id: TALK,
             description: "Push to talk",
             portal: talk.clone().unwrap_or_else(|| PORTAL_TALK.into()),
-            x11: Some(talk.unwrap_or_else(|| "Control_R".into())),
-        },
-        Shortcut {
-            id: MUTE,
-            description: "Toggle mute",
-            portal: "CTRL+SHIFT+m".into(),
-            x11: None,
-        },
-        Shortcut {
-            id: DEAFEN,
-            description: "Toggle deafen",
-            portal: "CTRL+SHIFT+d".into(),
-            x11: None,
-        },
-    ]
+            x11: talk.unwrap_or_else(|| WINDOW_TALK.into()),
+        });
+    }
+    for (id, description, trigger) in [
+        (MUTE, "Toggle mute", &global.mute),
+        (DEAFEN, "Toggle deafen", &global.deafen),
+    ] {
+        if let Some(trigger) = trigger {
+            list.push(Shortcut {
+                id,
+                description,
+                portal: trigger.clone(),
+                x11: trigger.clone(),
+            });
+        }
+    }
+    list
+}
+
+/// What the desktop bound, as it names each trigger; None where nothing is.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Bound {
+    pub talk: Option<String>,
+    pub mute: Option<String>,
+    pub deafen: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
-    /// Desktop-wide shortcuts are live. Names the push-to-talk trigger, if one
-    /// is bound.
-    Ready(Option<String>),
-    /// No desktop-wide shortcuts; the in-window key still works.
+    /// Desktop-wide shortcuts are live, on these triggers.
+    Ready(Bound),
+    /// No desktop-wide shortcuts; the in-window keys still work.
     Unavailable(String),
     Talk(bool),
     ToggleMute,
     ToggleDeafen,
 }
 
-/// Desktop-wide shortcuts while `enabled` (push-to-talk is armed), with the
-/// chosen push-to-talk key. On Wayland, starting them can show the
-/// compositor's binding dialog, so they don't run for people who never use
-/// push-to-talk. Setting `UNTETHERED_GLOBAL_SHORTCUTS=0` keeps only the
-/// in-window key. Another key starts them again.
-pub fn subscription(enabled: bool, key: Option<String>) -> Subscription<Event> {
+/// Desktop-wide shortcuts for `global`: push to talk while it's armed, the
+/// toggles once bound. On Wayland, starting them can show the compositor's
+/// binding dialog, so nothing runs for people who use none of them.
+/// Setting `UNTETHERED_GLOBAL_SHORTCUTS=0` keeps only the in-window keys.
+pub fn subscription(global: Global) -> Subscription<Event> {
     let off = std::env::var("UNTETHERED_GLOBAL_SHORTCUTS").is_ok_and(|v| v == "0");
-    if enabled && !off {
-        Subscription::run_with(key, |key| listen(key.clone()))
+    if global.any() && !off {
+        Subscription::run_with(global, |global| listen(global.clone()))
     } else {
         Subscription::none()
     }
@@ -139,10 +171,10 @@ pub fn window(enabled: bool, key: String) -> Subscription<Msg> {
     })
 }
 
-fn listen(key: Option<String>) -> impl Stream<Item = Event> {
+fn listen(global: Global) -> impl Stream<Item = Event> {
     iced::stream::channel(8, async move |mut out| {
         use iced::futures::SinkExt;
-        let shortcuts = shortcuts(key.as_deref());
+        let shortcuts = shortcuts(&global);
         // On Wayland, X11 clients (XWayland) see no keys while a Wayland
         // window has focus, so only the portal can listen desktop-wide.
         let result = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
@@ -157,141 +189,6 @@ fn listen(key: Option<String>) -> impl Stream<Item = Event> {
             let _ = out.send(Event::Unavailable(reason)).await;
         }
     })
-}
-
-/// Keys a trigger may name, by their X keysym name (the XDG trigger format),
-/// with their keysym and how the call controls name them.
-pub(crate) const NAMED: &[(&str, u32, &str)] = &[
-    ("Control_R", 0xffe4, "Right Ctrl"),
-    ("Control_L", 0xffe3, "Left Ctrl"),
-    ("Shift_R", 0xffe2, "Right Shift"),
-    ("Shift_L", 0xffe1, "Left Shift"),
-    ("Alt_R", 0xffea, "Right Alt"),
-    ("Alt_L", 0xffe9, "Left Alt"),
-    ("ISO_Level3_Shift", 0xfe03, "AltGr"),
-    ("Super_R", 0xffec, "Right Super"),
-    ("Super_L", 0xffeb, "Left Super"),
-    ("Caps_Lock", 0xffe5, "Caps Lock"),
-    ("Pause", 0xff13, "Pause"),
-    ("Scroll_Lock", 0xff14, "Scroll Lock"),
-    ("Print", 0xff61, "Print"),
-    ("Insert", 0xff63, "Insert"),
-    ("Menu", 0xff67, "Menu"),
-    ("Home", 0xff50, "Home"),
-    ("End", 0xff57, "End"),
-    ("Prior", 0xff55, "Page Up"),
-    ("Next", 0xff56, "Page Down"),
-    ("space", 0x20, "Space"),
-    ("grave", 0x60, "`"),
-];
-
-/// The keys pressed alone that a binding takes as modifiers.
-const MODIFIERS: &[&str] = &[
-    "Control_R",
-    "Control_L",
-    "Shift_R",
-    "Shift_L",
-    "Alt_R",
-    "Alt_L",
-    "ISO_Level3_Shift",
-    "Super_R",
-    "Super_L",
-];
-
-pub fn is_modifier(name: &str) -> bool {
-    MODIFIERS.contains(&name)
-}
-
-/// A key as a trigger names it: its X keysym name ("Control_R", "F9",
-/// "t"), or None for a key push-to-talk can't use. Keys that differ by side
-/// or have no character go by where they are; the rest by their character.
-pub fn name(key: &iced::keyboard::Key, physical: iced::keyboard::key::Physical) -> Option<String> {
-    use iced::keyboard::key::{Code, Named, Physical};
-    if *key == iced::keyboard::Key::Named(Named::AltGraph) {
-        return Some("ISO_Level3_Shift".into());
-    }
-    if let Physical::Code(code) = physical {
-        let named = match code {
-            Code::ControlRight => Some("Control_R"),
-            Code::ControlLeft => Some("Control_L"),
-            Code::ShiftRight => Some("Shift_R"),
-            Code::ShiftLeft => Some("Shift_L"),
-            Code::AltRight => Some("Alt_R"),
-            Code::AltLeft => Some("Alt_L"),
-            Code::SuperRight => Some("Super_R"),
-            Code::SuperLeft => Some("Super_L"),
-            Code::CapsLock => Some("Caps_Lock"),
-            Code::Pause => Some("Pause"),
-            Code::ScrollLock => Some("Scroll_Lock"),
-            Code::PrintScreen => Some("Print"),
-            Code::Insert => Some("Insert"),
-            Code::ContextMenu => Some("Menu"),
-            Code::Home => Some("Home"),
-            Code::End => Some("End"),
-            Code::PageUp => Some("Prior"),
-            Code::PageDown => Some("Next"),
-            Code::Space => Some("space"),
-            Code::Backquote => Some("grave"),
-            _ => None,
-        };
-        if let Some(named) = named {
-            return Some(named.into());
-        }
-        const F: [Code; 24] = [
-            Code::F1,
-            Code::F2,
-            Code::F3,
-            Code::F4,
-            Code::F5,
-            Code::F6,
-            Code::F7,
-            Code::F8,
-            Code::F9,
-            Code::F10,
-            Code::F11,
-            Code::F12,
-            Code::F13,
-            Code::F14,
-            Code::F15,
-            Code::F16,
-            Code::F17,
-            Code::F18,
-            Code::F19,
-            Code::F20,
-            Code::F21,
-            Code::F22,
-            Code::F23,
-            Code::F24,
-        ];
-        if let Some(n) = F.iter().position(|&f| f == code) {
-            return Some(format!("F{}", n + 1));
-        }
-    }
-    let iced::keyboard::Key::Character(text) = key else {
-        return None;
-    };
-    let mut chars = text.chars();
-    match (chars.next(), chars.next()) {
-        (Some(c), None) if c.is_ascii_graphic() => Some(c.to_ascii_lowercase().to_string()),
-        _ => None,
-    }
-}
-
-/// An ordinary key with the modifiers held, as a trigger: "CTRL+SHIFT+t".
-pub fn combine(name: &str, modifiers: iced::keyboard::Modifiers) -> String {
-    let mut parts = Vec::new();
-    for (held, part) in [
-        (modifiers.control(), "CTRL"),
-        (modifiers.shift(), "SHIFT"),
-        (modifiers.alt(), "ALT"),
-        (modifiers.logo(), "LOGO"),
-    ] {
-        if held {
-            parts.push(part);
-        }
-    }
-    parts.push(name);
-    parts.join("+")
 }
 
 /// Whether a key event in the window is `trigger`'s: its key, and on a
@@ -316,26 +213,6 @@ fn hits(trigger: &str, name: &str, modifiers: iced::keyboard::Modifiers, down: b
         })
 }
 
-/// How the call controls name a trigger: "Right Ctrl", "Ctrl+Shift+M".
-pub fn label(trigger: &str) -> String {
-    trigger
-        .split('+')
-        .map(|part| match part.to_ascii_uppercase().as_str() {
-            "CTRL" => "Ctrl".into(),
-            "SHIFT" => "Shift".into(),
-            "ALT" => "Alt".into(),
-            "NUM" => "Num".into(),
-            "LOGO" => "Super".into(),
-            _ => NAMED
-                .iter()
-                .find(|(n, ..)| *n == part)
-                .map(|(.., label)| (*label).to_owned())
-                .unwrap_or_else(|| part.to_uppercase()),
-        })
-        .collect::<Vec<_>>()
-        .join("+")
-}
-
 #[derive(Clone, Copy)]
 pub enum Source {
     /// The push-to-talk key while Untethered has focus.
@@ -344,11 +221,18 @@ pub enum Source {
     Global,
 }
 
-/// The talk key as both sources see it, for the call's talk gate.
+/// The talk key as both sources see it, for the call's talk gate, and
+/// what the desktop-wide backend bound.
 #[derive(Default)]
 pub struct State {
     /// The desktop-wide push-to-talk trigger, while a backend has one bound.
     pub talk: Option<String>,
+    /// The desktop's names for the toggles in any app, while bound.
+    pub mute: Option<String>,
+    pub deafen: Option<String>,
+    /// A desktop-wide backend is listening. Until then (or without one),
+    /// the toggles in any app work while Untethered has focus.
+    pub live: bool,
     window_down: bool,
     global_down: bool,
 }
@@ -356,8 +240,8 @@ impl State {
     fn down(&self) -> bool {
         self.window_down || self.global_down
     }
-    /// Push-to-talk was turned on or off: the subscription restarts and
-    /// reports again. Forget a hold neither source will now end.
+    /// What's listened for changed: the subscription restarts and reports
+    /// again. Forget a hold neither source will now end.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -375,17 +259,48 @@ impl State {
 }
 
 impl crate::App {
+    /// What to listen for desktop-wide (main.rs's subscription).
+    pub(crate) fn global_shortcuts(&self) -> Global {
+        let talk = self.push_to_talk();
+        let trigger = |action| self.shortcut_combo(action).map(|combo| combo.trigger());
+        Global {
+            talk,
+            talk_key: self.voice.talk_key.clone().filter(|_| talk),
+            mute: trigger(Action::GlobalMute),
+            deafen: trigger(Action::GlobalDeafen),
+        }
+    }
+
+    /// A toggle in any app was bound, changed or cleared: the listener
+    /// starts again, so a hold it was keeping ends here.
+    pub(crate) fn restart_hotkeys(&mut self) {
+        let _ = self.talk_key(Source::Window, false);
+        let _ = self.talk_key(Source::Global, false);
+        self.hotkeys.reset();
+    }
+
     pub(crate) fn hotkey(&mut self, event: Event) -> Task<Msg> {
         match event {
-            Event::Ready(talk) => {
-                self.hotkeys.talk = talk;
+            Event::Ready(bound) => {
+                self.hotkeys.talk = bound.talk;
+                self.hotkeys.mute = bound.mute;
+                self.hotkeys.deafen = bound.deafen;
+                self.hotkeys.live = true;
                 Task::none()
             }
             Event::Unavailable(_) => {
                 self.hotkeys.talk = None;
+                self.hotkeys.mute = None;
+                self.hotkeys.deafen = None;
+                self.hotkeys.live = false;
                 self.talk_key(Source::Global, false)
             }
             Event::Talk(down) => self.talk_key(Source::Global, down),
+            // Not while a binding dialog listens: the key may be the one
+            // being recorded.
+            Event::ToggleMute | Event::ToggleDeafen if self.recording_shortcut() => Task::none(),
+            // Before joining, they mute or deafen the call to come, as the
+            // user panel's buttons do (calls plan U1).
             Event::ToggleMute => self.update(Msg::ToggleMic),
             Event::ToggleDeafen => self.update(Msg::ToggleDeafen),
         }
@@ -488,7 +403,10 @@ mod tests {
         // Wayland: the portal key is separate, so Right Ctrl's release in
         // another window would never arrive.
         let mut app = voice_room_with_ptt();
-        let _ = app.hotkey(Event::Ready(Some("Pause".into())));
+        let _ = app.hotkey(Event::Ready(Bound {
+            talk: Some("Pause".into()),
+            ..Bound::default()
+        }));
         let _ = app.talk_key(Source::Window, true);
         let _ = app.update(crate::Msg::WindowFocus(false));
         release(&mut app);
@@ -578,5 +496,72 @@ mod tests {
         assert!(hits("Control_R", "Control_R", Modifiers::CTRL, true));
         assert!(!hits("Control_R", "Control_L", Modifiers::CTRL, true));
         assert_eq!(window_key(Some("F9")), "F9");
+    }
+
+    #[test]
+    fn toggles_in_any_app_are_listened_for_only_once_bound() {
+        let ids = |g: &Global| shortcuts(g).iter().map(|s| s.id).collect::<Vec<_>>();
+        let off = Global::default();
+        assert!(!off.any() && ids(&off).is_empty());
+        let talk = Global {
+            talk: true,
+            ..Global::default()
+        };
+        assert_eq!(ids(&talk), [TALK]);
+        let toggles = Global {
+            mute: Some("F7".into()),
+            deafen: Some("CTRL+ALT+d".into()),
+            ..Global::default()
+        };
+        assert!(toggles.any());
+        assert_eq!(ids(&toggles), [MUTE, DEAFEN]);
+        let list = shortcuts(&toggles);
+        assert_eq!(
+            (list[0].portal.as_str(), list[0].x11.as_str()),
+            ("F7", "F7")
+        );
+        assert_eq!(list[1].x11, "CTRL+ALT+d");
+        // The App asks for what the Keybinds page bound, and push to talk's
+        // key only while it's the input mode.
+        let (commands, _backend) = async_channel::bounded(8);
+        let mut app = crate::App::new(commands);
+        app.voice.talk_key = Some("F9".into());
+        assert_eq!(app.global_shortcuts(), Global::default());
+        app.shortcuts.keys.set(
+            Action::GlobalMute,
+            crate::keybinds::Combo::parse("CTRL+ALT+m"),
+        );
+        app.voice.push_to_talk = true;
+        assert_eq!(
+            app.global_shortcuts(),
+            Global {
+                talk: true,
+                talk_key: Some("F9".into()),
+                mute: Some("CTRL+ALT+m".into()),
+                deafen: None,
+            }
+        );
+    }
+
+    #[test]
+    fn a_toggle_from_another_app_mutes_before_joining_and_during_the_call() {
+        let (commands, _backend) = async_channel::bounded(8);
+        let mut app = crate::App::new(commands);
+        let _ = app.hotkey(Event::ToggleMute);
+        assert!(app.local_audio.muted, "pre-muted, as the user panel does");
+        app.start_voice("!room".into(), crate::desktop_call::Target::Channel);
+        let mode = || app.call.as_ref().unwrap().audio.borrow().clone();
+        assert!(mode().muted, "the call starts muted");
+        let _ = app.hotkey(Event::ToggleMute);
+        assert!(!app.call.as_ref().unwrap().audio.borrow().muted);
+        let _ = app.hotkey(Event::ToggleDeafen);
+        let mode = app.call.as_ref().unwrap().audio.borrow().clone();
+        assert!(mode.deafened && app.local_audio.deafened);
+        // Not while a binding dialog listens for that very key.
+        (app.account, app.logged_in, app.verified) = (true, true, true);
+        app.settings_page = crate::view::user_settings::Page::Keybinds;
+        app.shortcuts.recording = Some(crate::shortcuts::Recording::new(Action::GlobalDeafen));
+        let _ = app.hotkey(Event::ToggleDeafen);
+        assert!(app.local_audio.deafened);
     }
 }
