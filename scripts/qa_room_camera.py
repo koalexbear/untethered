@@ -100,8 +100,6 @@ def check_layers(sender,peers,secret,palettes,show):
             print("Sender outbound:",video_stats(sender,"outbound","camera"),
                   "Receivers inbound:",[inbound(p) for p in peers],flush=True)
             raise
-    def stage_words(peer):
-        return {w for w,x,_ in peer.words() if x>CHAT_X}
     if stats:
         expect("both peers' grid tiles take the 640x360 layer",lambda:all(receiving(p,lambda w:w==640) for p in peers))
         # Dynacast: the SFU has the sender stop the layer nobody watches,
@@ -111,7 +109,8 @@ def check_layers(sender,peers,secret,palettes,show):
               +", ".join(f"{rid} {v['width']}x{v['height']}" for rid,v in sorted(sending().items()))+".",flush=True)
     box=wait_for("Alice's camera tile on Bruno's stage",lambda:pattern_box(bruno.image(),palettes[0]),10)
     bruno.press((box[0]+box[2])//2,(box[1]+box[3])//2)
-    wait_for("Bruno focuses Alice's camera",lambda:"focus" in stage_words(bruno),10)
+    # The focus view's Back to grid (the control map's stage-grid).
+    wait_for("Bruno focuses Alice's camera",lambda:bruno.layout.get("stage-grid"),10)
     if stats:
         expect("Bruno's focused tile takes the 1280x720 layer while Clara's grid tile keeps 640x360",
                lambda:receiving(bruno,lambda w:w>=1280) and receiving(clara,lambda w:w==640) and "f" in sending())
@@ -122,7 +121,7 @@ def check_layers(sender,peers,secret,palettes,show):
         expect("back in the grid, Bruno's tile takes 640x360 again",lambda:receiving(bruno,lambda w:w==640))
     # Open chat collapses the stage: the dock previews the camera, small.
     bruno.click("chat")
-    wait_for("Bruno's stage collapsed to the dock",lambda:"theater" not in {w for w,_,_ in bruno.words()},10)
+    wait_for("Bruno's stage collapsed to the dock",lambda:not bruno.layout.get("stage-theater"),10)
     if stats:
         expect("Bruno's dock preview takes the 320x180 layer",lambda:receiving(bruno,lambda w:w<=320))
         print("Dock: with the stage collapsed, Bruno's preview receives the 320x180 layer.",flush=True)

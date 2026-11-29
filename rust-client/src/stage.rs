@@ -1,0 +1,213 @@
+//! The call stage's own state (calls plan U6): Hide members without video,
+//! and full screen, which shows only the stage. Full screen remembers the
+//! window's size, place and maximised state first; Escape, its buttons, or
+//! anything that takes the stage away (the call ending, another room
+//! opening) gives them back. The stage itself is `view/call_stage.rs`.
+use crate::{App, Msg};
+use iced::{Point, Size, Task, window};
+
+/// How the stage shows, besides the call's own Theater. It outlives calls:
+/// Hide members without video stays chosen for the next one.
+#[derive(Default)]
+pub struct StageView {
+    /// Only the tiles with video: cameras and screen shares.
+    pub hide_no_video: bool,
+    pub fullscreen: Option<Fullscreen>,
+}
+
+/// Full screen: asked for while the window's geometry is read, then on.
+#[derive(Clone, Copy, Debug)]
+pub enum Fullscreen {
+    Entering,
+    On(Restore),
+}
+
+/// What leaving full screen gives the window back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Restore {
+    window: window::Id,
+    size: Size,
+    /// None where the desktop doesn't say (Wayland), which restores it.
+    position: Option<Point>,
+    maximized: bool,
+}
+
+#[derive(Clone, Debug)]
+pub enum StageMsg {
+    HideNoVideo(bool),
+    /// Enter full screen, focusing this tile's track first, or leave it.
+    Fullscreen(bool, Option<String>),
+    /// The window's geometry before full screen.
+    Measured(Restore),
+}
+
+impl App {
+    pub fn stage(&mut self, msg: StageMsg) -> Task<Msg> {
+        match msg {
+            StageMsg::HideNoVideo(hide) => {
+                self.stage.hide_no_video = hide;
+                Task::none()
+            }
+            StageMsg::Fullscreen(true, focus) => {
+                if !self.stage_shown() {
+                    return Task::none();
+                }
+                if let (Some(call), Some(sid)) = (&self.call, focus) {
+                    call.previews.focus(Some(sid));
+                }
+                if self.stage.fullscreen.is_some() {
+                    return Task::none();
+                }
+                // The popups float by the sidebar, which full screen hides.
+                self.voice_popup = None;
+                self.stage.fullscreen = Some(Fullscreen::Entering);
+                window::latest().and_then(|id| {
+                    window::size(id).then(move |size| {
+                        window::position(id).then(move |position| {
+                            window::is_maximized(id).map(move |maximized| {
+                                Msg::Stage(StageMsg::Measured(Restore {
+                                    window: id,
+                                    size,
+                                    position,
+                                    maximized,
+                                }))
+                            })
+                        })
+                    })
+                })
+            }
+            StageMsg::Fullscreen(false, _) => self.leave_fullscreen(),
+            StageMsg::Measured(restore) => {
+                // Left again before the geometry came back.
+                if !matches!(self.stage.fullscreen, Some(Fullscreen::Entering)) {
+                    return Task::none();
+                }
+                self.stage.fullscreen = Some(Fullscreen::On(restore));
+                window::set_mode(restore.window, window::Mode::Fullscreen)
+            }
+        }
+    }
+
+    /// Leave full screen: the window as it was before.
+    pub fn leave_fullscreen(&mut self) -> Task<Msg> {
+        let Some(Fullscreen::On(r)) = self.stage.fullscreen.take() else {
+            return Task::none();
+        };
+        let back = window::set_mode(r.window, window::Mode::Windowed);
+        if r.maximized {
+            return back.chain(window::maximize(r.window, true));
+        }
+        let back = back.chain(window::resize(r.window, r.size));
+        match r.position {
+            Some(at) => back.chain(window::move_to(r.window, at)),
+            None => back,
+        }
+    }
+
+    /// Whether the window's main area shows the call's stage, as
+    /// `view::screen` decides: what full screen shows.
+    pub fn stage_shown(&self) -> bool {
+        !self.account
+            && self.verified
+            && self.mentions.is_none()
+            && self.room_preview.is_none()
+            && self.invite_open.is_none()
+            && self.call.as_ref().is_some_and(|c| {
+                c.stage_open
+                    && c.room == self.selected
+                    && !c.cancel.is_closed()
+                    && self.live.list.contains_key(&c.room)
+            })
+    }
+
+    /// Whether the stage fills the whole window now.
+    pub fn stage_fullscreen(&self) -> bool {
+        self.stage.fullscreen.is_some() && self.stage_shown()
+    }
+
+    /// After each update: full screen ends with the stage it showed.
+    pub fn fit_window(&mut self, task: Task<Msg>) -> Task<Msg> {
+        if self.stage.fullscreen.is_some() && !self.stage_shown() {
+            let restore = self.leave_fullscreen();
+            return Task::batch([task, restore]);
+        }
+        task
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rooms::Room;
+
+    /// A voice room's call with its stage open, and the backend's end of
+    /// the command channel, which holds the call's controls: dropping it
+    /// would end the call.
+    fn in_call() -> (App, async_channel::Receiver<crate::backend::Command>) {
+        let (commands, backend) = async_channel::bounded(8);
+        let mut app = App::new(commands);
+        app.logged_in = true;
+        app.verified = true;
+        app.connected = true;
+        app.matrix_id = "@me:x".into();
+        app.live.list.insert(
+            "!lounge".into(),
+            Room {
+                name: "lounge".into(),
+                has_metadata: true,
+                voice: true,
+                encrypted: true,
+                ..Default::default()
+            },
+        );
+        let _ = app.update(Msg::OpenVoice("!lounge".into()));
+        let call = app.call.as_mut().expect("the call started");
+        call.stage_open = true;
+        (app, backend)
+    }
+
+    fn restore() -> Restore {
+        Restore {
+            window: window::Id::unique(),
+            size: Size::new(1180., 822.),
+            position: None,
+            maximized: false,
+        }
+    }
+
+    #[test]
+    fn full_screen_waits_for_the_geometry_and_ends_with_the_stage() {
+        let (mut app, _backend) = in_call();
+        assert!(app.stage_shown());
+        let _ = app.stage(StageMsg::Fullscreen(true, None));
+        assert!(matches!(app.stage.fullscreen, Some(Fullscreen::Entering)));
+        assert!(app.stage_fullscreen());
+        let _ = app.stage(StageMsg::Measured(restore()));
+        assert!(matches!(app.stage.fullscreen, Some(Fullscreen::On(_))));
+        // Escape leaves it (main.rs's Escape chain).
+        let _ = app.update(Msg::Escape);
+        assert!(app.stage.fullscreen.is_none());
+
+        // Left before the geometry came: the late answer changes nothing.
+        let _ = app.stage(StageMsg::Fullscreen(true, None));
+        let _ = app.stage(StageMsg::Fullscreen(false, None));
+        let _ = app.stage(StageMsg::Measured(restore()));
+        assert!(app.stage.fullscreen.is_none());
+
+        // Opening the chat takes the stage away, and full screen with it.
+        let _ = app.stage(StageMsg::Fullscreen(true, None));
+        let _ = app.stage(StageMsg::Measured(restore()));
+        let id = app.call.as_ref().unwrap().id;
+        let _ = app.step(Msg::CallLayout(id, true));
+        assert!(!app.stage_shown());
+        assert!(app.stage.fullscreen.is_none());
+    }
+
+    #[test]
+    fn full_screen_needs_the_stage() {
+        let (mut app, _backend) = in_call();
+        app.call.as_mut().unwrap().stage_open = false;
+        let _ = app.stage(StageMsg::Fullscreen(true, None));
+        assert!(app.stage.fullscreen.is_none());
+    }
+}

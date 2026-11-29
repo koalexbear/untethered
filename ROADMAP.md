@@ -196,7 +196,16 @@ The calls plan's C3 is done too: a group DM's header calls it over the
 voice-room path and rings everyone else, in Untethered and in Element;
 declining stops only your own ring, and while the call runs the header
 offers Join call to anyone not in it (above ten members it starts without
-ringing). Next comes U6: stage polish.
+ringing). U6 is done: the stage has a control bar at its bottom centre
+(Camera, Screen, Mute, Deafen, Disconnect, Full Screen), MicOff and
+HeadphonesOff on tile badges, a hover toolbar on each big tile (Focus or
+Unfocus, Full Screen, the person's volume, and Stop watching or Stream
+settings and Stop streaming on shares), and header buttons for the chat,
+Hide Members Without Video, Theater (now the stage and its bar alone) and
+Full Screen, which fills the screen with the stage until Esc restores the
+window. Next come the calls plan's Phase 3 capabilities: hardware encoding
+(C1), whole-system stream audio (C2), connection info (C4) and popout
+stream windows (C5).
 
 ### Phase 6 — community management
 

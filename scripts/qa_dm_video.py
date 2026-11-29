@@ -40,8 +40,9 @@ def check_video(stack,tmp,root,backend,room,users,secret,sidechat,share=False):
         return pattern_box(peer.kde.capture().crop((72,250,312,795)),palette)
     def expand(peer):
         def opened():
+            # The stage's header (the control map's stage-theater).
+            if peer.layout.get("stage-theater"):return True
             ws=peer.words()
-            if any(w=="theater" and x>312 for w,x,y in ws):return True
             target=next(((x,y) for w,x,y in ws if w in ("open","view") and 72<x<312),None)
             if target:
                 x,y=target

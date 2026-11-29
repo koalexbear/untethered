@@ -87,6 +87,8 @@ mod settings;
 mod shortcuts;
 #[cfg(target_os = "linux")]
 mod sounds;
+#[cfg(target_os = "linux")]
+mod stage;
 mod switcher;
 mod transfers;
 #[cfg(not(target_arch = "wasm32"))]
@@ -219,6 +221,10 @@ enum Msg {
     CallLayout(uuid::Uuid, bool),
     #[cfg(target_os = "linux")]
     HideCallPreview(uuid::Uuid, bool),
+    /// The call stage's header and tiles: full screen, Hide members
+    /// without video (calls plan U6, stage.rs).
+    #[cfg(target_os = "linux")]
+    Stage(stage::StageMsg),
     /// A call video frame is on the GPU, or couldn't be put there.
     #[cfg(target_os = "linux")]
     VideoUploaded(
@@ -612,6 +618,9 @@ struct App {
     /// The open device menu or voice settings popup.
     #[cfg(target_os = "linux")]
     voice_popup: Option<desktop_call::VoiceMenu>,
+    /// The call stage's full screen and filter (stage.rs).
+    #[cfg(target_os = "linux")]
+    stage: stage::StageView,
     #[cfg(target_os = "linux")]
     hotkeys: hotkeys::State,
     #[cfg(target_os = "linux")]
@@ -806,6 +815,8 @@ impl App {
             #[cfg(target_os = "linux")]
             voice_popup: None,
             #[cfg(target_os = "linux")]
+            stage: Default::default(),
+            #[cfg(target_os = "linux")]
             hotkeys: Default::default(),
             #[cfg(target_os = "linux")]
             inbox: Default::default(),
@@ -979,6 +990,14 @@ impl App {
         }
         self.filled.insert(room, count);
         self.page();
+    }
+    /// Escape leaves the call stage's full screen (stage.rs).
+    fn escape_stage(&mut self) -> Option<Task<Msg>> {
+        #[cfg(target_os = "linux")]
+        if self.stage.fullscreen.is_some() {
+            return Some(self.leave_fullscreen());
+        }
+        None
     }
     #[cfg(target_os = "linux")]
     fn minimize_call(&mut self) {
@@ -1191,6 +1210,15 @@ impl App {
             _ => {}
         }
     }
+    /// The runtime's update: [`Self::update`], then what the window needs
+    /// after it (stage.rs: full screen ends with the stage it showed).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn step(&mut self, msg: Msg) -> Task<Msg> {
+        let task = self.update(msg);
+        #[cfg(target_os = "linux")]
+        let task = self.fit_window(task);
+        task
+    }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         if matches!(
             msg,
@@ -1386,6 +1414,11 @@ impl App {
                 // A recording doesn't go on, unseen, from the tray.
                 #[cfg(target_os = "linux")]
                 let _ = self.voice_message(voice_message::Input::Cancel);
+                // Nor does full screen, whose window closes (stage.rs).
+                #[cfg(target_os = "linux")]
+                {
+                    self.stage.fullscreen = None;
+                }
                 return self.close_requested();
             }
             #[cfg(target_arch = "wasm32")]
@@ -1521,6 +1554,8 @@ impl App {
                     }
                 }
             }
+            #[cfg(target_os = "linux")]
+            Msg::Stage(msg) => return self.stage(msg),
             #[cfg(target_os = "linux")]
             Msg::HideCallPreview(id, hidden) => {
                 if let Some(c) = &mut self.call
@@ -1960,6 +1995,8 @@ impl App {
                     self.reaction_picker = None;
                 } else if let Some(cancel) = self.escape_voice_message() {
                     return cancel;
+                } else if let Some(leave) = self.escape_stage() {
+                    return leave;
                 } else if self.completion.picker.take().is_none() && self.escape_is_free() {
                     return self.escape_fallback();
                 }
@@ -2481,7 +2518,7 @@ fn main() -> iced::Result {
     #[cfg(not(target_arch = "wasm32"))]
     let app = iced::daemon(
         move || App::boot(launches.clone()),
-        App::update,
+        App::step,
         App::window_view,
     )
     .title(App::window_title)

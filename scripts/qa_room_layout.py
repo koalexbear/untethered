@@ -94,9 +94,11 @@ def check_layout(stack,desks,users,secret,original_mics,publications):
         return boxes
     def show(phase):
         for update in updates:update(phase)
-    def click(box):
-        l,t,r,b=box
-        alice.cmd("xdotool","mousemove","--window",alice.win,str((l+r)//2),str((t+b)//2),"click","1")
+    def click(name):
+        # Tiles and their hover toolbars through the control map (calls
+        # plan U6): `stage-tile:<user ID>`, `focus-tile:<user ID>`.
+        alice.cmd("xdotool","mousemove","--window",alice.win,*map(str,alice.layout.wait(name)),"click","1")
+    bruno,clara=users[1:3]
 
     # Calls start docked in the sidebar; Alice watches on the stage.
     alice.open_stage()
@@ -114,19 +116,23 @@ def check_layout(stack,desks,users,secret,original_mics,publications):
     for d in desks:d.audit=[]
     show(1)
     grid=state("grid",1)
-    click(grid[0])
+    # Clicking a tile focuses it; its hover toolbar then offers Unfocus.
+    click(f"stage-tile:{bruno}")
     state("Bruno",1)
+    wait_for("Bruno's toolbar offers Unfocus",lambda:alice.layout.state(f"focus-tile:{bruno}")=="on",6)
     show(2)
-    _,thumbnail=state("Bruno",2)
-    click(thumbnail)
+    state("Bruno",2)
+    click(f"stage-tile:{clara}")  # her thumbnail
     state("Clara",2)
     show(3)
     state("Clara",3)
-    alice.click("grid")
+    alice.click("grid")  # Back to grid (stage-grid)
     grid=state("grid",3)
-    # Re-select Clara and withdraw her publication. Focus must fall back to
-    # the grid without losing Bruno's still-live tile.
-    click(grid[1])
+    # Re-select Clara from her tile's hover toolbar and withdraw her
+    # publication. Focus must fall back to the grid without losing Bruno's
+    # still-live tile.
+    wait_for("Clara's toolbar offers Focus",lambda:alice.layout.state(f"focus-tile:{clara}")=="off",6)
+    click(f"focus-tile:{clara}")
     state("Clara",3)
     for i,d in enumerate(desks):
         audit=d.audit
@@ -152,7 +158,7 @@ def check_layout(stack,desks,users,secret,original_mics,publications):
     def fallback():
         im=screen()
         return ((r:=pattern_box(im,palettes[0][0])) and 200<r[2]-r[0]<500 and not pattern_box(im,palettes[1][3]) and
-                "focus" not in {w for w,x,_ in alice.words() if x>312} and
+                not alice.layout.get("stage-grid") and
                 videos()=={users[1]:original[users[1]]})
     wait_for("focused departure restores live grid",fallback,15)
     publishers[0].click("stop")

@@ -1,8 +1,15 @@
 //! The call's stage: a grid of tiles, or one focused with the rest in a
-//! strip below. Screen shares (calls plan U4): your own tile has Stream
-//! settings and Stop streaming; someone else's shows their picture and
-//! Watch Stream until you watch it (voice rooms; DMs watch at once), then
-//! the stream with Stop watching.
+//! strip below, and under them the control bar (calls plan U6): Camera,
+//! Screen, Mute, Deafen, Disconnect and Full screen. Each tile's name badge
+//! shows a red MicOff while that person is muted and HeadphonesOff while
+//! deafened; hovering a big tile shows its toolbar: Focus or Unfocus, Full
+//! screen, their volume (their menu, with User Volume) and, on a screen
+//! share, Stop watching, or Stream settings and Stop streaming on your own
+//! (calls plan U4). Someone else's share shows their picture and Watch
+//! Stream until you watch it (voice rooms; DMs watch at once). In full
+//! screen (stage.rs) the stage is the whole window: the focused tile or the
+//! grid, with the control bar floating over its foot.
+use super::icons::{ICON, Icon, hover_icon, icon, with_tip};
 use super::{
     ACTIVE, BOLD, El, HOVER, MUTED, Msg, RAIL, RED, Room, TEXT, TRAY, face, nav, primary, surface,
 };
@@ -10,12 +17,15 @@ use crate::avatars::Avatars;
 use crate::desktop_call::{
     ActiveCall, Feed, GoLiveMsg, Layer, Peer, Scroll, Scrolled, StageScroll, VideoInput,
 };
+use crate::qa_layout::tag;
+use crate::stage::StageMsg;
 use iced::widget::image::Handle;
 use iced::{
     Alignment::Center,
-    Border, Fill, Length, color,
+    Border, Color, Fill, Length, color,
     widget::{
-        Column, Row, Space, button, column, container, image, row, scrollable, sensor, stack, text,
+        Column, Row, Space, button, column, container, hover, image, row, scrollable, sensor,
+        stack, text, tooltip,
     },
 };
 
@@ -71,6 +81,10 @@ fn grid_layer(cards: usize) -> Layer {
 struct Card {
     /// Whose it is, for their menu (calls plan U3).
     user: String,
+    /// Their microphone is muted, and they're deafened: the badge's MicOff
+    /// and HeadphonesOff. Never on a screen share's tile.
+    muted: bool,
+    deafened: bool,
     /// The tile's caption ("Alice’s screen"), and the person's own name
     /// for their picture's initials.
     name: String,
@@ -93,69 +107,230 @@ impl Card {
             .map(|f| &f.sid)
             .or(self.share.as_ref().map(|(sid, _)| sid))
     }
+    /// "screen" or "tile", for its QA names.
+    fn kind(&self) -> &'static str {
+        if self.live { "screen" } else { "tile" }
+    }
+    /// Whether it has video, or offers some: what Hide members without
+    /// video keeps.
+    fn video(&self) -> bool {
+        self.feed.is_some() || self.share.is_some()
+    }
 }
 /// A tile, tagged for the QA control map: `stage-tile:<user ID>` for their
-/// camera or picture, `stage-screen:<user ID>` for their screen, and its
-/// buttons `watch-stream:`, `stop-watching:` (with the same ID),
-/// `stream-settings` and `stream-stop` (your own share).
-fn card(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> {
-    let kind = if c.live { "screen" } else { "tile" };
-    crate::qa_layout::tag(
-        format!("stage-{kind}:{}", c.user),
+/// camera or picture, `stage-screen:<user ID>` for their screen; on the
+/// badge `stage-muted:` and `stage-deafened:`; on an unwatched share
+/// `watch-stream:` (all with the same ID); and its hover toolbar's buttons
+/// (see [`toolbar`]).
+fn card(
+    c: &Card,
+    id: uuid::Uuid,
+    small: bool,
+    selectable: bool,
+    tools: Option<El<'static>>,
+) -> El<'static> {
+    tag(
+        format!("stage-{}:{}", c.kind(), c.user),
         if c.speaking { "speaking" } else { "" },
         "",
-        tile(c, id, small, selectable),
+        tile(c, id, small, selectable, tools),
     )
 }
-/// A share's button on its tile: Watch Stream (blurple), Stream settings,
-/// Stop watching and Stop streaming (red).
-fn tile_button(
-    name: String,
-    caption: &'static str,
-    style: fn(&iced::Theme, button::Status) -> button::Style,
-    action: Msg,
-) -> El<'static> {
-    crate::qa_layout::tag(
+/// Watch Stream, under the picture on someone's share nobody here watches.
+fn watch_button(name: String, action: Msg) -> El<'static> {
+    tag(
         name,
         "",
-        caption,
-        button(text(caption).size(13).font(BOLD))
+        "Watch Stream",
+        button(text("Watch Stream").size(13).font(BOLD))
             .padding([6, 12])
-            .style(style)
+            .style(primary)
             .on_press(action),
     )
 }
-fn on_tile(_: &iced::Theme, s: button::Status) -> button::Style {
-    button::Style {
-        background: Some(
-            if matches!(s, button::Status::Hovered | button::Status::Pressed) {
-                color!(0x4e5058)
+
+/// What a big tile's hover toolbar offers.
+struct Tools {
+    /// Focus it (false), or Unfocus it (true, it's the focused one).
+    focus: Option<bool>,
+    fullscreen: bool,
+    /// The room, for the volume shortcut's menu (someone else's tile).
+    room: String,
+}
+
+/// A button of the hover toolbar or the control bar: an icon on `fill`,
+/// lighter while hovered, with its tooltip, tagged `name` in `state`.
+fn tool(
+    name: String,
+    state: &'static str,
+    tip: &'static str,
+    glyph: Icon,
+    (fill, glyph_color, size): (Color, Color, f32),
+    action: Option<Msg>,
+) -> El<'static> {
+    let control = button(hover_icon(
+        glyph,
+        size * 0.5,
+        size,
+        glyph_color,
+        glyph_color,
+    ))
+    .padding(0)
+    .style(move |_, status| {
+        let lift = match status {
+            button::Status::Hovered | button::Status::Pressed => 0.08,
+            _ => 0.,
+        };
+        let background = Color {
+            r: fill.r + lift,
+            g: fill.g + lift,
+            b: fill.b + lift,
+            a: if status == button::Status::Disabled {
+                fill.a * 0.45
             } else {
-                color!(0x202125, 0.92)
-            }
-            .into(),
-        ),
-        text_color: TEXT,
-        border: Border::default().rounded(5),
-        ..Default::default()
+                fill.a
+            },
+        };
+        button::Style {
+            background: Some(background.into()),
+            border: Border::default().rounded(size / 4.),
+            ..Default::default()
+        }
+    })
+    .on_press_maybe(action);
+    tag(
+        name,
+        state,
+        tip,
+        with_tip(control, tip, tooltip::Position::Top),
+    )
+}
+
+/// Toolbar buttons: neutral, and red for Stop streaming.
+const TOOL: (Color, Color, f32) = (color!(0x1e1f22, 0.92), TEXT, 30.);
+const TOOL_STOP: (Color, Color, f32) = (color!(0xd83c3e), Color::WHITE, 30.);
+
+/// A big tile's hover toolbar, at its top-right corner: Stream settings and
+/// Stop streaming on your own share, Stop watching on someone's watched
+/// share, their volume (their menu, with User Volume) on someone else's
+/// tile, Focus or Unfocus, and Full screen. Tagged `stream-settings`,
+/// `stream-stop`, `stop-watching:<user ID>`, and `volume-<kind>:`,
+/// `focus-<kind>:` (state on while focused) and `fullscreen-<kind>:`
+/// (state on in full screen) with the tile's kind and user ID.
+fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
+    let kind = c.kind();
+    let mut bar = row![].spacing(4);
+    if c.live && c.local {
+        bar = bar
+            .push(tool(
+                "stream-settings".into(),
+                "",
+                "Stream settings",
+                Icon::Gear,
+                TOOL,
+                Some(Msg::GoLive(GoLiveMsg::Open)),
+            ))
+            .push(tool(
+                "stream-stop".into(),
+                "",
+                "Stop streaming",
+                Icon::ScreenShareOff,
+                TOOL_STOP,
+                Some(Msg::GoLive(GoLiveMsg::Stop)),
+            ));
+    } else if c.live && c.feed.is_some() {
+        bar = bar.push(tool(
+            format!("stop-watching:{}", c.user),
+            "",
+            "Stop watching",
+            Icon::ScreenShareOff,
+            TOOL,
+            Some(Msg::Participant(id, c.user.clone(), Peer::StopWatching)),
+        ));
+    }
+    if !c.local {
+        let open = crate::context_menu::Event::Open {
+            target: crate::context_menu::Target::User {
+                room: tools.room.clone(),
+                user: c.user.clone(),
+            },
+            place: place(c),
+            at: None,
+            keyboard: false,
+        };
+        bar = bar.push(tool(
+            format!("volume-{kind}:{}", c.user),
+            "",
+            "User Volume",
+            Icon::Speaker,
+            TOOL,
+            Some(Msg::ContextMenu(open)),
+        ));
+    }
+    if let (Some(focused), Some(sid)) = (tools.focus, c.sid()) {
+        bar = bar.push(tool(
+            format!("focus-{kind}:{}", c.user),
+            if focused { "on" } else { "off" },
+            if focused { "Unfocus" } else { "Focus" },
+            if focused { Icon::Grid } else { Icon::Focus },
+            TOOL,
+            Some(Msg::FocusVideo(id, (!focused).then(|| sid.clone()))),
+        ));
+    }
+    bar = bar.push(tool(
+        format!("fullscreen-{kind}:{}", c.user),
+        if tools.fullscreen { "on" } else { "off" },
+        if tools.fullscreen {
+            "Exit Full Screen"
+        } else {
+            "Full Screen"
+        },
+        if tools.fullscreen {
+            Icon::Shrink
+        } else {
+            Icon::Expand
+        },
+        TOOL,
+        Some(Msg::Stage(StageMsg::Fullscreen(
+            !tools.fullscreen,
+            c.sid().cloned(),
+        ))),
+    ));
+    container(tag(format!("tools-{kind}:{}", c.user), "", "", bar))
+        .width(Fill)
+        .height(Fill)
+        .padding(8)
+        .align_x(iced::alignment::Horizontal::Right)
+        .align_y(iced::alignment::Vertical::Top)
+        .into()
+}
+
+/// Which of its person's places a tile is, for their right-click menu
+/// (`context_menu::Open::place`).
+fn place(c: &Card) -> String {
+    match c.sid() {
+        Some(sid) => format!("tile {sid}"),
+        None => "tile".into(),
     }
 }
-fn stop_on_tile(_: &iced::Theme, s: button::Status) -> button::Style {
-    button::Style {
-        background: Some(
-            if matches!(s, button::Status::Hovered | button::Status::Pressed) {
-                color!(0xa12828)
-            } else {
-                RED
-            }
-            .into(),
-        ),
-        text_color: iced::Color::WHITE,
-        border: Border::default().rounded(5),
-        ..Default::default()
-    }
+
+/// A red mark on a tile's badge: MicOff or HeadphonesOff.
+fn badge_mark(name: String, glyph: Icon, tip: &'static str, small: bool) -> El<'static> {
+    tag(
+        name,
+        "",
+        tip,
+        icon(glyph, if small { 13. } else { 16. }, RED),
+    )
 }
-fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> {
+
+fn tile(
+    c: &Card,
+    id: uuid::Uuid,
+    small: bool,
+    selectable: bool,
+    tools: Option<El<'static>>,
+) -> El<'static> {
     let watch = c.share.as_ref().filter(|_| c.feed.is_none());
     let body: El = if let Some(frame) = c.feed.as_ref().and_then(Feed::picture) {
         image(frame.clone())
@@ -175,10 +350,8 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
         // their picture, as Discord's tile has it.
         match watch {
             Some((sid, false)) if !small => {
-                middle = middle.push(tile_button(
+                middle = middle.push(watch_button(
                     format!("watch-stream:{}", c.user),
-                    "Watch Stream",
-                    primary,
                     Msg::Participant(id, c.user.clone(), Peer::Watch(sid.clone())),
                 ));
             }
@@ -204,7 +377,24 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
                 .style(|_| surface(color!(0xb62941), 4.)),
         );
     }
-    let mut foot = row![
+    // A deafened person's microphone is off too, as U3's roster shows.
+    if c.muted || c.deafened {
+        badge = badge.push(badge_mark(
+            format!("stage-muted:{}", c.user),
+            Icon::MicOff,
+            "Muted",
+            small,
+        ));
+    }
+    if c.deafened {
+        badge = badge.push(badge_mark(
+            format!("stage-deafened:{}", c.user),
+            Icon::HeadphonesOff,
+            "Deafened",
+            small,
+        ));
+    }
+    let foot = row![
         container(badge)
             .padding([3, 7])
             .style(|_| surface(color!(0x202125), 5.)),
@@ -212,30 +402,6 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
     ]
     .spacing(6)
     .align_y(Center);
-    if !small && c.live {
-        if c.local {
-            foot = foot
-                .push(tile_button(
-                    "stream-settings".into(),
-                    "Stream settings",
-                    on_tile,
-                    Msg::GoLive(GoLiveMsg::Open),
-                ))
-                .push(tile_button(
-                    "stream-stop".into(),
-                    "Stop streaming",
-                    stop_on_tile,
-                    Msg::GoLive(GoLiveMsg::Stop),
-                ));
-        } else if c.feed.is_some() {
-            foot = foot.push(tile_button(
-                format!("stop-watching:{}", c.user),
-                "Stop watching",
-                on_tile,
-                Msg::Participant(id, c.user.clone(), Peer::StopWatching),
-            ));
-        }
-    }
     let caption = container(foot)
         .padding(7)
         .width(Fill)
@@ -275,7 +441,7 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
         )),
         _ => None,
     };
-    if selectable && let Some(action) = action {
+    let base: El = if selectable && let Some(action) = action {
         button(visual)
             .padding(1)
             .style(nav(false))
@@ -285,25 +451,47 @@ fn tile(c: &Card, id: uuid::Uuid, small: bool, selectable: bool) -> El<'static> 
             .into()
     } else {
         visual.into()
+    };
+    // The toolbar shows while the pointer is over the tile. Its buttons are
+    // in the tree (and the QA map) either way.
+    match tools {
+        Some(tools) => hover(base, tools),
+        None => base,
     }
 }
 
-/// Whose pictures the cards show: the loaded ones and the account's own.
-pub(super) struct Pictures<'a> {
+/// What the stage shows besides the call: whose pictures the cards show
+/// (the loaded ones and the account's own), your own Mute and Deafen (the
+/// window's, which the roster doesn't have), and how it's shown (stage.rs).
+pub(super) struct Context<'a> {
     pub avatars: &'a Avatars,
     pub own: Option<&'a str>,
+    pub muted: bool,
+    pub deafened: bool,
+    pub hide_no_video: bool,
+    pub fullscreen: bool,
 }
 
 fn cards(
     call: &ActiveCall,
     room: &Room,
     me: &str,
-    pictures: &Pictures,
+    pictures: &Context,
 ) -> (Option<String>, Vec<Card>) {
     let (focus, feeds) = call.previews.snapshot();
     let roster = call.roster.borrow();
     let watching = call.audio.borrow().watching.clone();
     let speaking = |u: &str| roster.get(u).is_some_and(|p| p.speaking);
+    // Muted and deafened: yours from the window, theirs from the roster.
+    let silenced = |u: &str| {
+        if u == me {
+            (pictures.muted || pictures.deafened, pictures.deafened)
+        } else {
+            roster
+                .get(u)
+                .map_or((false, false), |p| (p.muted, p.deafened))
+        }
+    };
     let mut out = Vec::new();
     let mut users = room.voice_users();
     users.insert(me);
@@ -357,6 +545,8 @@ fn cards(
             streaming |= live;
             out.push(Card {
                 user: u.to_owned(),
+                muted: !live && silenced(u).0,
+                deafened: !live && silenced(u).1,
                 name: if live { screen_name() } else { name.into() },
                 person: name.into(),
                 picture: picture.clone(),
@@ -374,6 +564,8 @@ fn cards(
         {
             out.push(Card {
                 user: u.to_owned(),
+                muted: false,
+                deafened: false,
                 name: screen_name(),
                 person: name.into(),
                 picture: picture.clone(),
@@ -387,6 +579,8 @@ fn cards(
         if !camera {
             out.push(Card {
                 user: u.to_owned(),
+                muted: silenced(u).0,
+                deafened: silenced(u).1,
                 name: name.into(),
                 person: name.into(),
                 picture,
@@ -406,20 +600,30 @@ fn cards(
 /// and which of their tiles it is (`context_menu::Open::place`).
 pub(super) type Menu<'m, 'a> = &'m dyn Fn(El<'static>, &str, String) -> El<'a>;
 
+/// The stage: its tiles, then `bar` (the control bar, which the caller may
+/// wrap in the Go Live sheet's popover) under them, or over their foot in
+/// full screen.
 pub(super) fn view<'a>(
     call: &ActiveCall,
     room: &Room,
     me: &str,
-    pictures: &Pictures,
+    ctx: &Context,
     menu: Menu<'_, 'a>,
+    bar: El<'a>,
 ) -> El<'a> {
-    let (focus, cards) = cards(call, room, me, pictures);
-    let card = |c: &Card, id, small, selectable| {
-        let place = match c.sid() {
-            Some(sid) => format!("tile {sid}"),
-            None => "tile".into(),
-        };
-        menu(card(c, id, small, selectable), &c.user, place)
+    let (focus, mut cards) = cards(call, room, me, ctx);
+    if ctx.hide_no_video {
+        cards.retain(Card::video);
+    }
+    let full = ctx.fullscreen;
+    let tools = |focus: Option<bool>| Tools {
+        focus,
+        fullscreen: full,
+        room: call.room.clone(),
+    };
+    let card = |c: &Card, id, small, selectable, tools: Option<Tools>| {
+        let tools = tools.map(|t| toolbar(c, id, &t));
+        menu(card(c, id, small, selectable, tools), &c.user, place(c))
     };
     let pinned = cards
         .iter()
@@ -434,10 +638,16 @@ pub(super) fn view<'a>(
                 .or_else(|| cards.iter().position(|c| !c.local))
         }
     });
-    let content: El = if let Some(index) = selected {
+    let content: El = if cards.is_empty() {
+        container(text("Nobody here has their video on").size(14).color(MUTED))
+            .center(Fill)
+            .into()
+    } else if let Some(index) = selected {
         let active = &cards[index];
         let mut stage = column![].spacing(8);
-        if active.live || pinned.is_some() && call.group {
+        if full {
+            // Full screen: the one tile, nothing above or below it.
+        } else if active.live || pinned.is_some() && call.group {
             let mut label = row![
                 text(if active.live {
                     "SCREEN SHARE"
@@ -453,11 +663,14 @@ pub(super) fn view<'a>(
             .align_y(Center)
             .spacing(8);
             if call.group {
-                label = label.push(
+                label = label.push(tag(
+                    "stage-grid",
+                    "",
+                    "Back to grid",
                     button("Back to grid")
                         .style(nav(false))
                         .on_press(Msg::FocusVideo(call.id, None)),
-                );
+                ));
             }
             stage = stage.push(label);
         } else if !active.local
@@ -470,12 +683,15 @@ pub(super) fn view<'a>(
         if let Some(f) = &active.feed {
             call.previews.draws(&f.sid, Layer::High);
         }
+        // Focused by choice, it offers Unfocus; picked by itself (a DM's
+        // other person, a share), there's nothing to unfocus.
+        let focused = pinned.is_some().then_some(true);
         stage = stage.push(
-            container(card(active, call.id, false, false))
+            container(card(active, call.id, false, false, Some(tools(focused))))
                 .width(Fill)
                 .height(Fill),
         );
-        if cards.len() > 1 {
+        if cards.len() > 1 && !full {
             let thumbs: Vec<&Card> = cards
                 .iter()
                 .enumerate()
@@ -492,7 +708,7 @@ pub(super) fn view<'a>(
                 }
             }
             let strip = Row::with_children(thumbs.into_iter().map(|c| {
-                container(card(c, call.id, true, true))
+                container(card(c, call.id, true, true, None))
                     .width(THUMB_W)
                     .height(94)
                     .into()
@@ -518,8 +734,12 @@ pub(super) fn view<'a>(
                     call.previews.draws(&f.sid, grid_layer(cards.len()));
                 }
             }
-            let mut cells =
-                Row::with_children(chunk.iter().map(|c| card(c, call.id, false, true))).spacing(8);
+            let mut cells = Row::with_children(
+                chunk
+                    .iter()
+                    .map(|c| card(c, call.id, false, true, Some(tools(Some(false))))),
+            )
+            .spacing(8);
             for _ in chunk.len()..cols {
                 cells = cells.push(Space::new().width(Fill));
             }
@@ -531,11 +751,147 @@ pub(super) fn view<'a>(
             grid.height(Fill).into()
         }
     };
-    container(content)
-        .width(Fill)
-        .height(Fill)
-        .padding([6, 12])
-        .into()
+    if full {
+        // The bar floats over the tiles' foot.
+        let bar = container(bar)
+            .width(Fill)
+            .height(Fill)
+            .padding(16)
+            .align_x(iced::alignment::Horizontal::Center)
+            .align_y(iced::alignment::Vertical::Bottom);
+        return stack![container(content).width(Fill).height(Fill), bar].into();
+    }
+    column![
+        container(content).width(Fill).height(Fill).padding([6, 12]),
+        container(bar).center_x(Fill).padding([6, 12]),
+    ]
+    .into()
+}
+
+/// Off, starting and live, as the Voice Connected panel's Camera and
+/// Screen show them; and a muted or deafened toggle.
+const BAR_IDLE: Color = color!(0x2b2d31);
+const BAR_STARTING: Color = color!(0x515468);
+const BAR_LIVE: Color = color!(0x23764e);
+const BAR_OFF: Color = color!(0x3d2527);
+const BAR: f32 = 44.;
+
+/// The stage's control bar (calls plan U6), at its bottom centre: Camera,
+/// Screen (Go Live while off), Mute, Deafen, Disconnect and Full screen,
+/// all icons. Tagged `stage-bar`, and `bar-camera`, `bar-screen`
+/// (off/starting/live), `bar-mute` (off/on/deafened), `bar-deafen`
+/// (off/on), `bar-disconnect` and `bar-fullscreen` (off/on).
+pub(super) fn control_bar(
+    call: &ActiveCall,
+    muted: bool,
+    deafened: bool,
+    fullscreen: bool,
+) -> El<'static> {
+    let active = !call.cancel.is_closed();
+    let mode = call.audio.borrow();
+    let mut bar = row![].spacing(8).align_y(Center);
+    for (input, glyph, name) in [
+        (VideoInput::Camera, Icon::Video, "bar-camera"),
+        (VideoInput::Window, Icon::ScreenShare, "bar-screen"),
+    ] {
+        let slot = input as usize;
+        let requested = mode.video[slot].is_some();
+        let live = call.video_status[slot].live;
+        let (state, fill) = match (requested, live) {
+            (true, true) => ("live", BAR_LIVE),
+            (true, false) => ("starting", BAR_STARTING),
+            _ => ("off", BAR_IDLE),
+        };
+        // Screen opens Go Live; while sharing (or starting), it stops.
+        let action = if input == VideoInput::Window && !requested {
+            Msg::GoLive(GoLiveMsg::Open)
+        } else {
+            Msg::ToggleVideo(input)
+        };
+        bar = bar.push(tool(
+            name.into(),
+            state,
+            input.control(requested, live),
+            glyph,
+            (fill, TEXT, BAR),
+            active.then_some(action),
+        ));
+    }
+    let mic_off = muted || deafened;
+    bar = bar
+        .push(tool(
+            "bar-mute".into(),
+            if deafened {
+                "deafened"
+            } else if muted {
+                "on"
+            } else {
+                "off"
+            },
+            if deafened {
+                "Mic muted while deafened"
+            } else if muted {
+                "Unmute"
+            } else {
+                "Mute"
+            },
+            if mic_off { Icon::MicOff } else { Icon::Mic },
+            if mic_off {
+                (BAR_OFF, RED, BAR)
+            } else {
+                (BAR_IDLE, TEXT, BAR)
+            },
+            (!deafened).then_some(Msg::ToggleMic),
+        ))
+        .push(tool(
+            "bar-deafen".into(),
+            if deafened { "on" } else { "off" },
+            if deafened { "Undeafen" } else { "Deafen" },
+            if deafened {
+                Icon::HeadphonesOff
+            } else {
+                Icon::Headphones
+            },
+            if deafened {
+                (BAR_OFF, RED, BAR)
+            } else {
+                (BAR_IDLE, TEXT, BAR)
+            },
+            Some(Msg::ToggleDeafen),
+        ))
+        .push(tool(
+            "bar-disconnect".into(),
+            "",
+            "Disconnect",
+            Icon::PhoneOff,
+            (color!(0xd83c3e), Color::WHITE, BAR),
+            active.then_some(Msg::EndCall),
+        ))
+        .push(Space::new().width(4))
+        .push(tool(
+            "bar-fullscreen".into(),
+            if fullscreen { "on" } else { "off" },
+            if fullscreen {
+                "Exit Full Screen"
+            } else {
+                "Full Screen"
+            },
+            if fullscreen {
+                Icon::Shrink
+            } else {
+                Icon::Expand
+            },
+            (BAR_IDLE, ICON, BAR),
+            active.then_some(Msg::Stage(StageMsg::Fullscreen(!fullscreen, None))),
+        ));
+    tag(
+        "stage-bar",
+        "",
+        "",
+        container(bar)
+            .padding(8)
+            .style(|_| surface(color!(0x111214, 0.92), 14.)),
+    )
 }
 
 /// Keep the call preview above the controls until the user opens the stage.
@@ -657,9 +1013,13 @@ mod tests {
             },
         )]));
         let avatars = Avatars::default();
-        let pictures = Pictures {
+        let pictures = Context {
             avatars: &avatars,
             own: None,
+            muted: false,
+            deafened: false,
+            hide_no_video: false,
+            fullscreen: false,
         };
         let share = |app: &crate::App| {
             let call = app.call.as_ref().unwrap();
@@ -688,6 +1048,81 @@ mod tests {
             .roster()
             .send_replace(Roster::from([("@bo:x".to_owned(), Participant::default())]));
         assert!(share(&app).is_none());
+    }
+
+    #[test]
+    fn badges_show_who_is_muted_and_the_filter_keeps_video() {
+        use crate::desktop_call::{Participant, Roster};
+        let (commands, backend) = async_channel::bounded(8);
+        let mut app = crate::App::new(commands);
+        app.logged_in = true;
+        app.verified = true;
+        app.connected = true;
+        app.matrix_id = "@me:x".into();
+        // Bo's membership shows in the room; Cy's share brings Cy in.
+        let lounge = || Room {
+            name: "lounge".into(),
+            has_metadata: true,
+            voice: true,
+            encrypted: true,
+            voice_members: [(
+                "bo-device".to_owned(),
+                ("@bo:x".to_owned(), crate::desktop_call::now() + 60_000),
+            )]
+            .into(),
+            ..Default::default()
+        };
+        let room = lounge();
+        app.live.list.insert("!lounge".into(), lounge());
+        let _ = app.update(Msg::OpenVoice("!lounge".into()));
+        let Ok(crate::backend::Command::Voice { controls, .. }) = backend.try_recv() else {
+            panic!("the call didn't start");
+        };
+        // Bo is muted; Cy is deafened (so muted too) and shares.
+        controls.roster().send_replace(Roster::from([
+            (
+                "@bo:x".to_owned(),
+                Participant {
+                    muted: true,
+                    ..Participant::default()
+                },
+            ),
+            (
+                "@cy:x".to_owned(),
+                Participant {
+                    muted: true,
+                    deafened: true,
+                    screen: Some("TR_c".into()),
+                    ..Participant::default()
+                },
+            ),
+        ]));
+        let avatars = Avatars::default();
+        // Your own state is the window's: deafened shows MicOff too.
+        let ctx = Context {
+            avatars: &avatars,
+            own: None,
+            muted: false,
+            deafened: true,
+            hide_no_video: false,
+            fullscreen: false,
+        };
+        let call = app.call.as_ref().unwrap();
+        let (_, mut all) = cards(call, &room, "@me:x", &ctx);
+        let badge = |user: &str, live: bool| {
+            all.iter()
+                .find(|c| c.user == user && c.live == live)
+                .map(|c| (c.muted, c.deafened))
+        };
+        assert_eq!(badge("@bo:x", false), Some((true, false)));
+        assert_eq!(badge("@cy:x", false), Some((true, true)));
+        // A screen share's tile has no microphone to show.
+        assert_eq!(badge("@cy:x", true), Some((false, false)));
+        assert_eq!(badge("@me:x", false), Some((true, true)));
+        // Hide members without video: only Cy's share (offered, unwatched).
+        all.retain(Card::video);
+        assert_eq!(all.len(), 1);
+        assert!(all[0].live && all[0].user == "@cy:x");
     }
 
     #[test]

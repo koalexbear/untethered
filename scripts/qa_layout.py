@@ -7,7 +7,7 @@ a state ("on", "off", "live", "selected"…), its tooltip and the text inside
 it. The call fixtures click through it instead of hovering icons and reading
 their tooltips with OCR.
 
-The call's controls (calls plan U1, U2, U3, U4):
+The call's controls (calls plan U1, U2, U3, U4, U6):
   user panel        mute (off/on/deafened), mute-menu, deafen (off/on), deafen-menu,
                     user-settings (the gear: User Settings)
   device menus      input-menu, input-device-N (text: the device, state
@@ -36,9 +36,24 @@ The call's controls (calls plan U1, U2, U3, U4):
                     while shown voice-muted:, voice-deafened:, voice-video:
                     and voice-live: (the LIVE pill) with the same ID
   stage tiles       stage-tile:<user ID> (camera or picture; state
-                    "speaking"), stage-screen:<user ID>; on a share's tile
-                    (U4) watch-stream:<user ID>, stop-watching:<user ID>, and
-                    on your own stream-settings and stream-stop
+                    "speaking"), stage-screen:<user ID>; on the badge (U6)
+                    stage-muted:<user ID> and stage-deafened:<user ID>; on an
+                    unwatched share's tile (U4) watch-stream:<user ID>
+  tile toolbar      (U6) on a big tile, shown while the pointer is over it
+                    but always in the map: tools-<kind>:<user ID> (kind is
+                    "tile" or "screen"), focus-<kind>: (state on: Unfocus),
+                    fullscreen-<kind>: (state on in full screen),
+                    volume-<kind>: (opens their menu); stop-watching:<user ID>
+                    on a watched share; stream-settings and stream-stop on
+                    your own
+  stage header      (U6) stage-chat (Open Chat), stage-hide-no-video (on/off),
+                    stage-theater (on/off), stage-fullscreen; stage-grid (Back
+                    to grid, in a voice room's focus view)
+  control bar       (U6) stage-bar, under the tiles (over them in full
+                    screen): bar-camera and bar-screen (off/starting/live;
+                    screen opens Go Live while off), bar-mute
+                    (off/on/deafened), bar-deafen (off/on), bar-disconnect,
+                    bar-fullscreen (off/on)
   right-click menu  context-menu (the open menu), each entry as menu-<label>
    (M4, U3)         ("menu-copy-user-id"; ticked ones state on/off); in a
                     call, menu-user-volume (text: "User Volume" and the
@@ -104,6 +119,11 @@ WORDS = {
     # The incoming call card (calls plan U5).
     "accept": ("incoming-accept", None), "decline": ("incoming-decline", None),
     "accept-video": ("incoming-video", None),
+    # The call stage's header (calls plan U6): "Theater", "Exit theater",
+    # "Open chat" and "Back to grid" were words once.
+    "theater": ("stage-theater", "off"), "exit": ("stage-theater", "on"),
+    "chat": ("stage-chat", None), "grid": ("stage-grid", None),
+    "fullscreen": ("stage-fullscreen", None),
 }
 
 
@@ -194,14 +214,20 @@ def resolve(layout, label):
     """The control an old label means, now: its name, or None."""
     label = label.lower()
     if label in ("stop", "cancel", "sharing"):
-        # Whichever of Screen and Camera is on or starting, Screen first.
-        for name in ("screen", "camera"):
+        # Whichever of Screen and Camera is on or starting, Screen first;
+        # the control bar's without the sidebar.
+        for name in ("screen", "camera", "bar-screen", "bar-camera"):
             if layout.state(name) in ("live", "starting"):
                 return name
         return None
     if label in WORDS:
         name, state = WORDS[label]
-        return name if layout.find(name, state) else None
+        if layout.find(name, state):
+            return name
+        # Theater and full screen have no sidebar: the stage's control bar
+        # has Camera, Screen, Mute, Deafen and Disconnect (calls plan U6).
+        if layout.find("bar-" + name, state):
+            return "bar-" + name
     return None
 
 
