@@ -404,7 +404,7 @@ fn colored<'a>(code: &'a str, painted: &'a [Painted]) -> Vec<Span<'a, Msg, Font>
         if range.start > at {
             spans.push(span(&code[at..range.start]));
         }
-        spans.push(span(text).color(Color::from_rgb8(*r, *g, *b)));
+        spans.push(span(text).color(pal().token([*r, *g, *b])));
         at = range.end;
     }
     if at < code.len() || spans.is_empty() {

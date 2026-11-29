@@ -11,12 +11,11 @@
 //! stay plain: white text on a coloured fill (an accent button, a red
 //! badge), black behind a video, a picture's scrim.
 use iced::{Color, color};
-use std::cell::Cell;
+use std::{cell::Cell, sync::LazyLock};
 
 /// The themes on offer, as Discord's: Dark, Light, and the greyer Ash and
 /// near-black Onyx (Nitro's on Discord).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Theme {
     #[default]
     Dark,
@@ -26,21 +25,78 @@ pub enum Theme {
 }
 
 impl Theme {
+    /// In the order the Appearance page shows them, lightest first, as
+    /// Discord's.
+    pub const ALL: [Theme; 4] = [Theme::Light, Theme::Ash, Theme::Dark, Theme::Onyx];
+    pub fn name(self) -> &'static str {
+        match self {
+            Theme::Dark => "Dark",
+            Theme::Light => "Light",
+            Theme::Ash => "Ash",
+            Theme::Onyx => "Onyx",
+        }
+    }
+    /// Its name in settings.json and the QA control map.
+    pub fn key(self) -> &'static str {
+        match self {
+            Theme::Dark => "dark",
+            Theme::Light => "light",
+            Theme::Ash => "ash",
+            Theme::Onyx => "onyx",
+        }
+    }
     pub fn palette(self) -> &'static Palette {
         match self {
             Theme::Dark => &DARK,
-            Theme::Light => &DARK,
-            Theme::Ash => &DARK,
-            Theme::Onyx => &DARK,
+            Theme::Light => &LIGHT,
+            Theme::Ash => &ASH,
+            Theme::Onyx => &ONYX,
         }
     }
-    /// Iced's theme, for the widgets drawn in Iced's own styles. Dark keeps
-    /// Iced's built-in dark theme, as before themes.
+    /// Iced's theme, for the widgets drawn in Iced's own styles (sliders,
+    /// switches, pick lists, scrollbars): one made from this palette. Dark
+    /// keeps Iced's built-in dark theme, as before themes.
     pub fn iced(self) -> iced::Theme {
+        static THEMES: LazyLock<[iced::Theme; 3]> = LazyLock::new(|| {
+            [Theme::Light, Theme::Ash, Theme::Onyx].map(|t| {
+                let p = t.palette();
+                iced::Theme::custom(
+                    t.name(),
+                    iced::theme::Palette {
+                        // As Iced's dark theme: the sidebar's grey.
+                        background: p.bg_secondary,
+                        text: p.text_normal,
+                        primary: p.accent,
+                        success: p.button_positive,
+                        warning: p.warning,
+                        danger: p.button_danger,
+                    },
+                )
+            })
+        });
         match self {
             Theme::Dark => iced::Theme::Dark,
-            _ => iced::Theme::Dark,
+            Theme::Light => THEMES[0].clone(),
+            Theme::Ash => THEMES[1].clone(),
+            Theme::Onyx => THEMES[2].clone(),
         }
+    }
+}
+
+impl serde::Serialize for Theme {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.key())
+    }
+}
+impl<'de> serde::Deserialize<'de> for Theme {
+    /// A name this version doesn't know (a later version's theme) is Dark,
+    /// rather than losing the device's other settings.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(d)?;
+        Ok(Theme::ALL
+            .into_iter()
+            .find(|t| t.key() == key)
+            .unwrap_or_default())
     }
 }
 
@@ -49,6 +105,10 @@ thread_local! {
     static CURRENT: Cell<Theme> = const { Cell::new(Theme::Dark) };
 }
 
+/// Draws in `theme` from the next frame on.
+pub fn set(theme: Theme) {
+    CURRENT.set(theme);
+}
 pub fn current() -> Theme {
     CURRENT.get()
 }
@@ -91,6 +151,9 @@ pub struct Palette {
     pub bg_preview: Color,
     /// A space's "Welcome to #channel" disc.
     pub bg_welcome: Color,
+    /// Tooltips: dark in every theme, so they read over anything.
+    pub tooltip_bg: Color,
+    pub tooltip_text: Color,
 
     // Hover and selection.
     /// A hovered sidebar row or control.
@@ -298,6 +361,20 @@ pub struct Palette {
     pub hero_field_hint: Color,
 }
 
+impl Palette {
+    /// A highlighted code token's colour (highlight.rs paints for a dark
+    /// background): as painted in a dark theme, darkened in a light one so
+    /// it reads on the light code block.
+    pub fn token(&self, [r, g, b]: [u8; 3]) -> Color {
+        let c = Color::from_rgb8(r, g, b);
+        if self.dark {
+            c
+        } else {
+            Color::from_rgb(c.r * 0.5, c.g * 0.5, c.b * 0.5)
+        }
+    }
+}
+
 /// Discord's classic dark theme: Untethered's colours before themes.
 pub const DARK: Palette = Palette {
     dark: true,
@@ -310,6 +387,8 @@ pub const DARK: Palette = Palette {
     bg_input: color!(0x383a40),
     bg_preview: color!(0x30334a),
     bg_welcome: color!(0x41434a),
+    tooltip_bg: color!(0x111214),
+    tooltip_text: color!(0xf2f3f5),
 
     hover: color!(0x35373c),
     selected: color!(0x404249),
@@ -437,3 +516,403 @@ pub const DARK: Palette = Palette {
     hero_field_text: color!(0x060607),
     hero_field_hint: color!(0x5c5e66),
 };
+
+/// Discord's light theme, with text at 4.5:1 or more against its
+/// backgrounds. Tooltips stay dark; the accent, status colours and the
+/// coloured buttons (white text on them) are Dark's.
+pub const LIGHT: Palette = Palette {
+    dark: false,
+
+    bg_tertiary: color!(0xe3e5e8),
+    bg_secondary: color!(0xf2f3f5),
+    bg_secondary_alt: color!(0xebedef),
+    bg_primary: color!(0xffffff),
+    bg_floating: color!(0xffffff),
+    bg_input: color!(0xebedef),
+    bg_preview: color!(0xe0e3ff),
+    bg_welcome: color!(0xdfe1e5),
+    tooltip_bg: color!(0x111214),
+    tooltip_text: color!(0xf2f3f5),
+
+    hover: color!(0xe3e5e8),
+    selected: color!(0xd7d9dd),
+    row_hover: color!(0xf5f6f7),
+    tool_hover: color!(0xebedef),
+    selection: color!(0x5865f2, 0.3),
+    selection_text: Color::from_rgba(0.34, 0.4, 0.95, 0.3),
+
+    border: color!(0xd4d7dc),
+    border_card: color!(0xe3e5e8),
+    border_floating: color!(0xd4d7dc),
+    border_toolbar: color!(0xd4d7dc),
+    border_hover: color!(0xb9bdc3),
+    divider_menu: color!(0xe3e5e8),
+    divider_header: color!(0xe1e2e4),
+    divider_rail: color!(0xc4c9ce),
+
+    text_strong: color!(0x060607),
+    text_secondary: color!(0x4e5058),
+    text_normal: color!(0x313338),
+    text_muted: color!(0x5c5e66),
+    text_placeholder: color!(0x6d6f78),
+    text_active: color!(0x060607),
+    text_link: color!(0x0062d1),
+    text_link_hover: color!(0x004a9e),
+    text_brand: color!(0x4752c4),
+    text_warning: color!(0x8f5500),
+    text_danger: color!(0xc42b31),
+    text_danger_soft: color!(0xc42b31),
+    text_positive: color!(0x13703c),
+    text_jump: color!(0x4752c4),
+    text_preview: color!(0x3b45b5),
+
+    icon: color!(0x4e5058),
+    icon_off: color!(0xb0b4ba),
+    icon_channel: color!(0x6d6f78),
+    icon_channel_muted: color!(0xb9bdc3),
+    text_channel_muted: color!(0x9a9ea6),
+    icon_track: color!(0xc4c9ce),
+
+    accent: color!(0x5865f2),
+    accent_hover: color!(0x4752c4),
+    accent_disabled: color!(0xaab1f6),
+    accent_disabled_text: color!(0xf0f1ff),
+    accent_tint: color!(0x5865f2, 0.15),
+    accent_tint_text: color!(0x3b45b5),
+    on_accent_hover: color!(0xdee0fc),
+    banner: color!(0x4752c4),
+
+    mention_bg: color!(0x5865f2, 0.15),
+    mention_text: color!(0x3b45b5),
+    jump_bg: color!(0x5865f2, 0.08),
+    jump_bar: color!(0x5865f2),
+    highlight_bg: color!(0xf0b232, 0.12),
+    highlight_bar: color!(0xf0b232),
+
+    positive: color!(0x23a55a),
+    warning: color!(0xf0b232),
+    danger: color!(0xf23f43),
+    offline: color!(0x80848e),
+    positive_tint: color!(0x23a55a, 0.12),
+
+    button_secondary: color!(0x6d6f78),
+    button_secondary_hover: color!(0x4e5058),
+    button_secondary_disabled: color!(0xc4c9ce),
+    button_positive: color!(0x248046),
+    button_positive_hover: color!(0x1a6334),
+    button_join_hover: color!(0x1a8b4b),
+    button_save_hover: color!(0x1a7f45),
+    button_danger: color!(0xda373c),
+    button_danger_hover: color!(0xa12828),
+    button_danger_disabled: color!(0xeba3a5),
+    button_report_hover: color!(0xc22d31),
+    button_report_disabled: color!(0xeba3a5),
+    button_report_disabled_text: color!(0xfdf2f2),
+    button_remove_hover: color!(0xf5c2c5),
+
+    code_bg: color!(0xf2f3f5),
+    code_border: color!(0xe3e5e8),
+    spoiler: color!(0xc4c9ce),
+    spoiler_open: color!(0x060607, 0.06),
+    quote_bar: color!(0xc4c9ce),
+    file_pdf: color!(0xc8323f),
+    file_archive: color!(0x9a5f00),
+    file_media: color!(0x7048c0),
+    file_other: color!(0x4153c4),
+    wave_played: color!(0x313338),
+    wave_unplayed: color!(0xc4c9ce),
+
+    role_owner: color!(0x876500),
+    role_admin: color!(0xc0392f),
+    role_moderator: color!(0x10785f),
+
+    scroll_thumb: color!(0xc4c9ce),
+    slider_track: color!(0xc4c9ce),
+    slider_knob: Color::WHITE,
+    slider_knob_hover: color!(0xf2f3f5),
+    slider_knob_border: color!(0xb9bdc3),
+
+    backdrop: Color::from_rgba8(0, 0, 0, 0.6),
+    shadow: Color::from_rgba8(0, 0, 0, 0.18),
+
+    stage_bg: color!(0xe3e5e8),
+    tile: color!(0xffffff),
+    tile_speaking: color!(0xe6f6ec),
+    tile_edge: color!(0xd4d7dc),
+    tile_ring: color!(0x23a55a),
+    tile_badge: color!(0xffffff),
+    tool: color!(0xffffff, 0.92),
+    tool_bar: color!(0xffffff, 0.92),
+    hang_up: color!(0xd83c3e),
+    live: color!(0xb62941),
+    stage_button: color!(0xebedef),
+    stage_button_off: color!(0xfbdcdd),
+    go_live_starting: color!(0xd5d9fb),
+    go_live_on: color!(0xa9e0c0),
+    panel_button: color!(0xe3e5e8),
+    panel_pick: color!(0x4752c4),
+    roster_live: color!(0xda373c),
+    graph_bg: color!(0xebedef),
+
+    hero: color!(0x404eed),
+    hero_fade: color!(0x2c2f8c),
+    hero_text: color!(0xe0e3ff),
+    hero_field_text: color!(0x060607),
+    hero_field_hint: color!(0x5c5e66),
+};
+
+/// Ash: Discord's greyer dark theme, lighter and less blue than Dark, with
+/// muted text a step brighter to keep its contrast.
+pub const ASH: Palette = Palette {
+    bg_tertiary: color!(0x2a2b30),
+    bg_secondary: color!(0x323338),
+    bg_secondary_alt: color!(0x2c2d32),
+    bg_primary: color!(0x393a40),
+    bg_floating: color!(0x1f2023),
+    bg_input: color!(0x44454c),
+    bg_preview: color!(0x3c3f58),
+    bg_welcome: color!(0x4c4d55),
+    tooltip_bg: color!(0x1f2023),
+
+    hover: color!(0x3f4047),
+    selected: color!(0x4b4c54),
+    row_hover: color!(0x35363c),
+    tool_hover: color!(0x45464d),
+
+    border: color!(0x4b4c53),
+    border_card: color!(0x2e2f34),
+    border_floating: color!(0x393a40),
+    border_toolbar: color!(0x2c2d32),
+    border_hover: color!(0x5a5c64),
+    divider_menu: color!(0x393a40),
+    divider_header: color!(0x2b2c30),
+    divider_rail: color!(0x3f4046),
+
+    text_muted: color!(0xa3a9b1),
+    icon_channel: color!(0x8e929b),
+    icon_channel_muted: color!(0x5a5c64),
+    text_channel_muted: color!(0x6a6c74),
+    icon_off: color!(0x686b72),
+
+    button_secondary_disabled: color!(0x4b4c53),
+    code_bg: color!(0x323338),
+    code_border: color!(0x2a2b30),
+    spoiler: color!(0x2a2b30),
+    quote_bar: color!(0x5a5c64),
+    wave_unplayed: color!(0x787a83),
+
+    scroll_thumb: color!(0x26272b),
+    slider_track: color!(0x5a5c64),
+    slider_knob_border: color!(0x2a2b30),
+
+    stage_bg: color!(0x1f2023),
+    tile: color!(0x2e2f34),
+    tile_speaking: color!(0x2a3830),
+    tile_edge: color!(0x3a3b41),
+    tile_badge: color!(0x29292e),
+    tool: color!(0x2a2b30, 0.92),
+    tool_bar: color!(0x1f2023, 0.92),
+    stage_button: color!(0x323338),
+    stage_button_off: color!(0x45292b),
+    panel_button: color!(0x44454c),
+    graph_bg: color!(0x2a2b30),
+    ..DARK
+};
+
+/// Onyx: Discord's near-black theme, for OLED screens. Floating surfaces
+/// and fields sit lighter than the backgrounds, which are almost black.
+pub const ONYX: Palette = Palette {
+    bg_tertiary: color!(0x000000),
+    bg_secondary: color!(0x0a0a0c),
+    bg_secondary_alt: color!(0x060607),
+    bg_primary: color!(0x111214),
+    bg_floating: color!(0x1c1d20),
+    bg_input: color!(0x1e1f22),
+    bg_preview: color!(0x1d1f35),
+    bg_welcome: color!(0x26272b),
+    tooltip_bg: color!(0x1c1d20),
+
+    hover: color!(0x1c1d20),
+    selected: color!(0x26272b),
+    row_hover: color!(0x18191b),
+    tool_hover: color!(0x26272b),
+
+    border: color!(0x26272b),
+    border_card: color!(0x1e1f22),
+    border_floating: color!(0x2b2d31),
+    border_toolbar: color!(0x26272b),
+    border_hover: color!(0x3f4147),
+    divider_menu: color!(0x26272b),
+    divider_header: color!(0x1a1b1e),
+    divider_rail: color!(0x1e1f22),
+
+    code_bg: color!(0x0a0a0c),
+    code_border: color!(0x26272b),
+    spoiler: color!(0x26272b),
+
+    scroll_thumb: color!(0x2b2d31),
+    slider_knob_border: color!(0x000000),
+
+    stage_bg: color!(0x000000),
+    tile: color!(0x141517),
+    tile_speaking: color!(0x10221a),
+    tile_edge: color!(0x222327),
+    tile_badge: color!(0x101113),
+    tool: color!(0x1c1d20, 0.92),
+    tool_bar: color!(0x0a0a0c, 0.92),
+    stage_button: color!(0x1c1d20),
+    stage_button_off: color!(0x2e1a1c),
+    panel_button: color!(0x1e1f22),
+    graph_bg: color!(0x0a0a0c),
+    ..DARK
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// WCAG's contrast ratio of two opaque colours.
+    fn contrast(a: Color, b: Color) -> f32 {
+        fn luminance(c: Color) -> f32 {
+            let f = |v: f32| {
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b)
+        }
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn dark_keeps_the_colours_untethered_always_had() {
+        // The view's constants before themes (fixtures look for some).
+        for (now, before) in [
+            (DARK.bg_tertiary, color!(0x1e1f22)),
+            (DARK.bg_secondary, color!(0x2b2d31)),
+            (DARK.bg_primary, color!(0x313338)),
+            (DARK.bg_secondary_alt, color!(0x232428)),
+            (DARK.hover, color!(0x35373c)),
+            (DARK.selected, color!(0x404249)),
+            (DARK.accent, color!(0x5865f2)),
+            (DARK.text_strong, color!(0xf2f3f5)),
+            (DARK.text_secondary, color!(0xb5bac1)),
+            (DARK.text_normal, color!(0xdbdee1)),
+            (DARK.text_muted, color!(0x949ba4)),
+            (DARK.bg_floating, color!(0x111214)),
+            (DARK.bg_input, color!(0x383a40)),
+            (DARK.border, color!(0x3f4147)),
+            (DARK.danger, color!(0xf23f43)),
+            (DARK.positive, color!(0x23a55a)),
+            (DARK.text_link, color!(0x00a8fc)),
+            (DARK.row_hover, color!(0x2e3035)),
+            (DARK.icon, color!(0xb5bac1)),
+            (DARK.icon_off, color!(0x5c5f66)),
+        ] {
+            assert_eq!(now, before);
+        }
+        assert_eq!(Theme::default(), Theme::Dark);
+        assert_eq!(Theme::Dark.iced(), iced::Theme::Dark);
+    }
+
+    #[test]
+    fn text_reads_in_every_theme() {
+        for theme in Theme::ALL {
+            let p = theme.palette();
+            for (what, text, back) in [
+                ("body text on the chat", p.text_normal, p.bg_primary),
+                ("headings on the chat", p.text_strong, p.bg_primary),
+                ("headings on the sidebar", p.text_strong, p.bg_secondary),
+                ("body text on a card", p.text_normal, p.bg_secondary),
+                ("tooltips", p.tooltip_text, p.tooltip_bg),
+                ("menus", p.text_normal, p.bg_floating),
+            ] {
+                let ratio = contrast(text, back);
+                assert!(ratio >= 4.5, "{}: {what} at {ratio:.2}:1", theme.name());
+            }
+            assert_eq!(
+                p.dark,
+                contrast(p.text_normal, Color::BLACK) > contrast(p.text_normal, Color::WHITE),
+                "{}: light text on dark, or dark on light",
+                theme.name()
+            );
+        }
+    }
+
+    #[test]
+    fn light_keeps_every_line_of_text_at_4_5_to_1() {
+        let p = &LIGHT;
+        for (what, text) in [
+            ("secondary", p.text_secondary),
+            ("muted", p.text_muted),
+            ("links", p.text_link),
+            ("brand", p.text_brand),
+            ("warnings", p.text_warning),
+            ("errors", p.text_danger),
+            ("mentions", p.mention_text),
+            ("owners", p.role_owner),
+            ("admins", p.role_admin),
+            ("moderators", p.role_moderator),
+        ] {
+            for (on, back) in [("chat", p.bg_primary), ("sidebar", p.bg_secondary)] {
+                let ratio = contrast(text, back);
+                assert!(ratio >= 4.5, "Light {what} on the {on}: {ratio:.2}:1");
+            }
+        }
+        assert!(contrast(p.text_positive, p.bg_secondary_alt) >= 4.5);
+        // White on the coloured buttons.
+        for fill in [
+            p.accent,
+            p.button_secondary,
+            p.button_positive,
+            p.button_danger,
+        ] {
+            assert!(contrast(Color::WHITE, fill) >= 4.4, "{fill:?}");
+        }
+    }
+
+    #[test]
+    fn code_reads_on_its_block_in_light() {
+        // Base16 Ocean's colours, which highlight.rs paints with.
+        for rgb in [
+            [0xbf, 0x61, 0x6a],
+            [0xd0, 0x87, 0x70],
+            [0xeb, 0xcb, 0x8b],
+            [0xa3, 0xbe, 0x8c],
+            [0x96, 0xb5, 0xb4],
+            [0x8f, 0xa1, 0xb3],
+            [0xb4, 0x8e, 0xad],
+        ] {
+            assert_eq!(DARK.token(rgb), Color::from_rgb8(rgb[0], rgb[1], rgb[2]));
+            let ratio = contrast(LIGHT.token(rgb), LIGHT.code_bg);
+            assert!(ratio >= 4.5, "{rgb:x?} at {ratio:.2}:1");
+        }
+    }
+
+    #[test]
+    fn each_theme_is_its_own() {
+        let mut seen = Vec::new();
+        for theme in Theme::ALL {
+            let p = theme.palette();
+            assert!(!seen.contains(&p), "{} repeats a palette", theme.name());
+            seen.push(p);
+            // Layers stay apart, so the rail, sidebar and chat show.
+            assert_ne!(p.bg_tertiary, p.bg_secondary);
+            assert_ne!(p.bg_secondary, p.bg_primary);
+        }
+        assert_eq!(Theme::ALL.len(), 4);
+    }
+
+    #[test]
+    fn the_current_theme_is_the_one_set() {
+        set(Theme::Ash);
+        assert_eq!(pal(), &ASH);
+        set(Theme::Light);
+        assert_eq!(pal(), &LIGHT);
+        set(Theme::Dark);
+        assert_eq!(pal(), &DARK);
+    }
+}

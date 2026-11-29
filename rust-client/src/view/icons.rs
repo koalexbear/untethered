@@ -713,7 +713,7 @@ pub(super) fn hover_icon(
 }
 
 pub(super) fn tip<'a>(hint: impl text::IntoFragment<'a>) -> El<'a> {
-    container(text(hint).size(14).font(BOLD).color(pal().text_strong))
+    container(text(hint).size(14).font(BOLD).color(pal().tooltip_text))
         .padding([6, 10])
         .into()
 }
@@ -725,7 +725,7 @@ pub(super) fn with_tip<'a>(
 ) -> El<'a> {
     tooltip(content, tip(hint), position)
         .gap(6)
-        .style(|_| surface(pal().bg_floating, 5.))
+        .style(|_| surface(pal().tooltip_bg, 5.))
         .into()
 }
 
