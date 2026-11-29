@@ -288,6 +288,11 @@
      "at": "2026-11-29T01:33:10Z",
      "by": "msc-drafts",
      "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
+    },
+    {
+     "at": "2026-11-29T01:37:57Z",
+     "by": "p4-windows",
+     "text": "p4-windows (P4, Windows video): builds on overnight. In main.rs I only change the cfg(target_os = \"linux\") lines on the media player items (mod player/inline_player, Msg::ViewerVideo/Player*/Inline*, their update arms, the player subscriptions, the viewer's Space key) to also cover Windows; nothing in calls. README/ROADMAP: only the P4 row, the Known gaps video line and README's viewer video sentence."
     }
    ],
    "owner": "c1-encoding",
