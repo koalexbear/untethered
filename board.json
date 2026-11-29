@@ -878,6 +878,7 @@
     "rust-client/src/engine/mod.rs",
     "rust-client/src/engine/search.rs",
     "rust-client/src/mentions.rs",
+    "rust-client/src/view/presence.rs",
     "scripts/mentions-inbox.md",
     "scripts/qa_account_dnd.py",
     "scripts/qa_mentions_inbox.py",
@@ -889,7 +890,7 @@
    ],
    "status": "working",
    "title": "Fixtures that rotted under N4, N7 and S1",
-   "updated": "2026-11-29T02:38:41Z",
+   "updated": "2026-11-29T02:51:11Z",
    "worktree": ".claude/worktrees/agent-a2c3ea99dfcf530c6"
   },
   "keybinds": {
