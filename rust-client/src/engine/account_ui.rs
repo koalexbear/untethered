@@ -238,6 +238,15 @@ impl App {
         }
     }
 
+    pub(crate) fn change_sign_in_server(&mut self, server: String) -> Task<Msg> {
+        if self.sdk_ui.browser && account::homeserver(&self.server) != account::homeserver(&server)
+        {
+            self.signal(Command::CancelBrowserLogin);
+        }
+        self.server = server;
+        self.schedule_login_discovery()
+    }
+
     pub(crate) fn schedule_login_discovery(&self) -> iced::Task<Msg> {
         let Some(server) = account::homeserver(&self.server) else {
             return iced::Task::none();
@@ -343,5 +352,61 @@ impl App {
             }
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn switching_homeserver_discovers_sso_before_browser_cancellation_finishes() {
+        let (backend, _) = async_channel::bounded(1);
+        let (sdk, commands) = async_channel::bounded(8);
+        let mut app = App::new(backend);
+        app.sdk = Some(sdk);
+        app.connected = true;
+        app.account = true;
+        app.server = "matrix.org".into();
+        app.sdk_ui.options = Some((
+            "https://matrix.org/".into(),
+            LoginOptions {
+                homeserver: "https://matrix.org/".into(),
+                oauth: true,
+                oauth_register: true,
+                ..Default::default()
+            },
+        ));
+        let _ = app.sdk_action(Action::BrowserLogin(BrowserMethod::OAuthRegister));
+        let Command::BrowserLogin {
+            id: registration, ..
+        } = commands.try_recv().unwrap()
+        else {
+            panic!("expected browser registration");
+        };
+        let _ = app.update(Msg::Server("example.org".into()));
+        assert!(matches!(
+            commands.try_recv(),
+            Ok(Command::CancelBrowserLogin)
+        ));
+        let _ = app.update(Msg::DiscoverLogin("https://example.org/".into()));
+        let Command::LoginOptions {
+            id: discovery,
+            homeserver,
+        } = commands.try_recv().unwrap()
+        else {
+            panic!("expected discovery while cancellation is pending");
+        };
+        assert_eq!(homeserver, "https://example.org/");
+        app.sdk_login_options(
+            discovery,
+            LoginOptions {
+                sso: true,
+                ..Default::default()
+            },
+        );
+        app.sdk_done(registration, Err(Failure::Cancelled));
+        assert!(!app.sdk_ui.browser);
+        assert!(app.sdk_current_options().unwrap().sso);
     }
 }
