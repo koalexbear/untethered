@@ -18,6 +18,11 @@
      "at": "2026-11-29T16:31:26Z",
      "by": "opencode/notification-targets",
      "text": "Notification activation also needs Linux-only Wayland dependency declarations; separate target section from Windows Opus."
+    },
+    {
+     "at": "2026-11-29T16:31:28Z",
+     "by": "opencode/notification-targets",
+     "text": "[notification-targets] shares rust-client/Cargo.lock, rust-client/Cargo.toml, rust-client/src/main.rs: Linux notification action routing and Wayland dependencies, separate from Windows capture"
     }
    ],
    "owner": "opencode/m10-windows-voice",
@@ -45,15 +50,18 @@
    "notes": [],
    "owner": "opencode/notification-targets",
    "paths": [
+    "rust-client/Cargo.lock",
+    "rust-client/Cargo.toml",
     "rust-client/src/incoming.rs",
     "rust-client/src/main.rs",
     "rust-client/src/notifications.rs",
+    "rust-client/src/notifications/activation.rs",
     "rust-client/src/notifications/desktop.rs",
     "scripts/qa_notification_click.py"
    ],
    "status": "working",
    "title": "Open the notified message or call when a Linux desktop popup is clicked",
-   "updated": "2026-11-29T16:29:37Z",
+   "updated": "2026-11-29T16:31:28Z",
    "worktree": ".opencode/worktrees/notification-targets"
   }
  },
