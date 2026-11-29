@@ -4,11 +4,11 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| themes | App themes: Dark, Light, Ash, Onyx | themes | `claude/themes` | review | 2026-11-29T02:52:08Z | `README.md`, `ROADMAP.md`, `rust-client/src/highlight.rs`, `rust-client/src/lib.rs`, `rust-client/src/main.rs`, `rust-client/src/palette.rs`, `rust-client/src/settings.rs`, `rust-client/src/view`, `rust-client/src/view.rs`, `scripts/qa_server_settings.py`, `scripts/qa_themes.py` |
 | web-search-index | Browser test for encrypted search indexing | web-search-index | `claude/web-search-index` | review | 2026-11-29T02:07:20Z | `README.md`, `ROADMAP.md`, `rust-client/src/engine/search_index*`, `scripts/qa_search_index.py`, `scripts/qa_search_index_web.py` |
 
 ## Done
 
+- 2026-11-29 **themes** App themes: Dark, Light, Ash, Onyx (themes): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **rnnoise** Strong noise suppression (RNNoise) (rnnoise): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **msc-drafts** MSC drafts for Untethered's own formats (msc-drafts): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **m9-polls** Polls: stable names and editing (polls-m9): merged as d8ea716 (via branch overnight), pushed to main
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **S6** Performance budgets (s6-perf-budgets): merged as 32f1656 (main e49f710)
 - 2026-11-28 **M14** Selection across messages (m14-selection): merged as ae5d0d3 (main e49f710)
 - 2026-11-28 **U5** Incoming call card and desktop notification (u5-incoming-call): merged as 399ad50 (main e49f710)
-- 2026-11-28 **U2** Voice & Video settings page (u2-voice-settings): merged as 1c45a60
