@@ -356,9 +356,9 @@
     "scripts/qa_layout.py",
     "scripts/qa_window_share.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Hardware video encoding and codec",
-   "updated": "2026-11-29T00:54:37Z",
+   "updated": "2026-11-29T01:47:18Z",
    "worktree": ".claude/worktrees/agent-a975a952054823b02"
   },
   "calls-c2": {
