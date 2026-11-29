@@ -4,7 +4,8 @@
 //! hover. Compact: every message on its own line after its time and its
 //! author's name, without pictures, as on IRC. Both follow the chat font
 //! size.
-use super::{CHANNEL, El, names, profile};
+use super::{El, names, profile};
+use crate::palette::pal;
 use crate::{App, rooms::Room};
 use iced::{
     Alignment::Center,
@@ -54,7 +55,7 @@ impl App {
         if self.compact() {
             // The time always shows, before the name, with room for
             // "12:34 PM" at the chosen size.
-            let time = container(text(m.clock).size(self.scaled(11.)).color(CHANNEL))
+            let time = container(text(m.clock).size(self.scaled(11.)).color(pal().text_muted))
                 .width(self.scaled(52.))
                 .padding(Padding {
                     top: self.scaled(4.),
@@ -69,7 +70,7 @@ impl App {
             };
         }
         let gutter: El<'a> = if m.clock_shown && !m.group {
-            container(text(m.clock).size(self.scaled(11.)).color(CHANNEL))
+            container(text(m.clock).size(self.scaled(11.)).color(pal().text_muted))
                 .width(56)
                 .align_x(iced::alignment::Horizontal::Right)
                 .padding(Padding {
@@ -82,9 +83,12 @@ impl App {
             Space::new().width(56).into()
         };
         let block = if m.group {
-            let head = row![author, text(m.stamp).size(self.scaled(12.)).color(CHANNEL)]
-                .spacing(8)
-                .align_y(Center);
+            let head = row![
+                author,
+                text(m.stamp).size(self.scaled(12.)).color(pal().text_muted)
+            ]
+            .spacing(8)
+            .align_y(Center);
             row![
                 container(self.user_area(
                     m.sender,

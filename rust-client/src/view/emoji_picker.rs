@@ -1,11 +1,12 @@
 //! The emoji picker: the quick reactions, a search field and the emoji
 //! matching it by shortcode. The reaction picker and the composer's emoji
 //! button both show it; the caller decides what a click does.
-use super::{BOLD, CHANNEL, El, LINE, Msg, with_tip};
+use super::{BOLD, El, Msg, with_tip};
+use crate::palette::pal;
 use crate::{emoji, reactions::QUICK};
 use iced::{
     Alignment::Center,
-    Border, color,
+    Border,
     widget::{Column, Row, button, container, text, tooltip},
 };
 
@@ -33,7 +34,7 @@ pub(super) fn panel<'a>(
                 .padding([4, 6])
                 .on_press_maybe(pick(emoji))
                 .style(move |_, s| button::Style {
-                    background: (on || s == button::Status::Hovered).then(|| super::ACTIVE.into()),
+                    background: (on || s == button::Status::Hovered).then(|| pal().selected.into()),
                     border: Border::default().rounded(6),
                     ..Default::default()
                 }),
@@ -54,7 +55,7 @@ pub(super) fn panel<'a>(
     };
     let has_extra = extra.is_some() || custom.is_some();
     let mut body = Column::new()
-        .push(text(title).size(12).font(BOLD).color(CHANNEL))
+        .push(text(title).size(12).font(BOLD).color(pal().text_muted))
         .push(quick)
         .push(
             Row::new()
@@ -76,17 +77,17 @@ pub(super) fn panel<'a>(
             .wrap(),
         );
     } else if !query.is_empty() && !has_extra {
-        body = body.push(text("No emoji match.").size(13).color(CHANNEL));
+        body = body.push(text("No emoji match.").size(13).color(pal().text_muted));
     }
     container(body)
         .padding(10)
         .style(|_| container::Style {
             border: Border {
-                color: LINE,
+                color: pal().border,
                 width: 1.,
                 radius: 8.0.into(),
             },
-            ..super::surface(color!(0x2b2d31), 8.)
+            ..super::surface(pal().bg_secondary, 8.)
         })
         .into()
 }

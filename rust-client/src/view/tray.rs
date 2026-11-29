@@ -1,6 +1,7 @@
 //! User Settings' system tray switches (tray.rs): close to the tray, and
 //! start at sign-in in the tray.
-use super::{El, MUTED, Msg};
+use super::{El, Msg};
+use crate::palette::pal;
 use crate::{
     App,
     tray::{Event, Host},
@@ -38,7 +39,7 @@ impl App {
             ),
         ];
         if let Some(note) = t.note {
-            rows.push(text(note).size(14).color(MUTED).into());
+            rows.push(text(note).size(14).color(pal().text_secondary).into());
         }
         rows
     }

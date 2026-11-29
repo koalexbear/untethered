@@ -2,9 +2,9 @@
 //! packs' sections in the emoji pickers, the composer's sticker picker, and
 //! User Settings' Emoji page for your personal pack.
 use super::{
-    ACTIVE, App, BOLD, CHANNEL, El, FLOAT, GREEN, Icon, LINE, MUTED, Msg, SIDE, TEXT, icon,
-    icon_button, scroll_style, surface, thin_scrollbar, with_tip,
+    App, BOLD, El, Icon, Msg, icon, icon_button, scroll_style, surface, thin_scrollbar, with_tip,
 };
+use crate::palette::pal;
 use crate::{
     emotes::{FOUND, Input},
     engine::{
@@ -16,7 +16,7 @@ use crate::{
 };
 use iced::{
     Alignment::Center,
-    Border, Fill, Length, color,
+    Border, Fill, Length,
     widget::{
         Column, Row, Space, button, checkbox, column, container, image, row, scrollable, text,
         tooltip,
@@ -56,26 +56,33 @@ impl App {
         let note: El = match (&personal.note, personal.load_failed) {
             (Some(n), _) => text(&n.text)
                 .size(14)
-                .color(if n.problem { color!(0xffc785) } else { GREEN })
+                .color(if n.problem {
+                    pal().text_warning
+                } else {
+                    pal().positive
+                })
                 .into(),
             (None, true) => text("Couldn't read your pack. Check your connection.")
                 .size(14)
-                .color(color!(0xffc785))
+                .color(pal().text_warning)
                 .into(),
             (None, false) => Space::new().into(),
         };
         let mut page = column![
-            text("Your Emoji").size(20).font(BOLD).color(TEXT),
+            text("Your Emoji")
+                .size(20)
+                .font(BOLD)
+                .color(pal().text_strong),
             text(
                 "Custom emoji and stickers of your own, in your pickers in every room. Others \
                  see what you send as the picture where their client reads image packs, and as \
                  its :shortcode: elsewhere."
             )
             .size(14)
-            .color(MUTED),
+            .color(pal().text_secondary),
             container(
                 row![
-                    icon(Icon::Smile, 16., MUTED),
+                    icon(Icon::Smile, 16., pal().text_secondary),
                     text(
                         "Kept in your account data as Cinny keeps a personal pack \
                          (im.ponies.user_emotes), so Cinny, FluffyChat and Nheko show it in \
@@ -83,20 +90,20 @@ impl App {
                          packs."
                     )
                     .size(14)
-                    .color(MUTED)
+                    .color(pal().text_secondary)
                 ]
                 .spacing(8)
                 .align_y(Center),
             )
             .padding(12)
             .width(Fill)
-            .style(|_| surface(SIDE, 6.)),
+            .style(|_| surface(pal().bg_secondary, 6.)),
             note,
         ]
         .spacing(16);
         let Some(docs) = &personal.docs else {
             if !personal.load_failed {
-                page = page.push(text("Loading…").size(12).color(CHANNEL));
+                page = page.push(text("Loading…").size(12).color(pal().text_muted));
             }
             return page;
         };
@@ -108,7 +115,7 @@ impl App {
                 text("You have no emoji of your own yet. Upload one to start your pack.")
                     .size(16)
                     .font(BOLD)
-                    .color(TEXT),
+                    .color(pal().text_strong),
             );
         }
         for doc in docs {
@@ -148,7 +155,8 @@ impl App {
                     .padding(4)
                     .on_press_maybe(pick(image))
                     .style(move |_, s| button::Style {
-                        background: (on || s == button::Status::Hovered).then(|| ACTIVE.into()),
+                        background: (on || s == button::Status::Hovered)
+                            .then(|| pal().selected.into()),
                         border: Border::default().rounded(6),
                         ..Default::default()
                     }),
@@ -208,7 +216,7 @@ impl App {
             text(pack.name.to_uppercase())
                 .size(12)
                 .font(BOLD)
-                .color(CHANNEL)
+                .color(pal().text_muted)
                 .width(Fill)
         ]
         .spacing(8)
@@ -268,7 +276,7 @@ impl App {
                  space, your account, or packs you use everywhere.",
             )
             .size(13)
-            .color(CHANNEL)
+            .color(pal().text_muted)
             .into()
         } else {
             let mut sections = Column::new().spacing(10);
@@ -288,7 +296,7 @@ impl App {
                                     .on_press(Msg::Emote(Input::Sticker(image.clone())))
                                     .style(|_, s| button::Style {
                                         background: (s == button::Status::Hovered)
-                                            .then(|| ACTIVE.into()),
+                                            .then(|| pal().selected.into()),
                                         border: Border::default().rounded(8),
                                         ..Default::default()
                                     }),
@@ -308,18 +316,24 @@ impl App {
                 .height(Length::Shrink)
                 .into()
         };
-        container(column![text("STICKERS").size(12).font(BOLD).color(CHANNEL), body].spacing(8))
-            .padding(10)
-            .width(360)
-            .max_height(360)
-            .style(|_| iced::widget::container::Style {
-                border: Border {
-                    color: LINE,
-                    width: 1.,
-                    radius: 8.0.into(),
-                },
-                ..surface(FLOAT, 8.)
-            })
-            .into()
+        container(
+            column![
+                text("STICKERS").size(12).font(BOLD).color(pal().text_muted),
+                body
+            ]
+            .spacing(8),
+        )
+        .padding(10)
+        .width(360)
+        .max_height(360)
+        .style(|_| iced::widget::container::Style {
+            border: Border {
+                color: pal().border,
+                width: 1.,
+                radius: 8.0.into(),
+            },
+            ..surface(pal().bg_floating, 8.)
+        })
+        .into()
     }
 }

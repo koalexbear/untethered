@@ -1,13 +1,11 @@
 //! Role colours and badges next to names, and Edit Server Profile: a
 //! nickname and a picture per server (names.rs).
-use super::{
-    App, BODY, BOLD, CHANNEL, CHAT, El, MUTED, Msg, SIDE, TEXT, input_style, plain, primary,
-    surface,
-};
+use super::{App, BOLD, El, Msg, input_style, plain, primary, surface};
 use crate::names::{FIELD, Input, LENGTH, Role};
+use crate::palette::pal;
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, color,
+    Border, Color, Fill,
     widget::{Space, button, column, container, mouse_area, opaque, row, stack, text, text_input},
 };
 
@@ -15,9 +13,9 @@ use iced::{
 /// the green of online and the blue of links.
 fn tint(role: Role) -> Color {
     match role {
-        Role::Owner => color!(0xf1c40f),
-        Role::Admin => color!(0xf47067),
-        Role::Moderator => color!(0x3ccfae),
+        Role::Owner => pal().role_owner,
+        Role::Admin => pal().role_admin,
+        Role::Moderator => pal().role_moderator,
         // A custom role's own colour (roles.rs).
         Role::Custom { color, .. } => {
             Color::from_rgb8((color >> 16) as u8, (color >> 8) as u8, color as u8)
@@ -48,7 +46,7 @@ pub(super) fn author<'a>(name: &'a str, role: Option<Role>, size: f32) -> El<'a>
     let label = text(name)
         .size(size)
         .font(BOLD)
-        .color(color(role, TEXT))
+        .color(color(role, pal().text_strong))
         .wrapping(text::Wrapping::None);
     match role {
         Some(role) => row![label, tag(role)].spacing(6).align_y(Center).into(),
@@ -72,7 +70,10 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
     };
     let left = LENGTH - form.input.chars().count();
     let mut field = column![
-        text("SERVER NICKNAME").size(12).font(BOLD).color(CHANNEL),
+        text("SERVER NICKNAME")
+            .size(12)
+            .font(BOLD)
+            .color(pal().text_muted),
         text_input(global, &form.input)
             .id(FIELD)
             .size(15)
@@ -85,7 +86,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
     let mut under = row![
         text(format!("{left} characters left"))
             .size(12)
-            .color(CHANNEL)
+            .color(pal().text_muted)
             .width(Fill)
     ]
     .align_y(Center);
@@ -94,7 +95,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
         under = under.push(
             button(text("Reset Nickname").size(12))
                 .padding(0)
-                .style(plain(super::LINK, color!(0x5fc5ff)))
+                .style(plain(pal().text_link, pal().text_link_hover))
                 .on_press_maybe(ready.then_some(Msg::Names(Input::Reset))),
         );
     }
@@ -103,10 +104,10 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
         field = field.push(
             text("Changing your profile in each channel…")
                 .size(13)
-                .color(MUTED),
+                .color(pal().text_secondary),
         );
     } else if let Some(problem) = form.problem {
-        field = field.push(text(problem).size(13).color(super::RED));
+        field = field.push(text(problem).size(13).color(pal().danger));
     }
     // The server picture (ROADMAP M15): one picked to save, the one set, or
     // the global one.
@@ -129,12 +130,15 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
         buttons = buttons.push(
             button(text("Reset Picture").size(12))
                 .padding(0)
-                .style(plain(super::LINK, color!(0x5fc5ff)))
+                .style(plain(pal().text_link, pal().text_link_hover))
                 .on_press_maybe(ready.then_some(Msg::Names(Input::ResetPicture))),
         );
     }
     let picture = column![
-        text("SERVER PICTURE").size(12).font(BOLD).color(CHANNEL),
+        text("SERVER PICTURE")
+            .size(12)
+            .font(BOLD)
+            .color(pal().text_muted),
         row![
             shown,
             column![
@@ -145,7 +149,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
                     "PNG, JPEG, GIF or WebP, up to 8 MiB."
                 })
                 .size(12)
-                .color(CHANNEL),
+                .color(pal().text_muted),
             ]
             .spacing(8),
         ]
@@ -154,14 +158,17 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
     ]
     .spacing(8);
     let body = column![
-        text("Edit Server Profile").size(20).font(BOLD).color(TEXT),
+        text("Edit Server Profile")
+            .size(20)
+            .font(BOLD)
+            .color(pal().text_strong),
         text(format!(
             "Your nickname and picture show instead of your profile's in {} and its \
              channels only, also in other Matrix apps such as Element.",
             server.name
         ))
         .size(13)
-        .color(MUTED),
+        .color(pal().text_secondary),
         picture,
         field,
     ]
@@ -171,7 +178,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
             Space::new().width(Fill),
             button(text("Cancel").size(14))
                 .padding([10, 16])
-                .style(plain(BODY, Color::WHITE))
+                .style(plain(pal().text_normal, pal().text_active))
                 .on_press_maybe((!saving).then_some(close.clone())),
             button(text("Save Changes").size(14).font(BOLD))
                 .padding([10, 18])
@@ -184,20 +191,20 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
     .padding(16)
     .width(Fill)
     .style(|_| container::Style {
-        background: Some(SIDE.into()),
+        background: Some(pal().bg_secondary.into()),
         border: Border::default().rounded(iced::border::bottom(8)),
         ..Default::default()
     });
     let dialog = container(column![container(body).padding([20, 16]), footer])
         .width(440)
-        .style(|_| surface(CHAT, 8.));
+        .style(|_| surface(pal().bg_primary, 8.));
     let backdrop =
         mouse_area(
             container(Space::new())
                 .width(Fill)
                 .height(Fill)
                 .style(|_| container::Style {
-                    background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                    background: Some(pal().backdrop.into()),
                     ..Default::default()
                 }),
         )

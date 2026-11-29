@@ -3,10 +3,8 @@
 //! Settings' Keybinds page shows the same shortcuts with controls to record,
 //! reset or clear each one (view/settings_pages.rs), and the binding dialog
 //! that listens for a new combination.
-use super::{
-    BODY, BOLD, CHANNEL, CHAT, El, FIELD, Icon, MUTED, Msg, SIDE, TEXT, icon_button, scroll_style,
-    surface, thin_scrollbar,
-};
+use super::{BOLD, El, Icon, Msg, icon_button, scroll_style, surface, thin_scrollbar};
+use crate::palette::pal;
 use crate::{
     App,
     keybinds::Action,
@@ -14,7 +12,7 @@ use crate::{
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Padding, Theme, color,
+    Border, Color, Fill, Padding, Theme,
     widget::{
         Column, Row, Space, button, column, container, mouse_area, opaque, row, scrollable, stack,
         text, tooltip,
@@ -44,12 +42,12 @@ fn tag<'a>(
 
 /// One key, as a keycap.
 fn keycap(key: String) -> El<'static> {
-    container(text(key).size(13).font(BOLD).color(TEXT))
+    container(text(key).size(13).font(BOLD).color(pal().text_strong))
         .padding([3, 8])
         .style(|_| container::Style {
-            background: Some(FIELD.into()),
+            background: Some(pal().bg_input.into()),
             border: Border {
-                color: Color::from_rgba8(0, 0, 0, 0.5),
+                color: pal().shadow,
                 width: 1.,
                 radius: 4.0.into(),
             },
@@ -62,12 +60,12 @@ fn keycap(key: String) -> El<'static> {
 /// "Not set" when there's none.
 fn combos(ways: &[Vec<String>]) -> El<'static> {
     if ways.is_empty() {
-        return text("Not set").size(13).color(CHANNEL).into();
+        return text("Not set").size(13).color(pal().text_muted).into();
     }
     let mut line = Row::new().spacing(4).align_y(Center);
     for (i, way) in ways.iter().enumerate() {
         if i > 0 {
-            line = line.push(text("/").size(14).color(CHANNEL));
+            line = line.push(text("/").size(14).color(pal().text_muted));
         }
         for key in way {
             line = line.push(keycap(key.clone()));
@@ -81,14 +79,14 @@ fn secondary(_: &Theme, s: button::Status) -> button::Style {
     button::Style {
         background: Some(
             match s {
-                button::Status::Hovered | button::Status::Pressed => color!(0x6d6f78),
-                button::Status::Disabled => color!(0x3f4147),
-                button::Status::Active => color!(0x4e5058),
+                button::Status::Hovered | button::Status::Pressed => pal().button_secondary_hover,
+                button::Status::Disabled => pal().button_secondary_disabled,
+                button::Status::Active => pal().button_secondary,
             }
             .into(),
         ),
         text_color: if s == button::Status::Disabled {
-            CHANNEL
+            pal().text_muted
         } else {
             Color::WHITE
         },
@@ -113,19 +111,22 @@ impl App {
         for (heading, rows) in self.shortcut_list() {
             let mut group = Column::new()
                 .spacing(6)
-                .push(text(heading).size(12).font(BOLD).color(CHANNEL));
+                .push(text(heading).size(12).font(BOLD).color(pal().text_muted));
             for row in rows {
                 group = group.push(
                     container(
                         row![
-                            text(row.title).size(15).color(MUTED).width(Fill),
+                            text(row.title)
+                                .size(15)
+                                .color(pal().text_secondary)
+                                .width(Fill),
                             combos(&row.ways)
                         ]
                         .spacing(12)
                         .align_y(Center),
                     )
                     .padding([6, 10])
-                    .style(|_| surface(CHAT, 4.)),
+                    .style(|_| surface(pal().bg_primary, 4.)),
                 );
             }
             groups = groups.push(group);
@@ -167,7 +168,10 @@ impl App {
         for row in fixed {
             keys = keys.push(
                 row![
-                    text(row.title).size(15).color(MUTED).width(Fill),
+                    text(row.title)
+                        .size(15)
+                        .color(pal().text_secondary)
+                        .width(Fill),
                     combos(&row.ways)
                 ]
                 .spacing(12)
@@ -196,7 +200,7 @@ impl App {
             container(combos(ways)).align_right(220),
         );
         row![
-            text(title).size(15).color(TEXT).width(Fill),
+            text(title).size(15).color(pal().text_strong).width(Fill),
             keys,
             tag(
                 format!("kb-record:{id}"),
@@ -253,7 +257,7 @@ impl App {
         } else {
             "The toggles in any app work while other apps have focus; those apps still get the key too.".into()
         };
-        text(line).size(13).color(MUTED).into()
+        text(line).size(13).color(pal().text_secondary).into()
     }
 
     /// The Keybinds page's binding dialog, over the page while it listens.
@@ -264,10 +268,10 @@ impl App {
         };
         let action = recording.action;
         let mut card = column![
-            text(action.title()).size(20).font(BOLD).color(TEXT),
+            text(action.title()).size(20).font(BOLD).color(pal().text_strong),
             text("Press the combination you want, holding Ctrl, Alt, Shift or Super as you need. Esc cancels.")
                 .size(14)
-                .color(BODY),
+                .color(pal().text_normal),
         ]
         .spacing(12)
         .width(420);
@@ -275,7 +279,7 @@ impl App {
             card = card.push(
                 text("It works while other apps have focus too.")
                     .size(13)
-                    .color(MUTED),
+                    .color(pal().text_secondary),
             );
         }
         let why = recording.note.clone().unwrap_or_default();
@@ -283,7 +287,7 @@ impl App {
             "kb-note",
             if why.is_empty() { "" } else { "refused" },
             why.clone(),
-            text(why).size(13).color(color!(0xfa777c)),
+            text(why).size(13).color(pal().text_danger),
         ));
         card = card.push(row![
             Space::new().width(Fill),
@@ -302,10 +306,12 @@ impl App {
                 "kb-dialog",
                 "",
                 action.id(),
-                container(card).padding(20).style(|_| surface(CHAT, 8.)),
+                container(card)
+                    .padding(20)
+                    .style(|_| surface(pal().bg_primary, 8.)),
             ))
             .center(Fill)
-            .style(|_| surface(Color::from_rgba8(0, 0, 0, 0.7), 0.)),
+            .style(|_| surface(pal().backdrop, 0.)),
         )
     }
 
@@ -324,7 +330,7 @@ impl App {
             text("Keyboard Shortcuts")
                 .size(20)
                 .font(BOLD)
-                .color(TEXT)
+                .color(pal().text_strong)
                 .width(Fill),
             close
         ]
@@ -346,11 +352,11 @@ impl App {
         .padding(16)
         .width(620)
         .max_height(640)
-        .style(|_| surface(SIDE, 8.));
+        .style(|_| surface(pal().bg_secondary, 8.));
         let dialog = tag("shortcuts-dialog", "", "", dialog);
         let backdrop = mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
             container::Style {
-                background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                background: Some(pal().backdrop.into()),
                 ..Default::default()
             }
         }))

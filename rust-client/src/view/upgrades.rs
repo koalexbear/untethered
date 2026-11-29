@@ -1,14 +1,13 @@
 //! Upgraded rooms in the conversation (upgrades.rs): the divider where the
 //! newest room's history continues into an older room's, and the offer an old
 //! room makes to join the room that replaced it.
-use super::{
-    App, BLURPLE, BODY, BOLD, CHANNEL, El, Icon, LINE, Msg, SIDE, icon, line_rule, surface,
-};
+use super::{App, BOLD, El, Icon, Msg, icon, line_rule, surface};
+use crate::palette::pal;
 use crate::{engine::Seam, rooms::Room};
 use chrono::{DateTime, Local};
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Padding, color,
+    Border, Color, Fill, Padding,
     widget::{Column, button, column, container, row, text},
 };
 
@@ -41,9 +40,9 @@ impl App {
         .style(|_, s| button::Style {
             background: Some(
                 if s == button::Status::Hovered {
-                    color!(0x4752c4)
+                    pal().accent_hover
                 } else {
-                    BLURPLE
+                    pal().accent
                 }
                 .into(),
             ),
@@ -54,12 +53,12 @@ impl App {
         Some(
             container(
                 row![
-                    icon(Icon::Hash, 20., CHANNEL),
+                    icon(Icon::Hash, 20., pal().text_muted),
                     column![
-                        text("This room was upgraded").size(14).font(BOLD).color(BODY),
+                        text("This room was upgraded").size(14).font(BOLD).color(pal().text_normal),
                         text("It’s read-only now. The conversation continues in the new room, with this room’s history above it.")
                             .size(13)
-                            .color(CHANNEL),
+                            .color(pal().text_muted),
                     ]
                     .spacing(2)
                     .width(Fill),
@@ -70,7 +69,7 @@ impl App {
             )
             .padding([10, 14])
             .width(Fill)
-            .style(|_| surface(SIDE, 8.))
+            .style(|_| surface(pal().bg_secondary, 8.))
             .into(),
         )
     }
@@ -92,13 +91,13 @@ fn seam<'a>(s: &Seam) -> El<'a> {
     container(
         column![
             row![
-                line_rule(LINE),
-                text(label).size(12).font(BOLD).color(CHANNEL),
-                line_rule(LINE)
+                line_rule(pal().border),
+                text(label).size(12).font(BOLD).color(pal().text_muted),
+                line_rule(pal().border)
             ]
             .spacing(8)
             .align_y(Center),
-            container(text(note).size(12).color(CHANNEL)).center_x(Fill),
+            container(text(note).size(12).color(pal().text_muted)).center_x(Fill),
         ]
         .spacing(4),
     )

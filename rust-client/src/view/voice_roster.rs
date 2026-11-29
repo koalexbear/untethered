@@ -17,20 +17,18 @@
 //! shown, `voice-muted:`, `voice-deafened:`, `voice-video:` and
 //! `voice-live:` with the same ID.
 use super::{
-    App, BOLD, CHANNEL, El, GREEN, HOVER, Msg, RED, Room, TEXT, face,
+    App, BOLD, El, Msg, Room, face,
     icons::{Icon, icon, with_tip},
 };
 use crate::context_menu::Target;
 use crate::desktop_call::{ActiveCall, Participant, Peer, Roster, VideoInput};
+use crate::palette::pal;
 use crate::qa_layout::tag;
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Padding, color,
+    Border, Color, Fill, Padding,
     widget::{Column, button, container, row, text, tooltip},
 };
-
-/// The LIVE pill's red, as on the stage's tiles.
-const LIVE: Color = color!(0xda373c);
 
 impl App {
     /// The voice channel `id`'s participants, under its row.
@@ -95,7 +93,11 @@ impl App {
             .padding(3)
             .style(move |_| container::Style {
                 border: Border {
-                    color: if speaking { GREEN } else { Color::TRANSPARENT },
+                    color: if speaking {
+                        pal().positive
+                    } else {
+                        Color::TRANSPARENT
+                    },
                     width: 2.,
                     radius: 15.0.into(),
                 },
@@ -105,7 +107,11 @@ impl App {
         let label = text(name)
             .size(14)
             .wrapping(text::Wrapping::None)
-            .color(if speaking { TEXT } else { CHANNEL });
+            .color(if speaking {
+                pal().text_strong
+            } else {
+                pal().text_muted
+            });
         let mut line = row![
             tag(format!("voice-avatar:{user}"), speaking_state, "", avatar),
             container(label).width(Fill).clip(true),
@@ -122,13 +128,18 @@ impl App {
                 )
             };
             if p.muted {
-                line = line.push(mark("muted", Icon::MicOff, RED, "Muted"));
+                line = line.push(mark("muted", Icon::MicOff, pal().danger, "Muted"));
             }
             if p.deafened {
-                line = line.push(mark("deafened", Icon::HeadphonesOff, RED, "Deafened"));
+                line = line.push(mark(
+                    "deafened",
+                    Icon::HeadphonesOff,
+                    pal().danger,
+                    "Deafened",
+                ));
             }
             if p.camera {
-                line = line.push(mark("video", Icon::Video, CHANNEL, "Camera on"));
+                line = line.push(mark("video", Icon::Video, pal().text_muted, "Camera on"));
             }
             if let (Some(sid), Some(id)) = (&p.screen, call) {
                 let watch = Msg::Participant(id, user.to_owned(), Peer::Watch(sid.clone()));
@@ -153,7 +164,7 @@ impl App {
                 user: user.to_owned(),
             },
             "voice".into(),
-            Some(HOVER),
+            Some(pal().hover),
         )
     }
 }
@@ -167,8 +178,8 @@ fn live_pill<'a>(watch: Msg) -> El<'a> {
         .style(|_, s| button::Style {
             background: Some(
                 match s {
-                    button::Status::Hovered | button::Status::Pressed => color!(0xa12828),
-                    _ => LIVE,
+                    button::Status::Hovered | button::Status::Pressed => pal().button_danger_hover,
+                    _ => pal().roster_live,
                 }
                 .into(),
             ),

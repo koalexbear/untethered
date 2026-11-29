@@ -1,11 +1,12 @@
-use super::{App, BLURPLE, BODY, CHANNEL, El, Icon, Msg, SIDE, TEXT, icons, input_style, with_tip};
+use super::{App, El, Icon, Msg, icons, input_style, with_tip};
+use crate::palette::pal;
 use crate::{
     reactions::{Chip, Toggle, label},
     rooms::Post,
 };
 use iced::{
     Alignment::Center,
-    Border, Color, color,
+    Border, Color,
     widget::{Row, button, container, row, text, text_input, tooltip},
 };
 
@@ -18,13 +19,27 @@ fn pill<'a>(caption: El<'a>, own: bool, action: Option<Msg>) -> button::Button<'
         .style(move |_, s| {
             let hovered = s == button::Status::Hovered;
             button::Style {
-                background: Some(if own { color!(0x5865f2, 0.15) } else { SIDE }.into()),
-                text_color: if own { color!(0xdee0fc) } else { BODY },
+                background: Some(
+                    if own {
+                        Color {
+                            a: 0.15,
+                            ..pal().accent
+                        }
+                    } else {
+                        pal().bg_secondary
+                    }
+                    .into(),
+                ),
+                text_color: if own {
+                    pal().accent_tint_text
+                } else {
+                    pal().text_normal
+                },
                 border: Border {
                     color: if own {
-                        BLURPLE
+                        pal().accent
                     } else if hovered {
-                        color!(0x4e5058)
+                        pal().border_hover
                     } else {
                         Color::TRANSPARENT
                     },
@@ -88,7 +103,15 @@ pub(super) fn view<'a>(app: &'a App, post: &'a Post) -> Option<El<'a>> {
     }
     let open = picker.is_some();
     let smile = pill(
-        icons::icon(Icon::Smile, 18., if open { TEXT } else { CHANNEL }),
+        icons::icon(
+            Icon::Smile,
+            18.,
+            if open {
+                pal().text_strong
+            } else {
+                pal().text_muted
+            },
+        ),
         false,
         (app.verified && app.connected && post.reactable)
             .then(|| Msg::ReactionPickerChips(id.clone())),
@@ -150,9 +173,9 @@ pub(super) fn panel<'a>(app: &'a App, post: &'a Post) -> Option<El<'a>> {
     .style(|_, s| button::Style {
         background: Some(
             match s {
-                button::Status::Hovered => color!(0x4752c4),
-                button::Status::Disabled => color!(0x3c428a),
-                _ => BLURPLE,
+                button::Status::Hovered => pal().accent_hover,
+                button::Status::Disabled => pal().accent_disabled,
+                _ => pal().accent,
             }
             .into(),
         ),

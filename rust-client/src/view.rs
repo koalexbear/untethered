@@ -1,4 +1,5 @@
 use super::{App, Msg, Request, Section, rooms::Room};
+use crate::palette::pal;
 mod animated;
 mod appearance;
 mod autocomplete;
@@ -70,35 +71,24 @@ mod voice_roster;
 mod voice_settings;
 use iced::{
     Alignment::Center,
-    Border, Color, Element, Fill, Font, Length, Padding, Theme, border, color, font, keyboard,
+    Border, Color, Element, Fill, Font, Length, Padding, Theme, border, font, keyboard,
     widget::{
         Column, Row, Space, button, column, container, image, mouse_area, opaque, row, rule,
         scrollable, stack, text, text_editor, text_input, tooltip,
     },
 };
-use icons::{ICON, Icon, icon, icon_button, with_tip};
+use icons::{Icon, icon, icon_button, with_tip};
 
-const RAIL: Color = color!(0x1e1f22);
-const SIDE: Color = color!(0x2b2d31);
-const CHAT: Color = color!(0x313338);
-const TRAY: Color = color!(0x232428);
-const HOVER: Color = color!(0x35373c);
-const ACTIVE: Color = color!(0x404249);
-const BLURPLE: Color = color!(0x5865f2);
-const TEXT: Color = color!(0xf2f3f5);
-const MUTED: Color = color!(0xb5bac1);
-/// Message body text.
-const BODY: Color = color!(0xdbdee1);
-/// Read channel names, timestamps and secondary labels.
-const CHANNEL: Color = color!(0x949ba4);
-/// Tooltips, menus and other floating surfaces.
-const FLOAT: Color = color!(0x111214);
-const FIELD: Color = color!(0x383a40);
-const LINE: Color = color!(0x3f4147);
-const RED: Color = color!(0xf23f43);
-const GREEN: Color = color!(0x23a55a);
-const LINK: Color = color!(0x00a8fc);
-const ROW_HOVER: Color = color!(0x2e3035);
+// Dark's colours by their old names, the same in every theme: the media
+// viewer (view/viewer.rs) is dark in every theme, and view/sdk_account.rs
+// (J5's) hasn't moved to the palette yet.
+const BLURPLE: Color = crate::palette::DARK.accent;
+const CHANNEL: Color = crate::palette::DARK.text_muted;
+const CHAT: Color = crate::palette::DARK.bg_primary;
+const MUTED: Color = crate::palette::DARK.text_secondary;
+const RAIL: Color = crate::palette::DARK.bg_tertiary;
+const SIDE: Color = crate::palette::DARK.bg_secondary;
+const TEXT: Color = crate::palette::DARK.text_strong;
 const BOLD: Font = Font {
     weight: font::Weight::Bold,
     ..Font::with_name("Liberation Sans")
@@ -132,7 +122,7 @@ fn badge(count: u64) -> El<'static> {
     container(text(label).size(12).font(BOLD).color(Color::WHITE))
         .padding([1, 5])
         .center_x(Length::Shrink)
-        .style(|_| surface(RED, 8.))
+        .style(|_| surface(pal().danger, 8.))
         .into()
 }
 /// The white unread or selection marker on the far left of a rail or list.
@@ -141,7 +131,7 @@ fn pill(height: f32) -> El<'static> {
         .width(4)
         .height(height)
         .style(|_| container::Style {
-            background: Some(Color::WHITE.into()),
+            background: Some(pal().text_active.into()),
             border: Border::default().rounded(border::right(4)),
             ..Default::default()
         })
@@ -162,7 +152,7 @@ fn scroll_style(track: Option<Color>) -> impl Fn(&Theme, scrollable::Status) -> 
             background: track.map(Into::into),
             border: Border::default().rounded(4),
             scroller: scrollable::Scroller {
-                background: RAIL.into(),
+                background: pal().bg_tertiary.into(),
                 border: Border::default().rounded(4),
             },
         };
@@ -191,15 +181,19 @@ fn nav(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |_, s| button::Style {
         background: Some(
             (if active {
-                ACTIVE
+                pal().selected
             } else if s == button::Status::Hovered {
-                HOVER
+                pal().hover
             } else {
                 Color::TRANSPARENT
             })
             .into(),
         ),
-        text_color: if active { TEXT } else { MUTED },
+        text_color: if active {
+            pal().text_strong
+        } else {
+            pal().text_secondary
+        },
         border: Border::default().rounded(5),
         ..Default::default()
     }
@@ -215,13 +209,7 @@ fn face(name: &str, picture: Option<&iced::widget::image::Handle>, size: f32) ->
             .border_radius(size / 2.)
             .into();
     }
-    let colors = [
-        color!(0x5865a1),
-        color!(0x337a79),
-        color!(0x95613d),
-        color!(0x865b89),
-        color!(0x536bab),
-    ];
+    let colors = crate::palette::AVATAR_HUES;
     let c = colors[name.bytes().fold(0usize, |a, b| a + b as usize) % colors.len()];
     let initials = name
         .split_whitespace()
@@ -240,10 +228,10 @@ fn face(name: &str, picture: Option<&iced::widget::image::Handle>, size: f32) ->
     .into()
 }
 fn label(s: &str) -> El<'_> {
-    text(s).font(BOLD).size(12).color(CHANNEL).into()
+    text(s).font(BOLD).size(12).color(pal().text_muted).into()
 }
 fn label_owned(s: String) -> El<'static> {
-    text(s).font(BOLD).size(12).color(CHANNEL).into()
+    text(s).font(BOLD).size(12).color(pal().text_muted).into()
 }
 /// A member-list row: avatar, name and an optional status line.
 fn member_row<'a>(
@@ -257,7 +245,7 @@ fn member_row<'a>(
         who = who.push(
             text(s)
                 .size(12)
-                .color(CHANNEL)
+                .color(pal().text_muted)
                 .wrapping(text::Wrapping::None),
         );
     }
@@ -270,11 +258,11 @@ fn member_row<'a>(
     .padding([5, 8])
     .on_press_maybe(action)
     .style(|_, s| button::Style {
-        background: (s == button::Status::Hovered).then(|| HOVER.into()),
+        background: (s == button::Status::Hovered).then(|| pal().hover.into()),
         text_color: if s == button::Status::Hovered {
-            BODY
+            pal().text_normal
         } else {
-            CHANNEL
+            pal().text_muted
         },
         border: Border::default().rounded(4),
         ..Default::default()
@@ -283,15 +271,15 @@ fn member_row<'a>(
 }
 fn field_style(_: &Theme, status: text_editor::Status) -> text_editor::Style {
     text_editor::Style {
-        background: FIELD.into(),
+        background: pal().bg_input.into(),
         border: Border::default().rounded(8),
-        placeholder: color!(0x6d6f78),
+        placeholder: pal().text_placeholder,
         value: if matches!(status, text_editor::Status::Disabled) {
-            CHANNEL
+            pal().text_muted
         } else {
-            BODY
+            pal().text_normal
         },
-        selection: color!(0x5865f2, 0.45),
+        selection: pal().selection,
     }
 }
 fn composer_editor<'a>(
@@ -329,16 +317,16 @@ fn composer_send_key(press: &text_editor::KeyPress) -> bool {
 
 fn input_style(_: &Theme, status: text_input::Status) -> text_input::Style {
     text_input::Style {
-        background: RAIL.into(),
+        background: pal().bg_tertiary.into(),
         border: Border::default().rounded(4),
-        placeholder: color!(0x6d6f78),
+        placeholder: pal().text_placeholder,
         value: if matches!(status, text_input::Status::Disabled) {
-            CHANNEL
+            pal().text_muted
         } else {
-            BODY
+            pal().text_normal
         },
-        selection: color!(0x5865f2, 0.45),
-        icon: CHANNEL,
+        selection: pal().selection,
+        icon: pal().text_muted,
     }
 }
 /// A settings card shown between the channel header and the timeline.
@@ -349,11 +337,11 @@ fn card<'a>(content: impl Into<El<'a>>) -> El<'a> {
             .width(Fill)
             .style(|_| container::Style {
                 border: Border {
-                    color: color!(0x26272b),
+                    color: pal().border_card,
                     width: 1.,
                     radius: 8.0.into(),
                 },
-                ..surface(SIDE, 8.)
+                ..surface(pal().bg_secondary, 8.)
             }),
     )
     .padding(Padding {
@@ -366,8 +354,12 @@ fn card<'a>(content: impl Into<El<'a>>) -> El<'a> {
 }
 fn panel_title<'a>(glyph: Icon, title: String, close: Msg) -> El<'a> {
     row![
-        icon(glyph, 18., ICON),
-        text(title).size(15).font(BOLD).color(TEXT).width(Fill),
+        icon(glyph, 18., pal().icon),
+        text(title)
+            .size(15)
+            .font(BOLD)
+            .color(pal().text_strong)
+            .width(Fill),
         icon_button(
             Icon::Close,
             "Close",
@@ -385,14 +377,14 @@ fn primary(_: &Theme, s: button::Status) -> button::Style {
     button::Style {
         background: Some(
             match s {
-                button::Status::Hovered | button::Status::Pressed => color!(0x4752c4),
-                button::Status::Disabled => color!(0x3c428a),
-                button::Status::Active => BLURPLE,
+                button::Status::Hovered | button::Status::Pressed => pal().accent_hover,
+                button::Status::Disabled => pal().accent_disabled,
+                button::Status::Active => pal().accent,
             }
             .into(),
         ),
         text_color: if s == button::Status::Disabled {
-            color!(0xa3a6c8)
+            pal().accent_disabled_text
         } else {
             Color::WHITE
         },
@@ -404,23 +396,23 @@ fn primary(_: &Theme, s: button::Status) -> button::Style {
 fn tool<'a>(glyph: Icon, hint: &'a str, active: bool, action: Option<Msg>) -> El<'a> {
     let enabled = action.is_some();
     let color = if !enabled {
-        icons::ICON_OFF
+        pal().icon_off
     } else if active {
-        TEXT
+        pal().text_strong
     } else {
-        ICON
+        pal().icon
     };
     let control = button(icons::hover_icon(
         glyph,
         20.,
         32.,
         color,
-        if enabled { TEXT } else { color },
+        if enabled { pal().text_strong } else { color },
     ))
     .padding(0)
     .on_press_maybe(action)
     .style(move |_, s| button::Style {
-        background: (active || s == button::Status::Hovered).then(|| color!(0x393c41).into()),
+        background: (active || s == button::Status::Hovered).then(|| pal().tool_hover.into()),
         border: Border::default().rounded(4),
         ..Default::default()
     });
@@ -430,10 +422,10 @@ fn toolbar<'a>(tools: impl Into<El<'a>>) -> El<'a> {
     container(tools)
         .padding(2)
         .style(|_| container::Style {
-            background: Some(CHAT.into()),
+            background: Some(pal().bg_primary.into()),
             // No shadow: the overlay's damage region would not cover it.
             border: Border {
-                color: color!(0x232428),
+                color: pal().border_toolbar,
                 width: 1.,
                 radius: 6.0.into(),
             },
@@ -450,10 +442,10 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
         .unwrap_or("FILE")
         .to_ascii_uppercase();
     let tint = match ext.as_str() {
-        "PDF" => color!(0xf2969d),
-        "ZIP" | "7Z" | "GZ" => color!(0xe7be7c),
-        "WAV" | "MP3" | "OGG" | "MP4" | "WEBM" => color!(0xc4adee),
-        _ => color!(0xa7b6f6),
+        "PDF" => pal().file_pdf,
+        "ZIP" | "7Z" | "GZ" => pal().file_archive,
+        "WAV" | "MP3" | "OGG" | "MP4" | "WEBM" => pal().file_media,
+        _ => pal().file_other,
     };
     let visual: El = if let Some(thumb) = &a.thumbnail {
         image(thumb)
@@ -463,7 +455,7 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
             .into()
     } else {
         container(
-            container(text(ext).size(13).font(BOLD).color(RAIL))
+            container(text(ext).size(13).font(BOLD).color(pal().bg_tertiary))
                 .padding([5, 8])
                 .style(move |_| surface(tint, 5.)),
         )
@@ -487,14 +479,14 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
         .style(|_, s| button::Style {
             background: Some(
                 if s == button::Status::Hovered {
-                    color!(0x943e47)
+                    pal().button_remove_hover
                 } else {
-                    TRAY
+                    pal().bg_secondary_alt
                 }
                 .into(),
             ),
             border: Border::default().rounded(6),
-            text_color: TEXT,
+            text_color: pal().text_strong,
             ..Default::default()
         }),
         if a.upload.is_some() {
@@ -505,7 +497,9 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
         tooltip::Position::Top,
     );
     let picture = stack![
-        container(visual).width(Fill).style(|_| surface(RAIL, 6.)),
+        container(visual)
+            .width(Fill)
+            .style(|_| surface(pal().bg_tertiary, 6.)),
         container(remove).padding(3).align_right(Fill)
     ];
     let short = if name.chars().count() > 21 {
@@ -526,9 +520,9 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
     let meta = text(format!("{}  ·  {state}", crate::media::size(a.source.size)))
         .size(11)
         .color(if a.error.is_some() {
-            color!(0xffa5ad)
+            pal().text_danger_soft
         } else {
-            MUTED
+            pal().text_secondary
         });
     let meta: El = if let Some(err) = &a.error {
         tooltip(meta, text(err).size(13), tooltip::Position::Top).into()
@@ -555,7 +549,7 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
     container(card)
         .padding(7)
         .width(158)
-        .style(|_| surface(SIDE, 8.))
+        .style(|_| surface(pal().bg_secondary, 8.))
         .into()
 }
 /// Unread state summarized for a server-rail entry.
@@ -661,7 +655,7 @@ impl App {
                         text(format!("@{who}"))
                             .size(14)
                             .font(BOLD)
-                            .color(names::color(r.role(&q.sender), BODY))
+                            .color(names::color(r.role(&q.sender), pal().text_normal))
                             .wrapping(text::Wrapping::None),
                     )
                     .push(
@@ -677,7 +671,7 @@ impl App {
                 .padding(0)
                 .width(Fill)
                 .on_press(Msg::Jump(target.to_owned()))
-                .style(plain(CHANNEL, BODY)),
+                .style(plain(pal().text_muted, pal().text_normal)),
             "View original",
             tooltip::Position::Top,
         )
@@ -726,7 +720,7 @@ impl App {
             container(Space::new())
                 .width(w)
                 .height(h)
-                .style(|_| surface(FLOAT, 8.))
+                .style(|_| surface(pal().bg_floating, 8.))
                 .into()
         };
         if file.kind == Kind::Video {
@@ -808,11 +802,11 @@ impl App {
                 column![
                     button(text("Retry image preview").size(14))
                         .padding(0)
-                        .style(plain(LINK, color!(0x5fc5ff)))
+                        .style(plain(pal().text_link, pal().text_link_hover))
                         .on_press(Msg::ShowInline(source.clone())),
                     button(text(format!("Download {}", file.name)).size(12))
                         .padding(0)
-                        .style(plain(CHANNEL, BODY))
+                        .style(plain(pal().text_muted, pal().text_normal))
                         .on_press(save),
                 ]
                 .spacing(6),
@@ -821,13 +815,13 @@ impl App {
             .width(320)
             .height(180)
             .center_y(180)
-            .style(|_| surface(SIDE, 8.))
+            .style(|_| surface(pal().bg_secondary, 8.))
             .into();
         }
         let size = file.size.map(crate::media::size).unwrap_or_default();
         container(
             row![
-                icon(Icon::File, 34., color!(0x949cf7)),
+                icon(Icon::File, 34., pal().text_brand),
                 column![
                     button(
                         text(&file.name)
@@ -835,9 +829,9 @@ impl App {
                             .wrapping(text::Wrapping::WordOrGlyph)
                     )
                     .padding(0)
-                    .style(plain(LINK, color!(0x5fc5ff)))
+                    .style(plain(pal().text_link, pal().text_link_hover))
                     .on_press(save.clone()),
-                    text(size).size(12).color(CHANNEL)
+                    text(size).size(12).color(pal().text_muted)
                 ]
                 .spacing(2)
                 .width(Fill),
@@ -850,11 +844,11 @@ impl App {
         .max_width(432)
         .style(|_| container::Style {
             border: Border {
-                color: color!(0x26272b),
+                color: pal().border_card,
                 width: 1.,
                 radius: 8.0.into(),
             },
-            ..surface(SIDE, 8.)
+            ..surface(pal().bg_secondary, 8.)
         })
         .into()
     }
@@ -906,7 +900,7 @@ impl App {
                 let backdrop =
                     mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
                         container::Style {
-                            background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                            background: Some(pal().backdrop.into()),
                             ..Default::default()
                         }
                     }));
@@ -1003,7 +997,7 @@ impl App {
                         if msg.is_some() {
                             accent
                         } else {
-                            icons::ICON_OFF
+                            pal().icon_off
                         }
                     )
                 ]
@@ -1013,10 +1007,10 @@ impl App {
             .padding([7, 8])
             .on_press_maybe(msg)
             .style(move |_, s| button::Style {
-                background: (s == button::Status::Hovered).then(|| color!(0x4752c4).into()),
+                background: (s == button::Status::Hovered).then(|| pal().accent_hover.into()),
                 text_color: match s {
                     button::Status::Hovered => Color::WHITE,
-                    button::Status::Disabled => icons::ICON_OFF,
+                    button::Status::Disabled => pal().icon_off,
                     _ => accent,
                 },
                 border: Border::default().rounded(3),
@@ -1028,7 +1022,7 @@ impl App {
             item(
                 Icon::Gear,
                 "Server Settings",
-                MUTED,
+                pal().text_secondary,
                 (ready && self.may_open_server_settings()).then(|| Msg::ServerSettings(
                     crate::server_settings::Input::Open(space.clone())
                 ))
@@ -1036,13 +1030,13 @@ impl App {
             item(
                 Icon::UserPlus,
                 "Invite People",
-                color!(0x949cf7),
+                pal().text_brand,
                 ready.then(|| Msg::Setup(crate::community::Input::InviteMember(space.clone())))
             ),
             item(
                 Icon::Plus,
                 "Create Channel",
-                MUTED,
+                pal().text_secondary,
                 ready.then(|| Msg::Setup(crate::community::Input::Start(Some(space.clone()))))
             ),
         ]
@@ -1052,18 +1046,18 @@ impl App {
             menu = menu.push(item(
                 Icon::Pencil,
                 "Edit Server Profile",
-                MUTED,
+                pal().text_secondary,
                 ready.then(|| Msg::Names(crate::names::Input::Open(space.clone()))),
             ));
         }
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         {
             menu = menu
-                .push(container(line_rule(color!(0x2e2f34))).padding([4, 8]))
+                .push(container(line_rule(pal().divider_menu)).padding([4, 8]))
                 .push(item(
                     Icon::Bell,
                     "Notification Settings",
-                    MUTED,
+                    pal().text_secondary,
                     Some(Msg::SpaceAlerts),
                 ));
         }
@@ -1073,11 +1067,11 @@ impl App {
                 .padding(6)
                 .style(|_| container::Style {
                     border: Border {
-                        color: color!(0x2b2d31),
+                        color: pal().border_floating,
                         width: 1.,
                         radius: 6.0.into(),
                     },
-                    ..surface(FLOAT, 6.)
+                    ..surface(pal().bg_floating, 6.)
                 })
                 .into(),
         )
@@ -1125,16 +1119,20 @@ impl App {
                 self.room_face(r, 32.),
                 32.,
                 peer.as_ref().map(|p| p.status),
-                if active { ACTIVE } else { SIDE },
+                if active {
+                    pal().selected
+                } else {
+                    pal().bg_secondary
+                },
             )
         } else {
             icon(
                 if r.voice { Icon::Speaker } else { Icon::Hash },
                 20.,
                 if muted {
-                    color!(0x4e5058)
+                    pal().icon_channel_muted
                 } else {
-                    color!(0x80848e)
+                    pal().icon_channel
                 },
             )
         };
@@ -1149,7 +1147,7 @@ impl App {
                 name,
                 text(message)
                     .size(12)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .wrapping(text::Wrapping::None)
             ]
             .width(Fill)
@@ -1179,20 +1177,20 @@ impl App {
             })
             .style(move |_, s| button::Style {
                 background: if active {
-                    Some(ACTIVE.into())
+                    Some(pal().selected.into())
                 } else if s == button::Status::Hovered {
-                    Some(HOVER.into())
+                    Some(pal().hover.into())
                 } else {
                     None
                 },
                 text_color: if active || unread {
-                    TEXT
+                    pal().text_strong
                 } else if s == button::Status::Hovered {
-                    BODY
+                    pal().text_normal
                 } else if muted {
-                    color!(0x5c5e66)
+                    pal().text_channel_muted
                 } else {
-                    CHANNEL
+                    pal().text_muted
                 },
                 border: Border::default().rounded(4),
                 ..Default::default()
@@ -1225,7 +1223,7 @@ impl App {
                         Icon::ChevronRight
                     },
                     12.,
-                    CHANNEL
+                    pal().text_muted
                 ),
                 text(title).size(12).font(BOLD)
             ]
@@ -1235,7 +1233,7 @@ impl App {
         .padding(0)
         .width(Fill)
         .on_press(Msg::Collapse(key.into()))
-        .style(plain(CHANNEL, BODY));
+        .style(plain(pal().text_muted, pal().text_normal));
         let mut line = row![head].align_y(Center);
         if let Some((msg, tip)) = create {
             line = line.push(icon_button(
@@ -1392,7 +1390,7 @@ impl App {
             face(name, self.avatars.get(self.own_avatar.as_deref()), 32.),
             32.,
             dot,
-            TRAY,
+            pal().bg_secondary_alt,
         );
         let who = button(
             row![
@@ -1401,11 +1399,11 @@ impl App {
                     text(name)
                         .size(14)
                         .font(BOLD)
-                        .color(TEXT)
+                        .color(pal().text_strong)
                         .wrapping(text::Wrapping::None),
                     text(status)
                         .size(12)
-                        .color(MUTED)
+                        .color(pal().text_secondary)
                         .wrapping(text::Wrapping::None)
                 ]
                 .spacing(1)
@@ -1429,7 +1427,7 @@ impl App {
             },
         )
         .style(|_, s| button::Style {
-            background: (s == button::Status::Hovered).then(|| ACTIVE.into()),
+            background: (s == button::Status::Hovered).then(|| pal().selected.into()),
             border: Border::default().rounded(4),
             ..Default::default()
         });
@@ -1456,7 +1454,7 @@ impl App {
         container(controls.push(gear))
             .width(Fill)
             .padding([8, 8])
-            .style(|_| surface(TRAY, 0.))
+            .style(|_| surface(pal().bg_secondary_alt, 0.))
             .into()
     }
     /// The call's stage in the main area (calls plan U6): its header (the
@@ -1508,20 +1506,23 @@ impl App {
                     (false, _) => "DIRECT CALL",
                 })
                 .size(11)
-                .color(MUTED)
+                .color(pal().text_secondary)
                 .font(BOLD),
-                text(r.name.as_str()).size(20).font(BOLD).color(TEXT)
+                text(r.name.as_str())
+                    .size(20)
+                    .font(BOLD)
+                    .color(pal().text_strong)
             ]
             .spacing(2),
             container(text(c.label.as_str()).size(12).font(BOLD).color(
                 if c.label == "Connected" || c.label.starts_with("In voice") {
-                    color!(0x9be8b6)
+                    pal().text_positive
                 } else {
-                    MUTED
+                    pal().text_secondary
                 }
             ))
             .padding([4, 8])
-            .style(|_| surface(TRAY, 9.)),
+            .style(|_| surface(pal().bg_secondary_alt, 9.)),
             Space::new().width(Fill),
             header_button(
                 "stage-chat",
@@ -1612,7 +1613,7 @@ impl App {
             column![container(header).padding([10, 16]).width(Fill), stage].into()
         };
         let panel = container(panel)
-            .style(|_| surface(color!(0x111214), 0.))
+            .style(|_| surface(pal().stage_bg, 0.))
             .width(Fill)
             .height(Fill);
         if sidebar {
@@ -1648,7 +1649,7 @@ impl App {
                 container(Space::new())
                     .width(32)
                     .height(2)
-                    .style(|_| surface(color!(0x35363c), 1.))
+                    .style(|_| surface(pal().divider_rail, 1.))
             )
             .padding(Padding {
                 left: 12.,
@@ -1662,20 +1663,33 @@ impl App {
             icons = icons.push(invite);
         }
         if self.logged_in && self.verified {
-            let add = button(icons::hover_icon(Icon::Plus, 24., 48., GREEN, Color::WHITE))
-                .padding(0)
-                .on_press_maybe(
-                    (self.connected && self.setup.is_none())
-                        .then_some(Msg::Setup(crate::community::Input::Start(None))),
-                )
-                .style(|_, s| {
-                    let hovered = s == button::Status::Hovered;
-                    button::Style {
-                        background: Some(if hovered { GREEN } else { CHAT }.into()),
-                        border: Border::default().rounded(if hovered { 16 } else { 24 }),
-                        ..Default::default()
-                    }
-                });
+            let add = button(icons::hover_icon(
+                Icon::Plus,
+                24.,
+                48.,
+                pal().positive,
+                Color::WHITE,
+            ))
+            .padding(0)
+            .on_press_maybe(
+                (self.connected && self.setup.is_none())
+                    .then_some(Msg::Setup(crate::community::Input::Start(None))),
+            )
+            .style(|_, s| {
+                let hovered = s == button::Status::Hovered;
+                button::Style {
+                    background: Some(
+                        if hovered {
+                            pal().positive
+                        } else {
+                            pal().bg_primary
+                        }
+                        .into(),
+                    ),
+                    border: Border::default().rounded(if hovered { 16 } else { 24 }),
+                    ..Default::default()
+                }
+            });
             icons = icons.push(
                 container(with_tip(add, "Add a Space", tooltip::Position::Right)).padding(
                     Padding {
@@ -1690,7 +1704,11 @@ impl App {
                 Icon::Compass,
                 24.,
                 48.,
-                if exploring { Color::WHITE } else { GREEN },
+                if exploring {
+                    Color::WHITE
+                } else {
+                    pal().positive
+                },
                 Color::WHITE,
             ))
             .padding(0)
@@ -1701,7 +1719,14 @@ impl App {
             .style(move |_, s| {
                 let lit = exploring || s == button::Status::Hovered;
                 button::Style {
-                    background: Some(if lit { GREEN } else { CHAT }.into()),
+                    background: Some(
+                        if lit {
+                            pal().positive
+                        } else {
+                            pal().bg_primary
+                        }
+                        .into(),
+                    ),
                     border: Border::default().rounded(if lit { 16 } else { 24 }),
                     ..Default::default()
                 }
@@ -1726,7 +1751,7 @@ impl App {
         .padding([12, 0])
         .width(72)
         .height(Fill)
-        .style(|_| surface(RAIL, 0.));
+        .style(|_| surface(pal().bg_tertiary, 0.));
         // Explore takes the sidebar and the main area, with a result's
         // preview over its page (explore.rs).
         if let Some(page) = &self.explore.page {
@@ -1751,7 +1776,7 @@ impl App {
         let title = text(section_name)
             .font(BOLD)
             .size(16)
-            .color(TEXT)
+            .color(pal().text_strong)
             .wrapping(text::Wrapping::None)
             .width(Fill);
         let head: El = if has_menu {
@@ -1762,7 +1787,7 @@ impl App {
                     icon(
                         if open { Icon::Close } else { Icon::ChevronDown },
                         18.,
-                        BODY
+                        pal().text_normal
                     )
                 ]
                 .height(Fill)
@@ -1773,7 +1798,7 @@ impl App {
             .padding([0, 16])
             .on_press(Msg::ServerMenu(!open))
             .style(move |_, s| button::Style {
-                background: (open || s == button::Status::Hovered).then(|| color!(0x35373c).into()),
+                background: (open || s == button::Status::Hovered).then(|| pal().hover.into()),
                 ..Default::default()
             })
             .into()
@@ -1790,7 +1815,7 @@ impl App {
             not(any(target_os = "linux", target_arch = "wasm32")),
             allow(unused_mut)
         )]
-        let mut sidebar = column![head, line_rule(color!(0x1f2023))];
+        let mut sidebar = column![head, line_rule(pal().divider_header)];
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         if self.logged_in
             && self.verified
@@ -1814,7 +1839,7 @@ impl App {
                     text("SPACE NOTIFICATIONS")
                         .size(12)
                         .font(BOLD)
-                        .color(CHANNEL)
+                        .color(pal().text_muted)
                         .width(Fill),
                     icon_button(
                         Icon::Close,
@@ -1828,7 +1853,7 @@ impl App {
                 text(format!("Space default: {state}"))
                     .size(13)
                     .font(BOLD)
-                    .color(TEXT)
+                    .color(pal().text_strong)
             ]
             .spacing(3);
             for m in crate::notifications::Mode::CHOICES {
@@ -1856,7 +1881,7 @@ impl App {
             panel = panel.push(
                 text("Includes nested channels. Room settings take priority.")
                     .size(12)
-                    .color(MUTED),
+                    .color(pal().text_secondary),
             );
             if self
                 .pending
@@ -1876,7 +1901,7 @@ impl App {
                     container(panel)
                         .padding([8, 10])
                         .width(Fill)
-                        .style(|_| surface(TRAY, 6.)),
+                        .style(|_| surface(pal().bg_secondary_alt, 6.)),
                 )
                 .padding([8, 8]),
             );
@@ -1889,7 +1914,7 @@ impl App {
             let open = self.mentions.is_some();
             let mentions = button(
                 row![
-                    icon(Icon::At, 20., color!(0x80848e)),
+                    icon(Icon::At, 20., pal().icon_channel),
                     text("Mentions").size(16)
                 ]
                 .spacing(6)
@@ -1900,16 +1925,16 @@ impl App {
             .on_press(Msg::OpenMentions)
             .style(move |_, s| button::Style {
                 background: if open {
-                    Some(ACTIVE.into())
+                    Some(pal().selected.into())
                 } else if s == button::Status::Hovered {
-                    Some(HOVER.into())
+                    Some(pal().hover.into())
                 } else {
                     None
                 },
                 text_color: if open || s == button::Status::Hovered {
-                    TEXT
+                    pal().text_strong
                 } else {
-                    CHANNEL
+                    pal().text_muted
                 },
                 border: Border::default().rounded(4),
                 ..Default::default()
@@ -1935,7 +1960,7 @@ impl App {
         let side = container(sidebar)
             .width(240)
             .height(Fill)
-            .style(|_| surface(SIDE, 0.));
+            .style(|_| surface(pal().bg_secondary, 0.));
         if let Some(inbox) = &self.mentions {
             let panel = Column::new();
             let content = mentions::view(self, inbox);
@@ -1945,7 +1970,7 @@ impl App {
                 container(panel.push(content))
                     .width(Fill)
                     .height(Fill)
-                    .style(|_| surface(CHAT, 0.))
+                    .style(|_| surface(pal().bg_primary, 0.))
             ]
             .height(Fill)
             .into();
@@ -1972,15 +1997,15 @@ impl App {
         let channel = room.map(|r| r.name.as_str()).unwrap_or("Rooms");
         let lead: El = match room {
             Some(r) if r.dm => self.room_face(r, 24.),
-            Some(r) if r.voice => icon(Icon::Speaker, 24., color!(0x80848e)),
-            _ => icon(Icon::Hash, 24., color!(0x80848e)),
+            Some(r) if r.voice => icon(Icon::Speaker, 24., pal().icon_channel),
+            _ => icon(Icon::Hash, 24., pal().icon_channel),
         };
         let mut header = row![
             lead,
             text(channel)
                 .font(BOLD)
                 .size(16)
-                .color(TEXT)
+                .color(pal().text_strong)
                 .wrapping(text::Wrapping::None)
         ]
         .spacing(8)
@@ -1996,13 +2021,13 @@ impl App {
                         container(Space::new())
                             .width(1)
                             .height(24)
-                            .style(|_| surface(LINE, 0.)),
+                            .style(|_| surface(pal().border, 0.)),
                     )
                     .push(
                         container(
                             text(short)
                                 .size(14)
-                                .color(CHANNEL)
+                                .color(pal().text_muted)
                                 .wrapping(text::Wrapping::None),
                         )
                         .clip(true)
@@ -2040,9 +2065,9 @@ impl App {
                     .style(|_, s| button::Style {
                         background: Some(
                             if s == button::Status::Hovered {
-                                color!(0x1a8b4b)
+                                pal().button_join_hover
                             } else {
-                                color!(0x248046)
+                                pal().button_positive
                             }
                             .into(),
                         ),
@@ -2059,9 +2084,9 @@ impl App {
                         .style(|_, s| button::Style {
                             background: Some(
                                 if s == button::Status::Hovered {
-                                    color!(0x1a8b4b)
+                                    pal().button_join_hover
                                 } else {
-                                    color!(0x248046)
+                                    pal().button_positive
                                 }
                                 .into(),
                             ),
@@ -2161,9 +2186,21 @@ impl App {
                     row![
                         text("Search")
                             .size(14)
-                            .color(if open { BODY } else { CHANNEL })
+                            .color(if open {
+                                pal().text_normal
+                            } else {
+                                pal().text_muted
+                            })
                             .width(Fill),
-                        icon(Icon::Search, 16., if open { BODY } else { CHANNEL })
+                        icon(
+                            Icon::Search,
+                            16.,
+                            if open {
+                                pal().text_normal
+                            } else {
+                                pal().text_muted
+                            }
+                        )
                     ]
                     .height(Fill)
                     .align_y(Center),
@@ -2173,7 +2210,7 @@ impl App {
                 .padding([0, 8])
                 .on_press_maybe((!open && self.original.is_none()).then_some(Msg::OpenSearch))
                 .style(|_, _| button::Style {
-                    background: Some(RAIL.into()),
+                    background: Some(pal().bg_tertiary.into()),
                     border: Border::default().rounded(4),
                     ..Default::default()
                 }),
@@ -2184,7 +2221,10 @@ impl App {
             Some(
                 container(
                     row![
-                        text("PREVIEW").size(11).font(BOLD).color(color!(0xb7bcff)),
+                        text("PREVIEW")
+                            .size(11)
+                            .font(BOLD)
+                            .color(pal().text_preview),
                         text("Explore a local room").size(13).width(Fill),
                         button(text("Sign in to Matrix").size(13).font(BOLD))
                             .on_press(Msg::Account)
@@ -2195,7 +2235,7 @@ impl App {
                 )
                 .width(Fill)
                 .padding([7, 16])
-                .style(|_| surface(color!(0x30334a), 0.)),
+                .style(|_| surface(pal().bg_preview, 0.)),
             )
         } else {
             None
@@ -2207,7 +2247,7 @@ impl App {
         let strip: El = Space::new().width(Fill).height(0).into();
         let mut chat = column![
             container(header).padding([0, 16]).center_y(48).width(Fill),
-            line_rule(color!(0x1f2023)),
+            line_rule(pal().divider_header),
             strip
         ];
         if let Some(banner) = banner {
@@ -2240,7 +2280,7 @@ impl App {
                         "{status} · member level {member}, message {plain}, encrypted {encrypted}"
                     ))
                     .size(14)
-                    .color(BODY),
+                    .color(pal().text_normal),
                 );
                 if policy.patch(&self.matrix_id, action).is_some() {
                     panel = panel.push(
@@ -2267,7 +2307,7 @@ impl App {
                     crate::permissions::Action::Restrict=>"Read-only raises the default event level and chat overrides. Higher-level members can still post.",
                     crate::permissions::Action::Restore=>"Restore the previous posting levels, keeping subsequent rule changes.",
                     crate::permissions::Action::Allow=>"Open plain and encrypted messages to ordinary members. Other event levels stay in place.",
-                }).size(13).color(CHANNEL));
+                }).size(13).color(pal().text_muted));
             } else {
                 panel = panel.push(
                     text("Posting permissions unavailable until room state is loaded.").size(13),
@@ -2291,7 +2331,7 @@ impl App {
                             container(container(Space::new()).width(8).height(8).style(
                                 move |_| surface(
                                     if chosen {
-                                        Color::WHITE
+                                        pal().text_active
                                     } else {
                                         Color::TRANSPARENT
                                     },
@@ -2301,7 +2341,11 @@ impl App {
                             .center(16)
                             .style(move |_| container::Style {
                                 border: Border {
-                                    color: if chosen { Color::WHITE } else { ICON },
+                                    color: if chosen {
+                                        pal().text_active
+                                    } else {
+                                        pal().icon
+                                    },
                                     width: 2.,
                                     radius: 8.0.into(),
                                 },
@@ -2324,15 +2368,19 @@ impl App {
                     .style(move |_, s| button::Style {
                         background: Some(
                             if chosen {
-                                color!(0x5865f2, 0.25)
+                                pal().accent_tint
                             } else if s == button::Status::Hovered {
-                                ACTIVE
+                                pal().selected
                             } else {
-                                HOVER
+                                pal().hover
                             }
                             .into(),
                         ),
-                        text_color: if chosen { Color::WHITE } else { BODY },
+                        text_color: if chosen {
+                            pal().text_active
+                        } else {
+                            pal().text_normal
+                        },
                         border: Border::default().rounded(4),
                         ..Default::default()
                     })
@@ -2363,7 +2411,7 @@ impl App {
                 options.wrap(),
                 text("Mute ordinary messages; higher-priority mention rules still apply.")
                     .size(13)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
             ]
             .spacing(8);
             #[cfg(target_arch = "wasm32")]
@@ -2399,7 +2447,7 @@ impl App {
         }
         if !self.status.is_empty() && !self.status.starts_with("Starting") {
             chat = chat.push(
-                container(text(&self.status).size(13).color(color!(0xffc785))).padding([5, 16]),
+                container(text(&self.status).size(13).color(pal().text_warning)).padding([5, 16]),
             );
         }
         let body: El = if let Some(s) = &self.search
@@ -2429,9 +2477,15 @@ impl App {
                     "Its channels are in the list: click one for its preview, then Join.",
                 )
             };
-            container(column![text(title).font(BOLD).size(24), text(hint).color(MUTED)].spacing(6))
-                .center(Fill)
-                .into()
+            container(
+                column![
+                    text(title).font(BOLD).size(24),
+                    text(hint).color(pal().text_secondary)
+                ]
+                .spacing(6),
+            )
+            .center(Fill)
+            .into()
         };
         let mut middle = Row::new().push(body).height(Fill);
         if let Some(panel) = discussions::view(self).filter(|_| room.is_some() && !self.people) {
@@ -2464,7 +2518,7 @@ impl App {
                 )
                 .width(240)
                 .height(Fill)
-                .style(|_| surface(SIDE, 0.)),
+                .style(|_| surface(pal().bg_secondary, 0.)),
             );
         }
         chat = chat.push(middle);
@@ -2474,7 +2528,7 @@ impl App {
             container(chat)
                 .height(Fill)
                 .width(Fill)
-                .style(|_| surface(CHAT, 0.))
+                .style(|_| surface(pal().bg_primary, 0.))
         ]
         .height(Fill)
         .into()
@@ -2492,13 +2546,13 @@ impl App {
                     .style(|_, s| button::Style {
                         background: Some(
                             if s == button::Status::Hovered {
-                                ACTIVE
+                                pal().selected
                             } else {
-                                SIDE
+                                pal().bg_secondary
                             }
                             .into(),
                         ),
-                        text_color: BODY,
+                        text_color: pal().text_normal,
                         border: Border::default().rounded(12),
                         ..Default::default()
                     }),
@@ -2511,9 +2565,13 @@ impl App {
             feed = feed.push(edge("Earlier messages", Some(Msg::TimelineEdge(true))));
         } else if original.is_none() && self.logged_in && !r.end && paging {
             feed = feed.push(
-                container(text("Loading earlier messages…").size(13).color(CHANNEL))
-                    .center_x(Fill)
-                    .padding([8, 0]),
+                container(
+                    text("Loading earlier messages…")
+                        .size(13)
+                        .color(pal().text_muted),
+                )
+                .center_x(Fill)
+                .padding([8, 0]),
             );
         } else if original.is_none() && self.logged_in && !r.end {
             feed = feed.push(edge(
@@ -2536,10 +2594,10 @@ impl App {
                     container(icon(
                         if r.voice { Icon::Speaker } else { Icon::Hash },
                         42.,
-                        Color::WHITE,
+                        pal().text_active,
                     ))
                     .center(68)
-                    .style(|_| surface(color!(0x41434a), 34.))
+                    .style(|_| surface(pal().bg_welcome, 34.))
                     .into(),
                     format!("Welcome to #{}!", r.name),
                     format!("This is the start of the #{} channel.", r.name),
@@ -2547,12 +2605,12 @@ impl App {
             };
             let mut welcome = column![
                 badge,
-                text(title).font(BOLD).size(32).color(TEXT),
-                text(intro).size(16).color(MUTED)
+                text(title).font(BOLD).size(32).color(pal().text_strong),
+                text(intro).size(16).color(pal().text_secondary)
             ]
             .spacing(8);
             if !r.dm && !r.topic.trim().is_empty() {
-                welcome = welcome.push(text(&r.topic).size(14).color(CHANNEL));
+                welcome = welcome.push(text(&r.topic).size(14).color(pal().text_muted));
             }
             feed = feed.push(container(welcome).padding([8, 16]));
         }
@@ -2619,9 +2677,12 @@ impl App {
                 feed = feed.push(
                     container(
                         row![
-                            line_rule(LINE),
-                            text(&p.day_label).size(12).font(BOLD).color(CHANNEL),
-                            line_rule(LINE)
+                            line_rule(pal().border),
+                            text(&p.day_label)
+                                .size(12)
+                                .font(BOLD)
+                                .color(pal().text_muted),
+                            line_rule(pal().border)
                         ]
                         .spacing(8)
                         .align_y(Center),
@@ -2638,10 +2699,10 @@ impl App {
                 feed = feed.push(
                     container(
                         row![
-                            line_rule(RED),
+                            line_rule(pal().danger),
                             container(text("NEW").size(12).font(BOLD).color(Color::WHITE))
                                 .padding([1, 5])
-                                .style(|_| surface(RED, 4.))
+                                .style(|_| surface(pal().danger, 4.))
                         ]
                         .align_y(Center),
                     )
@@ -2710,13 +2771,13 @@ impl App {
                     self.with_completion_slot(crate::autocomplete::Field::Edit, input.into());
                 message = message.push(input).push(
                     row![
-                        text("Escape to").size(12).color(BODY),
+                        text("Escape to").size(12).color(pal().text_normal),
                         button(text("cancel").size(12))
                             .padding(0)
-                            .style(plain(LINK, color!(0x5fc5ff)))
+                            .style(plain(pal().text_link, pal().text_link_hover))
                             .on_press_maybe(edit.pending.is_none().then_some(Msg::CancelEdit)),
-                        text("·").size(12).color(BODY),
-                        text("Enter to").size(12).color(BODY),
+                        text("·").size(12).color(pal().text_normal),
+                        text("Enter to").size(12).color(pal().text_normal),
                         button(
                             text(if edit.pending.is_some() {
                                 "saving…"
@@ -2726,7 +2787,7 @@ impl App {
                             .size(12)
                         )
                         .padding(0)
-                        .style(plain(LINK, color!(0x5fc5ff)))
+                        .style(plain(pal().text_link, pal().text_link_hover))
                         .on_press_maybe(can_save.then_some(Msg::SaveEdit))
                     ]
                     .spacing(4)
@@ -2738,7 +2799,7 @@ impl App {
                 // Formatted or plain, `/me` and jumbo emoji (view/rich.rs).
                 message = message.push(self.message_body(r, p));
             } else if p.revision.is_some() {
-                message = message.push(text("(edited)").size(11).color(CHANNEL));
+                message = message.push(text("(edited)").size(11).color(pal().text_muted));
             }
             if let Some(file) = &p.media {
                 message = message.push(self.attachment(p.event_id.as_deref(), file));
@@ -2767,7 +2828,7 @@ impl App {
                     message = message.push(
                         text(format!("Seen by {}{suffix}", head.join(", ")))
                             .size(12)
-                            .color(CHANNEL),
+                            .color(pal().text_muted),
                     );
                 }
             }
@@ -2785,7 +2846,7 @@ impl App {
                         },
                     )
                     .size(12)
-                    .color(color!(0xa8b1ff))
+                    .color(pal().text_jump)
                     .font(BOLD),
                 );
             }
@@ -2810,9 +2871,9 @@ impl App {
             let mentioned = crate::rooms::items(&p.mentions["user_ids"])
                 .any(|u| u.as_str() == Some(self.matrix_id.as_str()));
             let (tint, bar) = if target {
-                (Some(color!(0x5865f2, 0.1)), BLURPLE)
+                (Some(pal().jump_bg), pal().jump_bar)
             } else if mentioned {
-                (Some(color!(0xf0b232, 0.08)), color!(0xf0b232))
+                (Some(pal().highlight_bg), pal().highlight_bar)
             } else {
                 (None, Color::TRANSPARENT)
             };
@@ -2847,7 +2908,7 @@ impl App {
             feed = feed.push(
                 container(self.message_area(
                     p,
-                    self.reaction_popover(p, hover::row(body, gutter, tools, ROW_HOVER)),
+                    self.reaction_popover(p, hover::row(body, gutter, tools, pal().row_hover)),
                 ))
                 .width(Fill)
                 .padding(Padding {
@@ -2881,7 +2942,7 @@ impl App {
                     .scroller_width(8)
                     .margin(4),
             ))
-            .style(scroll_style(Some(SIDE)));
+            .style(scroll_style(Some(pal().bg_secondary)));
         let feed = if original.is_some() {
             feed
         } else {
@@ -2923,9 +2984,9 @@ impl App {
             .style(|_, s| button::Style {
                 background: Some(
                     if s == button::Status::Hovered {
-                        color!(0x4752c4)
+                        pal().accent_hover
                     } else {
-                        color!(0x5865f2)
+                        pal().accent
                     }
                     .into(),
                 ),
@@ -2966,7 +3027,7 @@ impl App {
                 row![
                     text(caption).size(14).color(Color::WHITE).width(Fill),
                     button(text("Mark as Read").size(13).font(BOLD))
-                        .style(plain(Color::WHITE, color!(0xdee0fc)))
+                        .style(plain(Color::WHITE, pal().on_accent_hover))
                         .on_press_maybe(
                             (self.verified && self.connected && !self.writing_read(&self.selected))
                                 .then_some(Msg::ContextMenu(mark))
@@ -2977,7 +3038,7 @@ impl App {
             )
             .padding([4, 16])
             .width(Fill)
-            .style(|_| surface(color!(0x4752c4), 0.))
+            .style(|_| surface(pal().banner, 0.))
             .into()
         } else {
             Space::new().into()
@@ -2987,7 +3048,7 @@ impl App {
             let jump = |label: &'static str, msg: Msg| {
                 button(text(label).size(14).font(BOLD))
                     .padding([2, 8])
-                    .style(plain(Color::WHITE, color!(0xdee0fc)))
+                    .style(plain(Color::WHITE, pal().on_accent_hover))
                     .on_press(msg)
             };
             let mut header = row![
@@ -3018,7 +3079,7 @@ impl App {
                 container(header)
                     .padding([6, 16])
                     .width(Fill)
-                    .style(|_| surface(color!(0x4752c4), 0.)),
+                    .style(|_| surface(pal().banner, 0.)),
             );
         }
         if self
@@ -3107,16 +3168,16 @@ impl App {
             .style(move |_, s| button::Style {
                 background: Some(
                     match s {
-                        button::Status::Disabled => color!(0xa12d2f),
-                        button::Status::Hovered => color!(0xc22d31),
-                        _ => color!(0xda373c),
+                        button::Status::Disabled => pal().button_report_disabled,
+                        button::Status::Hovered => pal().button_report_hover,
+                        _ => pal().button_danger,
                     }
                     .into(),
                 ),
                 text_color: if ready {
                     Color::WHITE
                 } else {
-                    color!(0xd9a2a3)
+                    pal().button_report_disabled_text
                 },
                 border: Border::default().rounded(4),
                 ..Default::default()
@@ -3124,12 +3185,12 @@ impl App {
             .on_press_maybe(ready.then_some(Msg::SubmitReport));
             let cancel = button(text("Cancel").size(14))
                 .padding([8, 14])
-                .style(plain(BODY, Color::WHITE))
+                .style(plain(pal().text_normal, pal().text_active))
                 .on_press_maybe((!busy).then_some(Msg::CancelReport));
             let panel=column![
-                row![icon(Icon::Flag, 20., RED), text("Report message").font(BOLD).size(16).color(TEXT)].spacing(8).align_y(Center),
-                text(&d.preview).size(14).color(BODY),
-                text("Your homeserver admin receives the event ID and your reason. The message text is not attached.").size(13).color(CHANNEL),
+                row![icon(Icon::Flag, 20., pal().danger), text("Report message").font(BOLD).size(16).color(pal().text_strong)].spacing(8).align_y(Center),
+                text(&d.preview).size(14).color(pal().text_normal),
+                text("Your homeserver admin receives the event ID and your reason. The message text is not attached.").size(13).color(pal().text_muted),
                 row![input,cancel,submit].align_y(Center).spacing(8),
             ].spacing(8);
             return column![
@@ -3140,11 +3201,11 @@ impl App {
                         .width(Fill)
                         .style(|_| container::Style {
                             border: Border {
-                                color: color!(0x26272b),
+                                color: pal().border_card,
                                 width: 1.,
                                 radius: 8.0.into()
                             },
-                            ..surface(SIDE, 8.)
+                            ..surface(pal().bg_secondary, 8.)
                         })
                 )
                 .padding(Padding {
@@ -3161,9 +3222,9 @@ impl App {
         if let Some(reason) = skipped {
             tray = tray.push(
                 row![
-                    text(reason).size(13).color(color!(0xffc785)).width(Fill),
+                    text(reason).size(13).color(pal().text_warning).width(Fill),
                     button(text("Dismiss").size(13))
-                        .style(plain(LINK, color!(0x5fc5ff)))
+                        .style(plain(pal().text_link, pal().text_link_hover))
                         .on_press(Msg::DismissSkipped(self.selected.clone()))
                 ]
                 .spacing(6)
@@ -3173,7 +3234,7 @@ impl App {
                 tray = tray.push(
                     text("Choose another file or dismiss to send just the text.")
                         .size(12)
-                        .color(CHANNEL),
+                        .color(pal().text_muted),
                 );
             }
         }
@@ -3186,19 +3247,19 @@ impl App {
                 )
                 .padding([10, 14])
                 .width(Fill)
-                .style(|_| surface(BLURPLE, 8.)),
+                .style(|_| surface(pal().accent, 8.)),
             );
         }
         let reply = self.reply_drafts.get(&self.selected).map(|q| {
-            let close = button(container(icon(Icon::Close, 12., SIDE)).center(16))
+            let close = button(container(icon(Icon::Close, 12., pal().bg_secondary)).center(16))
                 .padding(0)
                 .on_press(Msg::CancelReply)
                 .style(|_, s| button::Style {
                     background: Some(
                         if s == button::Status::Hovered {
-                            BODY
+                            pal().text_normal
                         } else {
-                            ICON
+                            pal().icon
                         }
                         .into(),
                     ),
@@ -3207,16 +3268,16 @@ impl App {
                 });
             container(
                 row![
-                    text("Replying to").size(14).color(CHANNEL),
+                    text("Replying to").size(14).color(pal().text_muted),
                     text(r.display(&q.sender).to_owned())
                         .size(14)
                         .font(BOLD)
-                        .color(BODY)
+                        .color(pal().text_normal)
                         .wrapping(text::Wrapping::None),
                     container(
                         text(q.excerpt.clone())
                             .size(14)
-                            .color(CHANNEL)
+                            .color(pal().text_muted)
                             .wrapping(text::Wrapping::None)
                     )
                     .clip(true)
@@ -3229,7 +3290,7 @@ impl App {
             .padding([9, 16])
             .width(Fill)
             .style(|_| container::Style {
-                background: Some(SIDE.into()),
+                background: Some(pal().bg_secondary.into()),
                 border: Border::default().rounded(border::top(8)),
                 ..Default::default()
             })
@@ -3238,15 +3299,15 @@ impl App {
         // over the composer.
         let open = self.composer_menu;
         let attach = popover::popover(
-            button(container(icon(Icon::Plus, 16., FIELD)).center(24))
+            button(container(icon(Icon::Plus, 16., pal().bg_input)).center(24))
                 .padding(0)
                 .on_press(Msg::ComposerMenu(!open))
                 .style(move |_, s| button::Style {
                     background: Some(
                         if open || s == button::Status::Hovered {
-                            BODY
+                            pal().text_normal
                         } else {
-                            ICON
+                            pal().icon
                         }
                         .into(),
                     ),
@@ -3278,9 +3339,9 @@ impl App {
                 .style(|_, s| button::Style {
                     background: Some(
                         if s == button::Status::Hovered {
-                            color!(0x4752c4)
+                            pal().accent_hover
                         } else {
-                            BLURPLE
+                            pal().accent
                         }
                         .into(),
                     ),
@@ -3321,7 +3382,7 @@ impl App {
                             bottom: 6.,
                         },
                     ),
-                    line_rule(color!(0x2e2f34))
+                    line_rule(pal().divider_menu)
                 ]
                 .into()
             }
@@ -3346,7 +3407,7 @@ impl App {
         let composer = container(field)
             .width(Fill)
             .style(move |_| container::Style {
-                background: Some(FIELD.into()),
+                background: Some(pal().bg_input.into()),
                 border: Border::default().rounded(if attached {
                     border::bottom(8)
                 } else {
@@ -3369,9 +3430,10 @@ impl App {
         let note = self.typing_footer().unwrap_or_else(|| {
             let mut note = row![].spacing(4).align_y(Center);
             if self.logged_in && r.encrypted && !restricted {
-                note = note.push(icon(Icon::Lock, 12., CHANNEL));
+                note = note.push(icon(Icon::Lock, 12., pal().text_muted));
             }
-            note.push(text(foot).size(12).color(CHANNEL)).into()
+            note.push(text(foot).size(12).color(pal().text_muted))
+                .into()
         });
         let mut footer = row![note, Space::new().width(Fill)]
             .spacing(4)
@@ -3383,7 +3445,7 @@ impl App {
             footer = footer.push(
                 button(text(if r.unread { "Mark read" } else { "Mark unread" }).size(12))
                     .padding([1, 4])
-                    .style(plain(CHANNEL, BODY))
+                    .style(plain(pal().text_muted, pal().text_normal))
                     .on_press_maybe(available.then(|| {
                         Msg::MarkRoom(self.selected.clone(), if r.unread { id } else { None })
                     })),
@@ -3430,7 +3492,7 @@ impl App {
                 input
             }};
         }
-        let caption = |s: &'static str| text(s).size(12).font(BOLD).color(MUTED);
+        let caption = |s: &'static str| text(s).size(12).font(BOLD).color(pal().text_secondary);
         let mut form = column![].spacing(18).width(Fill);
         #[cfg(target_os = "linux")]
         if let Some(dock) = self.call_dock_compact() {
@@ -3440,10 +3502,13 @@ impl App {
             form = form
                 .push(
                     column![
-                        text("Welcome back").size(24).font(BOLD).color(TEXT),
+                        text("Welcome back")
+                            .size(24)
+                            .font(BOLD)
+                            .color(pal().text_strong),
                         text("Sign in to your Matrix homeserver.")
                             .size(16)
-                            .color(MUTED)
+                            .color(pal().text_secondary)
                     ]
                     .spacing(8)
                     .width(Fill)
@@ -3495,8 +3560,11 @@ impl App {
                 form = form
                     .push(
                         column![
-                            text("Verify this device").size(24).font(BOLD).color(TEXT),
-                            text(&self.matrix_id).size(14).color(MUTED)
+                            text("Verify this device")
+                                .size(24)
+                                .font(BOLD)
+                                .color(pal().text_strong),
+                            text(&self.matrix_id).size(14).color(pal().text_secondary)
                         ]
                         .spacing(8)
                         .width(Fill)
@@ -3541,7 +3609,11 @@ impl App {
                             .then_some(Msg::Verify),
                         ),
                     )
-                    .push(text(self.verification_feedback()).size(14).color(BODY));
+                    .push(
+                        text(self.verification_feedback())
+                            .size(14)
+                            .color(pal().text_normal),
+                    );
             }
         }
         form = form.push(if self.logged_in {
@@ -3550,28 +3622,28 @@ impl App {
             self.sdk_login_choices()
         });
         if !self.logged_in && !self.status.is_empty() {
-            form = form.push(text(&self.status).size(14).color(MUTED));
+            form = form.push(text(&self.status).size(14).color(pal().text_secondary));
         }
         if !self.logged_in {
             form = form.push(
                 button(text("Back to preview").size(14))
                     .padding(0)
-                    .style(plain(LINK, color!(0x5fc5ff)))
+                    .style(plain(pal().text_link, pal().text_link_hover))
                     .on_press(Msg::Back),
             );
         }
         let backdrop = iced::Background::Gradient(
             iced::gradient::Linear::new(iced::Radians(2.4))
-                .add_stop(0.0, color!(0x404eed))
-                .add_stop(0.55, color!(0x2c2f8c))
-                .add_stop(1.0, RAIL)
+                .add_stop(0.0, pal().hero)
+                .add_stop(0.55, pal().hero_fade)
+                .add_stop(1.0, pal().bg_tertiary)
                 .into(),
         );
         container(
             container(form)
                 .padding(32)
                 .width(480)
-                .style(|_| surface(CHAT, 6.)),
+                .style(|_| surface(pal().bg_primary, 6.)),
         )
         .center(Fill)
         .style(move |_| container::Style {
@@ -3590,14 +3662,16 @@ impl App {
         let secondary = |_: &Theme, s: button::Status| button::Style {
             background: Some(
                 match s {
-                    button::Status::Hovered | button::Status::Pressed => color!(0x6d6f78),
-                    button::Status::Disabled => color!(0x3f4147),
-                    button::Status::Active => color!(0x4e5058),
+                    button::Status::Hovered | button::Status::Pressed => {
+                        pal().button_secondary_hover
+                    }
+                    button::Status::Disabled => pal().button_secondary_disabled,
+                    button::Status::Active => pal().button_secondary,
                 }
                 .into(),
             ),
             text_color: if s == button::Status::Disabled {
-                CHANNEL
+                pal().text_muted
             } else {
                 Color::WHITE
             },
@@ -3607,8 +3681,8 @@ impl App {
         let setting = |title: &'static str, detail: String, control: El<'static>| -> El<'static> {
             row![
                 column![
-                    text(title).size(16).font(BOLD).color(TEXT),
-                    text(detail).size(14).color(MUTED)
+                    text(title).size(16).font(BOLD).color(pal().text_strong),
+                    text(detail).size(14).color(pal().text_secondary)
                 ]
                 .spacing(4)
                 .width(Fill),
@@ -3618,7 +3692,13 @@ impl App {
             .align_y(Center)
             .into()
         };
-        let mut page = column![text("My Account").size(20).font(BOLD).color(TEXT)].spacing(20);
+        let mut page = column![
+            text("My Account")
+                .size(20)
+                .font(BOLD)
+                .color(pal().text_strong)
+        ]
+        .spacing(20);
         #[cfg(target_os = "linux")]
         if let Some(dock) = self.call_dock_compact() {
             page = page.push(dock);
@@ -3628,7 +3708,7 @@ impl App {
                 .height(72)
                 .width(Fill)
                 .style(|_| container::Style {
-                    background: Some(BLURPLE.into()),
+                    background: Some(pal().accent.into()),
                     border: Border::default().rounded(border::top(8)),
                     ..Default::default()
                 }),
@@ -3640,23 +3720,29 @@ impl App {
                         72.
                     ))
                     .padding(5)
-                    .style(|_| surface(TRAY, 41.)),
+                    .style(|_| surface(pal().bg_secondary_alt, 41.)),
                     column![
-                        text(&self.profile).size(20).font(BOLD).color(TEXT),
-                        text(&self.matrix_id).size(14).color(MUTED)
+                        text(&self.profile)
+                            .size(20)
+                            .font(BOLD)
+                            .color(pal().text_strong),
+                        text(&self.matrix_id).size(14).color(pal().text_secondary)
                     ]
                     .spacing(2)
                     .width(Fill),
                     container(
                         row![
-                            icon(Icon::Shield, 14., GREEN),
-                            text("Verified device").size(12).font(BOLD).color(GREEN)
+                            icon(Icon::Shield, 14., pal().positive),
+                            text("Verified device")
+                                .size(12)
+                                .font(BOLD)
+                                .color(pal().positive)
                         ]
                         .spacing(4)
                         .align_y(Center)
                     )
                     .padding([4, 8])
-                    .style(|_| surface(color!(0x23a55a, 0.12), 4.))
+                    .style(|_| surface(pal().positive_tint, 4.))
                 ]
                 .spacing(16)
                 .align_y(Center)
@@ -3664,7 +3750,11 @@ impl App {
             .padding(16)
         ];
         page = page
-            .push(container(profile).width(Fill).style(|_| surface(TRAY, 8.)))
+            .push(
+                container(profile)
+                    .width(Fill)
+                    .style(|_| surface(pal().bg_secondary_alt, 8.)),
+            )
             .push(profile::settings(self));
         let group = |heading: &'static str, rows: Vec<El<'static>>| -> El<'static> {
             column![
@@ -3672,7 +3762,7 @@ impl App {
                 container(Column::with_children(rows).spacing(20))
                     .padding(16)
                     .width(Fill)
-                    .style(|_| surface(SIDE, 8.))
+                    .style(|_| surface(pal().bg_secondary, 8.))
             ]
             .spacing(8)
             .into()
@@ -3698,7 +3788,7 @@ impl App {
         }
         page = page.push(self.sdk_account_settings());
         if !self.status.is_empty() {
-            page = page.push(text(&self.status).size(14).color(MUTED));
+            page = page.push(text(&self.status).size(14).color(pal().text_secondary));
         }
         self.settings_frame(page)
     }

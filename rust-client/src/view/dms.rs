@@ -2,9 +2,10 @@
 //! a search of the user directory, the people picked, and Create DM; and
 //! Settings' list of people you block.
 use super::{
-    App, BODY, BOLD, CHANNEL, CHAT, El, HOVER, Icon, MUTED, Msg, RAIL, SIDE, TEXT, face,
-    icon_button, input_style, plain, primary, scroll_style, surface, thin_scrollbar,
+    App, BOLD, El, Icon, Msg, face, icon_button, input_style, plain, primary, scroll_style,
+    surface, thin_scrollbar,
 };
+use crate::palette::pal;
 use crate::{
     context_menu::Event as Menu,
     dms::{Input, MAX_PEOPLE, SEARCH},
@@ -12,14 +13,12 @@ use crate::{
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, color,
+    Border, Color, Fill,
     widget::{
         Column, Space, button, checkbox, column, container, row, scrollable, text, text_input,
         tooltip,
     },
 };
-
-const WARN: Color = color!(0xffc785);
 
 impl App {
     pub(super) fn new_message_dialog(&self) -> Option<El<'_>> {
@@ -35,8 +34,11 @@ impl App {
         };
         let header = row![
             column![
-                text("New Message").size(20).font(BOLD).color(TEXT),
-                text(subtitle).size(12).color(MUTED)
+                text("New Message")
+                    .size(20)
+                    .font(BOLD)
+                    .color(pal().text_strong),
+                text(subtitle).size(12).color(pal().text_secondary)
             ]
             .spacing(4)
             .width(Fill),
@@ -56,8 +58,8 @@ impl App {
             field = field.push(
                 button(
                     row![
-                        text(name(p)).size(13).color(TEXT),
-                        text("×").size(14).color(MUTED)
+                        text(name(p)).size(13).color(pal().text_strong),
+                        text("×").size(14).color(pal().text_secondary)
                     ]
                     .spacing(6)
                     .align_y(Center),
@@ -67,9 +69,9 @@ impl App {
                 .style(|_, s| button::Style {
                     background: Some(
                         if s == button::Status::Hovered {
-                            HOVER
+                            pal().hover
                         } else {
-                            CHAT
+                            pal().bg_primary
                         }
                         .into(),
                     ),
@@ -96,7 +98,7 @@ impl App {
         let field = container(field.wrap())
             .padding([4, 8])
             .width(Fill)
-            .style(|_| surface(RAIL, 4.));
+            .style(|_| surface(pal().bg_tertiary, 4.));
 
         let people = form.people(&self.matrix_id, &self.blocked);
         let term = form.query.trim();
@@ -116,7 +118,7 @@ impl App {
         }
         let mut body = column![header, field].spacing(16);
         if let Some(hint) = hint {
-            body = body.push(text(hint).size(14).color(CHANNEL));
+            body = body.push(text(hint).size(14).color(pal().text_muted));
         } else {
             body = body.push(
                 scrollable(list)
@@ -127,7 +129,7 @@ impl App {
             );
         }
         if let Some(note) = form.note {
-            body = body.push(text(note).size(13).color(WARN));
+            body = body.push(text(note).size(13).color(pal().text_warning));
         }
 
         let create = button(
@@ -146,7 +148,7 @@ impl App {
         .on_press_maybe(start);
         let cancel = button(text("Cancel").size(14))
             .padding([10, 16])
-            .style(plain(BODY, Color::WHITE))
+            .style(plain(pal().text_normal, pal().text_active))
             .on_press_maybe(close.clone());
         let footer = container(
             row![Space::new().width(Fill), cancel, create]
@@ -156,7 +158,7 @@ impl App {
         .padding(16)
         .width(Fill)
         .style(|_| container::Style {
-            background: Some(SIDE.into()),
+            background: Some(pal().bg_secondary.into()),
             border: Border::default().rounded(iced::border::bottom(8)),
             ..Default::default()
         });
@@ -165,11 +167,11 @@ impl App {
             footer
         ])
         .width(460)
-        .style(|_| surface(CHAT, 8.));
+        .style(|_| surface(pal().bg_primary, 8.));
         let backdrop =
             iced::widget::mouse_area(container(Space::new()).width(Fill).height(Fill).style(
                 |_| container::Style {
-                    background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                    background: Some(pal().backdrop.into()),
                     ..Default::default()
                 },
             ));
@@ -189,9 +191,15 @@ impl App {
     fn person_row(&self, p: Person, picked: bool, busy: bool) -> El<'_> {
         let toggle = (!busy).then(|| Msg::Dm(Input::Toggle(p.clone())));
         let shown = name(&p).to_owned();
-        let mut who = column![text(shown.clone()).size(15).font(BOLD).color(TEXT)].spacing(1);
+        let mut who = column![
+            text(shown.clone())
+                .size(15)
+                .font(BOLD)
+                .color(pal().text_strong)
+        ]
+        .spacing(1);
         if p.name.is_some() {
-            who = who.push(text(p.id.clone()).size(12).color(MUTED));
+            who = who.push(text(p.id.clone()).size(12).color(pal().text_secondary));
         }
         button(
             row![
@@ -208,7 +216,7 @@ impl App {
         .padding([6, 8])
         .on_press_maybe(toggle)
         .style(|_, s| button::Style {
-            background: (s == button::Status::Hovered).then(|| HOVER.into()),
+            background: (s == button::Status::Hovered).then(|| pal().hover.into()),
             border: Border::default().rounded(4),
             ..Default::default()
         })
@@ -218,21 +226,26 @@ impl App {
     /// Settings' Privacy rows: who you block, each with Unblock.
     pub(super) fn blocked_list(&self) -> El<'static> {
         let mut rows = column![
-            text("Blocked people").size(16).font(BOLD).color(TEXT),
+            text("Blocked people").size(16).font(BOLD).color(pal().text_strong),
             text(if self.blocked.is_empty() {
                 "You haven't blocked anyone. Block someone from their profile or by right-clicking their name."
             } else {
                 "Their messages, invites and calls stay away, here and in other Matrix apps. They aren't told."
             })
             .size(14)
-            .color(MUTED)
+            .color(pal().text_secondary)
         ]
         .spacing(4);
         for user in &self.blocked {
             let name = self.someone(user);
-            let mut who = column![text(name.clone()).size(15).font(BOLD).color(TEXT)];
+            let mut who = column![
+                text(name.clone())
+                    .size(15)
+                    .font(BOLD)
+                    .color(pal().text_strong)
+            ];
             if name != *user {
-                who = who.push(text(user.clone()).size(12).color(MUTED));
+                who = who.push(text(user.clone()).size(12).color(pal().text_secondary));
             }
             rows = rows.push(
                 container(
@@ -245,9 +258,9 @@ impl App {
                                 background: Some(
                                     match s {
                                         button::Status::Hovered | button::Status::Pressed => {
-                                            color!(0x6d6f78)
+                                            pal().button_secondary_hover
                                         }
-                                        _ => color!(0x4e5058),
+                                        _ => pal().button_secondary,
                                     }
                                     .into(),
                                 ),

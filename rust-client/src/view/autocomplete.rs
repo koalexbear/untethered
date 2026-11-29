@@ -1,9 +1,8 @@
 //! The autocomplete popup and the composer's emoji picker, floating above
 //! the field as on Discord.
-use super::{
-    ACTIVE, App, BOLD, CHANNEL, El, Icon, LINE, Msg, ROW_HOVER, SIDE, TEXT, face, icon, input_style,
-};
+use super::{App, BOLD, El, Icon, Msg, face, icon, input_style};
 use crate::autocomplete::{Candidate, Field, Input, Trigger};
+use crate::palette::pal;
 use iced::{
     Alignment::Center,
     Border, Fill, Length, Padding, alignment, keyboard,
@@ -57,12 +56,12 @@ impl App {
                     text(name)
                         .size(15)
                         .font(BOLD)
-                        .color(TEXT)
+                        .color(pal().text_strong)
                         .wrapping(text::Wrapping::None),
                     container(
                         text(id)
                             .size(13)
-                            .color(CHANNEL)
+                            .color(pal().text_muted)
                             .wrapping(text::Wrapping::None)
                     )
                     .clip(true)
@@ -72,11 +71,15 @@ impl App {
                 .align_y(Center)
                 .into(),
                 Candidate::Room { name, voice, .. } => row![
-                    icon(if voice { Icon::Speaker } else { Icon::Hash }, 18., CHANNEL),
+                    icon(
+                        if voice { Icon::Speaker } else { Icon::Hash },
+                        18.,
+                        pal().text_muted
+                    ),
                     container(
                         text(name)
                             .size(15)
-                            .color(TEXT)
+                            .color(pal().text_strong)
                             .wrapping(text::Wrapping::None)
                     )
                     .clip(true)
@@ -88,7 +91,9 @@ impl App {
                 .into(),
                 Candidate::Emoji(f) => row![
                     text(f.emoji).size(20),
-                    text(format!(":{}:", f.shortcode)).size(15).color(TEXT),
+                    text(format!(":{}:", f.shortcode))
+                        .size(15)
+                        .color(pal().text_strong),
                 ]
                 .spacing(10)
                 .align_y(Center)
@@ -98,12 +103,12 @@ impl App {
                     text(format!("/{}", spec.name))
                         .size(15)
                         .font(BOLD)
-                        .color(TEXT)
+                        .color(pal().text_strong)
                         .wrapping(text::Wrapping::None),
                     container(
                         text(spec.about)
                             .size(13)
-                            .color(CHANNEL)
+                            .color(pal().text_muted)
                             .wrapping(text::Wrapping::None)
                     )
                     .clip(true)
@@ -121,9 +126,9 @@ impl App {
                     self.emote_image(&url, 22.),
                     text(format!(":{shortcode}:"))
                         .size(15)
-                        .color(TEXT)
+                        .color(pal().text_strong)
                         .width(Fill),
-                    text(pack.clone()).size(12).color(super::CHANNEL),
+                    text(pack.clone()).size(12).color(pal().text_muted),
                 ]
                 .spacing(10)
                 .align_y(Center)
@@ -137,9 +142,9 @@ impl App {
                     .on_press(Msg::Autocomplete(Input::Pick(i)))
                     .style(move |_, s| button::Style {
                         background: if chosen {
-                            Some(ACTIVE.into())
+                            Some(pal().selected.into())
                         } else if s == button::Status::Hovered {
-                            Some(ROW_HOVER.into())
+                            Some(pal().row_hover.into())
                         } else {
                             None
                         },
@@ -151,11 +156,11 @@ impl App {
         let panel = Column::new()
             .push(
                 row![
-                    text(title).size(12).font(BOLD).color(CHANNEL),
+                    text(title).size(12).font(BOLD).color(pal().text_muted),
                     Space::new().width(Fill),
                     text("Tab or Enter to insert · Esc to close")
                         .size(12)
-                        .color(CHANNEL),
+                        .color(pal().text_muted),
                 ]
                 .align_y(Center)
                 .padding([0, 8]),
@@ -165,11 +170,11 @@ impl App {
         Some(opaque(container(panel).padding(8).width(Fill).style(
             |_| container::Style {
                 border: Border {
-                    color: LINE,
+                    color: pal().border,
                     width: 1.,
                     radius: 8.0.into(),
                 },
-                ..super::surface(SIDE, 8.)
+                ..super::surface(pal().bg_secondary, 8.)
             },
         )))
     }

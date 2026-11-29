@@ -8,10 +8,11 @@
 //! The ring itself, its desktop notification and the answers are in
 //! incoming.rs. Every control is tagged for the QA control map (qa_layout.rs).
 use super::{
-    BOLD, El, GREEN, MUTED, Msg, RED, TEXT, TRAY, face,
+    BOLD, El, Msg, face,
     icons::{Icon, icon},
     nav, surface,
 };
+use crate::palette::pal;
 use crate::{App, incoming::Answer, qa_layout::tag, rooms::Room};
 use iced::{
     Alignment::Center,
@@ -20,7 +21,6 @@ use iced::{
         Clipboard, Layout, Shell, Widget, layout, mouse, renderer,
         widget::{Tree, tree},
     },
-    color,
     time::Instant,
     widget::{Space, button, column, container, opaque, row, stack, text},
     window,
@@ -92,7 +92,7 @@ impl App {
                 answer_button(
                     Icon::PhoneOff,
                     "Decline",
-                    RED,
+                    pal().danger,
                     Msg::DecideRing(id.clone(), Answer::Decline)
                 ),
             ),
@@ -107,7 +107,7 @@ impl App {
                 answer_button(
                     Icon::Phone,
                     "Accept",
-                    GREEN,
+                    pal().positive,
                     Msg::DecideRing(id.clone(), Answer::Accept)
                 ),
             ),
@@ -121,7 +121,7 @@ impl App {
                 answer_button(
                     Icon::Video,
                     "Accept with video",
-                    GREEN,
+                    pal().positive,
                     Msg::DecideRing(id.clone(), Answer::AcceptVideo),
                 ),
             ));
@@ -135,9 +135,9 @@ impl App {
                 text(i.name.as_str())
                     .size(22)
                     .font(BOLD)
-                    .color(TEXT)
+                    .color(pal().text_strong)
                     .wrapping(text::Wrapping::None),
-                text(kind).size(15).color(MUTED),
+                text(kind).size(15).color(pal().text_secondary),
                 Space::new().height(8),
                 answers,
             ]
@@ -147,16 +147,19 @@ impl App {
         .padding([22, 32])
         .style(|_| container::Style {
             shadow: Shadow {
-                color: Color::from_rgba8(0, 0, 0, 0.55),
+                color: Color {
+                    a: 0.55,
+                    ..pal().shadow
+                },
                 offset: Vector::new(0., 8.),
                 blur_radius: 28.,
             },
             border: Border {
-                color: color!(0x3f4147),
+                color: pal().border,
                 width: 1.,
                 radius: 12.0.into(),
             },
-            ..surface(TRAY, 12.)
+            ..surface(pal().bg_secondary_alt, 12.)
         });
         let card = tag(
             "incoming-card",
@@ -196,16 +199,27 @@ impl App {
                     "",
                     container(
                         row![
-                            icon(glyph, 18., GREEN),
-                            text(lead).size(14).font(BOLD).color(TEXT),
-                            text(detail).size(14).color(MUTED).width(Fill),
+                            icon(glyph, 18., pal().positive),
+                            text(lead).size(14).font(BOLD).color(pal().text_strong),
+                            text(detail)
+                                .size(14)
+                                .color(pal().text_secondary)
+                                .width(Fill),
                         ]
                         .spacing(10)
                         .align_y(Center),
                     )
                     .width(Fill)
                     .padding([7, 16])
-                    .style(|_| surface(color!(0x23a55a, 0.14), 0.)),
+                    .style(|_| {
+                        surface(
+                            Color {
+                                a: 0.14,
+                                ..pal().positive
+                            },
+                            0.,
+                        )
+                    }),
                 )
             };
         if let Some(i) = ringing {
@@ -236,7 +250,7 @@ impl App {
                 "",
                 container(
                     row![
-                        text(*note).width(Fill).size(14).color(TEXT),
+                        text(*note).width(Fill).size(14).color(pal().text_strong),
                         tag(
                             "call-strip-dismiss",
                             "",
@@ -250,7 +264,7 @@ impl App {
                 )
                 .width(Fill)
                 .padding([4, 16])
-                .style(|_| surface(TRAY, 0.)),
+                .style(|_| surface(pal().bg_secondary_alt, 0.)),
             ),
             _ => empty(),
         }
@@ -346,7 +360,7 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for Pulse {
                 border: Border {
                     color: Color {
                         a: 0.7 * (1. - phase),
-                        ..GREEN
+                        ..pal().positive
                     },
                     width: 3.,
                     radius: (diameter / 2.).into(),

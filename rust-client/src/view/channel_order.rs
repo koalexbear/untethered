@@ -9,9 +9,10 @@
 //! row's state, the pressed button's included, where it was (Iced keeps
 //! widget state by position).
 use super::{
-    App, El, Msg, SIDE,
+    App, El, Msg,
     drag::{self, Look, Report},
 };
+use crate::palette::pal;
 use crate::{
     channel_order::{Group, Held, Input, Line, Spot},
     rooms::Room,
@@ -189,7 +190,10 @@ impl App {
             lift.map(|held| Msg::Order(Input::Lift(held))),
             report,
             Look {
-                dim: lifted.then_some(Color { a: 0.6, ..SIDE }),
+                dim: lifted.then_some(Color {
+                    a: 0.6,
+                    ..pal().bg_secondary
+                }),
                 line,
                 inset: 8.,
                 gap: 0.,

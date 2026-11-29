@@ -10,16 +10,17 @@
 //! Volume 100%") with `popout-volume-slider-<kind>:`,
 //! `popout-fullscreen-<kind>:` (on/off) and `popout-return-<kind>:`, kind
 //! being "screen" or "tile" as on the stage.
-use super::call_stage::{TOOL, kind, tool};
+use super::call_stage::{kind, tool, tool_style};
 use super::icons::{Icon, icon};
-use super::{BOLD, El, MUTED, Msg, TEXT, face, surface, video_frame};
+use super::{BOLD, El, Msg, face, surface, video_frame};
 use crate::App;
 use crate::desktop_call::VideoInput;
+use crate::palette::pal;
 use crate::popout::{PopoutMsg, feed_user};
 use crate::qa_layout::tag;
 use iced::{
     Alignment::Center,
-    Color, Fill, color,
+    Color, Fill,
     widget::{Space, column, container, hover, row, slider, stack, text},
     window,
 };
@@ -59,7 +60,9 @@ impl App {
             container(
                 column![
                     face(person, picture, 76.),
-                    text("Waiting for video…").size(13).color(MUTED)
+                    text("Waiting for video…")
+                        .size(13)
+                        .color(pal().text_secondary)
                 ]
                 .spacing(12)
                 .align_x(Center),
@@ -68,14 +71,14 @@ impl App {
             .into()
         };
         let full = p.in_fullscreen();
-        let mut badge = row![text(caption).size(14).font(BOLD).color(TEXT)]
+        let mut badge = row![text(caption).size(14).font(BOLD).color(pal().text_strong)]
             .spacing(6)
             .align_y(Center);
         if p.source == VideoInput::Window {
             badge = badge.push(
                 container(text("LIVE").size(11).font(BOLD).color(Color::WHITE))
                     .padding([2, 5])
-                    .style(|_| surface(color!(0xb62941), 4.)),
+                    .style(|_| surface(pal().live, 4.)),
             );
         }
         let mut tools = row![].spacing(4).align_y(Center);
@@ -84,7 +87,7 @@ impl App {
             let (id, who) = (call.id, p.user.clone());
             let control = container(
                 row![
-                    icon(Icon::Speaker, 16., TEXT),
+                    icon(Icon::Speaker, 16., pal().text_strong),
                     tag(
                         format!("popout-volume-slider-{kind}:{}", p.user),
                         "",
@@ -99,7 +102,7 @@ impl App {
                 .align_y(Center),
             )
             .padding([5, 10])
-            .style(|_| surface(TOOL.0, 7.));
+            .style(|_| surface(tool_style().0, 7.));
             tools = tools.push(tag(
                 format!("popout-volume-{kind}:{}", p.user),
                 "",
@@ -117,7 +120,7 @@ impl App {
                     "Full Screen"
                 },
                 if full { Icon::Shrink } else { Icon::Expand },
-                TOOL,
+                tool_style(),
                 Some(Msg::Popout(PopoutMsg::Fullscreen(window, !full))),
             ))
             .push(tool(
@@ -125,14 +128,18 @@ impl App {
                 "",
                 "Return to stage",
                 Icon::PopIn,
-                TOOL,
+                tool_style(),
                 Some(Msg::Popout(PopoutMsg::Close(window))),
             ));
         let overlay = container(
             row![
-                container(badge)
-                    .padding([4, 8])
-                    .style(|_| surface(color!(0x202125, 0.9), 5.)),
+                container(badge).padding([4, 8]).style(|_| surface(
+                    Color {
+                        a: 0.9,
+                        ..pal().tile_badge
+                    },
+                    5.
+                )),
                 Space::new().width(Fill),
                 tools,
             ]

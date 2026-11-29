@@ -1,7 +1,7 @@
 use super::{
-    App, BODY, BOLD, CHANNEL, CHAT, El, FIELD, ICON, Icon, LINE, MUTED, Msg, SIDE, TEXT,
-    composer_editor, composer_send_key, emoji_picker, face, icon, icon_button, input_style,
-    label_owned, line_rule, link_preview, nav, plain, scroll_style, surface, thin_scrollbar,
+    App, BOLD, El, Icon, Msg, composer_editor, composer_send_key, emoji_picker, face, icon,
+    icon_button, input_style, label_owned, line_rule, link_preview, nav, plain, scroll_style,
+    surface, thin_scrollbar,
 };
 use crate::engine::{
     Command, Failure, Message,
@@ -9,6 +9,7 @@ use crate::engine::{
     threads::{Page, Request, Response},
 };
 use crate::media::{Kind as MediaKind, LocalFile, Media, PreviewRef};
+use crate::palette::pal;
 use iced::{
     Alignment::Center,
     ContentFit, Fill,
@@ -432,7 +433,7 @@ impl State {
 fn control<'a>(label: &'a str, action: Action, enabled: bool) -> El<'a> {
     button(text(label).size(12))
         .padding([2, 4])
-        .style(plain(CHANNEL, BODY))
+        .style(plain(pal().text_muted, pal().text_normal))
         .on_press_maybe(enabled.then_some(Msg::Discussion(action)))
         .into()
 }
@@ -447,8 +448,8 @@ fn message<'a>(app: &App, message: &'a Message) -> El<'a> {
     row![
         face(name, picture, 32.),
         column![
-            text(name).size(14).font(BOLD).color(TEXT),
-            text(&message.body).size(14).color(BODY),
+            text(name).size(14).font(BOLD).color(pal().text_strong),
+            text(&message.body).size(14).color(pal().text_normal),
         ]
         .spacing(4)
         .width(Fill),
@@ -474,10 +475,10 @@ fn thread_message<'a>(app: &'a App, item: &'a Message) -> El<'a> {
                 .border_radius(6)
                 .into()
         } else if app.inline.pending(source) {
-            container(text("Loading image…").size(13).color(MUTED))
+            container(text("Loading image…").size(13).color(pal().text_secondary))
                 .center_x(width)
                 .center_y(height)
-                .style(|_| surface(CHAT, 6.))
+                .style(|_| surface(pal().bg_primary, 6.))
                 .into()
         } else {
             button(text("Retry image preview").size(13))
@@ -513,7 +514,11 @@ fn thread_origin<'a>(
     if let Some(root) = root {
         content = content.push(thread_message(app, root));
     } else if !loading {
-        content = content.push(text("Message preview unavailable").size(13).color(MUTED));
+        content = content.push(
+            text("Message preview unavailable")
+                .size(13)
+                .color(pal().text_secondary),
+        );
     }
     content = content.push(
         button(text("Jump to original").size(13).font(BOLD))
@@ -524,7 +529,7 @@ fn thread_origin<'a>(
     container(content)
         .padding(12)
         .width(Fill)
-        .style(|_| surface(CHAT, 6.))
+        .style(|_| surface(pal().bg_primary, 6.))
         .into()
 }
 
@@ -565,7 +570,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                         row![
                             button(text("Jump to message").size(12))
                                 .padding([2, 4])
-                                .style(plain(CHANNEL, BODY))
+                                .style(plain(pal().text_muted, pal().text_normal))
                                 .on_press(Msg::Jump(pin.event.clone())),
                             control("Unpin", Action::Pin(pin.event.clone(), false), can_pin),
                         ]
@@ -576,7 +581,11 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                 );
             }
             if ready && state.error.is_none() && state.pins.is_empty() {
-                entries = entries.push(text("No pinned messages.").size(13).color(MUTED));
+                entries = entries.push(
+                    text("No pinned messages.")
+                        .size(13)
+                        .color(pal().text_secondary),
+                );
             }
         }
         Panel::Threads => {
@@ -585,9 +594,12 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                     entries =
                         entries.push(
                             button(
-                                row![message(app, root), icon(Icon::ChevronRight, 14., ICON)]
-                                    .spacing(6)
-                                    .align_y(Center),
+                                row![
+                                    message(app, root),
+                                    icon(Icon::ChevronRight, 14., pal().icon)
+                                ]
+                                .spacing(6)
+                                .align_y(Center),
                             )
                             .width(Fill)
                             .padding([5, 8])
@@ -599,7 +611,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                 }
             }
             if ready && state.error.is_none() && state.messages.is_empty() {
-                entries = entries.push(text("No threads.").size(13).color(MUTED));
+                entries = entries.push(text("No threads.").size(13).color(pal().text_secondary));
             }
             if state.before.is_some() {
                 entries = entries.push(control("More threads", Action::More, ready));
@@ -614,7 +626,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                     state.loading(),
                 ))
                 .push(
-                    row![label_owned("Replies".into()), line_rule(LINE),]
+                    row![label_owned("Replies".into()), line_rule(pal().border),]
                         .spacing(8)
                         .align_y(Center),
                 );
@@ -625,7 +637,8 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                 entries = entries.push(container(thread_message(app, reply)).padding([5, 4]));
             }
             if ready && state.error.is_none() && state.messages.is_empty() {
-                entries = entries.push(text("No replies yet.").size(13).color(MUTED));
+                entries =
+                    entries.push(text("No replies yet.").size(13).color(pal().text_secondary));
             }
         }
     }
@@ -666,7 +679,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
     .spacing(10)
     .padding([12, 8]);
     if state.loading() {
-        panel_view = panel_view.push(text("Loading…").size(13).color(CHANNEL));
+        panel_view = panel_view.push(text("Loading…").size(13).color(pal().text_muted));
     }
     if let Some(error) = state.error {
         panel_view = panel_view.push(text(error).size(13));
@@ -754,7 +767,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                 .padding([0, 8]),
             )
             .width(Fill)
-            .style(|_| surface(FIELD, 8.)),
+            .style(|_| surface(pal().bg_input, 8.)),
         );
     }
     Some(
@@ -765,7 +778,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                 240
             })
             .height(Fill)
-            .style(|_| surface(SIDE, 0.0))
+            .style(|_| surface(pal().bg_secondary, 0.0))
             .into(),
     )
 }

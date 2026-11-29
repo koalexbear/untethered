@@ -8,6 +8,7 @@ use super::{
     roles::{menu_style, picker_style},
     secondary, small_button,
 };
+use crate::palette::pal;
 use crate::{
     audit::{
         ADDRESS_FIELD, ADDRESS_LIMIT, Filter, Input, Person, Who, address_link, join_rule_label,
@@ -16,28 +17,26 @@ use crate::{
     engine::space_settings::audit::{Action, Membership},
     server_settings::Page,
     view::{
-        App, BLURPLE, BODY, BOLD, CHANNEL, El, GREEN, Icon, LINE, MUTED, RAIL, RED, SIDE, TEXT,
-        icon, input_style, label, label_owned, line_rule, plain, primary, surface,
+        App, BOLD, El, Icon, icon, input_style, label, label_owned, line_rule, plain, primary,
+        surface,
     },
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Font, Theme, color,
+    Border, Color, Fill, Font, Theme,
     widget::{
         Column, Space, button, column, container, pick_list, rich_text, row, span, text,
         text::Span, text_input,
     },
 };
 
-const WARN: Color = color!(0xffc785);
-
 fn danger(_: &Theme, s: button::Status) -> button::Style {
     button::Style {
         background: Some(
             match s {
-                button::Status::Hovered | button::Status::Pressed => color!(0xa12828),
-                button::Status::Disabled => color!(0x3f4147),
-                button::Status::Active => color!(0xda373c),
+                button::Status::Hovered | button::Status::Pressed => pal().button_danger_hover,
+                button::Status::Disabled => pal().button_secondary_disabled,
+                button::Status::Active => pal().button_danger,
             }
             .into(),
         ),
@@ -48,26 +47,29 @@ fn danger(_: &Theme, s: button::Status) -> button::Style {
 }
 
 fn caption_owned<'a>(s: String) -> El<'a> {
-    text(s).size(12).color(CHANNEL).into()
+    text(s).size(12).color(pal().text_muted).into()
 }
 
 /// An action's mark in the log, as Discord colours its entries.
 fn mark(action: &Action) -> (Icon, Color) {
     match action {
-        Action::Created => (Icon::Plus, GREEN),
+        Action::Created => (Icon::Plus, pal().positive),
         Action::Member { change, .. } => match change {
-            Membership::Kick => (Icon::Close, RED),
-            Membership::Ban => (Icon::Flag, RED),
-            Membership::Unban => (Icon::Flag, GREEN),
-            Membership::Invite => (Icon::UserPlus, BLURPLE),
-            Membership::Uninvite => (Icon::UserPlus, RED),
+            Membership::Kick => (Icon::Close, pal().danger),
+            Membership::Ban => (Icon::Flag, pal().danger),
+            Membership::Unban => (Icon::Flag, pal().positive),
+            Membership::Invite => (Icon::UserPlus, pal().accent),
+            Membership::Uninvite => (Icon::UserPlus, pal().danger),
         },
-        Action::Power(_) => (Icon::Shield, BLURPLE),
-        Action::Name { .. } | Action::Topic { .. } => (Icon::Pencil, MUTED),
-        Action::Picture { .. } => (Icon::Gear, MUTED),
-        Action::Channel { added, .. } => (Icon::Hash, if *added { GREEN } else { RED }),
-        Action::Addresses { .. } => (Icon::Copy, MUTED),
-        Action::JoinRule { .. } => (Icon::Lock, MUTED),
+        Action::Power(_) => (Icon::Shield, pal().accent),
+        Action::Name { .. } | Action::Topic { .. } => (Icon::Pencil, pal().text_secondary),
+        Action::Picture { .. } => (Icon::Gear, pal().text_secondary),
+        Action::Channel { added, .. } => (
+            Icon::Hash,
+            if *added { pal().positive } else { pal().danger },
+        ),
+        Action::Addresses { .. } => (Icon::Copy, pal().text_secondary),
+        Action::JoinRule { .. } => (Icon::Lock, pal().text_secondary),
     }
 }
 
@@ -76,7 +78,7 @@ fn card<'a>(content: impl Into<El<'a>>) -> El<'a> {
     container(content)
         .padding([10, 14])
         .width(Fill)
-        .style(|_| surface(SIDE, 6.))
+        .style(|_| surface(pal().bg_secondary, 6.))
         .into()
 }
 
@@ -90,7 +92,7 @@ impl App {
              the server can read this log.",
         )
         .size(14)
-        .color(MUTED);
+        .color(pal().text_secondary);
         let actors = self.audit_actors();
         let actor = actors
             .iter()
@@ -142,7 +144,7 @@ impl App {
                 failed.join(", ")
             ))
             .size(13)
-            .color(WARN)
+            .color(pal().text_warning)
             .into()
         };
         let foot: El = if loading {
@@ -170,9 +172,9 @@ impl App {
             .into_iter()
             .map(|(words, bold)| {
                 if bold {
-                    span(words).font(BOLD).color(TEXT)
+                    span(words).font(BOLD).color(pal().text_strong)
                 } else {
-                    span(words).color(BODY)
+                    span(words).color(pal().text_normal)
                 }
             })
             .collect();
@@ -180,12 +182,12 @@ impl App {
             rich_text(spans).size(15).width(Fill),
             text(format!("{} · {}", self.audit_place(&e.room), when(e.ts)))
                 .size(12)
-                .color(CHANNEL),
+                .color(pal().text_muted),
         ]
         .spacing(2)
         .width(Fill);
         for d in line.details {
-            body = body.push(text(d).size(13).color(MUTED));
+            body = body.push(text(d).size(13).color(pal().text_secondary));
         }
         card(row![container(icon(glyph, 18., tint)).padding([2, 0]), body].spacing(12))
     }
@@ -198,7 +200,7 @@ impl App {
              is banned.",
         )
         .size(14)
-        .color(MUTED);
+        .color(pal().text_secondary);
         let people = self.audit_people(true);
         let mut list = column![label_owned(format!("BANS — {}", people.len()))].spacing(8);
         if draft.roster.is_none() {
@@ -236,7 +238,7 @@ impl App {
                 failed.join(", ")
             ))
             .size(13)
-            .color(WARN)
+            .color(pal().text_warning)
             .into()
         }
     }
@@ -255,8 +257,8 @@ impl App {
         let what = if banned { "Banned from" } else { "Invited to" };
         let mut info = column![
             row![
-                text(name).size(15).font(BOLD).color(TEXT),
-                text(p.user.to_owned()).size(13).color(CHANNEL),
+                text(name).size(15).font(BOLD).color(pal().text_strong),
+                text(p.user.to_owned()).size(13).color(pal().text_muted),
             ]
             .spacing(8)
             .align_y(Center),
@@ -266,7 +268,7 @@ impl App {
                 when(first.ts)
             ))
             .size(13)
-            .color(MUTED),
+            .color(pal().text_secondary),
         ]
         .spacing(2)
         .width(Fill);
@@ -277,7 +279,11 @@ impl App {
             .filter(|r| !r.is_empty())
             .collect();
         if let Some(reason) = reasons.first() {
-            info = info.push(text(format!("Reason: {reason}")).size(13).color(BODY));
+            info = info.push(
+                text(format!("Reason: {reason}"))
+                    .size(13)
+                    .color(pal().text_normal),
+            );
         }
         let rooms = self.audit_rooms(p, banned);
         let action: El = if rooms.is_empty() {
@@ -313,17 +319,17 @@ impl App {
              removing it is how its link stops working.",
         )
         .size(14)
-        .color(MUTED);
+        .color(pal().text_secondary);
         let link = self.space_link(space, addresses);
         let rule = addresses.map(|a| a.join_rule.as_str()).unwrap_or_default();
         let link_row = row![
-            container(text(link.clone()).size(15).color(BODY))
+            container(text(link.clone()).size(15).color(pal().text_normal))
                 .padding(10)
                 .width(Fill)
                 .style(|_| container::Style {
-                    background: Some(RAIL.into()),
+                    background: Some(pal().bg_tertiary.into()),
                     border: Border {
-                        color: LINE,
+                        color: pal().border,
                         width: 1.,
                         radius: 4.0.into(),
                     },
@@ -341,7 +347,7 @@ impl App {
                     Icon::Lock
                 },
                 14.,
-                MUTED
+                pal().text_secondary
             ),
             text(if addresses.is_some() {
                 join_rule_label(rule)
@@ -349,7 +355,7 @@ impl App {
                 ""
             })
             .size(13)
-            .color(MUTED)
+            .color(pal().text_secondary)
         ]
         .spacing(6)
         .align_y(Center);
@@ -357,7 +363,7 @@ impl App {
         let add: El = if may {
             let valid = crate::audit::valid_local(&draft.address);
             row![
-                text("#").size(16).color(MUTED),
+                text("#").size(16).color(pal().text_secondary),
                 text_input("your-server", &draft.address)
                     .id(ADDRESS_FIELD)
                     .on_input(|v| msg(Input::Address(v)))
@@ -366,7 +372,9 @@ impl App {
                     .padding(8)
                     .width(Fill)
                     .style(input_style),
-                text(format!(":{server}")).size(16).color(MUTED),
+                text(format!(":{server}"))
+                    .size(16)
+                    .color(pal().text_secondary),
                 small_button(
                     "Add Address",
                     secondary,
@@ -424,7 +432,7 @@ impl App {
             intro,
             self.roster_problem(page),
             addresses_section,
-            line_rule(LINE),
+            line_rule(pal().border),
             invites
         ]
         .spacing(16)
@@ -450,7 +458,7 @@ impl App {
         let mut actions = row![
             button(text("Copy Link").size(13))
                 .padding([4, 8])
-                .style(plain(MUTED, Color::WHITE))
+                .style(plain(pal().text_secondary, pal().text_active))
                 .on_press(msg(Input::Copy(address_link(alias))))
         ]
         .spacing(4)
@@ -459,7 +467,7 @@ impl App {
             actions = actions.push(
                 button(text("Make Main").size(13))
                     .padding([4, 8])
-                    .style(plain(MUTED, Color::WHITE))
+                    .style(plain(pal().text_secondary, pal().text_active))
                     .on_press(msg(Input::MainAddress(alias.to_owned()))),
             );
         }
@@ -467,7 +475,7 @@ impl App {
             actions = actions.push(
                 button(text("Remove").size(13))
                     .padding([4, 8])
-                    .style(plain(MUTED, RED))
+                    .style(plain(pal().text_secondary, pal().danger))
                     .on_press(msg(Input::RemoveAddress(alias.to_owned()))),
             );
         }
@@ -479,8 +487,11 @@ impl App {
         card(
             row![
                 column![
-                    text(alias.to_owned()).size(15).font(BOLD).color(TEXT),
-                    text(second).size(12).color(CHANNEL),
+                    text(alias.to_owned())
+                        .size(15)
+                        .font(BOLD)
+                        .color(pal().text_strong),
+                    text(second).size(12).color(pal().text_muted),
                 ]
                 .spacing(2)
                 .width(Fill),

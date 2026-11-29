@@ -5,6 +5,7 @@
 //! paragraph's [`Part`] by walking the tree, so it can run from one
 //! paragraph or message into the next.
 use super::animated::Clock;
+use crate::palette::pal;
 use crate::{
     preview::Picture,
     selection::{Swap, Text},
@@ -26,9 +27,6 @@ use std::hash::{Hash, Hasher};
 
 type Renderer = iced::Renderer;
 type Paragraph = <Renderer as iced::advanced::text::Renderer>::Paragraph;
-
-/// Discord's selection colour over the dark theme.
-const SELECTION: Color = Color::from_rgba(0.34, 0.4, 0.95, 0.45);
 
 pub fn rich<'a, Link: Clone + 'static, Message>(
     spans: impl AsRef<[Span<'a, Link, Font>]> + 'a,
@@ -313,7 +311,7 @@ impl<Link: Clone + 'static, Message> Widget<Message, Theme, Renderer>
                             ) + translation,
                             ..Default::default()
                         },
-                        SELECTION,
+                        pal().selection_text,
                     );
                 }
             }

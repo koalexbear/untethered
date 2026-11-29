@@ -7,19 +7,20 @@
 //! is over; the drop line and the lit drop target are drawn without adding
 //! rows, so Iced keeps every entry's state where it was.
 use super::{
-    App, BLURPLE, BODY, BOLD, CHANNEL, CHAT, El, FLOAT, MUTED, Mark, Msg, RAIL, SIDE, TEXT, badge,
+    App, BOLD, El, Mark, Msg, badge,
     drag::{self, Look, Report},
     face,
     icons::{Icon, hover_icon, with_tip},
     input_style, pill, plain, popover, primary, surface,
 };
+use crate::palette::pal;
 use crate::{
     Section,
     rail_order::{self, COLORS, Entry, FIELD, Held, Input, Spot, Zone},
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Padding, color,
+    Border, Color, Fill, Padding,
     widget::{
         Column, Space, button, column, container, mouse_area, opaque, row, stack, text, text_input,
         tooltip,
@@ -108,14 +109,18 @@ fn icon<'a>(
                 background: Some(
                     match tint {
                         Some(tint) => tint,
-                        None if highlighted => BLURPLE,
-                        None => CHAT,
+                        None if highlighted => pal().accent,
+                        None => pal().bg_primary,
                     }
                     .into(),
                 ),
-                text_color: if highlighted { Color::WHITE } else { BODY },
+                text_color: if highlighted {
+                    Color::WHITE
+                } else {
+                    pal().text_normal
+                },
                 border: Border {
-                    color: Color::WHITE,
+                    color: pal().text_active,
                     width: if lit { 2. } else { 0. },
                     radius: if highlighted || tint.is_some() {
                         16
@@ -133,7 +138,7 @@ fn icon<'a>(
             container(
                 container(badge(mark.mentions))
                     .padding(3)
-                    .style(|_| surface(RAIL, 11.))
+                    .style(|_| surface(pal().bg_tertiary, 11.))
             )
             .align_right(ICON)
             .align_bottom(ICON)
@@ -250,7 +255,10 @@ impl App {
             self.may_rearrange().then_some(Msg::Rail(Input::Lift(held))),
             report,
             Look {
-                dim: lifted.then_some(Color { a: 0.7, ..RAIL }),
+                dim: lifted.then_some(Color {
+                    a: 0.7,
+                    ..pal().bg_tertiary
+                }),
                 line,
                 inset: 0.,
                 gap: GAP / 2.,
@@ -373,7 +381,7 @@ impl App {
         let item = button(
             row![
                 text("Folder Settings").size(14).width(Fill),
-                hover_icon(Icon::Gear, 18., 18., MUTED, Color::WHITE)
+                hover_icon(Icon::Gear, 18., 18., pal().text_secondary, Color::WHITE)
             ]
             .align_y(Center),
         )
@@ -381,11 +389,11 @@ impl App {
         .padding([7, 8])
         .on_press(Msg::Rail(Input::Settings(Some(id.to_owned()))))
         .style(|_, s| button::Style {
-            background: (s == button::Status::Hovered).then(|| color!(0x4752c4).into()),
+            background: (s == button::Status::Hovered).then(|| pal().accent_hover.into()),
             text_color: if s == button::Status::Hovered {
                 Color::WHITE
             } else {
-                MUTED
+                pal().text_secondary
             },
             border: Border::default().rounded(3),
             ..Default::default()
@@ -395,11 +403,11 @@ impl App {
             .padding(6)
             .style(|_| container::Style {
                 border: Border {
-                    color: color!(0x2b2d31),
+                    color: pal().border_floating,
                     width: 1.,
                     radius: 6.0.into(),
                 },
-                ..surface(FLOAT, 6.)
+                ..surface(pal().bg_floating, 6.)
             })
             .into()
     }
@@ -439,7 +447,7 @@ pub(super) fn folder_dialog(app: &App) -> Option<El<'_>> {
         .style(move |_, s| button::Style {
             background: Some(tint.into()),
             border: Border {
-                color: Color::WHITE,
+                color: pal().text_active,
                 width: if chosen || s == button::Status::Hovered {
                     2.
                 } else {
@@ -455,9 +463,9 @@ pub(super) fn folder_dialog(app: &App) -> Option<El<'_>> {
         .fold(row![].spacing(8), |r, c| r.push(swatch(*c)))
         .wrap();
     let body = column![
-        text("Folder Settings").size(20).font(BOLD).color(TEXT),
+        text("Folder Settings").size(20).font(BOLD).color(pal().text_strong),
         column![
-            text("FOLDER NAME").size(12).font(BOLD).color(CHANNEL),
+            text("FOLDER NAME").size(12).font(BOLD).color(pal().text_muted),
             text_input(&placeholder, &settings.name)
                 .id(FIELD)
                 .size(15)
@@ -468,13 +476,13 @@ pub(super) fn folder_dialog(app: &App) -> Option<El<'_>> {
         ]
         .spacing(8),
         column![
-            text("FOLDER COLOR").size(12).font(BOLD).color(CHANNEL),
+            text("FOLDER COLOR").size(12).font(BOLD).color(pal().text_muted),
             swatches,
         ]
         .spacing(8),
         text("Only Untethered shows folders. Other Matrix apps such as Element show these servers in the same order.")
             .size(13)
-            .color(MUTED),
+            .color(pal().text_secondary),
     ]
     .spacing(16);
     let footer = container(
@@ -482,7 +490,7 @@ pub(super) fn folder_dialog(app: &App) -> Option<El<'_>> {
             Space::new().width(Fill),
             button(text("Cancel").size(14))
                 .padding([10, 16])
-                .style(plain(BODY, Color::WHITE))
+                .style(plain(pal().text_normal, pal().text_active))
                 .on_press(close.clone()),
             button(text("Done").size(14).font(BOLD))
                 .padding([10, 18])
@@ -495,20 +503,20 @@ pub(super) fn folder_dialog(app: &App) -> Option<El<'_>> {
     .padding(16)
     .width(Fill)
     .style(|_| container::Style {
-        background: Some(SIDE.into()),
+        background: Some(pal().bg_secondary.into()),
         border: Border::default().rounded(iced::border::bottom(8)),
         ..Default::default()
     });
     let dialog = container(column![container(body).padding([20, 16]), footer])
         .width(440)
-        .style(|_| surface(CHAT, 8.));
+        .style(|_| surface(pal().bg_primary, 8.));
     let backdrop =
         mouse_area(
             container(Space::new())
                 .width(Fill)
                 .height(Fill)
                 .style(|_| container::Style {
-                    background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),
+                    background: Some(pal().backdrop.into()),
                     ..Default::default()
                 }),
         )

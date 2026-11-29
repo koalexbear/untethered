@@ -1,6 +1,7 @@
 //! User Settings' sound switches (sounds.rs), on the Notifications page:
 //! one per sound, kept on this computer.
-use super::{El, MUTED, Msg};
+use super::{El, Msg};
+use crate::palette::pal;
 use crate::{
     App,
     sounds::{Event, Switch},
@@ -37,7 +38,7 @@ impl App {
             })
             .collect();
         if let Some(note) = s.note {
-            rows.push(text(note).size(14).color(MUTED).into());
+            rows.push(text(note).size(14).color(pal().text_secondary).into());
         }
         rows
     }

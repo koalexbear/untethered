@@ -4,7 +4,8 @@
 //! grid under one header, as Discord shows a message's attachments. Each
 //! picture is still its own message: its own row ID (scroll positions, jumps
 //! and read markers find it), right-click menu and viewer entry.
-use super::{App, El, FLOAT, Msg, surface};
+use super::{App, El, Msg, surface};
+use crate::palette::pal;
 use crate::{
     media::{Kind, Media},
     rooms::{Post, Room},
@@ -158,7 +159,7 @@ impl App {
             (None, None) => container(Space::new())
                 .width(size)
                 .height(size)
-                .style(|_| surface(FLOAT, 6.))
+                .style(|_| surface(pal().bg_floating, 6.))
                 .into(),
         };
         let open = mouse_area(picture)

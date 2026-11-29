@@ -2,7 +2,8 @@
 //!
 //! A canvas keeps them crisp at fractional desktop scale. Each glyph caches its
 //! geometry and only redraws when its icon, color, hover state or size changes.
-use super::{BOLD, El, FLOAT, Msg, TEXT, surface};
+use super::{BOLD, El, Msg, surface};
+use crate::palette::pal;
 use iced::{
     Color, Point, Rectangle, Renderer, Size, Theme, Vector, mouse,
     widget::{
@@ -124,10 +125,6 @@ pub(super) enum Icon {
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     PopIn,
 }
-
-/// Interactive icon color, matching channel and header controls.
-pub(super) const ICON: Color = iced::color!(0xb5bac1);
-pub(super) const ICON_OFF: Color = iced::color!(0x5c5f66);
 
 struct Glyph {
     icon: Icon,
@@ -670,7 +667,7 @@ impl canvas::Program<Msg> for Spine {
             f.stroke(
                 &path,
                 Stroke::default()
-                    .with_color(iced::color!(0x4e5058))
+                    .with_color(pal().icon_track)
                     .with_width(2.)
                     .with_line_cap(canvas::LineCap::Round)
                     .with_line_join(canvas::LineJoin::Round),
@@ -716,7 +713,7 @@ pub(super) fn hover_icon(
 }
 
 pub(super) fn tip<'a>(hint: impl text::IntoFragment<'a>) -> El<'a> {
-    container(text(hint).size(14).font(BOLD).color(TEXT))
+    container(text(hint).size(14).font(BOLD).color(pal().text_strong))
         .padding([6, 10])
         .into()
 }
@@ -728,7 +725,7 @@ pub(super) fn with_tip<'a>(
 ) -> El<'a> {
     tooltip(content, tip(hint), position)
         .gap(6)
-        .style(|_| surface(FLOAT, 5.))
+        .style(|_| surface(pal().bg_floating, 5.))
         .into()
 }
 
@@ -741,13 +738,17 @@ pub(super) fn icon_button<'a>(
     position: tooltip::Position,
 ) -> El<'a> {
     let color = if action.is_none() {
-        ICON_OFF
+        pal().icon_off
     } else if active {
-        TEXT
+        pal().text_strong
     } else {
-        ICON
+        pal().icon
     };
-    let hover = if action.is_none() { color } else { TEXT };
+    let hover = if action.is_none() {
+        color
+    } else {
+        pal().text_strong
+    };
     let control = button(hover_icon(glyph, 22., 32., color, hover))
         .padding(0)
         .style(|_, _| button::Style::default())

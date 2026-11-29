@@ -1,15 +1,16 @@
 use super::presence::with_dot;
 use super::{
-    ACTIVE, App, BLURPLE, BODY, BOLD, CHANNEL, El, FLOAT, HOVER, Icon, MUTED, Msg, RED, SIDE, TEXT,
-    face, icon_button, input_style, label_owned, plain, scroll_style, surface, thin_scrollbar,
+    App, BOLD, El, Icon, Msg, face, icon_button, input_style, label_owned, plain, scroll_style,
+    surface, thin_scrollbar,
 };
+use crate::palette::pal;
 use crate::{
     moderation::{Action, Kind},
     presence::Support,
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, color,
+    Border, Color, Fill,
     widget::{Column, Row, button, column, container, row, scrollable, text, text_input, tooltip},
 };
 
@@ -20,9 +21,9 @@ fn action_button<'a>(action: Action, msg: Option<Msg>) -> El<'a> {
         .on_press_maybe(msg)
         .style(move |_, s| {
             let (base, hover) = if danger {
-                (color!(0xda373c), color!(0xa12828))
+                (pal().button_danger, pal().button_danger_hover)
             } else {
-                (BLURPLE, color!(0x4752c4))
+                (pal().accent, pal().accent_hover)
             };
             button::Style {
                 background: Some(
@@ -80,7 +81,7 @@ pub(super) fn view(app: &App) -> El<'_> {
                 .width(Fill),
             button(text("Refresh").size(12))
                 .padding([2, 4])
-                .style(plain(CHANNEL, BODY))
+                .style(plain(pal().text_muted, pal().text_normal))
                 .on_press_maybe((app.connected && !busy).then_some(Msg::RefreshMembers))
         ]
         .spacing(6)
@@ -99,7 +100,7 @@ pub(super) fn view(app: &App) -> El<'_> {
         let presence = app.presence_of(id);
         let mut who = column![
             super::names::author(name, role(id), 16.),
-            text(id).size(12).color(MUTED),
+            text(id).size(12).color(pal().text_secondary),
         ]
         .spacing(2)
         .width(Fill);
@@ -108,7 +109,7 @@ pub(super) fn view(app: &App) -> El<'_> {
                 Some(message) => format!("{} · {message}", p.status.label()),
                 None => p.status.label().to_owned(),
             };
-            who = who.push(text(line).size(12).color(BODY));
+            who = who.push(text(line).size(12).color(pal().text_normal));
         }
         let mut card = column![
             row![
@@ -116,7 +117,7 @@ pub(super) fn view(app: &App) -> El<'_> {
                     face(name, app.member_picture(id), 48.),
                     48.,
                     presence.as_ref().map(|p| p.status),
-                    FLOAT
+                    pal().bg_floating
                 ),
                 who,
                 icon_button(
@@ -132,7 +133,7 @@ pub(super) fn view(app: &App) -> El<'_> {
             text(format!("MEMBERSHIP · {}", m.kind.label().to_uppercase()))
                 .size(12)
                 .font(BOLD)
-                .color(CHANNEL),
+                .color(pal().text_muted),
         ]
         .spacing(10);
         let mut actions = Row::new().spacing(6);
@@ -158,23 +159,31 @@ pub(super) fn view(app: &App) -> El<'_> {
                 .push(actions.wrap());
         }
         if busy {
-            card = card.push(text("Updating room membership…").size(12).color(MUTED));
+            card = card.push(
+                text("Updating room membership…")
+                    .size(12)
+                    .color(pal().text_secondary),
+            );
         }
         if !d.note.is_empty() {
-            card = card.push(text(&d.note).size(12).color(BODY));
+            card = card.push(text(&d.note).size(12).color(pal().text_normal));
         }
         panel = panel.push(
             container(card)
                 .padding(12)
                 .width(Fill)
-                .style(|_| surface(FLOAT, 8.)),
+                .style(|_| surface(pal().bg_floating, 8.)),
         );
     } else {
         if busy {
-            panel = panel.push(text("Updating room membership…").size(12).color(MUTED));
+            panel = panel.push(
+                text("Updating room membership…")
+                    .size(12)
+                    .color(pal().text_secondary),
+            );
         }
         if !d.note.is_empty() {
-            panel = panel.push(text(&d.note).size(12).color(BODY));
+            panel = panel.push(text(&d.note).size(12).color(pal().text_normal));
         }
     }
     let query = d.filter.trim().to_lowercase();
@@ -251,7 +260,7 @@ pub(super) fn view(app: &App) -> El<'_> {
             let mut label = text(name).size(15).wrapping(text::Wrapping::None);
             let title: El = match role(id) {
                 Some(role) => {
-                    let tint = super::names::color(Some(role), TEXT);
+                    let tint = super::names::color(Some(role), pal().text_strong);
                     label = label.color(Color {
                         a: if dim { 0.55 } else { 1. },
                         ..tint
@@ -269,13 +278,17 @@ pub(super) fn view(app: &App) -> El<'_> {
                         face(name, app.member_picture(id), 32.),
                         32.,
                         presence.map(|p| p.status),
-                        if selected { ACTIVE } else { SIDE }
+                        if selected {
+                            pal().selected
+                        } else {
+                            pal().bg_secondary
+                        }
                     ),
                     column![
                         title,
                         text(second)
                             .size(12)
-                            .color(CHANNEL)
+                            .color(pal().text_muted)
                             .wrapping(text::Wrapping::None)
                     ]
                     .spacing(1)
@@ -288,18 +301,18 @@ pub(super) fn view(app: &App) -> El<'_> {
             .on_press(Msg::SelectMember(id.clone()))
             .style(move |_, s| button::Style {
                 background: if selected {
-                    Some(ACTIVE.into())
+                    Some(pal().selected.into())
                 } else if s == button::Status::Hovered {
-                    Some(HOVER.into())
+                    Some(pal().hover.into())
                 } else {
                     None
                 },
                 text_color: if selected || s == button::Status::Hovered {
-                    TEXT
+                    pal().text_strong
                 } else if dim {
-                    color!(0x80848e)
+                    pal().icon_channel
                 } else {
-                    BODY
+                    pal().text_normal
                 },
                 border: Border::default().rounded(4),
                 ..Default::default()
@@ -308,14 +321,20 @@ pub(super) fn view(app: &App) -> El<'_> {
         }
     }
     if total == 0 && !busy {
-        list = list
-            .push(container(text("No matching members.").size(13).color(MUTED)).padding([12, 8]));
+        list = list.push(
+            container(
+                text("No matching members.")
+                    .size(13)
+                    .color(pal().text_secondary),
+            )
+            .padding([12, 8]),
+        );
     }
     if total > 80 {
         panel = panel.push(
             text(format!("Showing 80 of {total}. Type to narrow the list."))
                 .size(12)
-                .color(RED),
+                .color(pal().danger),
         );
     }
     container(
@@ -328,6 +347,6 @@ pub(super) fn view(app: &App) -> El<'_> {
     )
     .width(240)
     .height(Fill)
-    .style(|_| surface(SIDE, 0.))
+    .style(|_| surface(pal().bg_secondary, 0.))
     .into()
 }

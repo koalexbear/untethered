@@ -8,11 +8,11 @@ mod audit;
 mod roles;
 
 use super::{
-    ACTIVE, App, BLURPLE, BODY, BOLD, CHANNEL, CHAT, El, FLOAT, GREEN, HOVER, ICON, Icon, LINE,
-    MUTED, Msg, RAIL, SIDE, TEXT, face, icon, icon_button, input_style, label, line_rule, plain,
+    App, BOLD, El, Icon, Msg, face, icon, icon_button, input_style, label, line_rule, plain,
     primary, scroll_style, surface, thin_scrollbar, with_tip,
 };
 use crate::engine::packs::ROOM_PACK;
+use crate::palette::pal;
 use crate::{
     engine::{
         packs::Pack,
@@ -26,7 +26,7 @@ use crate::{
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Length, Padding, Theme, color,
+    Border, Color, Fill, Length, Padding, Theme,
     widget::{
         Column, Space, button, column, container, image, opaque, row, scrollable, text, text_input,
         tooltip,
@@ -38,23 +38,23 @@ fn msg(input: Input) -> Msg {
 }
 
 fn caption(s: &str) -> El<'_> {
-    text(s).size(12).color(CHANNEL).into()
+    text(s).size(12).color(pal().text_muted).into()
 }
 
 /// A value this account can't change, where its field would be.
 fn value_box(value: &str, empty: &'static str) -> El<'static> {
     let shown = if value.trim().is_empty() {
-        text(empty).size(16).color(CHANNEL)
+        text(empty).size(16).color(pal().text_muted)
     } else {
-        text(value.to_owned()).size(16).color(BODY)
+        text(value.to_owned()).size(16).color(pal().text_normal)
     };
     container(shown)
         .padding(10)
         .width(Fill)
         .style(|_| container::Style {
-            background: Some(RAIL.into()),
+            background: Some(pal().bg_tertiary.into()),
             border: Border {
-                color: LINE,
+                color: pal().border,
                 width: 1.,
                 radius: 4.0.into(),
             },
@@ -67,14 +67,14 @@ fn secondary(_: &Theme, s: button::Status) -> button::Style {
     button::Style {
         background: Some(
             match s {
-                button::Status::Hovered | button::Status::Pressed => color!(0x6d6f78),
-                button::Status::Disabled => color!(0x3f4147),
-                button::Status::Active => color!(0x4e5058),
+                button::Status::Hovered | button::Status::Pressed => pal().button_secondary_hover,
+                button::Status::Disabled => pal().button_secondary_disabled,
+                button::Status::Active => pal().button_secondary,
             }
             .into(),
         ),
         text_color: if s == button::Status::Disabled {
-            CHANNEL
+            pal().text_muted
         } else {
             Color::WHITE
         },
@@ -122,7 +122,11 @@ pub(super) fn upload_buttons<'a>(at: PackAt, ready: bool) -> El<'a> {
 }
 
 fn heading(title: &str) -> El<'_> {
-    text(title).size(20).font(BOLD).color(TEXT).into()
+    text(title)
+        .size(20)
+        .font(BOLD)
+        .color(pal().text_strong)
+        .into()
 }
 
 /// One choice of a segmented control.
@@ -133,9 +137,9 @@ fn segment(label: &'static str, chosen: bool, on: Option<Msg>) -> El<'static> {
         .style(move |_, s| button::Style {
             background: Some(
                 if chosen {
-                    BLURPLE
+                    pal().accent
                 } else if s == button::Status::Hovered {
-                    HOVER
+                    pal().hover
                 } else {
                     Color::TRANSPARENT
                 }
@@ -144,9 +148,9 @@ fn segment(label: &'static str, chosen: bool, on: Option<Msg>) -> El<'static> {
             text_color: if chosen {
                 Color::WHITE
             } else if s == button::Status::Disabled {
-                CHANNEL
+                pal().text_muted
             } else {
-                MUTED
+                pal().text_secondary
             },
             border: Border::default().rounded(3),
             ..Default::default()
@@ -164,7 +168,7 @@ impl App {
                 text(self.settings_value(Field::Name).to_uppercase())
                     .size(12)
                     .font(BOLD)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .wrapping(text::Wrapping::None)
             )
             .padding([6, 10])
@@ -182,14 +186,18 @@ impl App {
         ] {
             if tab == Tab::AuditLog {
                 nav = nav.push(
-                    container(text("MODERATION").size(12).font(BOLD).color(CHANNEL)).padding(
-                        Padding {
-                            top: 16.,
-                            right: 10.,
-                            bottom: 6.,
-                            left: 10.,
-                        },
-                    ),
+                    container(
+                        text("MODERATION")
+                            .size(12)
+                            .font(BOLD)
+                            .color(pal().text_muted),
+                    )
+                    .padding(Padding {
+                        top: 16.,
+                        right: 10.,
+                        bottom: 6.,
+                        left: 10.,
+                    }),
                 );
             }
             let active = page.tab == tab;
@@ -201,15 +209,19 @@ impl App {
                     .style(move |_, s| button::Style {
                         background: Some(
                             if active {
-                                ACTIVE
+                                pal().selected
                             } else if s == button::Status::Hovered {
-                                HOVER
+                                pal().hover
                             } else {
                                 Color::TRANSPARENT
                             }
                             .into(),
                         ),
-                        text_color: if active { TEXT } else { MUTED },
+                        text_color: if active {
+                            pal().text_strong
+                        } else {
+                            pal().text_secondary
+                        },
                         border: Border::default().rounded(4),
                         ..Default::default()
                     }),
@@ -225,7 +237,7 @@ impl App {
                 bottom: 20.,
                 left: 20.,
             })
-            .style(|_| surface(SIDE, 0.));
+            .style(|_| surface(pal().bg_secondary, 0.));
 
         let body = match page.tab {
             Tab::Overview => self.overview(page, space),
@@ -240,20 +252,20 @@ impl App {
         let notice: El = if self.settings_read_only(page) {
             container(
                 row![
-                    icon(Icon::Lock, 16., MUTED),
+                    icon(Icon::Lock, 16., pal().text_secondary),
                     text(
                         "You can view these settings. Changing them needs a role with more \
                          power in this server."
                     )
                     .size(14)
-                    .color(MUTED)
+                    .color(pal().text_secondary)
                 ]
                 .spacing(8)
                 .align_y(Center),
             )
             .padding(12)
             .width(Fill)
-            .style(|_| surface(SIDE, 6.))
+            .style(|_| surface(pal().bg_secondary, 6.))
             .into()
         } else {
             Space::new().into()
@@ -261,11 +273,15 @@ impl App {
         let note: El = match (&page.note, page.load_failed) {
             (Some(n), _) => text(&n.text)
                 .size(14)
-                .color(if n.problem { color!(0xffc785) } else { GREEN })
+                .color(if n.problem {
+                    pal().text_warning
+                } else {
+                    pal().positive
+                })
                 .into(),
             (None, true) => text("Couldn't load this server's settings. Showing what has synced.")
                 .size(14)
-                .color(color!(0xffc785))
+                .color(pal().text_warning)
                 .into(),
             (None, false) => Space::new().into(),
         };
@@ -278,16 +294,16 @@ impl App {
         .max_width(740);
         let close = column![
             with_tip(
-                button(container(icon(Icon::Close, 18., ICON)).center(36))
+                button(container(icon(Icon::Close, 18., pal().icon)).center(36))
                     .padding(0)
                     .on_press(msg(Input::Close))
                     .style(|_, s| button::Style {
-                        background: (s == button::Status::Hovered).then(|| HOVER.into()),
+                        background: (s == button::Status::Hovered).then(|| pal().hover.into()),
                         border: Border {
                             color: if s == button::Status::Hovered {
-                                BODY
+                                pal().text_normal
                             } else {
-                                ICON
+                                pal().icon
                             },
                             width: 2.,
                             radius: 18.0.into(),
@@ -297,7 +313,7 @@ impl App {
                 "Close",
                 tooltip::Position::Bottom
             ),
-            text("ESC").size(13).font(BOLD).color(CHANNEL)
+            text("ESC").size(13).font(BOLD).color(pal().text_muted)
         ]
         .spacing(8)
         .align_x(Center);
@@ -322,14 +338,14 @@ impl App {
         let right = container(column![main, self.unsaved_bar()].height(Fill))
             .width(Length::FillPortion(2))
             .height(Fill)
-            .style(|_| surface(CHAT, 0.));
+            .style(|_| surface(pal().bg_primary, 0.));
         // A background of its own: the halves' fractional widths can leave
         // a pixel between them, where the screen below would show.
         Some(opaque(
             container(row![left, right].height(Fill))
                 .width(Fill)
                 .height(Fill)
-                .style(|_| surface(SIDE, 0.)),
+                .style(|_| surface(pal().bg_secondary, 0.)),
         ))
     }
 
@@ -385,9 +401,9 @@ impl App {
         .style(|_, s| button::Style {
             background: Some(
                 match s {
-                    button::Status::Hovered | button::Status::Pressed => color!(0x1a7f45),
-                    button::Status::Disabled => color!(0x3f4147),
-                    button::Status::Active => GREEN,
+                    button::Status::Hovered | button::Status::Pressed => pal().button_save_hover,
+                    button::Status::Disabled => pal().button_secondary_disabled,
+                    button::Status::Active => pal().positive,
                 }
                 .into(),
             ),
@@ -397,7 +413,7 @@ impl App {
         });
         let reset = button(text("Reset").size(14))
             .padding([8, 12])
-            .style(plain(BODY, Color::WHITE))
+            .style(plain(pal().text_normal, pal().text_active))
             .on_press_maybe((!saving).then_some(msg(Input::Reset)));
         let words = if self.settings_valid() {
             "Careful — you have unsaved changes!"
@@ -406,13 +422,17 @@ impl App {
         };
         container(
             container(
-                row![text(words).size(14).color(BODY).width(Fill), reset, save]
-                    .spacing(8)
-                    .align_y(Center),
+                row![
+                    text(words).size(14).color(pal().text_normal).width(Fill),
+                    reset,
+                    save
+                ]
+                .spacing(8)
+                .align_y(Center),
             )
             .padding([10, 16])
             .max_width(700)
-            .style(|_| surface(FLOAT, 6.)),
+            .style(|_| surface(pal().bg_floating, 6.)),
         )
         .padding(Padding {
             top: 0.,
@@ -445,7 +465,7 @@ impl App {
                 icon_controls = icon_controls.push(
                     button(text("Remove").size(14))
                         .padding([2, 4])
-                        .style(plain(MUTED, Color::WHITE))
+                        .style(plain(pal().text_secondary, pal().text_active))
                         .on_press_maybe(ready.then(|| msg(Input::RemovePicture(Kind::Icon)))),
                 );
             }
@@ -489,7 +509,10 @@ impl App {
         .spacing(20)
         .width(Fill);
         let icon_hint = column![
-            text("Server icon").size(16).font(BOLD).color(TEXT),
+            text("Server icon")
+                .size(16)
+                .font(BOLD)
+                .color(pal().text_strong),
             caption(if may_icon {
                 "We recommend an image of at least 512 × 512."
             } else {
@@ -517,7 +540,7 @@ impl App {
                     "No banner"
                 })
                 .size(14)
-                .color(CHANNEL),
+                .color(pal().text_muted),
             )
             .center(Fill)
             .into(),
@@ -533,7 +556,7 @@ impl App {
                 banner_controls = banner_controls.push(
                     button(text("Remove").size(14))
                         .padding([2, 4])
-                        .style(plain(MUTED, Color::WHITE))
+                        .style(plain(pal().text_secondary, pal().text_active))
                         .on_press_maybe(ready.then(|| msg(Input::RemovePicture(Kind::Banner)))),
                 );
             }
@@ -547,7 +570,7 @@ impl App {
             container(preview)
                 .width(330)
                 .height(186)
-                .style(|_| surface(super::TRAY, 8.)),
+                .style(|_| surface(pal().bg_secondary_alt, 8.)),
             banner_controls,
         ]
         .spacing(8);
@@ -558,7 +581,7 @@ impl App {
                 column![icon_hint, fields].spacing(20).width(Fill)
             ]
             .spacing(24),
-            line_rule(LINE),
+            line_rule(pal().border),
             banner,
         ]
         .spacing(24)
@@ -572,7 +595,7 @@ impl App {
              Nheko). Other clients show the :shortcode:.",
         )
         .size(14)
-        .color(MUTED);
+        .color(pal().text_secondary);
         self.room_pack_editor(
             page,
             &page.space,
@@ -621,7 +644,7 @@ impl App {
                         })
                         .size(16)
                         .font(BOLD)
-                        .color(TEXT),
+                        .color(pal().text_strong),
                         if may {
                             small_button(
                                 "Create Emoji Pack",
@@ -681,17 +704,29 @@ impl App {
                 text(format!("{} — {}", title.to_uppercase(), pack.images.len()))
                     .size(12)
                     .font(BOLD)
-                    .color(CHANNEL)
+                    .color(pal().text_muted)
                     .width(Fill),
             ],
             row![
-                text("IMAGE").size(12).font(BOLD).color(CHANNEL).width(64),
-                text("NAME").size(12).font(BOLD).color(CHANNEL).width(Fill),
-                text("USE AS").size(12).font(BOLD).color(CHANNEL).width(190),
+                text("IMAGE")
+                    .size(12)
+                    .font(BOLD)
+                    .color(pal().text_muted)
+                    .width(64),
+                text("NAME")
+                    .size(12)
+                    .font(BOLD)
+                    .color(pal().text_muted)
+                    .width(Fill),
+                text("USE AS")
+                    .size(12)
+                    .font(BOLD)
+                    .color(pal().text_muted)
+                    .width(190),
                 Space::new().width(32),
             ]
             .spacing(12),
-            line_rule(LINE),
+            line_rule(pal().border),
         ]
         .spacing(8);
         if pack.images.is_empty() {
@@ -728,20 +763,28 @@ impl App {
                 .style(input_style)
                 .into(),
             None if editable => with_tip(
-                button(text(format!(":{}:", img.shortcode)).size(15).color(BODY))
-                    .padding([6, 8])
-                    .on_press(msg(Input::Rename(at.clone(), img.shortcode.clone())))
-                    .style(|_, s| button::Style {
-                        background: (s == button::Status::Hovered).then(|| RAIL.into()),
-                        border: Border::default().rounded(4),
-                        ..Default::default()
-                    }),
+                button(
+                    text(format!(":{}:", img.shortcode))
+                        .size(15)
+                        .color(pal().text_normal),
+                )
+                .padding([6, 8])
+                .on_press(msg(Input::Rename(at.clone(), img.shortcode.clone())))
+                .style(|_, s| button::Style {
+                    background: (s == button::Status::Hovered).then(|| pal().bg_tertiary.into()),
+                    border: Border::default().rounded(4),
+                    ..Default::default()
+                }),
                 "Rename",
                 tooltip::Position::Top,
             ),
-            None => container(text(format!(":{}:", img.shortcode)).size(15).color(BODY))
-                .padding([6, 8])
-                .into(),
+            None => container(
+                text(format!(":{}:", img.shortcode))
+                    .size(15)
+                    .color(pal().text_normal),
+            )
+            .padding([6, 8])
+            .into(),
         };
         let usage = Usage::from_flags(img.emoticon, img.sticker);
         let choose = |u: Usage| {
@@ -758,7 +801,7 @@ impl App {
                 .spacing(2),
             )
             .padding(2)
-            .style(|_| surface(RAIL, 4.))
+            .style(|_| surface(pal().bg_tertiary, 4.))
             .into()
         } else {
             text(match usage {
@@ -767,7 +810,7 @@ impl App {
                 Usage::Both => "Emoji and sticker",
             })
             .size(14)
-            .color(MUTED)
+            .color(pal().text_secondary)
             .into()
         };
         let delete: El = if editable {
@@ -814,7 +857,7 @@ impl App {
                      drag them in the channel list."
                 )
                 .size(14)
-                .color(MUTED),
+                .color(pal().text_secondary),
                 reorder
             ]
             .spacing(12)
@@ -888,7 +931,7 @@ impl App {
                 container(icon(
                     if r.voice { Icon::Speaker } else { Icon::Hash },
                     20.,
-                    ICON
+                    pal().icon
                 ))
                 .padding(Padding {
                     top: 26.,
@@ -906,7 +949,7 @@ impl App {
         )
         .padding(16)
         .width(Fill)
-        .style(|_| surface(SIDE, 8.))
+        .style(|_| surface(pal().bg_secondary, 8.))
         .into()
     }
 }
@@ -960,19 +1003,19 @@ impl App {
             .map_or("", |r| r.name.as_str());
         let back = button(
             row![
-                icon(Icon::ChevronLeft, 16., MUTED),
+                icon(Icon::ChevronLeft, 16., pal().text_secondary),
                 text("Back to Channels").size(14)
             ]
             .spacing(4)
             .align_y(Center),
         )
         .padding([4, 8])
-        .style(plain(MUTED, BODY))
+        .style(plain(pal().text_secondary, pal().text_normal))
         .on_press(msg(Input::ChannelPacks(None)));
         let intro = column![
             row![
-                icon(Icon::Hash, 20., ICON),
-                text(name).size(18).font(BOLD).color(TEXT)
+                icon(Icon::Hash, 20., pal().icon),
+                text(name).size(18).font(BOLD).color(pal().text_strong)
             ]
             .spacing(8)
             .align_y(Center),
@@ -982,7 +1025,7 @@ impl App {
                  Discord has no channel emoji; for the whole server, use the Emoji tab."
             ))
             .size(14)
-            .color(MUTED),
+            .color(pal().text_secondary),
         ]
         .spacing(8);
         column![
@@ -1002,11 +1045,11 @@ impl App {
 }
 
 fn caption_owned(s: String) -> El<'static> {
-    text(s).size(12).color(CHANNEL).into()
+    text(s).size(12).color(pal().text_muted).into()
 }
 
 fn label_owned(s: String) -> El<'static> {
-    text(s).font(BOLD).size(12).color(CHANNEL).into()
+    text(s).font(BOLD).size(12).color(pal().text_muted).into()
 }
 
 impl App {

@@ -23,10 +23,10 @@
 //! `go-live-apps-refresh`, `go-live-cancel`, `go-live-confirm` (text: Go
 //! Live or Apply) and, while sharing, `go-live-stop`.
 use super::{
-    ACTIVE, BLURPLE, BODY, BOLD, El, FIELD, FLOAT, LINE, MUTED, Msg, RED, SIDE, TEXT, label, nav,
-    primary, surface,
+    BOLD, El, Msg, label, nav, primary, surface,
     voice_panel::{choice_item, menu_item},
 };
+use crate::palette::pal;
 use crate::{
     App,
     desktop_call::{
@@ -37,19 +37,17 @@ use crate::{
 };
 use iced::{
     Alignment::Center,
-    Border, Color, Fill, Padding, color,
+    Border, Color, Fill, Padding,
     widget::{Column, Row, Space, button, column, container, row, scrollable, text},
 };
 
-use super::icons::{ICON, Icon, hover_icon, icon};
+use super::icons::{Icon, hover_icon, icon};
 
 pub(super) const SHEET_WIDTH: f32 = 360.;
 /// The sheet's tallest, and what its padding, the footer's buttons and the
 /// gap above them take of it.
 const SHEET_HEIGHT: f32 = 700.;
 const FOOTER_ROOM: f32 = 28. + 14. + 40.;
-/// The note under 60 fps when software encodes it (calls plan C1).
-const WARN: Color = color!(0xf0b232);
 
 impl App {
     /// The sheet, while there's a running call to share in.
@@ -63,13 +61,23 @@ impl App {
         } else {
             "Go Live"
         };
-        let close = button(hover_icon(Icon::Close, 18., 28., ICON, TEXT))
-            .padding(0)
-            .style(|_, _| button::Style::default())
-            .on_press(Msg::VoiceMenu(None));
+        let close = button(hover_icon(
+            Icon::Close,
+            18.,
+            28.,
+            pal().icon,
+            pal().text_strong,
+        ))
+        .padding(0)
+        .style(|_, _| button::Style::default())
+        .on_press(Msg::VoiceMenu(None));
         let mut body = column![
             row![
-                text(title).size(18).font(BOLD).color(TEXT).width(Fill),
+                text(title)
+                    .size(18)
+                    .font(BOLD)
+                    .color(pal().text_strong)
+                    .width(Fill),
                 tag("go-live-close", "", "Close", close),
             ]
             .align_y(Center),
@@ -79,7 +87,7 @@ impl App {
                 "Stream a screen or window to everyone in the call."
             })
             .size(12)
-            .color(MUTED),
+            .color(pal().text_secondary),
         ]
         .spacing(14)
         .width(Fill);
@@ -154,7 +162,7 @@ impl App {
                 "",
                 text("60 FPS is encoded in software: expect heavy CPU use.")
                     .size(12)
-                    .color(WARN),
+                    .color(pal().warning),
             ));
         }
         body = body.push(section("FRAME RATE", rate));
@@ -193,11 +201,11 @@ impl App {
                 })
                 .style(|_| container::Style {
                     border: Border {
-                        color: color!(0x26272b),
+                        color: pal().border_card,
                         width: 1.,
                         radius: 8.0.into(),
                     },
-                    ..surface(FLOAT, 8.)
+                    ..surface(pal().bg_floating, 8.)
                 }),
         ))
     }
@@ -265,7 +273,7 @@ impl App {
         column![
             list,
             row![
-                text(hint).size(12).color(MUTED).width(Fill),
+                text(hint).size(12).color(pal().text_secondary).width(Fill),
                 tag("go-live-apps-refresh", "", "", refresh),
             ]
             .spacing(8)
@@ -316,7 +324,7 @@ fn codec_choice<'a>(codec: Codec, planned: Choice, running: Option<&Encoder>) ->
             "go-live-codec-note",
             if hardware { "hardware" } else { "software" },
             note.clone(),
-            text(note).size(12).color(MUTED),
+            text(note).size(12).color(pal().text_secondary),
         ),
     ]
     .spacing(6)
@@ -337,17 +345,29 @@ fn source_card<'a>(
     chosen: bool,
     pick: Pick,
 ) -> El<'a> {
-    let badge = container(icon(glyph, 20., if chosen { TEXT } else { ICON }))
-        .center_x(36)
-        .center_y(36)
-        .style(|_| surface(FIELD, 6.));
+    let badge = container(icon(
+        glyph,
+        20.,
+        if chosen {
+            pal().text_strong
+        } else {
+            pal().icon
+        },
+    ))
+    .center_x(36)
+    .center_y(36)
+    .style(|_| surface(pal().bg_input, 6.));
     let radio = container(Space::new().width(8).height(8))
         .center_x(18)
         .center_y(18)
         .style(move |_| container::Style {
-            background: chosen.then(|| Color::WHITE.into()),
+            background: chosen.then(|| pal().text_active.into()),
             border: Border {
-                color: if chosen { BLURPLE } else { MUTED },
+                color: if chosen {
+                    pal().accent
+                } else {
+                    pal().text_secondary
+                },
                 width: if chosen { 5. } else { 2. },
                 radius: 9.0.into(),
             },
@@ -357,8 +377,8 @@ fn source_card<'a>(
         row![
             badge,
             column![
-                text(title).size(14).font(BOLD).color(TEXT),
-                text(detail).size(12).color(MUTED),
+                text(title).size(14).font(BOLD).color(pal().text_strong),
+                text(detail).size(12).color(pal().text_secondary),
             ]
             .spacing(2)
             .width(Fill),
@@ -372,18 +392,18 @@ fn source_card<'a>(
     .style(move |_, s| button::Style {
         background: Some(
             if s == button::Status::Hovered {
-                color!(0x2e3035)
+                pal().row_hover
             } else {
-                SIDE
+                pal().bg_secondary
             }
             .into(),
         ),
         border: Border {
-            color: if chosen { BLURPLE } else { LINE },
+            color: if chosen { pal().accent } else { pal().border },
             width: if chosen { 2. } else { 1. },
             radius: 8.0.into(),
         },
-        text_color: TEXT,
+        text_color: pal().text_strong,
         ..Default::default()
     })
     .on_press_maybe((!chosen).then_some(Msg::GoLive(GoLiveMsg::Pick(pick))));
@@ -406,13 +426,17 @@ fn segmented<'a, const N: usize>(items: [(String, String, bool, GoLiveMsg); N]) 
             button::Style {
                 background: Some(
                     match (chosen, hovered) {
-                        (true, _) => BLURPLE,
-                        (false, true) => ACTIVE,
-                        (false, false) => FIELD,
+                        (true, _) => pal().accent,
+                        (false, true) => pal().selected,
+                        (false, false) => pal().bg_input,
                     }
                     .into(),
                 ),
-                text_color: if chosen { Color::WHITE } else { BODY },
+                text_color: if chosen {
+                    Color::WHITE
+                } else {
+                    pal().text_normal
+                },
                 border: Border::default().rounded(6),
                 ..Default::default()
             }
@@ -438,10 +462,10 @@ fn footer<'a>(sharing: bool) -> El<'a> {
                 style.text_color = if matches!(s, button::Status::Hovered) {
                     Color::WHITE
                 } else {
-                    RED
+                    pal().danger
                 };
                 if matches!(s, button::Status::Hovered | button::Status::Pressed) {
-                    style.background = Some(color!(0xa12828).into());
+                    style.background = Some(pal().button_danger_hover.into());
                 }
                 style
             })

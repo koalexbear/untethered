@@ -3,11 +3,9 @@
 //! Account is `settings_view` in view.rs; Voice & Video (calls plan U2) is
 //! here; Appearance, Notifications, Keybinds and Privacy (S1) are
 //! view/settings_pages.rs.
-use super::{
-    ACTIVE, BODY, CHAT, El, HOVER, ICON, Icon, Msg, SIDE, TEXT, icon, label, scroll_style, surface,
-    thin_scrollbar, with_tip,
-};
+use super::{El, Icon, Msg, icon, label, scroll_style, surface, thin_scrollbar, with_tip};
 use crate::App;
+use crate::palette::pal;
 use iced::{
     Alignment::Center,
     Border, Fill, Length, Padding,
@@ -69,12 +67,16 @@ impl App {
                     .padding([6, 10])
                     .style(move |_, s| button::Style {
                         background: if selected {
-                            Some(ACTIVE.into())
+                            Some(pal().selected.into())
                         } else {
                             matches!(s, button::Status::Hovered | button::Status::Pressed)
-                                .then(|| HOVER.into())
+                                .then(|| pal().hover.into())
                         },
-                        text_color: if selected { TEXT } else { BODY },
+                        text_color: if selected {
+                            pal().text_strong
+                        } else {
+                            pal().text_normal
+                        },
                         border: Border::default().rounded(4),
                         ..Default::default()
                     })
@@ -122,22 +124,22 @@ impl App {
                 bottom: 20.,
                 left: 20.,
             })
-            .style(|_| surface(SIDE, 0.));
+            .style(|_| surface(pal().bg_secondary, 0.));
         let close = column![
             tagged(
                 "settings-close",
                 "",
                 with_tip(
-                    button(container(icon(Icon::Close, 18., ICON)).center(36))
+                    button(container(icon(Icon::Close, 18., pal().icon)).center(36))
                         .padding(0)
                         .on_press(Msg::Back)
                         .style(|_, s| button::Style {
-                            background: (s == button::Status::Hovered).then(|| HOVER.into()),
+                            background: (s == button::Status::Hovered).then(|| pal().hover.into()),
                             border: Border {
                                 color: if s == button::Status::Hovered {
-                                    BODY
+                                    pal().text_normal
                                 } else {
-                                    ICON
+                                    pal().icon
                                 },
                                 width: 2.,
                                 radius: 18.0.into(),
@@ -148,7 +150,10 @@ impl App {
                     tooltip::Position::Bottom
                 )
             ),
-            text("ESC").size(13).font(super::BOLD).color(super::CHANNEL)
+            text("ESC")
+                .size(13)
+                .font(super::BOLD)
+                .color(pal().text_muted)
         ]
         .spacing(8)
         .align_x(Center);
@@ -179,7 +184,7 @@ impl App {
         )
         .width(Length::FillPortion(2))
         .height(Fill)
-        .style(|_| surface(CHAT, 0.));
+        .style(|_| surface(pal().bg_primary, 0.));
         // The dialog's slot is always there, so the page keeps its widgets'
         // state as the dialog comes and goes.
         #[cfg(target_os = "linux")]
@@ -195,9 +200,9 @@ impl App {
 #[cfg(target_os = "linux")]
 mod voice {
     use super::super::{
-        ACTIVE, BODY, BOLD, CHANNEL, CHAT, El, FLOAT, ICON, Icon, LINE, MUTED, Msg, SIDE, TEXT,
-        icon, label, popover, primary, surface, voice_settings,
+        BOLD, El, Icon, Msg, icon, label, popover, primary, surface, voice_settings,
     };
+    use crate::palette::pal;
     use crate::{
         App,
         call_devices::Port,
@@ -207,7 +212,7 @@ mod voice {
     };
     use iced::{
         Alignment::Center,
-        Border, Color, Fill, Length, Padding, Theme, color,
+        Border, Color, Fill, Length, Padding, Theme,
         widget::{
             Column, Space, button, column, container, image, opaque, radio, row, scrollable,
             slider, text,
@@ -220,14 +225,14 @@ mod voice {
     }
 
     fn note<'a>(s: impl text::IntoFragment<'a>) -> El<'a> {
-        text(s).size(13).color(MUTED).into()
+        text(s).size(13).color(pal().text_secondary).into()
     }
 
     fn divider() -> El<'static> {
         container(Space::new())
             .width(Fill)
             .height(1)
-            .style(|_| surface(LINE, 0.))
+            .style(|_| surface(pal().border, 0.))
             .into()
     }
 
@@ -236,14 +241,16 @@ mod voice {
         button::Style {
             background: Some(
                 match s {
-                    button::Status::Hovered | button::Status::Pressed => color!(0x6d6f78),
-                    button::Status::Disabled => color!(0x3f4147),
-                    button::Status::Active => color!(0x4e5058),
+                    button::Status::Hovered | button::Status::Pressed => {
+                        pal().button_secondary_hover
+                    }
+                    button::Status::Disabled => pal().button_secondary_disabled,
+                    button::Status::Active => pal().button_secondary,
                 }
                 .into(),
             ),
             text_color: if s == button::Status::Disabled {
-                CHANNEL
+                pal().text_muted
             } else {
                 Color::WHITE
             },
@@ -260,7 +267,7 @@ mod voice {
                 .width(Fill)
                 .wrapping(text::Wrapping::WordOrGlyph)
         ]
-        .extend(chosen.then(|| icon(Icon::Check, 16., TEXT)))
+        .extend(chosen.then(|| icon(Icon::Check, 16., pal().text_strong)))
         .spacing(6)
         .align_y(Center);
         button(line)
@@ -270,14 +277,16 @@ mod voice {
                 let hovered = matches!(s, button::Status::Hovered | button::Status::Pressed);
                 button::Style {
                     background: if chosen {
-                        Some(ACTIVE.into())
+                        Some(pal().selected.into())
                     } else {
-                        hovered.then(|| color!(0x4752c4).into())
+                        hovered.then(|| pal().accent_hover.into())
                     },
-                    text_color: if chosen || hovered {
+                    text_color: if chosen {
+                        pal().text_active
+                    } else if hovered {
                         Color::WHITE
                     } else {
-                        BODY
+                        pal().text_normal
                     },
                     border: Border::default().rounded(4),
                     ..Default::default()
@@ -312,7 +321,7 @@ mod voice {
                 row![
                     label(title),
                     Space::new().width(Fill),
-                    text(format!("{value}%")).size(12).color(CHANNEL),
+                    text(format!("{value}%")).size(12).color(pal().text_muted),
                 ]
                 .align_y(Center),
                 tag(slider_name, "", "", level),
@@ -347,10 +356,14 @@ mod voice {
                 row![
                     text(shown)
                         .size(14)
-                        .color(TEXT)
+                        .color(pal().text_strong)
                         .width(Fill)
                         .wrapping(text::Wrapping::None),
-                    icon(Icon::ChevronDown, 14., if open { TEXT } else { ICON }),
+                    icon(
+                        Icon::ChevronDown,
+                        14.,
+                        if open { pal().text_strong } else { pal().icon }
+                    ),
                 ]
                 .spacing(6)
                 .align_y(Center),
@@ -358,7 +371,7 @@ mod voice {
             .width(Fill)
             .padding([9, 10])
             .style(|_, _| button::Style {
-                background: Some(color!(0x1e1f22).into()),
+                background: Some(pal().bg_tertiary.into()),
                 border: Border::default().rounded(4),
                 ..Default::default()
             })
@@ -412,11 +425,11 @@ mod voice {
                         .padding(6)
                         .style(|_| container::Style {
                             border: Border {
-                                color: color!(0x26272b),
+                                color: pal().border_card,
                                 width: 1.,
                                 radius: 8.0.into(),
                             },
-                            ..surface(FLOAT, 8.)
+                            ..surface(pal().bg_floating, 8.)
                         }),
                 )
             });
@@ -439,10 +452,15 @@ mod voice {
         pub(in crate::view) fn talk_key_settings(&self) -> El<'static> {
             let key = crate::hotkeys::window_key(self.voice.talk_key.as_deref());
             let name = crate::hotkeys::label(&key);
-            let field = container(text(name.clone()).size(14).font(BOLD).color(TEXT))
-                .width(Fill)
-                .padding([9, 10])
-                .style(|_| surface(color!(0x1e1f22), 4.));
+            let field = container(
+                text(name.clone())
+                    .size(14)
+                    .font(BOLD)
+                    .color(pal().text_strong),
+            )
+            .width(Fill)
+            .padding([9, 10])
+            .style(|_| surface(pal().bg_tertiary, 4.));
             let mut controls = row![
                 tag("ptt-key", "", name, field),
                 tag(
@@ -488,10 +506,10 @@ mod voice {
                 return Space::new().into();
             }
             let mut card = column![
-                text("Push to Talk").size(20).font(BOLD).color(TEXT),
+                text("Push to Talk").size(20).font(BOLD).color(pal().text_strong),
                 text("Press the key you want to hold to talk. A modifier such as Right Ctrl works on its own.")
                     .size(14)
-                    .color(BODY),
+                    .color(pal().text_normal),
             ]
             .spacing(12)
             .width(400);
@@ -515,10 +533,12 @@ mod voice {
                     "ptt-key-dialog",
                     "",
                     "",
-                    container(card).padding(20).style(|_| surface(CHAT, 8.)),
+                    container(card)
+                        .padding(20)
+                        .style(|_| surface(pal().bg_primary, 8.)),
                 ))
                 .center(Fill)
-                .style(|_| surface(Color::from_rgba8(0, 0, 0, 0.7), 0.)),
+                .style(|_| surface(pal().backdrop, 0.)),
             )
         }
 
@@ -591,7 +611,7 @@ mod voice {
                     .into(),
                 _ => container(
                     column![
-                        icon(Icon::Video, 28., ICON),
+                        icon(Icon::Video, 28., pal().icon),
                         text(if on {
                             "Starting the camera…"
                         } else if in_call {
@@ -600,7 +620,7 @@ mod voice {
                             "Test your camera here. Nothing is sent."
                         })
                         .size(13)
-                        .color(MUTED)
+                        .color(pal().text_secondary)
                     ]
                     .spacing(8)
                     .align_x(Center),
@@ -615,7 +635,7 @@ mod voice {
                 container(picture)
                     .width(320)
                     .height(180)
-                    .style(|_| surface(color!(0x1e1f22), 8.))
+                    .style(|_| surface(pal().bg_tertiary, 8.))
                     .clip(true),
             );
             let test = tag(
@@ -654,7 +674,10 @@ mod voice {
                 }
             };
             let page = column![
-                text("Voice & Video").size(20).font(BOLD).color(TEXT),
+                text("Voice & Video")
+                    .size(20)
+                    .font(BOLD)
+                    .color(pal().text_strong),
                 part(self.call_dock_compact()),
             ];
             let devices = row![
@@ -687,7 +710,7 @@ mod voice {
                     "Having mic issues? Start a test and say something: you’ll hear yourself as others would."
                 })
                 .size(14)
-                .color(MUTED),
+                .color(pal().text_secondary),
                 row![
                     tag(
                         "mic-test",
@@ -743,7 +766,7 @@ mod voice {
                         Space::new().width(Fill),
                         text(format!("{} ms", voice.release_delay))
                             .size(12)
-                            .color(CHANNEL),
+                            .color(pal().text_muted),
                     ]
                     .align_y(Center),
                     tag(
@@ -793,14 +816,14 @@ mod voice {
                 container(voice_rows)
                     .padding(16)
                     .width(Fill)
-                    .style(|_| surface(SIDE, 8.)),
+                    .style(|_| surface(pal().bg_secondary, 8.)),
             ))))
             .push(part(Some(group(
                 "VIDEO SETTINGS",
                 container(self.camera_settings())
                     .padding(16)
                     .width(Fill)
-                    .style(|_| surface(SIDE, 8.)),
+                    .style(|_| surface(pal().bg_secondary, 8.)),
             ))))
         }
     }

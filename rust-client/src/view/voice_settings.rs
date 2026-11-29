@@ -4,24 +4,21 @@
 //! over it, the echo cancellation and gain control switches, and noise
 //! suppression's three choices (Off, Standard, Strong). The page's mic test
 //! shows the same meter.
-use super::{BOLD, CHANNEL, El, GREEN, MUTED, Msg, label};
+use super::{BOLD, El, Msg, label};
+use crate::palette::pal;
 use crate::{
     call_settings::{Change, Event, Noise, THRESHOLD_RANGE, Voice},
     desktop_call::InputLevel,
     qa_layout::tag,
 };
 use iced::{
-    Border, Color, Fill, Point, Rectangle, Renderer, Size, Theme, color, mouse,
+    Border, Color, Fill, Point, Rectangle, Renderer, Size, Theme, mouse,
     widget::{
         canvas::{self, Canvas, Frame, Geometry, Path},
         checkbox, column, container, row, slider, stack, text,
     },
 };
 
-/// Discord's colours: below the threshold, above it, and the empty track.
-const BELOW: Color = color!(0xf0b232);
-const ABOVE: Color = GREEN;
-const TRACK: Color = color!(0x4e5058);
 /// The slider's handle; the meter is inset by it at both ends, so the
 /// handle sits on the level it sets.
 const HANDLE: f32 = 7.0;
@@ -64,18 +61,38 @@ impl canvas::Program<Msg> for Meter {
         match self.threshold {
             Some(t) => {
                 let split = x(t, w);
-                bar(&mut f, start, split, Color { a: 0.3, ..BELOW });
-                bar(&mut f, split, end, Color { a: 0.3, ..ABOVE });
-                bar(&mut f, start, level.min(split), BELOW);
-                bar(&mut f, split, level, ABOVE);
+                bar(
+                    &mut f,
+                    start,
+                    split,
+                    Color {
+                        a: 0.3,
+                        ..pal().warning
+                    },
+                );
+                bar(
+                    &mut f,
+                    split,
+                    end,
+                    Color {
+                        a: 0.3,
+                        ..pal().positive
+                    },
+                );
+                bar(&mut f, start, level.min(split), pal().warning);
+                bar(&mut f, split, level, pal().positive);
             }
             None => {
-                bar(&mut f, start, end, TRACK);
+                bar(&mut f, start, end, pal().slider_track);
                 bar(
                     &mut f,
                     start,
                     level,
-                    if self.level.voice { ABOVE } else { BELOW },
+                    if self.level.voice {
+                        pal().positive
+                    } else {
+                        pal().warning
+                    },
                 );
             }
         }
@@ -154,12 +171,12 @@ pub(super) fn sensitivity(voice: Voice, level: InputLevel, enabled: bool) -> El<
             handle: slider::Handle {
                 shape: slider::HandleShape::Circle { radius: HANDLE },
                 background: match status {
-                    slider::Status::Hovered | slider::Status::Dragged => Color::WHITE,
-                    slider::Status::Active => color!(0xe3e5e8),
+                    slider::Status::Hovered | slider::Status::Dragged => pal().slider_knob_hover,
+                    slider::Status::Active => pal().slider_knob,
                 }
                 .into(),
                 border_width: 1.,
-                border_color: color!(0x1e1f22),
+                border_color: pal().slider_knob_border,
             },
         });
         sensitivity = sensitivity.push(stack![
@@ -173,11 +190,11 @@ pub(super) fn sensitivity(voice: Voice, level: InputLevel, enabled: bool) -> El<
         ]);
         sensitivity = sensitivity.push(
             row![
-                text("Threshold").size(12).color(MUTED),
+                text("Threshold").size(12).color(pal().text_secondary),
                 text(format!("{:.0} dB", voice.threshold))
                     .size(12)
                     .font(BOLD)
-                    .color(CHANNEL),
+                    .color(pal().text_muted),
             ]
             .spacing(6),
         );
