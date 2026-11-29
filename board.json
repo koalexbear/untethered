@@ -1,26 +1,5 @@
 {
  "claims": {
-  "s5-windows-updates": {
-   "branch": "opencode/s5-windows-updates",
-   "claimed": "2026-11-29T19:47:49Z",
-   "notes": [],
-   "owner": "opencode/s5-windows-updates",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "packaging/windows",
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/src/engine/session.rs",
-    "rust-client/src/tray/autostart.rs",
-    "scripts/package-windows.ps1",
-    "scripts/qa_windows_updates.ps1"
-   ],
-   "status": "review",
-   "title": "Package signed Windows builds with App Installer updates and upgrade QA",
-   "updated": "2026-11-29T19:56:37Z",
-   "worktree": ".opencode/worktrees/s5-windows-updates"
-  },
   "upload-image-editor": {
    "branch": "opencode/upload-image-editor",
    "claimed": "2026-11-29T19:54:32Z",
@@ -912,6 +891,15 @@
    "owner": "opencode/notification-targets",
    "result": "merged as e413710 and pushed to main; message popup click focused the target message on Plasma 6.8.3, including from the tray",
    "title": "Open the notified message or call when a Linux desktop popup is clicked"
+  },
+  {
+   "branch": "opencode/s5-windows-updates",
+   "claimed": "2026-11-29T19:47:49Z",
+   "finished": "2026-11-29T21:04:04Z",
+   "id": "s5-windows-updates",
+   "owner": "opencode/s5-windows-updates",
+   "result": "merged as 654a069 and pushed to main; signed MSIX pairs and tamper detection checked, native Windows install/upgrade with session preservation still unverified",
+   "title": "Package signed Windows builds with App Installer updates and upgrade QA"
   }
  ]
 }

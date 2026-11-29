@@ -4,11 +4,11 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| s5-windows-updates | Package signed Windows builds with App Installer updates and upgrade QA | opencode/s5-windows-updates | `opencode/s5-windows-updates` | review | 2026-11-29T19:56:37Z | `README.md`, `ROADMAP.md`, `packaging/windows`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/src/engine/session.rs`, `rust-client/src/tray/autostart.rs`, `scripts/package-windows.ps1`, `scripts/qa_windows_updates.ps1` |
 | upload-image-editor | Crop, zoom and rotate upload previews across profile, banner and attachment pickers | opencode/upload-image-editor | `opencode/upload-image-editor` | review | 2026-11-29T20:15:59Z | `rust-client/src/account.rs`, `rust-client/src/engine/profile.rs`, `rust-client/src/image_editor.rs`, `rust-client/src/main.rs`, `rust-client/src/media.rs`, `rust-client/src/names.rs`, `rust-client/src/profile_fields.rs`, `rust-client/src/server_settings.rs`, `rust-client/src/view.rs`, `rust-client/src/view/discussions.rs`, `scripts/qa_emotes.py`, `scripts/qa_image_editor.py`, `scripts/qa_profiles.py`, `scripts/qa_server_settings.py` |
 
 ## Done
 
+- 2026-11-29 **s5-windows-updates** Package signed Windows builds with App Installer updates and upgrade QA (opencode/s5-windows-updates): merged as 654a069 and pushed to main; signed MSIX pairs and tamper detection checked, native Windows install/upgrade with session preservation still unverified
 - 2026-11-29 **notification-targets** Open the notified message or call when a Linux desktop popup is clicked (opencode/notification-targets): merged as e413710 and pushed to main; message popup click focused the target message on Plasma 6.8.3, including from the tray
 - 2026-11-29 **m10-windows-voice** M10: record and send voice messages on Windows (opencode/m10-windows-voice): merged as 2bf9a6f and pushed to main; Windows executable tested under Wine for cancellation, microphone release and encrypted Element playback; native Windows capture unverified
 - 2026-11-29 **s5-web-push** S5: closed-tab Chromium notifications via Matrix WebPush (opencode/s5-web-push): merged as 97bfe6b and pushed to main; Synapse pusher registration/removal, Chromium closed-tab notification and click-through verified with local transport; public relay not verified
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **U4** Go Live sheet and Watch Stream (u4-go-live): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **P4** Video playback on Windows (p4-windows): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **J5** Sign-in everywhere (codex-j5): merged as 35748ab; Chromium CAS sign-in and restore verified; manual MAS sign-in and matrix.org account creation passed
-- 2026-11-28 **ringtone-egg** Secret incoming ringtone (one in ten calls) (ringtone-egg): merged as 30b7661 and pushed to origin/main
