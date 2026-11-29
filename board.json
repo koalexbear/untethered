@@ -6,19 +6,24 @@
    "notes": [],
    "owner": "codex-j5",
    "paths": [
+    "rust-client/src/engine/account_ui.rs",
+    "rust-client/src/engine/app.rs",
     "rust-client/src/engine/browser.rs",
+    "rust-client/src/engine/mod.rs",
     "rust-client/src/engine/session.rs",
     "rust-client/src/engine/worker.rs",
+    "rust-client/src/main.rs",
     "rust-client/src/view/sdk_account.rs",
+    "rust-client/web/auth-callback.html",
     "rust-client/web/auth.js",
     "rust-client/web/engine.js",
     "rust-client/web/index.html",
     "scripts/qa_matrix_sdk.py",
     "scripts/qa_web_login.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Sign-in everywhere",
-   "updated": "2026-11-27T22:26:13Z",
+   "updated": "2026-11-29T01:11:53Z",
    "worktree": "."
   },
   "U4": {
@@ -134,6 +139,11 @@
      "at": "2026-11-29T01:04:34Z",
      "by": "claude/keybinds",
      "text": "keybinds: scripts/qa_voice_room.py, two spots: the wayland --room-ptt dialog check now expects Push to talk alone (the toggles in any app are unset by default), and check_ptt(..., sfu=(secret,users[0])) for the global Toggle mute step. Builds on overnight."
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "u4-go-live",
@@ -227,6 +237,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "u6-stage",
@@ -269,6 +284,11 @@
      "at": "2026-11-29T01:02:36Z",
      "by": "rnnoise",
      "text": "rnnoise: FYI experiments/rtc-audio/README.md: 'Verify voice processing' Noise and Defaults bullets, and the C4 call-quality paragraph's last sentence (noise toggle); scripts/qa_layout.py: one docstring line (voice-noise-*). Separate spots from encoding."
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "c1-encoding",
@@ -457,6 +477,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares README.md, ROADMAP.md, experiments/rtc-audio/run_element.sh, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "c3-group-calls",
@@ -535,6 +560,11 @@
      "at": "2026-11-29T01:02:40Z",
      "by": "rnnoise",
      "text": "rnnoise: builds on overnight. scripts/qa_call_quality.py noise section rewritten: page choices voice-noise-strong/-standard/-off replace the voice-noise switch; it now picks Strong, toggles off and back (must return to Strong), restores. view/voice_panel.rs: tooltip says 'Noise suppression: Standard/Strong/off' (Noise import); the toggle still sends Change::NoiseSuppression."
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "c4-connection",
@@ -598,6 +628,11 @@
      "at": "2026-11-29T01:02:38Z",
      "by": "rnnoise",
      "text": "rnnoise: FYI scripts/qa_layout.py: one docstring line in the Voice & Video page list (voice-noise-strong/-standard/-off replace voice-noise)."
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "c5-popout",
@@ -638,6 +673,11 @@
      "at": "2026-11-29T01:02:34Z",
      "by": "rnnoise",
      "text": "rnnoise: small shared edits: view/settings_pages.rs 'fn choice' is now pub(super) (reused for the Voice & Video page's three noise-suppression radios); scripts/qa_layout.py docstring's Voice & Video line: voice-noise replaced by voice-noise-strong/-standard/-off. Nothing else in your files."
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "keybinds",
@@ -729,6 +769,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares README.md, ROADMAP.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T01:11:53Z",
+     "by": "codex-j5",
+     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
     }
    ],
    "owner": "gaps-sweep",
