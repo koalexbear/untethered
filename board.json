@@ -847,7 +847,13 @@
   "fixture-sweep": {
    "branch": "claude/fixture-sweep",
    "claimed": "2026-11-29T02:01:11Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-29T02:36:20Z",
+     "by": "fixture-sweep",
+     "text": "Progress: 3 commits on claude/fixture-sweep (013cecc room search, 1aa236c inbox incl. client fix: inbox live refresh lost in the gomuks removal, 5fbb1fc typing). --room-search, --mentions-inbox native/web, --typing native/web pass. Next: qa_account_dnd.py clicks your name for pause/resume (N4 pattern)."
+    }
+   ],
    "owner": "fixture-sweep",
    "paths": [
     "rust-client/src/engine/app.rs",
@@ -864,7 +870,7 @@
    ],
    "status": "working",
    "title": "Fixtures that rotted under N4, N7 and S1",
-   "updated": "2026-11-29T02:36:10Z",
+   "updated": "2026-11-29T02:36:20Z",
    "worktree": ".claude/worktrees/agent-a2c3ea99dfcf530c6"
   },
   "keybinds": {
