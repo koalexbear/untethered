@@ -613,6 +613,11 @@
      "at": "2026-11-29T00:55:07Z",
      "by": "c1-encoding",
      "text": "c1-encoding (calls-c1): main.rs gets 3 lines in main() right after runtime::limit_arenas() (desktop_call::encoding::before_threads()). Nothing else in main.rs."
+    },
+    {
+     "at": "2026-11-29T01:02:34Z",
+     "by": "rnnoise",
+     "text": "rnnoise: small shared edits: view/settings_pages.rs 'fn choice' is now pub(super) (reused for the Voice & Video page's three noise-suppression radios); scripts/qa_layout.py docstring's Voice & Video line: voice-noise replaced by voice-noise-strong/-standard/-off. Nothing else in your files."
     }
    ],
    "owner": "keybinds",
