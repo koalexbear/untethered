@@ -673,6 +673,11 @@
      "at": "2026-11-29T01:19:14Z",
      "by": "keybinds",
      "text": "keybinds: ready for review. Commits on claude/keybinds (from overnight 25022a8): 3fbee91 rebindable shortcuts (new keybinds.rs: Combo in the XDG trigger format, actions with Discord's defaults, clash checks, keybinds.json/localStorage with only changes; shortcuts.rs: one key subscription resolves presses (Ctrl+K moved in from main.rs), binding dialog, Alt+Up/Down channel, Ctrl+Alt+Up/Down server, Ctrl+I/P/U/F, Ctrl+E, Ctrl+Shift+U, Ctrl+Shift+M/D; hotkeys.rs: Global set, Toggle mute/deafen in any app unset by default via portal/X11, X11 toggles exact-modifier; PTT recorder refuses clashes), 96f6dc1 recorder and shortcut keys never subscribed together (race ran the just-bound shortcut), f885b7f docs (ROADMAP S1, calls plan Keybinds row, README, rtc-audio README). Checks: fmt, clippy 0 warnings, 520 tests (+2 helper), wasm32, windows-gnu; work.py check --base overnight clean. Live (load 3-11): scripts/qa_keybinds.py (new) PASS x3 on the final fix, qa_settings.py PASS, --room-ptt PASS, --room-ptt --global PASS x2 (F7 Toggle mute in any app from xmessage: SFU muted, peers silent, back), --room-ptt --global wayland PASS x2 (second KDE dialog for Toggle mute, no F7 in decoy, restart without dialog). Shared edits: main.rs (mod keybinds, boot load, Msg::Shortcut doc, Escape arm after the voice.recording one, Msg::Account clears recording, subscription: Ctrl+K block replaced by app.shortcut_subscription(), hotkeys::subscription(app.global_shortcuts())); view/user_settings.rs (key_note clone, dialog layer); call_settings.rs (key_note String, recorded_key clash check); view/switcher.rs + view/autocomplete.rs one QA tag each; qa_voice_room.py (wayland dialog words, check_ptt sfu=)."
+    },
+    {
+     "at": "2026-11-29T01:30:06Z",
+     "by": "c5-popout",
+     "text": "c5-popout (calls-c5): main.rs's window listen_with now names its window (|event, status, window|) and wraps the Escape, Focused/Unfocused and file-drop arms in Msg::InWindow(window, ..) so a popout window's events go to it; close_requests maps to Msg::CloseWindow(id). Merged cleanly with your keyboard changes on overnight 8fe6b02; your Escape arms still get main-window Escapes unchanged."
     }
    ],
    "owner": "keybinds",
