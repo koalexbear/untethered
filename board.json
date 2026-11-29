@@ -384,9 +384,9 @@
     "scripts/qa_voice_room.py",
     "scripts/test-media-interop.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Call connection info",
-   "updated": "2026-11-28T23:56:18Z",
+   "updated": "2026-11-29T00:08:44Z",
    "worktree": ".claude/worktrees/calls-c4-connection-e7783a"
   },
   "known-gaps": {
