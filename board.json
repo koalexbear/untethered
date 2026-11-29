@@ -20,6 +20,28 @@
    "title": "Package signed Windows builds with App Installer updates and upgrade QA",
    "updated": "2026-11-29T19:49:52Z",
    "worktree": ".opencode/worktrees/s5-windows-updates"
+  },
+  "upload-image-editor": {
+   "branch": "opencode/upload-image-editor",
+   "claimed": "2026-11-29T19:54:32Z",
+   "notes": [],
+   "owner": "opencode/upload-image-editor",
+   "paths": [
+    "rust-client/src/engine/profile.rs",
+    "rust-client/src/image_editor.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/media.rs",
+    "rust-client/src/names.rs",
+    "rust-client/src/profile_fields.rs",
+    "rust-client/src/server_settings.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/discussions.rs",
+    "scripts/qa_image_editor.py"
+   ],
+   "status": "working",
+   "title": "Crop, zoom and rotate upload previews across profile, banner and attachment pickers",
+   "updated": "2026-11-29T19:54:32Z",
+   "worktree": ".opencode/worktrees/upload-image-editor"
   }
  },
  "done": [
