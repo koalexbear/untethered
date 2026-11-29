@@ -8,6 +8,11 @@
      "at": "2026-11-29T01:53:39Z",
      "by": "claude/themes",
      "text": "[themes] I'm moving every colour in rust-client/src/view* to a new palette module (rust-client/src/palette.rs) for app themes: in view.rs and most view files the colour constants/literals become pal().<role>. In view/players.rs and view/viewer.rs I'll keep edits to colour lines only (media overlays mostly stay fixed), and in main.rs only the .theme(...) call and a palette::set on boot. Branch claude/themes off overnight."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "p4-windows",
@@ -161,6 +166,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "u4-go-live",
@@ -269,6 +279,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "u6-stage",
@@ -351,6 +366,11 @@
      "at": "2026-11-29T01:48:31Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "c1-encoding",
@@ -420,6 +440,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares README.md, ROADMAP.md, rust-client/Cargo.toml: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "c2-system-audio",
@@ -564,6 +589,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "c3-group-calls",
@@ -657,6 +687,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares ROADMAP.md, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares ROADMAP.md, rust-client/src/main.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "c4-connection",
@@ -745,6 +780,11 @@
      "at": "2026-11-29T01:48:29Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "c5-popout",
@@ -836,6 +876,11 @@
      "at": "2026-11-29T01:48:25Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/settings.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "keybinds",
@@ -943,6 +988,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/view/viewer.rs, rust-client/src/viewer.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "gaps-sweep",
@@ -1070,6 +1120,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/main.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/settings.rs, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "packs-m11",
@@ -1197,6 +1252,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares ROADMAP.md, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "polls-m9",
@@ -1231,6 +1291,11 @@
      "at": "2026-11-29T01:49:24Z",
      "by": "claude/msc-drafts",
      "text": "msc-drafts: ready for review. Commit 7acaaf8 on claude/msc-drafts (from overnight a1d25a3), docs only: rust-client/docs/msc/ with README index + 9 drafts (space-folders, space-banner, role-names, profile-fields, call-participant-state, account-preferences, saved-status, space-notifications, posting-restore), each from the code that writes/reads it; ROADMAP rule 6 gains one sentence pointing there. Open questions in the index: three namespaces (io.github.koalexbear.untethered.*, io.untethered.call.state, com.untethered.*.v1 for space alerts + posting restore), .banner names both a state event and a profile field, scripts/qa_read_state.py still waits for com.untethered.read_receipts.v1 (likely broken since S1). No code renamed. check --base overnight clean; no cargo run (no code changed)."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares ROADMAP.md: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "msc-drafts",
@@ -1296,6 +1361,11 @@
      "at": "2026-11-29T01:48:27Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T01:53:41Z",
+     "by": "themes",
+     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/view: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
     }
    ],
    "owner": "rnnoise",
@@ -1323,6 +1393,28 @@
    "title": "Strong noise suppression (RNNoise)",
    "updated": "2026-11-29T01:21:50Z",
    "worktree": ".claude/worktrees/agent-a9a7ecefd8c023166"
+  },
+  "themes": {
+   "branch": "claude/themes",
+   "claimed": "2026-11-29T01:53:41Z",
+   "notes": [],
+   "owner": "themes",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/src/highlight.rs",
+    "rust-client/src/lib.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/palette.rs",
+    "rust-client/src/settings.rs",
+    "rust-client/src/view",
+    "rust-client/src/view.rs",
+    "scripts/qa_themes.py"
+   ],
+   "status": "working",
+   "title": "App themes: Dark, Light, Ash, Onyx",
+   "updated": "2026-11-29T01:53:41Z",
+   "worktree": ".claude/worktrees/agent-a41aa9d69470fa034"
   },
   "web-search-index": {
    "branch": "claude/web-search-index",
