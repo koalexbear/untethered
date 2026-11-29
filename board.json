@@ -9,6 +9,8 @@
     "README.md",
     "ROADMAP.md",
     "packaging/windows",
+    "rust-client/Cargo.lock",
+    "rust-client/Cargo.toml",
     "rust-client/src/engine/session.rs",
     "rust-client/src/tray/autostart.rs",
     "scripts/package-windows.ps1",
@@ -16,7 +18,7 @@
    ],
    "status": "working",
    "title": "Package signed Windows builds with App Installer updates and upgrade QA",
-   "updated": "2026-11-29T19:47:49Z",
+   "updated": "2026-11-29T19:49:52Z",
    "worktree": ".opencode/worktrees/s5-windows-updates"
   }
  },
