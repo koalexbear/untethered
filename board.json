@@ -1,96 +1,5 @@
 {
  "claims": {
-  "calls-c5": {
-   "branch": "claude/calls-c5-popout",
-   "claimed": "2026-11-29T00:28:47Z",
-   "notes": [
-    {
-     "at": "2026-11-29T00:28:56Z",
-     "by": "rnnoise",
-     "text": "[rnnoise] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T00:46:13Z",
-     "by": "c1-encoding",
-     "text": "c1-encoding (calls-c1): small edits in scripts/qa_window_share.py: go_live() also picks go-live-codec-<RTC_QA_SHARE_CODEC or auto>; check_video_rate() samples CPU for RTC_QA_CPU_SECONDS (default 8) and calls a new check_encoder() (stats/QA log/connection popover). qa_layout.py: doc lines for the new connection-*-encoder and go-live-codec-* tags. Nothing else in your areas."
-    },
-    {
-     "at": "2026-11-29T00:55:05Z",
-     "by": "c1-encoding",
-     "text": "c1-encoding (calls-c1): main.rs gets 3 lines in main() right after runtime::limit_arenas(): desktop_call::encoding::before_threads() (sets LK_DISABLE_NVDEC before threads start). Nothing else in main.rs."
-    },
-    {
-     "at": "2026-11-29T01:02:38Z",
-     "by": "rnnoise",
-     "text": "rnnoise: FYI scripts/qa_layout.py: one docstring line in the Voice & Video page list (voice-noise-strong/-standard/-off replace voice-noise)."
-    },
-    {
-     "at": "2026-11-29T01:11:53Z",
-     "by": "codex-j5",
-     "text": "J5 is publishing sign-in-only hooks in main.rs and engine/mod.rs on main. No call, navigation, or room behavior changes."
-    },
-    {
-     "at": "2026-11-29T01:30:18Z",
-     "by": "c5-popout",
-     "text": "c5-popout: ready for review. Commit 95590fb on claude/calls-c5-popout, rebased on overnight 8fe6b02 (only ROADMAP's Phase 5 sentence conflicted; resolved keeping rnnoise's text). New popout.rs (state, reconcile after each step), view/popout.rs (window view: caption, volume slider, Full Screen, Return to stage), view/video_frame.rs (per-window upload widget; popout polls newest frame per redraw, no app update per frame; stage tiles use it too). Previews.popped keeps popped feeds at High whatever the main window shows; daemon view/title by window id; close requests/focus/Escape/file drops carry their window. Checks on the rebased tree: fmt, clippy 0 warnings, 529 tests (+2 helper), wasm32, windows-gnu; work.py check --base overnight clean. Live (debug): --window-share with new popout steps PASS x2 (load 4.4-9.8 on old base, 3.3 rebased); --dm-window PASS (rebased; one earlier OCR flake on filmstrip label), --room-layout, --voice-room PASS, --tray PASS (release; fixture now scrolls My Account to the tray switches, broken since S1). Not live: close-to-tray/reopen while a popout plays."
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:48:29Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (0c5ca65) with the rest of batch 3. Not on main yet: waiting for the user's go to land and push."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares README.md, ROADMAP.md, rust-client/src/main.rs, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    }
-   ],
-   "owner": "c5-popout",
-   "paths": [
-    "README.md",
-    "ROADMAP.md",
-    "experiments/rtc-audio/README.md",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/desktop_call/room_video.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/popout.rs",
-    "rust-client/src/qa_layout.rs",
-    "rust-client/src/stage.rs",
-    "rust-client/src/tray.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/call_stage.rs",
-    "rust-client/src/view/icons.rs",
-    "rust-client/src/view/popout.rs",
-    "rust-client/src/view/video_frame.rs",
-    "scripts/qa_layout.py",
-    "scripts/qa_tray.py",
-    "scripts/qa_window_share.py"
-   ],
-   "status": "review",
-   "title": "Popout stream window",
-   "updated": "2026-11-29T01:30:18Z",
-   "worktree": ".claude/worktrees/agent-a6ea67d8cb683986d"
-  },
   "fix-read-state-qa": {
    "branch": "claude/fix-read-state-qa",
    "claimed": "2026-11-29T01:50:15Z",
@@ -1508,6 +1417,15 @@
    "owner": "c4-connection",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Call connection info"
+  },
+  {
+   "branch": "claude/calls-c5-popout",
+   "claimed": "2026-11-29T00:28:47Z",
+   "finished": "2026-11-29T10:39:26Z",
+   "id": "calls-c5",
+   "owner": "c5-popout",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Popout stream window"
   }
  ]
 }

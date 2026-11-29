@@ -4,7 +4,6 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| calls-c5 | Popout stream window | c5-popout | `claude/calls-c5-popout` | review | 2026-11-29T01:30:18Z | `README.md`, `ROADMAP.md`, `experiments/rtc-audio/README.md`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/desktop_call/room_video.rs`, `rust-client/src/main.rs`, `rust-client/src/popout.rs`, `rust-client/src/qa_layout.rs`, `rust-client/src/stage.rs`, `rust-client/src/tray.rs`, `rust-client/src/view.rs`, `rust-client/src/view/call_stage.rs`, `rust-client/src/view/icons.rs`, `rust-client/src/view/popout.rs`, `rust-client/src/view/video_frame.rs`, `scripts/qa_layout.py`, `scripts/qa_tray.py`, `scripts/qa_window_share.py` |
 | fix-read-state-qa | qa_read_state.py waits for a name S1 retired | fix-read-state-qa | `claude/fix-read-state-qa` | review | 2026-11-29T02:00:30Z | `rust-client/docs/matrix-sdk-migration.md`, `scripts/qa_read_state.py`, `scripts/replies-element.md` |
 | fixture-sweep | Fixtures that rotted under N4, N7 and S1 | fixture-sweep | `claude/fixture-sweep` | review | 2026-11-29T02:58:47Z | `rust-client/src/engine/app.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/search.rs`, `rust-client/src/mentions.rs`, `rust-client/src/view/presence.rs`, `scripts/mentions-inbox.md`, `scripts/qa_account_dnd.py`, `scripts/qa_mentions_inbox.py`, `scripts/qa_replies.py`, `scripts/qa_room_search.py`, `scripts/qa_typing.py`, `scripts/qa_ui.py`, `scripts/room-alerts.md`, `scripts/room-search.md` |
 | keybinds | Rebindable shortcuts, global mute and deafen | keybinds | `claude/keybinds` | review | 2026-11-29T01:19:14Z | `README.md`, `ROADMAP.md`, `experiments/rtc-audio/README.md`, `experiments/rtc-audio/run_element.sh`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/call_settings.rs`, `rust-client/src/hotkeys`, `rust-client/src/hotkeys.rs`, `rust-client/src/keybinds.rs`, `rust-client/src/main.rs`, `rust-client/src/qa_layout.rs`, `rust-client/src/settings.rs`, `rust-client/src/shortcuts.rs`, `rust-client/src/view/autocomplete.rs`, `rust-client/src/view/settings_pages.rs`, `rust-client/src/view/shortcuts.rs`, `rust-client/src/view/switcher.rs`, `rust-client/src/view/user_settings.rs`, `scripts/qa_keybinds.py`, `scripts/qa_layout.py`, `scripts/qa_ptt_decoy.py`, `scripts/qa_room_ptt.py`, `scripts/qa_settings.py`, `scripts/qa_voice_room.py` |
@@ -18,6 +17,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 ## Done
 
+- 2026-11-29 **calls-c5** Popout stream window (c5-popout): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **calls-c4** Call connection info (c4-connection): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **calls-c3** Group DM calls (c3-group-calls): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **calls-c2** Whole-system stream audio (c2-system-audio): merged as d8ea716 (via branch overnight), pushed to main
@@ -47,4 +47,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **M13** Composer details (m13-composer): merged as cafc355 (main de46d8d)
 - 2026-11-28 **C1** Server settings (c1-server-settings): merged as d0f34f4 (main de46d8d)
 - 2026-11-28 **U1** Voice Connected panel and user-panel Mute/Deafen (u1-voice-panel): merged as 0d278da (main de46d8d)
-- 2026-11-28 **fix-left-rooms** Rooms left elsewhere while closed stay listed (fix-room-ptt): merged as b6f46ea
