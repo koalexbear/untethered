@@ -41,11 +41,14 @@
     "rust-client/src/view.rs",
     "rust-client/src/view/players.rs",
     "rust-client/src/view/viewer.rs",
-    "rust-client/src/viewer.rs"
+    "rust-client/src/view/voice_message.rs",
+    "rust-client/src/viewer.rs",
+    "rust-client/src/voice_message.rs",
+    "scripts/qa_windows_video.py"
    ],
    "status": "working",
    "title": "Video playback on Windows",
-   "updated": "2026-11-29T01:37:59Z",
+   "updated": "2026-11-29T02:41:18Z",
    "worktree": ".claude/worktrees/agent-ab58c911f44fc2aa7"
   },
   "U4": {
