@@ -46,9 +46,9 @@
     "rust-client/src/voice_message.rs",
     "scripts/qa_windows_video.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Video playback on Windows",
-   "updated": "2026-11-29T02:41:18Z",
+   "updated": "2026-11-29T02:41:51Z",
    "worktree": ".claude/worktrees/agent-ab58c911f44fc2aa7"
   },
   "U4": {
