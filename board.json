@@ -567,6 +567,11 @@
      "at": "2026-11-29T00:32:10Z",
      "by": "keybinds",
      "text": "[keybinds] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
+    },
+    {
+     "at": "2026-11-29T00:46:13Z",
+     "by": "c1-encoding",
+     "text": "c1-encoding (calls-c1): small edits in scripts/qa_window_share.py: go_live() also picks go-live-codec-<RTC_QA_SHARE_CODEC or auto>; check_video_rate() samples CPU for RTC_QA_CPU_SECONDS (default 8) and calls a new check_encoder() (stats/QA log/connection popover). qa_layout.py: doc lines for the new connection-*-encoder and go-live-codec-* tags. Nothing else in your areas."
     }
    ],
    "owner": "c5-popout",
