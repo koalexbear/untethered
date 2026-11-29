@@ -429,6 +429,11 @@
      "at": "2026-11-29T00:02:41Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep progress: 1) rail folders committed 872883d, qa_server_rail.py PASS live (load 19->9). 2) viewer: tiny-skia ignores an image's own clip (iced_tiny_skia 0.14.1), so Cover thumbnails (gallery, viewer strip) spill over; fixed with a layer wrapper (view/zoom.rs layered). qa_viewer_polish.py --tiny-skia (new wide/tall switch check) PASS; checking an old build for the stage line. 3) member pictures from the store in room summaries (DM people, call people), code + unit test done, fixture in qa_names.py pending. 4) vault (encrypted, keys only in backup) added to qa_room_upgrades / live test, not run yet."
+    },
+    {
+     "at": "2026-11-29T00:21:46Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep: ready for review. Commits on claude/known-gaps-sweep-9d52e0 (from overnight aa7d87b): 872883d rail folders open state per device (Places.folders) + 0.7 s spring-open; 3d7d5ed view/zoom.rs::layered (tiny-skia ignores an image's own clip, so Cover pictures spilled: galleries, viewer strip, profile banners now in a layer) + viewer wide/tall switch check, --tiny-skia; 9372f39 RoomSummary.people (stored profiles of DM people and call people, no request) -> Room::learn_people, avatars wanted for every room's call/DM people; 52dad3d vault (encrypted, keys only in backup) + new ignored test matrix_sdk_room_upgrade_keys_from_backup, no client fix needed; also drops a stale 'before 40' search expectation that failed on overnight since N7 (whole-word homeserver search); df97591 viewer fixture robustness. Checks: fmt, clippy (no warnings), 483 tests, wasm32, windows-gnu; work.py check --base overnight clean. Live: qa_server_rail.py PASS x2 (load 19->9, 2->1.4), qa_viewer_polish.py PASS default + --tiny-skia (load 2), qa_names.py PASS (load 5-7), qa_room_upgrades.py PASS (load 1.5). The stage's one-pixel line no longer reproduces (an old build passes too); remaining tiny-skia gap: space banner in view/server_settings.rs (packs-m11's; note left there). Details: side-session-notes/.../known-gaps.md"
     }
    ],
    "owner": "gaps-sweep",
@@ -460,7 +465,7 @@
    ],
    "status": "review",
    "title": "Known gaps: rail folders, viewer line, member pictures, old room keys",
-   "updated": "2026-11-29T00:21:44Z",
+   "updated": "2026-11-29T00:21:46Z",
    "worktree": ".claude/worktrees/known-gaps-sweep-9d52e0"
   },
   "m11-packs": {
