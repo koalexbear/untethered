@@ -4,7 +4,6 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| m9-polls | Polls: stable names and editing | polls-m9 | `claude/m9-polls-ad0a7f` | review | 2026-11-28T22:57:28Z | `ROADMAP.md`, `rust-client/src/context_menu.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/polls.rs`, `rust-client/src/engine/timeline.rs`, `rust-client/src/polls.rs`, `rust-client/src/view.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/hover.rs`, `rust-client/src/view/polls.rs`, `scripts/qa_polls.py` |
 | msc-drafts | MSC drafts for Untethered's own formats | msc-drafts | `claude/msc-drafts` | review | 2026-11-29T01:49:30Z | `ROADMAP.md`, `rust-client/docs/msc` |
 | rnnoise | Strong noise suppression (RNNoise) | rnnoise | `claude/rnnoise` | review | 2026-11-29T01:21:50Z | `PKGBUILD`, `README.md`, `ROADMAP.md`, `experiments/rtc-audio/README.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/docs/calls-parity-plan.md`, `rust-client/licenses/nnnoiseless`, `rust-client/src/call_settings.rs`, `rust-client/src/desktop_call/audio.rs`, `rust-client/src/desktop_call/voice.rs`, `rust-client/src/view/settings_pages.rs`, `rust-client/src/view/user_settings.rs`, `rust-client/src/view/voice_panel.rs`, `rust-client/src/view/voice_settings.rs`, `scripts/qa_call_quality.py`, `scripts/qa_layout.py`, `scripts/qa_voice_processing.py` |
 | themes | App themes: Dark, Light, Ash, Onyx | themes | `claude/themes` | review | 2026-11-29T02:52:08Z | `README.md`, `ROADMAP.md`, `rust-client/src/highlight.rs`, `rust-client/src/lib.rs`, `rust-client/src/main.rs`, `rust-client/src/palette.rs`, `rust-client/src/settings.rs`, `rust-client/src/view`, `rust-client/src/view.rs`, `scripts/qa_server_settings.py`, `scripts/qa_themes.py` |
@@ -12,6 +11,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 ## Done
 
+- 2026-11-29 **m9-polls** Polls: stable names and editing (polls-m9): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **m11-packs** Emoji packs: channel and personal packs, animation (packs-m11): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **known-gaps** Known gaps: rail folders, viewer line, member pictures, old room keys (gaps-sweep): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **keybinds** Rebindable shortcuts, global mute and deafen (keybinds): merged as d8ea716 (via branch overnight), pushed to main
@@ -41,4 +41,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **U2** Voice & Video settings page (u2-voice-settings): merged as 1c45a60
 - 2026-11-28 **M15** Profile customization (m15-profiles): merged as 8e2c625 (main 1c45a60)
 - 2026-11-28 **M10** Voice messages (m10-voice-messages): merged as 07ab79e (main 1c45a60); recorder's voice_subscription renamed recorder_subscription in the U2 merge
-- 2026-11-28 **C2** Roles and channel permissions (c2-roles): merged as 8efc57c (main 1c45a60)

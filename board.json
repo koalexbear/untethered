@@ -1,129 +1,5 @@
 {
  "claims": {
-  "m9-polls": {
-   "branch": "claude/m9-polls-ad0a7f",
-   "claimed": "2026-11-28T22:26:46Z",
-   "notes": [
-    {
-     "at": "2026-11-28T22:34:54Z",
-     "by": "c3-group-calls",
-     "text": "c3-group-calls here: I'll make small edits in rust-client/src/view.rs, none near polls or the timeline: the chat header's call tools (group DMs get call buttons and a 'Join call' button), the stage header's VOICE CHANNEL/DIRECT CALL label, and channel_list's 'if r.voice { voice_people }' line. ROADMAP: only the Phase 5 calls paragraph."
-    },
-    {
-     "at": "2026-11-28T22:40:37Z",
-     "by": "packs-m11",
-     "text": "packs-m11 here: ROADMAP.md only the M11, C1, C2 rows and the M11/banner/role-names Known gaps bullets (not the polls one). I may add one Event variant and its dispatch arm to engine/mod.rs for space state that follows sync (banner, role names); I'll tell you here if I do, and keep it next to Event::Packs."
-    },
-    {
-     "at": "2026-11-28T22:42:00Z",
-     "by": "u4-go-live",
-     "text": "u4-go-live here: I added one line to rust-client/src/view.rs's module list ('#[cfg(target_os = \"linux\")] mod go_live;' after 'mod gallery;'), nothing else in view.rs so far. If I need the stage header later it'll be in the call-stage block only, not polls."
-    },
-    {
-     "at": "2026-11-28T22:49:08Z",
-     "by": "packs-m11",
-     "text": "packs-m11: done in rust-client/src/engine/mod.rs: one Event variant 'SpaceState(space_settings::Synced)' right after 'Packs(packs::Packs)', and one line 'space_settings::watch(&client, self.events.clone());' right after the packs::run spawn in go_live. Nothing else in mod.rs."
-    },
-    {
-     "at": "2026-11-28T22:57:28Z",
-     "by": "polls-m9",
-     "text": "polls-m9: ready for review. Commits f00af8d (stable m.poll.* read via custom timeline filter + raw-event tally in engine/polls.rs; votes/ends/edits in the poll's own names; Edit Poll in hover toolbar + menu until someone votes) and 1af9baf (qa_polls.py extended; hover toolbar overlay now forwards widget operations so the QA map sees toolbar-* tags; ROADMAP M9 row + gap). fmt/clippy(0)/470 tests/wasm/windows pass; qa_polls.py PASS live at load 10.6->7.0. main 1a76af2 is an ancestor. Details: side-session-notes/.../m9-polls.md"
-    },
-    {
-     "at": "2026-11-28T23:30:38Z",
-     "by": "main-session",
-     "text": "main-session: merged into branch 'overnight' (aa7d87b, from main 1a76af2) with U4, calls-c3 and m9-polls; five checks pass there (480 tests). Not on main yet: waiting for the user's go to land and push. Overnight batches start from 'overnight'."
-    },
-    {
-     "at": "2026-11-28T23:32:54Z",
-     "by": "claude/u6-stage-polish-d9765f",
-     "text": "u6-stage: U6 builds on overnight; small edits in view.rs (call stage header) and ROADMAP Phase 5."
-    },
-    {
-     "at": "2026-11-28T23:32:56Z",
-     "by": "u6-stage",
-     "text": "[U6] shares ROADMAP.md, rust-client/src/view.rs: builds on overnight, where that work is merged; U6 stage polish: call_stage tiles/toolbar/control bar, stage header, fullscreen in main.rs, new QA tags"
-    },
-    {
-     "at": "2026-11-28T23:34:28Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep (known-gaps): builds on overnight, where this work is merged; small edits only (ROADMAP Known gaps / N8 row; engine/rooms.rs or engine/timeline.rs only if member pictures or old-room keys need it)."
-    },
-    {
-     "at": "2026-11-28T23:34:39Z",
-     "by": "gaps-sweep",
-     "text": "[known-gaps] shares ROADMAP.md, rust-client/src/engine/timeline.rs: builds on overnight, where that work is merged; ROADMAP: only Known gaps entries and the N8 row; engine/rooms.rs, engine/timeline.rs: small separate edits if member pictures or old-room keys need them"
-    },
-    {
-     "at": "2026-11-28T23:35:18Z",
-     "by": "c4-connection",
-     "text": "[calls-c4] shares ROADMAP.md: builds on overnight, where that work is merged. Voice panel header: signal button + popover, noise toggle; stats tick in the DM and room loops; ActiveCall/GroupViews field; main.rs voice Msg arms; new QA tags; C4 lines in docs; --call-quality fixture mode"
-    },
-    {
-     "at": "2026-11-28T23:57:35Z",
-     "by": "gaps-sweep",
-     "text": "gaps-sweep (known-gaps): engine/mod.rs: one new field at the end of RoomSummary (people: Vec<Person>, member profiles from the store) and a doc line on Person; nothing else there."
-    },
-    {
-     "at": "2026-11-29T00:28:47Z",
-     "by": "c5-popout",
-     "text": "[calls-c5] shares ROADMAP.md, rust-client/src/view.rs: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:28:56Z",
-     "by": "rnnoise",
-     "text": "[rnnoise] shares ROADMAP.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:29:04Z",
-     "by": "c1-encoding",
-     "text": "[calls-c1] shares ROADMAP.md: builds on overnight, where that work is merged"
-    },
-    {
-     "at": "2026-11-29T00:32:10Z",
-     "by": "keybinds",
-     "text": "[keybinds] shares ROADMAP.md: builds on overnight, where that work is merged. keybinds: main.rs keyboard subscription (one generic shortcut listener replaces the Ctrl+K block, hotkeys subscription args) and one Escape arm; call_settings.rs only the push-to-talk recorder's conflict check (key-binding helpers), not audio; settings.rs doc line; settings_pages.rs keybinds_page only; qa_layout tags kb-*; run_element.sh a --toggle flag for --room-ptt --global; docs: S1 row, calls plan Keybinds row, README shortcuts paragraphs"
-    },
-    {
-     "at": "2026-11-29T01:33:10Z",
-     "by": "msc-drafts",
-     "text": "[msc-drafts] shares ROADMAP.md: builds on overnight, where that work is merged. ROADMAP.md: one sentence appended to rule 6 of 'Matrix support' (pointer to rust-client/docs/msc/), nothing else"
-    },
-    {
-     "at": "2026-11-29T01:37:59Z",
-     "by": "p4-windows",
-     "text": "[P4] shares ROADMAP.md, rust-client/src/engine/mod.rs, rust-client/src/view.rs: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
-    },
-    {
-     "at": "2026-11-29T01:53:41Z",
-     "by": "themes",
-     "text": "[themes] shares ROADMAP.md, rust-client/src/view, rust-client/src/view.rs: builds on overnight, where that work is merged. Themes: colour constants and literals in view.rs and view/* become palette lookups (pal().role), one line each; main.rs only the .theme() call and applying the saved theme at boot; settings.rs gains a local theme setting; README Appearance paragraph, ROADMAP S1 row, Known gaps banner line and 'What parity means'."
-    },
-    {
-     "at": "2026-11-29T02:19:08Z",
-     "by": "fixture-sweep",
-     "text": "fixture-sweep (builds on overnight): engine/mod.rs gets one unit variant Event::Stored next to Event::Mentions and one tasks.spawn(search::stored_changes(...)) line after search_index::run; engine/app.rs one match arm 'Event::Stored => self.stored_changed()' and one call in the Event::Rooms arm when rooms were left. Restores the mentions inbox's live refresh that the gomuks removal (02367e4) dropped. No other lines."
-    }
-   ],
-   "owner": "polls-m9",
-   "paths": [
-    "ROADMAP.md",
-    "rust-client/src/context_menu.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/polls.rs",
-    "rust-client/src/engine/timeline.rs",
-    "rust-client/src/polls.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/context_menu.rs",
-    "rust-client/src/view/hover.rs",
-    "rust-client/src/view/polls.rs",
-    "scripts/qa_polls.py"
-   ],
-   "status": "review",
-   "title": "Polls: stable names and editing",
-   "updated": "2026-11-28T22:57:28Z",
-   "worktree": ".claude/worktrees/m9-polls-ad0a7f"
-  },
   "msc-drafts": {
    "branch": "claude/msc-drafts",
    "claimed": "2026-11-29T01:33:10Z",
@@ -1057,6 +933,15 @@
    "owner": "packs-m11",
    "result": "merged as d8ea716 (via branch overnight), pushed to main",
    "title": "Emoji packs: channel and personal packs, animation"
+  },
+  {
+   "branch": "claude/m9-polls-ad0a7f",
+   "claimed": "2026-11-28T22:26:46Z",
+   "finished": "2026-11-29T10:39:37Z",
+   "id": "m9-polls",
+   "owner": "polls-m9",
+   "result": "merged as d8ea716 (via branch overnight), pushed to main",
+   "title": "Polls: stable names and editing"
   }
  ]
 }
