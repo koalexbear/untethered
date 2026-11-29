@@ -91,6 +91,15 @@ def debug_stats(desk):
         desk.stats=None
         return False
 
+def share_res():
+    """Go Live's resolution for the fixtures' first share: RTC_QA_SHARE_RES=
+    720p measures what this webrtc-sys's NVENC takes (calls plan C1)."""
+    return os.getenv("RTC_QA_SHARE_RES","1080p").lower()
+
+def min_width():
+    """The narrowest the 1598-px Prism goes out at with share_res()."""
+    return 1200 if share_res()=="720p" else 1280
+
 def share_codec():
     """Go Live's codec for the fixtures' shares (calls plan C1):
     RTC_QA_SHARE_CODEC=auto (the default), h264, vp9 or vp8."""
@@ -98,12 +107,13 @@ def share_codec():
 
 def check_encoder(sender,out):
     """The share's encoder follows calls plan C1: on Auto, H.264 on a
-    hardware encoder where there is one and VP8 in software where there
-    isn't (or UNTETHERED_VIDEO_ENCODER=software turns it off); a chosen
-    codec as chosen, VP8 and VP9 always in software. Where webrtc-sys's
-    NVENC fails to start (its uninitialised profile GUID), libwebrtc falls
-    back to OpenH264: Auto's H.264 in software, said so. The stats, the QA
-    event log and the connection popover agree."""
+    hardware encoder that takes the share and VP8 in software otherwise
+    (NVENC takes up to 720p30 with this webrtc-sys, so the fixture's 1080p
+    share is VP8; UNTETHERED_VIDEO_ENCODER=software turns hardware off,
+    =nvenc tries NVENC at any size); a chosen codec as chosen, VP8 and VP9
+    always in software. Where NVENC fails to start, libwebrtc falls back to
+    OpenH264: H.264 in software, said so. The stats, the QA event log and
+    the connection popover agree."""
     codec,enc=out.get("codec","-"),out.get("encoder","-").replace("_"," ")
     hardware=out.get("hw")=="1" or any(n in enc for n in ("NVIDIA","VAAPI"))
     want=share_codec();forced=os.getenv("UNTETHERED_VIDEO_ENCODER","").lower()
@@ -113,6 +123,7 @@ def check_encoder(sender,out):
     if forced in ("software","off","0"):
         assert not hardware,("hardware encoding was turned off",out)
         if want=="auto":assert codec=="VP8",("Auto without hardware: VP8",out)
+    if forced=="nvenc" and want in ("auto","h264"):assert codec=="H264",("NVENC named: H.264",out)
     if want=="auto":
         assert (codec,hardware) in (("H264",True),("VP8",False),("H264",False)),("Auto: H.264 on hardware, else VP8",out)
         if codec=="H264" and not hardware:
@@ -139,7 +150,7 @@ def check_encoder(sender,out):
     wait_for("connection info closed",lambda:not layout.get("connection-info"),8)
 
 def check_video_rate(sender,peers,others=()):
-    """Sender encodes the share at >=1280 px and >=24 fps; each receiver decodes >=24 fps.
+    """Sender encodes the share at >=1280 px (1200 at 720p) and >=24 fps; each receiver decodes >=24 fps.
 
     CPU is sampled first so a slow run still reports where the time went.
     `others` adds (label, pid) pairs such as the compositor and source window."""
@@ -169,12 +180,12 @@ def check_video_rate(sender,peers,others=()):
           *(cpu_line(label,usage[pid]) for label,pid in others)]),flush=True)
     def sent():
         out=list(video_stats(sender,"outbound","screenshare").values())
-        return out[0] if len(out)==1 and out[0]["width"]>=1280 and out[0]["fps"]>=24 else None
+        return out[0] if len(out)==1 and out[0]["width"]>=min_width() and out[0]["fps"]>=24 else None
     def received():
         got=[list(video_stats(p,"inbound","screenshare").values()) for p in peers]
         return [g[0] for g in got] if all(len(g)==1 and g[0]["fps"]>=24 for g in got) else None
     try:
-        out=wait_for("sender outbound screen share >=1280 px wide at >=24 fps",sent,30)
+        out=wait_for(f"sender outbound screen share >={min_width()} px wide at >=24 fps",sent,30)
         inbound=wait_for("both receivers decode the share at >=24 fps",received,30)
     except RuntimeError:
         print("Sender outbound:",video_stats(sender,"outbound"),
@@ -289,11 +300,12 @@ def confirm_sheet(desk):
     desk.press(*layout.wait("go-live-confirm"))
     wait_for("Go Live sheet closed",lambda:not layout.get("go-live"),6)
 
-def go_live(desk,res="1080p",fps=30,pick="picker"):
+def go_live(desk,res=None,fps=30,pick="picker"):
     """Go Live with these settings, from the desktop's picker or the last
     selection. Nothing to do while a share is starting or live already."""
     if desk.layout.state("screen") not in (None,"off"):return
     open_sheet(desk)
+    res=res or share_res()
     sheet_choose(desk,f"go-live-pick-{pick}",f"go-live-res-{res}",f"go-live-fps-{fps}",f"go-live-codec-{share_codec()}")
     evidence([desk],f"go-live-{pick}")
     confirm_sheet(desk)
@@ -545,8 +557,8 @@ def window_share(stack,desks,secret,original,publications,users):
     unwatched([clara],FIRST,4,marks)
     evidence(peers,"watching")
     if bruno.stats:
-        got=wait_for("Bruno's inbound share at 1080p30",lambda:(i:=inbound_screen(bruno,share[0][1]["sid"]))
-                     and 1280<=i["width"]<=1920 and i["height"]<=1080 and i["fps"]>=24 and i,30)
+        got=wait_for(f"Bruno's inbound share at {share_res()}30",lambda:(i:=inbound_screen(bruno,share[0][1]["sid"]))
+                     and min_width()<=i["width"]<=1920 and i["height"]<=1080 and i["fps"]>=24 and i,30)
         print(f"Bruno watches: inbound {got['width']}x{got['height']} at {got['fps']:.1f} fps; Clara still received nothing.",flush=True)
     else:print("Bruno watches and renders Prism; Clara still shows nothing.",flush=True)
     own_share(desks,sender)
