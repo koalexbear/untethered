@@ -1,32 +1,5 @@
 {
  "claims": {
-  "m9-moderator-end": {
-   "branch": "opencode/m9-moderator-end",
-   "claimed": "2026-11-29T14:40:22Z",
-   "notes": [
-    {
-     "at": "2026-11-29T15:03:38Z",
-     "by": "opencode/web-animated-images",
-     "text": "web-animated-images updates only the browser animation known gap in the preceding image-packs paragraph."
-    },
-    {
-     "at": "2026-11-29T15:03:40Z",
-     "by": "opencode/web-animated-images",
-     "text": "[web-animated-images] shares ROADMAP.md: ROADMAP.md: browser image-pack paragraph only; the poll change is in the next paragraph."
-    }
-   ],
-   "owner": "opencode/m9-moderator-end",
-   "paths": [
-    "ROADMAP.md",
-    "rust-client/src/engine/polls.rs",
-    "rust-client/src/engine/timeline.rs",
-    "scripts/qa_polls.py"
-   ],
-   "status": "review",
-   "title": "M9 follow-up: recognize authorized moderator end events for stable-name polls",
-   "updated": "2026-11-29T14:50:03Z",
-   "worktree": ".opencode/worktrees/m9-moderator-end"
-  },
   "web-animated-images": {
    "branch": "opencode/web-animated-images",
    "claimed": "2026-11-29T15:03:40Z",
@@ -848,6 +821,15 @@
    "owner": "opencode/sign-in-and-account",
    "result": "released: Withdrawn at user request; no code changes.",
    "title": "M9 follow-up: honor moderator endings for stable-name polls"
+  },
+  {
+   "branch": "opencode/m9-moderator-end",
+   "claimed": "2026-11-29T14:40:22Z",
+   "finished": "2026-11-29T15:24:00Z",
+   "id": "m9-moderator-end",
+   "owner": "opencode/m9-moderator-end",
+   "result": "merged as ba768ce and pushed to main; live Synapse poll fixture passed",
+   "title": "M9 follow-up: recognize authorized moderator end events for stable-name polls"
   }
  ]
 }

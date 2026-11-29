@@ -4,11 +4,11 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| m9-moderator-end | M9 follow-up: recognize authorized moderator end events for stable-name polls | opencode/m9-moderator-end | `opencode/m9-moderator-end` | review | 2026-11-29T14:50:03Z | `ROADMAP.md`, `rust-client/src/engine/polls.rs`, `rust-client/src/engine/timeline.rs`, `scripts/qa_polls.py` |
 | web-animated-images | P1/M11 browser follow-up: animate GIFs and WebP emoji while visible | opencode/web-animated-images | `opencode/web-animated-images` | review | 2026-11-29T15:11:46Z | `ROADMAP.md`, `rust-client/src/engine/worker.rs`, `rust-client/src/preview.rs`, `rust-client/src/web_files.rs`, `rust-client/web/files.js`, `scripts/qa_web_animated_images.py`, `scripts/qa_web_login.py` |
 
 ## Done
 
+- 2026-11-29 **m9-moderator-end** M9 follow-up: recognize authorized moderator end events for stable-name polls (opencode/m9-moderator-end): merged as ba768ce and pushed to main; live Synapse poll fixture passed
 - 2026-11-29 **m9-moderator-end** M9 follow-up: honor moderator endings for stable-name polls (opencode/sign-in-and-account): released: Withdrawn at user request; no code changes.
 - 2026-11-29 **S2** Account: session verification, sign-out everywhere and recovery health (opencode/sign-in-and-account): released: Withdrawn at user request; no code changes.
 - 2026-11-29 **J5** Sign-in everywhere: MAS sign-in and registration on desktop and Chromium (opencode/sign-in-and-account): released: Duplicate claim: J5 already has an owner. No code changes.
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-28 **S1** Settings pages (s1-settings): merged as d7765bf (main 1a76af2)
 - 2026-11-28 **C3** Moderation history and join links (c3-moderation): merged as c0e4a6e (main 1a76af2)
 - 2026-11-28 **U3** Call participant rows and user menu (u3-call-roster): merged as 19bc876 (main 1a76af2)
-- 2026-11-28 **fix-dm-video** --dm-video: clear error with a release client, longer expand wait (main-session): merged as 0a09e1c
