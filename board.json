@@ -654,17 +654,21 @@
     "rust-client/src/qa_layout.rs",
     "rust-client/src/settings.rs",
     "rust-client/src/shortcuts.rs",
+    "rust-client/src/view/autocomplete.rs",
     "rust-client/src/view/settings_pages.rs",
     "rust-client/src/view/shortcuts.rs",
+    "rust-client/src/view/switcher.rs",
+    "rust-client/src/view/user_settings.rs",
     "scripts/qa_keybinds.py",
     "scripts/qa_layout.py",
     "scripts/qa_ptt_decoy.py",
     "scripts/qa_room_ptt.py",
-    "scripts/qa_settings.py"
+    "scripts/qa_settings.py",
+    "scripts/qa_voice_room.py"
    ],
    "status": "working",
    "title": "Rebindable shortcuts, global mute and deafen",
-   "updated": "2026-11-29T00:32:10Z",
+   "updated": "2026-11-29T01:04:44Z",
    "worktree": ".claude/worktrees/agent-abdbf05d8c9f04491"
   },
   "known-gaps": {
