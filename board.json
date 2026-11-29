@@ -306,6 +306,11 @@
      "at": "2026-11-28T23:46:40Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): one README edit, the Server rail paragraph's folder sentence (open state per device, spring-open)."
+    },
+    {
+     "at": "2026-11-29T00:04:28Z",
+     "by": "gaps-sweep",
+     "text": "gaps-sweep (known-gaps): engine/rooms.rs summary(): call_members is now computed before the RoomSummary literal (same value, same voice||dm condition) so its senders' stored profiles go into a new RoomSummary.people field; avatars.rs wants every room's voice users' and DM peers' pictures, not only the open room's. Builds on overnight."
     }
    ],
    "owner": "c3-group-calls",
