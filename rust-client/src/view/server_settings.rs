@@ -527,12 +527,15 @@ impl App {
             .and_then(|u| self.server_settings.picture(u))
             .map(crate::preview::Picture::still)
         {
-            Some(handle) => image(handle.clone())
-                .width(Fill)
-                .height(Fill)
-                .content_fit(iced::ContentFit::Cover)
-                .border_radius(8.)
-                .into(),
+            // In a layer of its box: tiny-skia ignores a covering
+            // picture's own clip (view/zoom.rs).
+            Some(handle) => super::zoom::layered(
+                image(handle.clone())
+                    .width(Fill)
+                    .height(Fill)
+                    .content_fit(iced::ContentFit::Cover)
+                    .border_radius(8.),
+            ),
             None => container(
                 text(if banner_url.is_some() {
                     "Loading…"
@@ -1060,10 +1063,13 @@ impl App {
             return head;
         };
         iced::widget::stack![
-            image(banner.clone())
-                .width(Fill)
-                .height(BANNER_HEIGHT)
-                .content_fit(iced::ContentFit::Cover),
+            // In a layer of its box, as the preview.
+            super::zoom::layered(
+                image(banner.clone())
+                    .width(Fill)
+                    .height(BANNER_HEIGHT)
+                    .content_fit(iced::ContentFit::Cover)
+            ),
             container(head)
                 .width(Fill)
                 .height(48)
