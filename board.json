@@ -1205,6 +1205,11 @@
      "at": "2026-11-29T01:37:59Z",
      "by": "p4-windows",
      "text": "[P4] shares ROADMAP.md: builds on overnight, where that work is merged. P4 (Windows video): only cfg(target_os = \"linux\") gates on the media player items widen to Windows in main.rs, view.rs, viewer.rs, view/viewer.rs, backend/mod.rs (Command::Fetch), engine/mod.rs (Transfer::Fetch arm), engine/media.rs (video poster); Cargo.toml gains a cfg(windows) windows-crate dependency; docs only the P4 row, Known gaps video line, README viewer video sentence."
+    },
+    {
+     "at": "2026-11-29T01:49:24Z",
+     "by": "claude/msc-drafts",
+     "text": "msc-drafts: ready for review. Commit 7acaaf8 on claude/msc-drafts (from overnight a1d25a3), docs only: rust-client/docs/msc/ with README index + 9 drafts (space-folders, space-banner, role-names, profile-fields, call-participant-state, account-preferences, saved-status, space-notifications, posting-restore), each from the code that writes/reads it; ROADMAP rule 6 gains one sentence pointing there. Open questions in the index: three namespaces (io.github.koalexbear.untethered.*, io.untethered.call.state, com.untethered.*.v1 for space alerts + posting restore), .banner names both a state event and a profile field, scripts/qa_read_state.py still waits for com.untethered.read_receipts.v1 (likely broken since S1). No code renamed. check --base overnight clean; no cargo run (no code changed)."
     }
    ],
    "owner": "msc-drafts",
