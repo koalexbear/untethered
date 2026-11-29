@@ -203,9 +203,15 @@ Unfocus, Full Screen, the person's volume, and Stop watching or Stream
 settings and Stop streaming on shares), and header buttons for the chat,
 Hide Members Without Video, Theater (now the stage and its bar alone) and
 Full Screen, which fills the screen with the stage until Esc restores the
-window. Next come the calls plan's Phase 3 capabilities: hardware encoding
-(C1), whole-system stream audio (C2), connection info (C4) and popout
-stream windows (C5).
+window. C4 is done as well: the signal beside "Voice Connected" turns
+green, amber or red with the ping and packet loss to the SFU (read from
+libwebrtc's stats every two seconds, only during a call), hovering it shows
+the ping, and clicking it opens the last minute's ping graph with ping,
+average, loss each way, the server and the route; beside the room's name, a
+noise suppression toggle switches the same setting as the Voice & Video
+page. Next come the calls plan's other Phase 3 capabilities: hardware
+encoding (C1), whole-system stream audio (C2) and popout stream windows
+(C5).
 
 ### Phase 6 — community management
 

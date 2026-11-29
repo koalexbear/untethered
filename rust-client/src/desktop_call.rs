@@ -31,6 +31,7 @@ use url::Url;
 mod audio;
 mod cameras;
 mod channel;
+mod connection;
 mod device_test;
 mod go_live;
 mod recovery;
@@ -40,6 +41,7 @@ mod share_audio;
 mod voice;
 use audio::{AudioIo, Kind, Mixer};
 pub(crate) use cameras::{CameraChoice, list_cameras};
+pub(crate) use connection::{Connection, FAIR_PING, POOR_PING, Quality, WINDOW};
 pub(crate) use device_test::mic_test;
 pub(super) use go_live::{GoLive, GoLiveMsg, Pick};
 use recovery::{LeaseWatch, Lost, Rejoin, Step, close, encrypted_tracks, select_key, select_one};
@@ -246,6 +248,9 @@ pub enum VoiceMenu {
     /// The page's input and output device lists.
     PageInput,
     PageOutput,
+    /// The panel's signal: ping, packet loss and their graph (calls plan
+    /// C4).
+    Connection,
 }
 pub struct ActiveCall {
     pub room: String,
@@ -277,6 +282,9 @@ pub struct ActiveCall {
     /// The stage's scrolling thumbnail strip and grid: tiles scrolled
     /// away get no video.
     pub stage_scroll: [Scroll; 2],
+    /// Ping and packet loss to the SFU, for the panel's signal (calls plan
+    /// C4, connection.rs).
+    pub connection: watch::Receiver<Connection>,
 }
 /// The stage's two scrolling areas.
 #[derive(Clone, Copy, Debug)]
@@ -302,6 +310,7 @@ struct GroupViews {
     previews: Previews,
     roster: watch::Sender<Roster>,
     level: watch::Sender<InputLevel>,
+    connection: watch::Sender<Connection>,
 }
 pub struct Controls {
     cancel: Receiver<()>,
@@ -394,6 +403,10 @@ impl crate::App {
     }
     pub(super) fn start_voice(&mut self, room: String, target: Target) {
         self.inbox.handled = None;
+        // The last call's connection info doesn't open over the next one.
+        if self.voice_popup == Some(VoiceMenu::Connection) {
+            self.voice_popup = None;
+        }
         // A group DM's call runs as a voice room's does.
         let group = !matches!(target, Target::Dm { .. });
         let peer = match &target {
@@ -463,6 +476,7 @@ impl crate::App {
         let previews = Previews::default();
         let (people, roster) = watch::channel(Roster::new());
         let (level, input) = watch::channel(InputLevel::default());
+        let (link, connection) = watch::channel(Connection::default());
         let controls = Controls {
             cancel: rx,
             audio: mode,
@@ -470,6 +484,7 @@ impl crate::App {
                 previews: previews.clone(),
                 roster: people,
                 level,
+                connection: link,
             },
         };
         // The mic test can't share the microphone with a call.
@@ -505,6 +520,7 @@ impl crate::App {
                 unmute_to: Default::default(),
                 input,
                 stage_scroll: Default::default(),
+                connection,
             });
         } else {
             self.status = "Could not queue the voice call.".into();
@@ -566,7 +582,7 @@ impl crate::App {
     /// playing again when it opens.
     pub(super) fn voice_menu(&mut self, menu: Option<VoiceMenu>) -> iced::Task<crate::Msg> {
         self.voice_popup = menu;
-        if menu.is_some() {
+        if menu.is_some_and(|m| m != VoiceMenu::Connection) {
             return self.refresh_devices();
         }
         iced::Task::none()
@@ -1083,6 +1099,7 @@ pub async fn run_with<S: CallSignal>(
                         previews: views.previews,
                         roster: views.roster,
                         level: views.level,
+                        connection: views.connection,
                     },
                 )
                 .await
@@ -1121,6 +1138,7 @@ struct DmMedia<'a> {
     /// Watch Stream tile once you stop watching.
     roster: watch::Sender<Roster>,
     level: watch::Sender<InputLevel>,
+    connection: watch::Sender<Connection>,
 }
 /// Our sender key for this DM, and the provider holding both devices' keys.
 struct DmKeys {
@@ -1404,6 +1422,7 @@ async fn talk<S: CallSignal>(
     // What the window shows: hidden video pauses, each tile gets its layer.
     let mut viewer = room_video::Viewer::default();
     let mut sight = previews.watch();
+    let mut stats = connection::Sampler::new(&dm.connection, &s.sfu);
     audio.spawn(capture(publication));
     let mut playing = false;
     // Whether the dock says "Connected" for this connection.
@@ -1552,6 +1571,7 @@ async fn talk<S: CallSignal>(
             update=share.next()=>{share.update(update,lk,keys.key.index,events,w.room,&mode).await?;false}
             ended=sound.ended()=>{sound.finish(ended,lk,events,w.room).await?;false}
             _=media_jobs.join_next(),if !media_jobs.is_empty()=>false,
+            _=stats.due()=>{stats.sample(lk,rtc_up,events).await;false}
             e=w.pump()=>{
                 e?;
                 // A peer that is away comes back with a new membership.

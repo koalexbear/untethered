@@ -177,6 +177,7 @@ def main():
     args.add_argument("--call-controls",action="store_true",help="Measure Linux mute/deafen and track continuity during a live encrypted call with Element")
     args.add_argument("--call-devices",action="store_true",help="Switch two microphones and two speakers using the Linux call bar during a live encrypted call with Element")
     args.add_argument("--call-reconnect",nargs="?",const=6.5,type=float,metavar="SECONDS",help="Cut the Linux desktop's private network link during an encrypted Element call (6.5 s by default), then verify automatic two-way recovery; past the 16 s delayed leave, the rejoin rule")
+    args.add_argument("--call-quality",action="store_true",help="Add delay and loss with tc netem on the Linux desktop's private link during an encrypted Element call; the Voice Connected panel's signal and connection info must follow (calls plan C4), and its noise suppression toggle must match the settings page")
     args.add_argument("--call-turn",action="store_true",help="Block direct ICE from both clients and verify selected TURN routes and encrypted audio")
     args.add_argument("--voice-room",action="store_true",help="Join a silent encrypted voice room with three native Linux clients and measure every audio path")
     args.add_argument("--group-dm",nargs="?",const="native",choices=("native","element"),help="Call an encrypted three-person group DM from a native Linux client: both others ring, one declines, the other answers, and the decliner joins later from the header (element: Element Web rings, answers and hangs up)")
@@ -208,7 +209,8 @@ def main():
         if args.voice_room:args.error("Run the DM and group window fixtures separately")
         if not args.element_video:args.dm_video=True
         args.window_share=True
-    if args.call_controls or args.call_devices or args.call_reconnect is not None or args.call_turn: args.desktop_dm=True
+    if args.call_quality and args.call_reconnect is not None:args.error("run --call-quality and --call-reconnect separately")
+    if args.call_controls or args.call_devices or args.call_reconnect is not None or args.call_turn or args.call_quality: args.desktop_dm=True
     if args.switch_camera:args.element_video=True
     if args.native_dm or args.unsupported_dm or args.dm_video or args.element_video:args.desktop_dm=True
     if args.native_dm and args.unsupported_dm:args.error("run --native-dm and --unsupported-dm separately")
@@ -307,7 +309,7 @@ federation_domain_whitelist: []
                     test_group_dm(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret)
                 return
             if args.rtc_audio:
-                audio_test(tmp,hs,server_name,rtc_service,ROOT,BACKEND,seed,http,service,desktop=args.desktop_dm or args.incoming_dm,incoming=args.incoming_dm,controls=args.call_controls,devices=args.call_devices,reconnect=args.call_reconnect,turn=args.call_turn,group=args.voice_room,share=args.window_share,camera=args.room_camera,ptt=args.room_ptt and (args.ptt_global or "window"),layout=args.room_layout,room_reconnect=args.room_reconnect,processing=args.voice_processing,multi_ring=args.multi_device_ring,dnd_ring=args.dnd_ring,notify=args.ring_notification,muted_peer=args.muted_peer,native_dm=args.native_dm,unsupported_dm=args.unsupported_dm,dm_video=args.dm_video,element_video=args.element_video,switch_camera=args.switch_camera,tray=args.tray)
+                audio_test(tmp,hs,server_name,rtc_service,ROOT,BACKEND,seed,http,service,desktop=args.desktop_dm or args.incoming_dm,incoming=args.incoming_dm,controls=args.call_controls,devices=args.call_devices,reconnect=args.call_reconnect,turn=args.call_turn,group=args.voice_room,share=args.window_share,camera=args.room_camera,ptt=args.room_ptt and (args.ptt_global or "window"),layout=args.room_layout,room_reconnect=args.room_reconnect,processing=args.voice_processing,multi_ring=args.multi_device_ring,dnd_ring=args.dnd_ring,notify=args.ring_notification,muted_peer=args.muted_peer,native_dm=args.native_dm,unsupported_dm=args.unsupported_dm,dm_video=args.dm_video,element_video=args.element_video,switch_camera=args.switch_camera,tray=args.tray,quality=args.call_quality)
                 return
             if args.rtc_membership:
                 from qa_rtc_membership import test

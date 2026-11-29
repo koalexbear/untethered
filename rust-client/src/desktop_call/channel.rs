@@ -547,6 +547,8 @@ async fn live<S: CallSignal>(
     let mut sight = views.previews.watch();
     let trace_video = room_video::trace_video_enabled();
     let mut video_stats = time::interval(SECOND);
+    // Ping and packet loss for the panel (calls plan C4).
+    let mut stats = super::connection::Sampler::new(&views.connection, &s.sfu);
     let mut label = String::new();
     // Between the SDK's Reconnecting and Reconnected.
     let mut online = true;
@@ -683,6 +685,7 @@ async fn live<S: CallSignal>(
             // Notice the end of our lease as it happens, not at the next tick.
             _=time::sleep_until(lease.deadline())=>(),
             _=time::sleep_until(ring_ends.unwrap_or_else(Instant::now)),if ring_ends.is_some()=>(),
+            _=stats.due()=>stats.sample(lk,online,events).await,
             _=video_stats.tick(),if trace_video && online=>{
                 #[cfg(debug_assertions)]
                 room_video::trace_video_stats(lk).await;

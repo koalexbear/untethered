@@ -71,7 +71,26 @@ add rule ip qa_rtc post oifname "{nic}" ip saddr 127.0.0.1 snat to {local}
 
 def desktop_network(stack, ports):
     link=client_link(stack,ports,"desktop")
-    return link.prefix,lambda:outage(link)
+    return link.prefix,lambda:outage(link),link
+
+
+@contextmanager
+def netem(link, inbound=None, outbound=None):
+    """Shape the client's veth with tc netem while inside the block:
+    `inbound` on the gateway's end (packets to the client), `outbound` on
+    the client's (packets from it), each netem's arguments, such as
+    "delay 300ms" or "loss 25%". The run's user namespace owns both ends."""
+    nic=link.server_if.removesuffix("-gw")
+    shaped=[]
+    try:
+        for spec,run,dev in [(inbound,sp.run,link.server_if),(outbound,lambda *a,**kw:sp.run([*link.prefix,*a[0]],**kw),nic)]:
+            if spec:
+                run(["tc","qdisc","replace","dev",dev,"root","netem",*spec.split()],check=True,capture_output=True,timeout=5)
+                shaped.append((run,dev))
+        yield
+    finally:
+        for run,dev in shaped:
+            run(["tc","qdisc","del","dev",dev,"root"],check=False,capture_output=True,timeout=5)
 
 
 @contextmanager
