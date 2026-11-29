@@ -70,6 +70,7 @@ impl Rooms {
             room.space_order = s.space_order;
             room.dm_peer = s.dm_peer;
             room.me = s.me;
+            room.learn_people(&s.people);
             #[cfg(target_os = "linux")]
             room.replace_voice_members(&s.call_members);
             room.posting.store_snapshot(s.create, s.power);
@@ -126,6 +127,27 @@ fn read_order(messages: &[Message], sent: impl Fn(&Message) -> Option<String>) -
 }
 
 impl Room {
+    /// Profiles the store had for people the room shows before it's opened
+    /// (a DM's, its call's): they count until the member list or a change
+    /// of membership brings theirs, which are never undone here.
+    pub fn learn_people(&mut self, people: &[crate::engine::Person]) {
+        for p in people {
+            if self.profile_members.contains(&p.id) {
+                continue;
+            }
+            if let Some(name) = p.name.as_ref().filter(|n| !n.is_empty())
+                && self.members.get(&p.id) != Some(name)
+            {
+                self.members.insert(p.id.clone(), name.clone());
+            }
+            if let Some(avatar) = &p.avatar
+                && self.avatars.get(&p.id) != Some(avatar)
+            {
+                self.avatars.insert(p.id.clone(), avatar.clone());
+            }
+        }
+    }
+
     /// Replace the loaded timeline with the engine's snapshot.
     pub fn apply_engine(&mut self, messages: Vec<Message>, start_reached: bool) {
         // The previous posts by row, to keep their parsed formatting.
@@ -517,6 +539,47 @@ mod tests {
         assert_eq!(rooms.list["!v"].voice_users(), ["@a:x"].into());
         rooms.apply_engine(voice(vec![member("@a:x", "A", now, serde_json::json!({}))]));
         assert!(rooms.list["!v"].voice_users().is_empty());
+    }
+
+    #[test]
+    fn stored_people_show_until_the_member_list_loads() {
+        use crate::engine::Person;
+        let dm = |avatar: &str| RoomList {
+            invites: Vec::new(),
+            rooms: vec![RoomSummary {
+                id: "!d".into(),
+                name: "Bea".into(),
+                dm: true,
+                dm_peer: Some("@b:x".into()),
+                people: vec![Person {
+                    id: "@b:x".into(),
+                    name: Some("Bea".into()),
+                    avatar: Some(avatar.into()),
+                }],
+                ..Default::default()
+            }],
+            children: BTreeMap::new(),
+        };
+        let mut rooms = Rooms::default();
+        // Never posted, room never opened: the store's profile counts.
+        rooms.apply_engine(dm("mxc://x/one"));
+        let r = &rooms.list["!d"];
+        assert_eq!(r.avatars["@b:x"], "mxc://x/one");
+        assert_eq!(r.display("@b:x"), "Bea");
+        rooms.apply_engine(dm("mxc://x/two"));
+        assert_eq!(rooms.list["!d"].avatars["@b:x"], "mxc://x/two");
+        // The member list (or a membership change) wins from then on.
+        rooms.list.get_mut("!d").unwrap().update_member_profile(
+            "@b:x",
+            &crate::moderation::Member {
+                kind: crate::moderation::Kind::Joined,
+                name: "Bea".into(),
+                avatar: Some("mxc://x/three".into()),
+                event: "$m".into(),
+            },
+        );
+        rooms.apply_engine(dm("mxc://x/two"));
+        assert_eq!(rooms.list["!d"].avatars["@b:x"], "mxc://x/three");
     }
 
     #[test]

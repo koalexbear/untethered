@@ -163,10 +163,6 @@ impl App {
             for p in r.posts().skip(range.start).take(range.end - range.start) {
                 wanted.extend(self.member_avatar(r, &p.sender));
             }
-            #[cfg(target_os = "linux")]
-            for user in r.voice_users() {
-                wanted.extend(self.member_avatar(r, user));
-            }
             if self.people {
                 wanted.extend(r.avatars.values().map(String::as_str));
                 wanted.extend(
@@ -175,6 +171,18 @@ impl App {
                         .values()
                         .filter_map(|m| m.avatar.as_deref()),
                 );
+            }
+        }
+        // Who's in each room's call, as the channel list shows them, and a
+        // DM's people (a ring, a group DM's call), whether or not the room
+        // is open: the room list brings their pictures (engine/rooms.rs).
+        for r in rooms.values() {
+            #[cfg(target_os = "linux")]
+            for user in r.voice_users() {
+                wanted.extend(self.member_avatar(r, user));
+            }
+            if let Some(peer) = &r.dm_peer {
+                wanted.extend(self.member_avatar(r, peer));
             }
         }
         // People in the composer's autocomplete popup.

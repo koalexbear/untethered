@@ -226,8 +226,10 @@ ringing). Next comes U6: stage polish.
   and spills past its box there.
 - Video plays on Linux, where it depends on the system's GStreamer codecs,
   and in the browser; not yet on Windows (P4).
-- Profile pictures of members who never posted come from their membership
-  event, so they appear once the member list has loaded.
+- Members who never posted show their pictures once the room's state has
+  loaded, read in one request when the room is first opened in a session;
+  until then, and in rooms not opened, only a DM's people and whoever is in
+  a room's call show theirs (from the store, with no request).
 - Image packs (M11): a space's packs are made and edited in its Server
   Settings (C1), but a channel's own pack and your own pack (only under
   Cinny's unstable `im.ponies.user_emotes`; the spec dropped personal
