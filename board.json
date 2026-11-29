@@ -845,13 +845,16 @@
    "notes": [],
    "owner": "fixture-sweep",
    "paths": [
+    "scripts/mentions-inbox.md",
     "scripts/qa_mentions_inbox.py",
+    "scripts/qa_replies.py",
     "scripts/qa_room_search.py",
-    "scripts/qa_typing.py"
+    "scripts/qa_typing.py",
+    "scripts/room-search.md"
    ],
    "status": "working",
    "title": "Fixtures that rotted under N4, N7 and S1",
-   "updated": "2026-11-29T02:01:11Z",
+   "updated": "2026-11-29T02:15:08Z",
    "worktree": ".claude/worktrees/agent-a2c3ea99dfcf530c6"
   },
   "keybinds": {
