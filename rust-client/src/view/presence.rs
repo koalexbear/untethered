@@ -196,6 +196,16 @@ pub(super) fn menu(app: &App) -> El<'_> {
     }
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     if app.dnd_available() {
+        // Without presence there's no Online above to choose, and that is
+        // the way out of Do Not Disturb.
+        if !shown && app.own_status() == Status::Busy {
+            list = list.push(item(
+                Status::Online,
+                "Online",
+                None,
+                Msg::Presence(Input::Choose(Choice::Online)),
+            ));
+        }
         list = list.push(item(
             Status::Busy,
             "Do Not Disturb",

@@ -74,9 +74,9 @@ positive notifications on both screens and in both daemon histories.
 | Step | Result on each device |
 |---|---|
 | Direct mention in a room set to **Mute ordinary** | One baseline popup |
-| Linux **User Settings → Pause alerts** | No popup for a direct mention in the muted room or ordinary chat in the other encrypted room |
+| Linux: your name → **Do Not Disturb** in the status menu | The status line under your name says Do Not Disturb on both devices. No popup for a direct mention in the muted room or ordinary chat in the other encrypted room |
 | Restart the native client and reload Chromium | DND remains on. Another direct mention produces no popup. Both silenced mentions appear in the native inbox. |
-| Chromium **User Settings → Resume alerts** | A fresh direct mention and ordinary chat in the other room each produce one popup. Ordinary chat in the muted room still produces none. |
+| Chromium: your name → **Online** in the status menu (offered there too where the browser doesn't see presence) | Neither status line says Do Not Disturb. A fresh direct mention and ordinary chat in the other room each produce one popup. Ordinary chat in the muted room still produces none. |
 
 Required total: **three** calls and three archived popups per receiver.
 The only change to Synapse’s `m.push_rules` is the `enabled` flag of the

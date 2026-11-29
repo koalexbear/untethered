@@ -71,26 +71,55 @@ def verify_dnd(stack,tmp,hs,backend,hdr,http,me,room,page,peer,words,click_word,
     desk.focus(desk.other)
     deliver("First lantern",me,True)
     counts(1)
+    def status(label,read=words,*,gone=False):
+        """The user panel's status line, under your name, reads `label`
+        ("disturb" or "online"), or with `gone` no longer does, with the
+        status menu (its entries sit above the line) closed. The narrow
+        panel cuts "Do Not Disturb" to "Do Not Dis…", which OCR reads as
+        "do not dis" or "donotdis". The line is the panel's lowest, below
+        your name (y 723) and its icons."""
+        def find():
+            ws=read()
+            line=[w for w,x,y in ws if 70<x<CHAT_X and y>735]
+            said=(any(w.startswith("dis") or "notdis" in w for w in line) if label=="disturb"
+                  else label in line)
+            return said!=gone and not any(w=="invisible" and x<CHAT_X for w,x,y in ws)
+        try:wait_for("status "+("not " if gone else "")+label,find,15)
+        except RuntimeError:print("User panel words:",[(w,x,y) for w,x,y in read() if x<CHAT_X and y>680],flush=True);raise
+    def entry(label,read=words):
+        """The status menu's entry `label`, the topmost such word above the
+        user panel (the menu's note can say "online" too)."""
+        def find():
+            found=[(y,x) for w,x,y in read() if w==label and 70<x<CHAT_X and y<700]
+            return found and min(found)[::-1]
+        try:return wait_for("status menu entry "+label,find,15)
+        except RuntimeError:print("Status menu words:",[(w,x,y) for w,x,y in read() if x<CHAT_X],flush=True);raise
+    # Your name opens the status menu (N4; S1 took Pause alerts out of User
+    # Settings): Do Not Disturb pauses alerts across the account, Online
+    # resumes them, and the status line says Do Not Disturb meanwhile.
     desk.focus(win);click(150,728)
-    click(*locate("pause",native_words))
-    confirmed(True);locate("resume",native_words)
-    page.bring_to_front();page.mouse.click(150,728);locate("resume")
+    click(*entry("disturb",native_words))
+    confirmed(True);status("disturb",native_words)
+    page.bring_to_front();status("disturb")
     desk.focus(desk.other);hide()
     deliver("Silent sapphire",me,False);deliver("Quiet garden",None,False,second)
     counts(1)
     # Restart the receiver process/engine; reload the other receiver's worker.
-    life.close();win=launch();locate("disturb",native_words,sidebar=True)
+    life.close();win=launch();status("disturb",native_words)
     page.bring_to_front();page.reload()
     page.wait_for_function("document.title.includes('media-proof')",timeout=45000)
-    page.mouse.click(150,728);locate("resume")
+    status("disturb")
     hide();desk.focus(desk.other)
     deliver("Muted cobalt",me,False)
     counts(1)
     # DND suppresses delivery, not the independently indexed direct mentions.
     desk.focus(win);click(*locate("mentions",native_words,sidebar=True))
     locate("sapphire",native_words);locate("cobalt",native_words)
-    page.bring_to_front();click_word("resume");locate("pause");confirmed(False)
-    click(150,728);locate("pause",native_words)
+    # The browser may not know yet whether the homeserver shares presence,
+    # when its line shows your Matrix ID rather than Online.
+    page.bring_to_front();page.mouse.click(150,728)
+    page.mouse.click(*entry("online"));confirmed(False);status("disturb",gone=True)
+    status("online",native_words)
     desk.focus(desk.other);hide()
     deliver("Restored beacon",me,True);deliver("Ordinary meadow",None,True,second)
     deliver("Muted room baseline",None,False)
