@@ -186,7 +186,9 @@ impl App {
         let dialog = self.key_dialog();
         #[cfg(not(target_os = "linux"))]
         let dialog: El<'_> = iced::widget::Space::new().into();
-        stack![row![left, right].height(Fill), dialog].into()
+        // The Keybinds page's own (view/shortcuts.rs), the same way.
+        let keybind = self.keybind_dialog();
+        stack![row![left, right].height(Fill), dialog, keybind].into()
     }
 }
 
@@ -493,7 +495,7 @@ mod voice {
             ]
             .spacing(12)
             .width(400);
-            if let Some(why) = self.voice.key_note {
+            if let Some(why) = self.voice.key_note.clone() {
                 card = card.push(note(why));
             }
             card = card.push(row![

@@ -1,13 +1,24 @@
-//! Discord's keyboard shortcuts (ROADMAP N9): Alt+Shift+↓ and ↑ open the next
-//! and previous unread channel, and with Ctrl the next and previous one with
-//! mentions; Shift+Escape marks the open server read; Ctrl+/ lists every
-//! shortcut. They work while typing too, as Ctrl+K does.
+//! Discord's keyboard shortcuts (ROADMAP N9 and S1), each one rebindable on
+//! User Settings' Keybinds page; keybinds.rs has the combinations, their
+//! defaults and where they're kept. They work while typing too.
+//!
+//! Alt+↓ and ↑ open the next and previous channel, Ctrl+Alt+↓ and ↑ the next
+//! and previous server; Alt+Shift+↓ and ↑ the next and previous unread
+//! channel, and with Ctrl the next and previous one with mentions;
+//! Shift+Escape marks the open server read; Ctrl+I opens the mentions inbox,
+//! Ctrl+P the pinned messages, Ctrl+U the member list, Ctrl+F search; Ctrl+E
+//! the emoji picker, Ctrl+Shift+U the file chooser; Ctrl+Shift+M and D toggle
+//! mute and deafen; Ctrl+K finds a conversation; Ctrl+/ lists every shortcut.
 //!
 //! "Next" follows what's on screen: down the open server's channel list (text
-//! channels, then direct messages), then on through the servers below it in
-//! the rail, around to the top and back. Voice channels are skipped, because
-//! opening one joins its call.
-use crate::{App, Msg, Section, context_menu, switcher};
+//! channels, then direct messages), then, for unread ones, on through the
+//! servers below it in the rail, around to the top and back. Voice channels
+//! are skipped, because opening one joins its call.
+use crate::{
+    App, Msg, Section, context_menu,
+    keybinds::{Action, Combo, Group, refusal},
+    switcher,
+};
 use iced::{
     Subscription, Task,
     keyboard::{self, Key, key::Named},
@@ -17,166 +28,350 @@ use iced::{
 pub struct Shortcuts {
     /// Ctrl+/'s list is on screen.
     pub open: bool,
+    /// The combinations, as changed on the Keybinds page.
+    pub keys: crate::keybinds::Keybinds,
+    /// The Keybinds page's binding dialog, while it listens.
+    pub recording: Option<Recording>,
+    /// Why the last change didn't happen or wasn't saved.
+    pub note: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The binding dialog, listening for a shortcut's new combination.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Recording {
+    pub action: Action,
+    /// Why the last combination pressed wasn't taken.
+    pub note: Option<String>,
+}
+
+impl Recording {
+    pub fn new(action: Action) -> Self {
+        Self { action, note: None }
+    }
+}
+
+/// A key press a shortcut could have.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Press {
+    pub combo: Combo,
+    /// The key is where / is on a US keyboard, whatever it types here.
+    pub slash: bool,
+    pub repeat: bool,
+}
+
+#[derive(Clone, Debug)]
 pub enum Input {
-    /// Alt+Shift+↓ (forward) or ↑; with Ctrl, only rooms with mentions.
-    Unread {
-        forward: bool,
-        mentions: bool,
-    },
-    /// Shift+Escape.
-    MarkServerRead,
-    /// Ctrl+/ shows the list, and hides it again.
-    Toggle,
+    /// A key went down that a shortcut may have.
+    Press(Press),
+    /// Close Ctrl+/'s list.
     Close,
+    /// Open the binding dialog for a shortcut, or close it.
+    Record(Option<Action>),
+    /// The binding dialog heard a key: its name (None for one a shortcut
+    /// can't use) and the modifiers held.
+    Recorded(Option<String>, keyboard::Modifiers),
+    /// Back to the default combination.
+    Reset(Action),
+    /// No combination at all.
+    Clear(Action),
 }
 
-/// The shortcuts' keys, also while a text field has focus.
-pub fn subscription() -> Subscription<Msg> {
+/// The keys a shortcut can have, also while a text field has focus. Only
+/// those reach `update`: keys that type nothing, or any key with Ctrl, Alt
+/// or Super, or Shift+Escape.
+fn presses() -> Subscription<Msg> {
     iced::event::listen_with(|event, _, _| {
         let iced::Event::Keyboard(keyboard::Event::KeyPressed {
             key,
             modifiers,
             physical_key,
+            repeat,
             ..
         }) = event
         else {
             return None;
         };
-        let input = match key.as_ref() {
-            Key::Named(arrow @ (Named::ArrowDown | Named::ArrowUp))
-                if modifiers.alt() && modifiers.shift() =>
-            {
-                Input::Unread {
-                    forward: arrow == Named::ArrowDown,
-                    mentions: modifiers.control(),
-                }
-            }
-            Key::Named(Named::Escape)
-                if modifiers.shift() && !modifiers.alt() && !modifiers.control() =>
-            {
-                Input::MarkServerRead
-            }
-            // Some layouts type / with Shift; the key in /'s place counts too.
-            Key::Character("/") if modifiers.command() => Input::Toggle,
-            _ if modifiers.command()
-                && physical_key == keyboard::key::Physical::Code(keyboard::key::Code::Slash) =>
-            {
-                Input::Toggle
-            }
-            _ => return None,
-        };
-        Some(Msg::Shortcut(input))
+        let combo = Combo::press(&key, physical_key, modifiers)?;
+        let slash = physical_key == keyboard::key::Physical::Code(keyboard::key::Code::Slash);
+        // Some layouts type / with Shift: the key in /'s place counts too.
+        let slashed = slash && modifiers.command();
+        (combo.may_bind() || slashed).then(|| {
+            Msg::Shortcut(Input::Press(Press {
+                combo,
+                slash,
+                repeat,
+            }))
+        })
     })
 }
 
-/// One shortcut in Ctrl+/'s list: what it does, and its keys. Keys are
-/// joined with `+`; a row with several has each way of doing it.
-pub type Row = (&'static str, &'static [&'static str]);
+/// Every key while the binding dialog listens, Escape aside: it cancels.
+fn recorder() -> Subscription<Msg> {
+    iced::event::listen_with(|event, _, _| match event {
+        iced::Event::Keyboard(keyboard::Event::KeyPressed {
+            key,
+            physical_key,
+            modifiers,
+            repeat: false,
+            ..
+        }) if key != Key::Named(Named::Escape) => Some(Msg::Shortcut(Input::Recorded(
+            crate::keybinds::name(&key, physical_key),
+            modifiers,
+        ))),
+        _ => None,
+    })
+}
 
-/// The push-to-talk row, which the views show with the key it's set to.
+/// Push to talk's row, which the views show with the key it's set to.
 #[cfg(target_os = "linux")]
 pub const PUSH_TO_TALK: &str = "Push to talk, in this window";
 
-/// What Ctrl+/ lists, in headed groups.
-pub fn list() -> Vec<(&'static str, Vec<Row>)> {
-    vec![
-        (
-            "NAVIGATION",
-            vec![
-                ("Find or start a conversation", &["Ctrl+K"][..]),
-                (
-                    "Next or previous unread channel",
-                    &["Alt+Shift+↓", "Alt+Shift+↑"],
-                ),
-                (
-                    "Next or previous channel with mentions",
-                    &["Ctrl+Alt+Shift+↓", "Ctrl+Alt+Shift+↑"],
-                ),
-                ("Mark server read", &["Shift+Esc"]),
-                ("Scroll the messages", &["PgUp", "PgDn"]),
-                ("Close a menu or dialog", &["Esc"]),
-                ("Open a context menu", &["Shift+F10", "Menu"]),
-                ("Move between controls", &["Tab", "Shift+Tab"]),
-                ("Show these shortcuts", &["Ctrl+/"]),
-            ],
-        ),
-        (
-            "MESSAGES",
-            vec![
-                ("Send the message", &["Enter"][..]),
-                ("New line", &["Shift+Enter"]),
-            ],
-        ),
-        (
-            "MEDIA VIEWER",
-            vec![
-                ("Previous or next picture", &["←", "→"][..]),
-                #[cfg(target_os = "linux")]
-                ("Play or pause a video", &["Space"]),
-            ],
-        ),
-        #[cfg(target_os = "linux")]
-        (
-            "CALLS",
-            vec![
-                (PUSH_TO_TALK, &["Right Ctrl"][..]),
-                ("Toggle mute, anywhere", &["Ctrl+Shift+M"]),
-                ("Toggle deafen, anywhere", &["Ctrl+Shift+D"]),
-            ],
-        ),
-    ]
+/// What a row of the list is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    /// A shortcut the Keybinds page can change.
+    Action(Action),
+    /// Push to talk, which has its own recorder.
+    #[cfg(target_os = "linux")]
+    Talk,
+    /// A key the app keeps.
+    Fixed,
 }
 
-/// The next room `wanted` picks, going through `sections` (the rail's, each
-/// with its rooms in sidebar order) from `selected` in the section at
-/// `current`: down the rest of it, on through the sections after it,
-/// around, and back down to `selected`. Backward, the same upward.
-pub fn next_room<'a>(
-    sections: &[Vec<&'a str>],
-    current: usize,
-    selected: &str,
-    forward: bool,
-    wanted: impl Fn(&str) -> bool,
-) -> Option<&'a str> {
-    let here = sections.get(current)?;
-    let at = here.iter().position(|id| *id == selected);
-    let n = sections.len();
-    let (after, before) = match at {
-        Some(at) => (&here[at + 1..], &here[..at]),
-        None if forward => (&here[..], &here[..0]),
-        None => (&here[..0], &here[..]),
-    };
-    let others = (1..n).map(|k| {
-        if forward {
-            (current + k) % n
-        } else {
-            (current + n - k) % n
-        }
-    });
-    let mut order: Vec<&'a str> = Vec::new();
-    if forward {
-        order.extend(after);
-        for i in others {
-            order.extend(&sections[i]);
-        }
-        order.extend(before);
-    } else {
-        order.extend(before.iter().rev());
-        for i in others {
-            order.extend(sections[i].iter().rev());
-        }
-        order.extend(after.iter().rev());
-    }
-    order.into_iter().find(|id| *id != selected && wanted(id))
+/// One row of Ctrl+/'s list and the Keybinds page.
+#[derive(Clone, Debug)]
+pub struct Row {
+    pub title: &'static str,
+    /// Each way of doing it, as keycaps; none while it isn't set.
+    pub ways: Vec<Vec<String>>,
+    pub kind: Kind,
 }
+
+/// Keys that aren't rebound, by group.
+fn fixed(group: &str) -> Vec<(&'static str, &'static [&'static str])> {
+    match group {
+        "NAVIGATION" => vec![
+            ("Scroll the messages", &["PgUp", "PgDn"][..]),
+            ("Close a menu or dialog", &["Esc"]),
+            ("Open a context menu", &["Shift+F10", "Menu"]),
+            ("Move between controls", &["Tab", "Shift+Tab"]),
+        ],
+        "MESSAGES" => vec![
+            ("Send the message", &["Enter"][..]),
+            ("New line", &["Shift+Enter"]),
+            ("Edit your last message", &["↑"]),
+        ],
+        "MEDIA VIEWER" => vec![
+            ("Previous or next picture", &["←", "→"][..]),
+            #[cfg(target_os = "linux")]
+            ("Play or pause a video", &["Space"]),
+        ],
+        _ => Vec::new(),
+    }
+}
+
+/// The groups the list shows, with each one's shortcuts. The Keybinds page
+/// puts Calls first, under push to talk.
+pub const GROUPS: &[(&str, Option<Group>)] = &[
+    ("NAVIGATION", Some(Group::Navigation)),
+    ("MESSAGES", Some(Group::Messages)),
+    ("MEDIA VIEWER", None),
+    #[cfg(target_os = "linux")]
+    ("CALLS", Some(Group::Calls)),
+];
 
 impl App {
+    /// Push to talk's key, which no other shortcut may have.
+    pub fn talk_combo(&self) -> Option<Combo> {
+        #[cfg(target_os = "linux")]
+        return Combo::parse(&crate::hotkeys::window_key(self.voice.talk_key.as_deref()));
+        #[cfg(not(target_os = "linux"))]
+        None
+    }
+
+    /// Why push to talk can't have `trigger`: another shortcut has it.
+    #[cfg(target_os = "linux")]
+    pub fn talk_clash(&self, trigger: &str) -> Option<String> {
+        let combo = Combo::parse(trigger)?;
+        if self.talk_combo().as_ref() == Some(&combo) {
+            return None;
+        }
+        let holder = self.shortcuts.keys.talk_holder(&combo)?;
+        refusal(&combo, Some(holder))
+    }
+
+    /// A shortcut's combination here, if it has one.
+    pub fn shortcut_combo(&self, action: Action) -> Option<Combo> {
+        self.shortcuts
+            .keys
+            .combo(action, self.talk_combo().as_ref())
+    }
+
+    /// The Keybinds page is on screen.
+    pub fn keybinds_open(&self) -> bool {
+        self.account
+            && self.logged_in
+            && self.verified
+            && self.settings_page == crate::view::user_settings::Page::Keybinds
+    }
+
+    /// The binding dialog, while the page that has it is on screen.
+    pub fn shortcut_recording(&self) -> Option<&Recording> {
+        self.shortcuts
+            .recording
+            .as_ref()
+            .filter(|_| self.keybinds_open())
+    }
+
+    /// A binding dialog listens: shortcuts wait.
+    pub fn recording_shortcut(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.voice.recording && self.key_binding_open() {
+            return true;
+        }
+        self.shortcut_recording().is_some()
+    }
+
+    /// Every shortcut by group, with its keys as they are now.
+    pub fn shortcut_list(&self) -> Vec<(&'static str, Vec<Row>)> {
+        let talk = self.talk_combo();
+        let keys = self.shortcuts.keys.effective(talk.as_ref());
+        GROUPS
+            .iter()
+            .map(|(heading, group)| {
+                let mut rows = Vec::new();
+                #[cfg(target_os = "linux")]
+                if *group == Some(Group::Calls) {
+                    rows.push(Row {
+                        title: PUSH_TO_TALK,
+                        ways: talk.iter().map(Combo::caps).collect(),
+                        kind: Kind::Talk,
+                    });
+                }
+                for action in Action::ALL
+                    .into_iter()
+                    .filter(|a| a.available() && Some(a.group()) == *group)
+                {
+                    rows.push(Row {
+                        title: action.title(),
+                        ways: keys.get(&action).map(Combo::caps).into_iter().collect(),
+                        kind: Kind::Action(action),
+                    });
+                }
+                for (title, ways) in fixed(heading) {
+                    rows.push(Row {
+                        title,
+                        ways: ways
+                            .iter()
+                            .map(|w| w.split('+').map(str::to_owned).collect())
+                            .collect(),
+                        kind: Kind::Fixed,
+                    });
+                }
+                (*heading, rows)
+            })
+            .collect()
+    }
+
+    /// The shortcut keys, or while a binding dialog listens, its keys
+    /// instead. Never both: two subscriptions hear a key in no fixed order,
+    /// and a press handled after the dialog bound it would run the
+    /// shortcut it just got.
+    pub fn shortcut_subscription(&self) -> Subscription<Msg> {
+        if self.shortcut_recording().is_some() {
+            recorder()
+        } else if self.recording_shortcut() {
+            // Push to talk's dialog listens (call_settings.rs).
+            Subscription::none()
+        } else {
+            presses()
+        }
+    }
+
     pub fn shortcut(&mut self, input: Input) -> Task<Msg> {
         match input {
-            Input::Toggle => {
+            Input::Press(press) => return self.pressed(press),
+            Input::Close => self.shortcuts.open = false,
+            Input::Record(action) => {
+                self.shortcuts.note = None;
+                self.shortcuts.recording = action.filter(|a| a.available()).map(Recording::new);
+                // One binding dialog at a time.
+                #[cfg(target_os = "linux")]
+                if self.shortcuts.recording.is_some() {
+                    self.voice.recording = false;
+                }
+            }
+            Input::Recorded(name, modifiers) => self.recorded(name, modifiers),
+            Input::Reset(action) => {
+                self.shortcuts.note = None;
+                let talk = self.talk_combo();
+                let holder = action.default_combo().and_then(|combo| {
+                    let holder = self.shortcuts.keys.holder(&combo, action, talk.as_ref())?;
+                    refusal(&combo, Some(holder))
+                });
+                match holder {
+                    Some(why) => self.shortcuts.note = Some(why),
+                    None => self.change_shortcut(action, |keys| keys.reset(action)),
+                }
+            }
+            Input::Clear(action) => {
+                self.shortcuts.note = None;
+                self.change_shortcut(action, |keys| keys.set(action, None));
+            }
+        }
+        Task::none()
+    }
+
+    /// A key press: the shortcut that has it, unless a binding dialog
+    /// listens or it's a held key's repeat for a toggle.
+    fn pressed(&mut self, press: Press) -> Task<Msg> {
+        if self.recording_shortcut() {
+            return Task::none();
+        }
+        let Some(action) = self.press_action(&press) else {
+            return Task::none();
+        };
+        if press.repeat && !action.repeats() {
+            return Task::none();
+        }
+        // While the desktop-wide backend listens, the toggles in any app
+        // are its own (X11 hears them here too); without one, they still
+        // work while Untethered has focus.
+        #[cfg(target_os = "linux")]
+        if action.global() && self.hotkeys.live {
+            return Task::none();
+        }
+        self.run_shortcut(action)
+    }
+
+    /// The shortcut a press is, trying it without Shift for a symbol some
+    /// layouts type with it, and as / for the key in /'s place.
+    fn press_action(&self, press: &Press) -> Option<Action> {
+        let talk = self.talk_combo();
+        let keys = &self.shortcuts.keys;
+        let find = |combo: &Combo| {
+            keys.action(combo, talk.as_ref()).or_else(|| {
+                combo
+                    .unshifted()
+                    .and_then(|c| keys.action(&c, talk.as_ref()))
+            })
+        };
+        find(&press.combo).or_else(|| {
+            press.slash.then_some(())?;
+            find(&Combo {
+                key: "/".into(),
+                ..press.combo.clone()
+            })
+        })
+    }
+
+    pub fn run_shortcut(&mut self, action: Action) -> Task<Msg> {
+        if action != Action::ShowShortcuts {
+            self.shortcuts.open = false;
+        }
+        let room_open = self.logged_in && self.verified && !self.selected.is_empty();
+        match action {
+            Action::ShowShortcuts => {
                 self.shortcuts.open = !self.shortcuts.open;
                 if self.shortcuts.open {
                     self.context_menu.dismiss();
@@ -186,17 +381,109 @@ impl App {
                     }
                 }
             }
-            Input::Close => self.shortcuts.open = false,
-            Input::Unread { forward, mentions } => {
-                self.shortcuts.open = false;
+            Action::QuickSwitcher => return self.switcher(switcher::Input::Toggle),
+            Action::NextChannel | Action::PreviousChannel => {
+                if let Some(id) = self.next_channel(action == Action::NextChannel) {
+                    return self.switcher(switcher::Input::Go(Some(id)));
+                }
+            }
+            Action::NextServer | Action::PreviousServer => {
+                if let Some(section) = self.next_server(action == Action::NextServer) {
+                    return self.update(Msg::Section(section));
+                }
+            }
+            Action::NextUnread
+            | Action::PreviousUnread
+            | Action::NextMention
+            | Action::PreviousMention => {
+                let forward = matches!(action, Action::NextUnread | Action::NextMention);
+                let mentions = matches!(action, Action::NextMention | Action::PreviousMention);
                 if let Some(id) = self.next_unread(forward, mentions) {
                     // Opens it where the sidebar shows it, as Ctrl+K does.
                     return self.switcher(switcher::Input::Go(Some(id)));
                 }
             }
-            Input::MarkServerRead => return self.mark_section_read(),
+            Action::MarkServerRead => return self.mark_section_read(),
+            Action::MentionsInbox if self.mentions.is_some() => self.close_mentions(),
+            Action::MentionsInbox => return self.update(Msg::OpenMentions),
+            Action::PinnedMessages if room_open && !self.account => {
+                use crate::view::discussions::{Action as Discussion, Panel};
+                let open = !self.people && self.discussions.panel.as_ref() == Some(&Panel::Pins);
+                return self.update(Msg::Discussion(if open {
+                    Discussion::Close
+                } else {
+                    Discussion::Open(Panel::Pins)
+                }));
+            }
+            Action::MemberList if room_open && !self.account => {
+                return self.update(Msg::TogglePeople);
+            }
+            Action::Search if !self.account => return self.update(Msg::OpenSearch),
+            Action::EmojiPicker if self.can_stage() => {
+                return self.update(Msg::Autocomplete(crate::autocomplete::Input::TogglePicker));
+            }
+            Action::Upload => return self.update(Msg::PickFiles),
+            #[cfg(target_os = "linux")]
+            Action::ToggleMute | Action::GlobalMute => return self.update(Msg::ToggleMic),
+            #[cfg(target_os = "linux")]
+            Action::ToggleDeafen | Action::GlobalDeafen => {
+                return self.update(Msg::ToggleDeafen);
+            }
+            _ => {}
         }
         Task::none()
+    }
+
+    /// The binding dialog heard a key. A modifier waits for the key it
+    /// goes with; a combination another shortcut has, or one that would
+    /// fire while typing, is refused with a note, and the dialog listens on.
+    fn recorded(&mut self, name: Option<String>, modifiers: keyboard::Modifiers) {
+        let talk = self.talk_combo();
+        let Some(recording) = self
+            .shortcuts
+            .recording
+            .as_mut()
+            .filter(|_| self.account && self.logged_in && self.verified)
+        else {
+            return;
+        };
+        let action = recording.action;
+        let Some(name) = name else {
+            recording.note = Some("That key can’t be part of a shortcut.".into());
+            return;
+        };
+        if crate::keybinds::is_modifier(&name) {
+            return;
+        }
+        let combo = Combo::new(&name, modifiers);
+        let holder = self.shortcuts.keys.holder(&combo, action, talk.as_ref());
+        if let Some(why) = refusal(&combo, holder) {
+            recording.note = Some(why);
+            return;
+        }
+        self.shortcuts.recording = None;
+        self.change_shortcut(action, |keys| keys.set(action, Some(combo)));
+    }
+
+    /// Change a shortcut, save the change on this device, and start the
+    /// desktop-wide listener again if a toggle in any app changed.
+    fn change_shortcut(
+        &mut self,
+        action: Action,
+        change: impl FnOnce(&mut crate::keybinds::Keybinds),
+    ) {
+        #[cfg(target_os = "linux")]
+        let before = self.global_shortcuts();
+        change(&mut self.shortcuts.keys);
+        if let Err(why) = self.shortcuts.keys.save() {
+            self.shortcuts.note = Some(why.into());
+        }
+        #[cfg(target_os = "linux")]
+        if action.global() && self.global_shortcuts() != before {
+            self.restart_hotkeys();
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = action;
     }
 
     /// The rail's sections, top to bottom, folders' servers included
@@ -231,6 +518,32 @@ impl App {
             .chain(listed().filter(|(_, r)| r.dm))
             .map(|(id, _)| id)
             .collect()
+    }
+
+    /// The channel below (or above) the open one in its server's list,
+    /// around at the ends, as Discord's Alt+↓ does.
+    fn next_channel(&self, forward: bool) -> Option<String> {
+        if !self.logged_in || !self.verified {
+            return None;
+        }
+        let here = vec![self.sidebar_rooms(&self.section)];
+        next_room(&here, 0, &self.selected, forward, |_| true).map(str::to_owned)
+    }
+
+    /// The server below (or above) the open one in the rail, around at
+    /// the ends; direct messages count as the first.
+    fn next_server(&self, forward: bool) -> Option<Section> {
+        if !self.logged_in || !self.verified {
+            return None;
+        }
+        let rail = self.rail();
+        let n = rail.len();
+        let next = match rail.iter().position(|s| *s == self.section) {
+            Some(i) if forward => (i + 1) % n,
+            Some(i) => (i + n - 1) % n,
+            None => 0,
+        };
+        rail.into_iter().nth(next)
     }
 
     fn next_unread(&self, forward: bool, mentions: bool) -> Option<String> {
@@ -298,6 +611,48 @@ impl App {
     }
 }
 
+/// The next room `wanted` picks, going through `sections` (the rail's, each
+/// with its rooms in sidebar order) from `selected` in the section at
+/// `current`: down the rest of it, on through the sections after it,
+/// around, and back down to `selected`. Backward, the same upward.
+pub fn next_room<'a>(
+    sections: &[Vec<&'a str>],
+    current: usize,
+    selected: &str,
+    forward: bool,
+    wanted: impl Fn(&str) -> bool,
+) -> Option<&'a str> {
+    let here = sections.get(current)?;
+    let at = here.iter().position(|id| *id == selected);
+    let n = sections.len();
+    let (after, before) = match at {
+        Some(at) => (&here[at + 1..], &here[..at]),
+        None if forward => (&here[..], &here[..0]),
+        None => (&here[..0], &here[..]),
+    };
+    let others = (1..n).map(|k| {
+        if forward {
+            (current + k) % n
+        } else {
+            (current + n - k) % n
+        }
+    });
+    let mut order: Vec<&'a str> = Vec::new();
+    if forward {
+        order.extend(after);
+        for i in others {
+            order.extend(&sections[i]);
+        }
+        order.extend(before);
+    } else {
+        order.extend(before.iter().rev());
+        for i in others {
+            order.extend(sections[i].iter().rev());
+        }
+        order.extend(after.iter().rev());
+    }
+    order.into_iter().find(|id| *id != selected && wanted(id))
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -420,10 +775,7 @@ mod tests {
         let mut app = app();
         app.section = Section::Space("!s1:h".into());
         let _ = app.update(Msg::Open("!alpha:h".into()));
-        let down = Msg::Shortcut(Input::Unread {
-            forward: true,
-            mentions: false,
-        });
+        let down = key("SHIFT+ALT+Down");
         let _ = app.update(down.clone());
         assert_eq!(app.selected, "!beta:h");
         // The unread voice channel is skipped: opening it would join it.
@@ -438,29 +790,261 @@ mod tests {
         assert_eq!(app.selected, "!dm:h");
         assert!(app.section == Section::Direct);
         // With Ctrl, only mentions (a DM counts as one).
-        let mention_up = Msg::Shortcut(Input::Unread {
-            forward: false,
-            mentions: true,
-        });
+        let mention_up = key("CTRL+SHIFT+ALT+Up");
         let _ = app.update(mention_up.clone());
         assert_eq!(app.selected, "!gamma:h");
         let _ = app.update(mention_up);
         assert_eq!(app.selected, "!dm:h");
+        // Held down, the key goes on.
+        let _ = app.update(press("SHIFT+ALT+Down", true));
+        assert_ne!(app.selected, "!dm:h");
     }
 
     #[test]
     fn ctrl_slash_toggles_the_list_and_escape_closes_it() {
         let mut app = app();
-        let _ = app.update(Msg::Shortcut(Input::Toggle));
+        let _ = app.update(key("CTRL+/"));
         assert!(app.shortcuts.open);
-        let _ = app.update(Msg::Shortcut(Input::Toggle));
+        // A held key's repeat doesn't toggle it again.
+        let _ = app.update(press("CTRL+/", true));
+        assert!(app.shortcuts.open);
+        let _ = app.update(key("CTRL+/"));
         assert!(!app.shortcuts.open);
-        let _ = app.update(Msg::Shortcut(Input::Toggle));
+        // A German keyboard types / with Shift; another puts - in its place.
+        let _ = app.update(key("CTRL+SHIFT+/"));
+        assert!(app.shortcuts.open);
+        let _ = app.update(Msg::Shortcut(Input::Press(Press {
+            combo: Combo::parse("CTRL+-").unwrap(),
+            slash: true,
+            repeat: false,
+        })));
+        assert!(!app.shortcuts.open);
+        let _ = app.update(key("CTRL+/"));
         app.account = true;
         let _ = app.update(Msg::Escape);
         assert!(!app.shortcuts.open);
         assert!(app.account, "Escape closed only the list");
-        assert!(list().iter().all(|(_, rows)| !rows.is_empty()));
+        assert!(app.shortcut_list().iter().all(|(_, rows)| !rows.is_empty()));
+    }
+
+    /// A key press, as the subscription sends it.
+    fn press(trigger: &str, repeat: bool) -> Msg {
+        Msg::Shortcut(Input::Press(Press {
+            combo: Combo::parse(trigger).unwrap(),
+            slash: false,
+            repeat,
+        }))
+    }
+    fn key(trigger: &str) -> Msg {
+        press(trigger, false)
+    }
+
+    #[test]
+    fn alt_arrows_move_through_the_channels_and_ctrl_alt_through_servers() {
+        let mut app = app();
+        app.section = Section::Space("!s1:h".into());
+        let _ = app.update(Msg::Open("!alpha:h".into()));
+        let _ = app.update(key("ALT+Down"));
+        assert_eq!(app.selected, "!beta:h");
+        // Voice channels are skipped; at the end it goes around.
+        let _ = app.update(key("ALT+Down"));
+        assert_eq!(app.selected, "!gamma:h");
+        let _ = app.update(press("ALT+Down", true));
+        assert_eq!(app.selected, "!alpha:h");
+        let _ = app.update(key("ALT+Up"));
+        assert_eq!(app.selected, "!gamma:h");
+        assert!(app.section == Section::Space("!s1:h".into()), "same server");
+        // Servers: direct messages, every room, then the rail's spaces.
+        let _ = app.update(key("CTRL+ALT+Down"));
+        assert!(app.section == Section::Space("!s2:h".into()));
+        let _ = app.update(key("CTRL+ALT+Down"));
+        assert!(app.section == Section::Direct, "around to the top");
+        let _ = app.update(key("CTRL+ALT+Down"));
+        assert!(app.section == Section::All);
+        let _ = app.update(key("CTRL+ALT+Up"));
+        assert!(app.section == Section::Direct);
+    }
+
+    #[test]
+    fn discords_other_defaults_open_their_panels() {
+        let mut app = app();
+        app.section = Section::Space("!s1:h".into());
+        let _ = app.update(Msg::Open("!alpha:h".into()));
+        let _ = app.update(key("CTRL+e"));
+        assert!(app.completion.picker.is_some(), "Ctrl+E: the emoji picker");
+        let _ = app.update(key("CTRL+e"));
+        assert!(app.completion.picker.is_none());
+        let people = app.people;
+        let _ = app.update(key("CTRL+u"));
+        assert_ne!(app.people, people, "Ctrl+U: the member list");
+        let _ = app.update(key("CTRL+p"));
+        assert!(
+            app.discussions.panel == Some(crate::view::discussions::Panel::Pins),
+            "Ctrl+P: pinned messages"
+        );
+        let _ = app.update(key("CTRL+p"));
+        assert!(app.discussions.panel.is_none());
+        let _ = app.update(key("CTRL+i"));
+        assert!(app.mentions.is_some(), "Ctrl+I: the mentions inbox");
+        let _ = app.update(key("CTRL+i"));
+        assert!(app.mentions.is_none());
+        assert_eq!(app.selected, "!alpha:h");
+        // Ctrl+Shift+U asks for files (the chooser runs as a task).
+        let _ = app.update(key("CTRL+SHIFT+u"));
+        let _ = app.update(key("CTRL+k"));
+        assert!(app.switcher.is_some(), "Ctrl+K: the quick switcher");
+        // A key no shortcut has does nothing.
+        let _ = app.update(key("CTRL+ALT+q"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn ctrl_shift_m_and_d_toggle_mute_and_deafen_before_and_in_a_call() {
+        let mut app = app();
+        let _ = app.update(key("CTRL+SHIFT+m"));
+        assert!(app.local_audio.muted);
+        // A held key's repeat doesn't toggle it back.
+        let _ = app.update(press("CTRL+SHIFT+m", true));
+        assert!(app.local_audio.muted);
+        let _ = app.update(key("CTRL+SHIFT+m"));
+        assert!(!app.local_audio.muted);
+        let _ = app.update(key("CTRL+SHIFT+d"));
+        assert!(app.local_audio.deafened);
+        let _ = app.update(key("CTRL+SHIFT+d"));
+        assert!(!app.local_audio.deafened);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_toggle_in_any_app_works_in_the_window_only_without_a_desktop_backend() {
+        let mut app = app();
+        app.shortcuts
+            .keys
+            .set(Action::GlobalMute, Combo::parse("F7"));
+        // No backend (or none yet): the window takes it.
+        let _ = app.update(key("F7"));
+        assert!(app.local_audio.muted);
+        // With one, X11 hears it while focused too: only once.
+        let _ = app.hotkey(crate::hotkeys::Event::Ready(Default::default()));
+        let _ = app.update(key("F7"));
+        assert!(app.local_audio.muted);
+        let _ = app.hotkey(crate::hotkeys::Event::ToggleMute);
+        assert!(!app.local_audio.muted);
+    }
+
+    /// The app on User Settings' Keybinds page.
+    fn on_keybinds() -> App {
+        let mut app = app();
+        let _ = app.update(Msg::SettingsPage(
+            crate::view::user_settings::Page::Keybinds,
+        ));
+        assert!(app.keybinds_open());
+        app
+    }
+    fn record(app: &mut App, action: Action) {
+        let _ = app.update(Msg::Shortcut(Input::Record(Some(action))));
+        assert!(app.shortcut_recording().is_some());
+    }
+    fn heard(app: &mut App, name: &str, modifiers: keyboard::Modifiers) {
+        let _ = app.update(Msg::Shortcut(Input::Recorded(Some(name.into()), modifiers)));
+    }
+    fn note(app: &App) -> String {
+        app.shortcut_recording()
+            .and_then(|r| r.note.clone())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_shortcut_is_rebound_and_its_old_combination_does_nothing() {
+        use keyboard::Modifiers;
+        let mut app = on_keybinds();
+        record(&mut app, Action::QuickSwitcher);
+        // Shortcuts wait while the dialog listens.
+        let _ = app.update(key("CTRL+/"));
+        assert!(!app.shortcuts.open);
+        // Ctrl held alone waits for its key; then Ctrl+J binds.
+        heard(&mut app, "Control_L", Modifiers::CTRL);
+        assert!(app.shortcut_recording().is_some());
+        heard(&mut app, "j", Modifiers::CTRL);
+        assert!(app.shortcut_recording().is_none());
+        assert_eq!(
+            app.shortcut_combo(Action::QuickSwitcher),
+            Combo::parse("CTRL+j")
+        );
+        let _ = app.update(Msg::Back);
+        let _ = app.update(key("CTRL+k"));
+        assert!(app.switcher.is_none(), "the old combination does nothing");
+        let _ = app.update(key("CTRL+j"));
+        assert!(app.switcher.is_some());
+        // The list shows it.
+        let row = app
+            .shortcut_list()
+            .into_iter()
+            .flat_map(|(_, rows)| rows)
+            .find(|r| r.kind == Kind::Action(Action::QuickSwitcher))
+            .unwrap();
+        assert_eq!(row.ways, [["Ctrl", "J"]]);
+        // Reset brings Ctrl+K back.
+        let _ = app.update(Msg::Shortcut(Input::Reset(Action::QuickSwitcher)));
+        assert_eq!(
+            app.shortcut_combo(Action::QuickSwitcher),
+            Combo::parse("CTRL+k")
+        );
+    }
+
+    #[test]
+    fn a_combination_in_use_is_refused_naming_its_shortcut() {
+        use keyboard::Modifiers;
+        let mut app = on_keybinds();
+        record(&mut app, Action::EmojiPicker);
+        heard(&mut app, "k", Modifiers::CTRL);
+        assert!(
+            note(&app).contains("Find or start a conversation"),
+            "{}",
+            note(&app)
+        );
+        assert_eq!(
+            app.shortcut_combo(Action::EmojiPicker),
+            Combo::parse("CTRL+e")
+        );
+        // A plain letter would fire while typing.
+        heard(&mut app, "e", Modifiers::SHIFT);
+        assert!(note(&app).contains("Ctrl, Alt or Super"), "{}", note(&app));
+        heard(&mut app, "Tab", Modifiers::empty());
+        assert!(app.shortcut_recording().is_some());
+        #[cfg(target_os = "linux")]
+        {
+            // Push to talk's key (Right Ctrl here: F9 once recorded).
+            app.voice.talk_key = Some("F9".into());
+            heard(&mut app, "F9", Modifiers::empty());
+            assert!(note(&app).contains("Push to talk"), "{}", note(&app));
+        }
+        // Escape closes the dialog, not User Settings.
+        let _ = app.update(Msg::Escape);
+        assert!(app.shortcut_recording().is_none() && app.account);
+        // Clearing Emoji picker frees Ctrl+E for another shortcut, and then
+        // resetting Emoji picker is refused: Ctrl+E is taken.
+        let _ = app.update(Msg::Shortcut(Input::Clear(Action::EmojiPicker)));
+        assert_eq!(app.shortcut_combo(Action::EmojiPicker), None);
+        record(&mut app, Action::Search);
+        heard(&mut app, "e", Modifiers::CTRL);
+        assert_eq!(app.shortcut_combo(Action::Search), Combo::parse("CTRL+e"));
+        let _ = app.update(Msg::Shortcut(Input::Reset(Action::EmojiPicker)));
+        assert!(
+            app.shortcuts
+                .note
+                .as_deref()
+                .is_some_and(|n| n.contains("Search messages")),
+            "{:?}",
+            app.shortcuts.note
+        );
+        assert_eq!(app.shortcut_combo(Action::EmojiPicker), None);
+        // Leaving the page ends a dialog left open.
+        record(&mut app, Action::Upload);
+        let _ = app.update(Msg::Back);
+        assert!(!app.recording_shortcut());
+        let _ = app.update(key("CTRL+/"));
+        assert!(app.shortcuts.open);
     }
 
     #[test]
@@ -486,7 +1070,7 @@ mod tests {
             .set_latest(Some("$old".into()));
         app.released.insert("!beta:h".into());
         while commands.try_recv().is_ok() {}
-        let _ = app.update(Msg::Shortcut(Input::MarkServerRead));
+        let _ = app.update(key("SHIFT+Escape"));
         let (mut latest, mut at) = (std::collections::BTreeSet::new(), Vec::new());
         while let Ok(command) = commands.try_recv() {
             match command {

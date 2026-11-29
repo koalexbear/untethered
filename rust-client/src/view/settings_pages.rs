@@ -416,8 +416,17 @@ impl App {
     }
 
     fn keybinds_page(&self) -> Column<'_, Msg> {
+        // Under the title, why a change didn't happen (a refused Reset, a
+        // failed save); the slot is always there.
+        let why = self.shortcuts.note.clone();
+        let spacing = if why.is_some() { 8 } else { 0 };
+        let why: El<'_> = match why {
+            Some(why) => text(why).size(13).color(iced::color!(0xfa777c)).into(),
+            None => Space::new().into(),
+        };
+        let heading = column![title("Keybinds"), tagged("kb-page-note", "", why)].spacing(spacing);
         #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
-        let mut page = column![title("Keybinds")].spacing(20);
+        let mut page = column![heading].spacing(20);
         #[cfg(target_os = "linux")]
         {
             let mut rows = vec![self.talk_key_settings()];
@@ -444,13 +453,17 @@ impl App {
             });
             page = page.push(group("PUSH TO TALK", rows));
         }
-        page.push(group(
-            "SHORTCUTS",
-            vec![
-                self.shortcut_rows(true),
-                note("These shortcuts can’t be changed yet. Ctrl+/ shows them anywhere."),
-            ],
-        ))
+        // Every other shortcut, to record, reset or clear (view/shortcuts.rs).
+        for (heading, rows) in self.keybind_groups() {
+            page = page.push(group(heading, vec![rows]));
+        }
+        let list = self
+            .shortcut_combo(crate::keybinds::Action::ShowShortcuts)
+            .map(|combo| format!(" {} shows them all anywhere.", combo.label()))
+            .unwrap_or_default();
+        page.push(note(format!(
+            "Kept on this computer, as keyboards differ.{list}"
+        )))
     }
 
     fn privacy_page(&self) -> Column<'_, Msg> {

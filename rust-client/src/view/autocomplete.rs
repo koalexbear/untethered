@@ -215,6 +215,9 @@ impl App {
             |e| Some(Msg::Autocomplete(Input::PickEmoji(e.into()))),
             |_| false,
         );
+        // Named for the fixtures (scripts/qa_keybinds.py).
+        #[cfg(target_os = "linux")]
+        let panel = crate::qa_layout::tag("emoji-picker", "", "", panel);
         Some(opaque(container(panel).width(360)))
     }
 

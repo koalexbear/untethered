@@ -16,8 +16,9 @@
 //!   `org.matrix.preview_urls`.
 //!
 //! Settings already kept on the device stay where they are: sounds
-//! (`sounds.json`), the push-to-talk key (`voice.json`) and background
-//! indexing (`search_index.json`).
+//! (`sounds.json`), the push-to-talk key (`voice.json`), the other
+//! shortcuts (`keybinds.json`, keybinds.rs) and background indexing
+//! (`search_index.json`).
 use crate::{App, Msg, Request};
 use iced::Task;
 use serde_json::{Value, json};

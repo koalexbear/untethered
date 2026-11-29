@@ -247,7 +247,7 @@ pub struct Settings {
     /// becomes the key if it's released before another key goes down.
     pub recording: bool,
     held_modifier: Option<String>,
-    pub key_note: Option<&'static str>,
+    pub key_note: Option<String>,
     pub mic_test: Option<MicTest>,
     pub mic_note: Option<&'static str>,
     /// The camera preview: its run, its newest frame, and why it stopped.
@@ -420,7 +420,7 @@ impl App {
         }
         let Some(name) = name else {
             if down {
-                self.voice.key_note = Some("That key can’t be used for push to talk.");
+                self.voice.key_note = Some("That key can’t be used for push to talk.".into());
             }
             return;
         };
@@ -428,7 +428,12 @@ impl App {
         match (down, modifier) {
             (true, true) => self.voice.held_modifier = Some(name),
             (true, false) => {
-                self.set_talk_key(Some(crate::hotkeys::combine(&name, modifiers)));
+                let key = crate::hotkeys::combine(&name, modifiers);
+                // Not a combination another shortcut has (keybinds.rs).
+                match self.talk_clash(&key) {
+                    Some(why) => self.voice.key_note = Some(why),
+                    None => self.set_talk_key(Some(key)),
+                }
             }
             (false, true) if self.voice.held_modifier.as_deref() == Some(name.as_str()) => {
                 self.set_talk_key(Some(name));
@@ -734,6 +739,31 @@ mod tests {
         assert_eq!(app.voice.talk_key.as_deref(), Some("F9"));
         let _ = app.voice_event(Event::DefaultKey);
         assert_eq!(app.voice.talk_key, None);
+    }
+
+    #[test]
+    fn push_to_talk_refuses_a_combination_another_shortcut_has() {
+        use iced::keyboard::Modifiers;
+        let (mut app, _backend) = app();
+        let _ = app.voice_event(Event::RecordKey(true));
+        let _ = app.voice_event(Event::Key(true, Some("k".into()), Modifiers::CTRL));
+        assert!(app.voice.recording, "the dialog listens on");
+        assert!(
+            app.voice
+                .key_note
+                .as_deref()
+                .is_some_and(|n| n.contains("Find or start a conversation")),
+            "{:?}",
+            app.voice.key_note
+        );
+        assert_eq!(app.voice.talk_key, None);
+        // Moved on the Keybinds page, Ctrl+K is free for it.
+        app.shortcuts.keys.set(
+            crate::keybinds::Action::QuickSwitcher,
+            crate::keybinds::Combo::parse("CTRL+j"),
+        );
+        let _ = app.voice_event(Event::Key(true, Some("k".into()), Modifiers::CTRL));
+        assert_eq!(app.voice.talk_key.as_deref(), Some("CTRL+k"));
     }
 
     #[test]

@@ -606,12 +606,14 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
             if ptt:
                 desks[0].click("push-to-talk")
                 if ptt=="wayland":
-                    # Arming push-to-talk binds the portal shortcuts. The
-                    # portal names the app from its registered app ID's
-                    # desktop file, not from the launcher's scope.
-                    offered=desks[0].kde.accept_shortcuts({"untethered","talk","pause","mute","deafen"})
-                    print("KDE's Global Shortcuts Requested dialog named Untethered and offered Push to talk (Pause), "
-                          f"Toggle mute and Toggle deafen; accepted ({len(offered)} words read).",flush=True)
+                    # Arming push-to-talk binds its portal shortcut (the
+                    # toggles in any app wait until the Keybinds page binds
+                    # them). The portal names the app from its registered
+                    # app ID's desktop file, not from the launcher's scope.
+                    offered=desks[0].kde.accept_shortcuts({"untethered","talk","pause"})
+                    assert "mute" not in offered and "deafen" not in offered,offered
+                    print("KDE's Global Shortcuts Requested dialog named Untethered and offered Push to talk (Pause) "
+                          f"alone; accepted ({len(offered)} words read).",flush=True)
                 for d in desks[1:]:d.audit=[]
             # Plain --voice-room: Clara mutes in her user panel before she
             # joins (calls plan U1), and unmutes once all three are in.
@@ -660,7 +662,8 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
             print("Voice Connected signals: good,",", ".join(wait_for("every panel's connection signal",signals,15)),flush=True)
             if ptt:
                 from qa_room_ptt import check_ptt
-                keys=check_ptt(stack,desks,audio_counts,lambda:publications(3)==tracks,None if ptt=="window" else ptt)
+                keys=check_ptt(stack,desks,audio_counts,lambda:publications(3)==tracks,None if ptt=="window" else ptt,
+                               sfu=(secret,users[0]))
             elif layout:
                 from qa_room_layout import check_layout
                 check_layout(stack,desks,users,secret,tracks,publications)

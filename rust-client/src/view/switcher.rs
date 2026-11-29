@@ -47,6 +47,9 @@ impl App {
             .padding(16)
             .width(570)
             .style(|_| surface(SIDE, 8.));
+        // Named for the fixtures (scripts/qa_keybinds.py).
+        #[cfg(target_os = "linux")]
+        let dialog = crate::qa_layout::tag("switcher", "", "", dialog);
         let backdrop = mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
             container::Style {
                 background: Some(Color::from_rgba8(0, 0, 0, 0.7).into()),

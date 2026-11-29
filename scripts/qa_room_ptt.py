@@ -4,7 +4,12 @@ Without `mode`, Right Ctrl on her private X display reaches Untethered only
 while it has focus (the in-window fallback; global shortcuts are off). "x11"
 holds Right Ctrl while an xmessage window has focus: XInput2 raw events.
 "wayland" holds the GlobalShortcuts portal's Pause key under a private KWin
-while a PySide decoy has focus."""
+while a PySide decoy has focus.
+
+Desktop-wide, Alice then records Toggle mute in any app as F7 on the
+Keybinds page (calls plan Keybinds) and presses it with the other window
+focused: the SFU shows her microphone muted, the peers stop hearing her, and
+F7 again unmutes."""
 import json
 import os
 import re
@@ -16,6 +21,8 @@ from qa_native_paste import child, wait_for
 
 PAUSE = ""  # WebDriver's Pause key, for KDE's input synthesizer
 QT_PAUSE = 0x1000008
+F7 = ""  # WebDriver's F7
+QT_F7 = 0x1000036
 
 
 class X11Keys:
@@ -42,6 +49,10 @@ class X11Keys:
 
     def key(self, down):
         self.alice.cmd("xdotool", "keydown" if down else "keyup", "Control_R")
+
+    def tap(self, key):
+        """Press and release `key` (an X keysym name) in the focused window."""
+        self.alice.cmd("xdotool", "key", key)
 
 
 class PortalKeys:
@@ -96,8 +107,46 @@ class PortalKeys:
         self.kde.command(self.kde.synth, str(self.synth({"type": "keyDown", "value": ch},
                                                         {"type": "keyUp", "value": ch})))
 
+    def tap(self, key):
+        self.type({"F7": F7}[key])
 
-def check_ptt(stack,desks,audio_counts,same_tracks,mode=None):
+
+def sfu_mic_muted(secret,user):
+    """Whether the SFU has `user`'s microphone muted; None while it has none."""
+    from qa_desktop_dm import sfu_participants
+    for p in sfu_participants(secret,allow_empty=True):
+        if p["identity"].rsplit(":",1)[0]==user:
+            audio=[t for t in p.get("tracks",[]) if t.get("type","AUDIO")=="AUDIO"]
+            return audio[0].get("muted",False) if audio else None
+    return None
+
+
+def bind_toggle(alice,keys,mode):
+    """Record Toggle mute in any app as F7 on Alice's Keybinds page, in her
+    own window; the desktop-wide listener starts again with it (under KWin,
+    the portal asks to confirm the new shortcut)."""
+    layout=alice.layout
+    keys.focus(alice.win)
+    if not layout.get("settings-keybinds"):
+        alice.close_popups("user-settings")
+        alice.press(*layout.wait("user-settings"))
+    alice.press(*layout.wait("settings-keybinds"))
+    wait_for("Keybinds page",lambda:layout.state("settings-keybinds")=="selected"
+             and layout.get("kb-record:global-mute"),8)
+    assert layout.state("kb-keys:global-mute")=="unset",layout.get("kb-keys:global-mute")
+    alice.press(*alice.reveal_page("kb-record:global-mute"))
+    wait_for("the binding dialog",lambda:(layout.get("kb-dialog") or {}).get("tip")=="global-mute",8)
+    if mode=="wayland":keys.focus(alice.win)
+    keys.tap("F7")
+    wait_for("F7 bound to Toggle mute in any app",lambda:not layout.get("kb-dialog")
+             and (layout.get("kb-keys:global-mute") or {}).get("tip")=="F7",8)
+    if mode=="wayland":
+        offered=alice.kde.accept_shortcuts({"untethered","mute"})
+        print(f"KDE asked to confirm Toggle mute for Untethered ({len(offered)} words read); accepted.",flush=True)
+    alice.voice_page(False)
+
+
+def check_ptt(stack,desks,audio_counts,same_tracks,mode=None,sfu=None):
     alice,bruno,clara=desks
     # Both peers recorded every speaker window from before the first join.
     for peer in (bruno,clara):
@@ -212,6 +261,27 @@ def check_ptt(stack,desks,audio_counts,same_tracks,mode=None):
                   f"({len(keys.typed())} other key events, including a typed x).",flush=True)
         click("push-to-talk")
         check("Open mic restored",410)
+        if mode and sfu:
+            # Toggle mute in any app (off by default, as on Discord).
+            muted=lambda:sfu_mic_muted(*sfu)
+            assert muted() is False,muted()
+            bind_toggle(alice,keys,mode)
+            focus(keys.target)
+            keys.tap("F7")
+            check("F7 (Toggle mute in any app) in the other window")
+            wait_for("the SFU showing Alice's microphone muted",lambda:muted() is True,10)
+            assert alice.layout.state("mute")=="on",alice.layout.state("mute")
+            keys.stays()
+            keys.tap("F7")
+            check("F7 again in the other window: unmuted",410)
+            wait_for("the SFU showing Alice's microphone open",lambda:muted() is False,10)
+            assert alice.layout.state("mute")=="off",alice.layout.state("mute")
+            if mode=="wayland":
+                stray=[k for k in keys.typed() if int(k[1],16)==QT_F7]
+                assert not stray,stray
+            print("Toggle mute in any app, recorded as F7 on the Keybinds page, muted Alice from the other "
+                  "window (the SFU showed her microphone muted, both peers stopped hearing her) and F7 again "
+                  "unmuted her"+(", the decoy receiving no F7" if mode=="wayland" else "")+".",flush=True)
     finally:
         key(False)
     for peer,band,who in ((bruno,2,"Clara → Bruno"),(clara,1,"Bruno → Clara")):

@@ -411,6 +411,11 @@ it. Both peers must decode Alice's tone only while Right Ctrl is held, within
 the same 800 ms edges. The focus assertions invert: moving focus to
 Untethered and back during a hold keeps her talking, and key-up in the other
 window ends it. Refocusing Untethered afterwards still doesn't reopen capture.
+With push-to-talk off again, Alice records **Toggle mute, in any app** as F7
+on the Keybinds page (it starts unset, as on Discord) and presses it with the
+`xmessage` window focused: the SFU must show her microphone muted, both peers
+must stop hearing her and her capture stream must close; F7 again must
+unmute her.
 
 `--room-ptt --global wayland` runs Alice on the private KWin from the
 [isolated KWin prerequisites](../../scripts/kwin-element.md), with KWin's
@@ -420,14 +425,16 @@ directory gets `io.github.koalexbear.Untethered.desktop` with `Exec` set to
 the tested binary, as the package installs it, so the portal accepts the
 client's app ID registration. Arming push-to-talk must open KDE's *Global
 Shortcuts Requested* dialog naming Untethered and listing Push to talk
-(Pause), Toggle mute and Toggle deafen; the fixture accepts it with KDE's
-input synthesizer. A PySide decoy window then keeps focus while
+(Pause) alone (the toggles in any app are unset until the Keybinds page binds
+them); the fixture accepts it with KDE's input synthesizer. A PySide decoy window then keeps focus while
 the synthesizer holds Pause (one helper process per hold, because KWin
 releases a fake input device's keys when its client exits), with the same
 measurements and inverted focus checks as on X11. At the end the decoy must
 have received an ordinary typed key and no Pause events: **a key bound
 through the portal no longer reaches the focused application**, which the
-main README tells users when they choose one. After the final leave,
+main README tells users when they choose one. The Toggle mute step from the
+X11 variant follows, with a second dialog confirming Toggle mute (F7) and no
+F7 reaching the decoy. After the final leave,
 KWin's `kglobalshortcutsrc` must hold an `[io.github.koalexbear.Untethered]`
 group with `push-to-talk=Pause`. Alice's client then restarts on the same
 profile, arms push-to-talk and rejoins: no second dialog may appear, the

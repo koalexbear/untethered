@@ -30,7 +30,7 @@ pub(super) async fn run(shortcuts: &[Shortcut], out: &mut Out) -> Result<(), Str
         .map_err(error)?
         .response()
         .map_err(error)?;
-    out.send(Event::Ready(talk_trigger(bound.shortcuts())))
+    out.send(Event::Ready(triggers(bound.shortcuts())))
         .await
         .map_err(|e| e.to_string())?;
     // Kglobalaccel can repeat Activated while a key is held. Only edges count,
@@ -56,7 +56,7 @@ pub(super) async fn run(shortcuts: &[Shortcut], out: &mut Out) -> Result<(), Str
                 talking = false;
                 Event::Talk(false)
             }
-            Some(signal) = changed.next() => Event::Ready(talk_trigger(signal.shortcuts())),
+            Some(signal) = changed.next() => Event::Ready(triggers(signal.shortcuts())),
             else => return Err("the portal closed the shortcut session".into()),
         };
         if out.send(event).await.is_err() {
@@ -65,14 +65,21 @@ pub(super) async fn run(shortcuts: &[Shortcut], out: &mut Out) -> Result<(), Str
     }
 }
 
-/// The compositor's own name for the push-to-talk trigger. Empty when the
-/// person cleared it in the dialog.
-fn talk_trigger(shortcuts: &[Bound]) -> Option<String> {
-    shortcuts
-        .iter()
-        .find(|s| s.id() == TALK)
-        .map(|s| s.trigger_description().trim().to_owned())
-        .filter(|t| !t.is_empty())
+/// The compositor's own names for the bound triggers. None where the
+/// person cleared one in the dialog.
+fn triggers(shortcuts: &[Bound]) -> super::Bound {
+    let trigger = |id: &str| {
+        shortcuts
+            .iter()
+            .find(|s| s.id() == id)
+            .map(|s| s.trigger_description().trim().to_owned())
+            .filter(|t| !t.is_empty())
+    };
+    super::Bound {
+        talk: trigger(TALK),
+        mute: trigger(MUTE),
+        deafen: trigger(DEAFEN),
+    }
 }
 
 /// Closes the portal session when the subscription ends (push-to-talk off).

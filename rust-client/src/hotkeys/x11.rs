@@ -27,10 +27,7 @@ const ALL_MASTER_DEVICES: xinput::DeviceId = 1;
 
 pub(super) async fn run(shortcuts: &[Shortcut], out: &mut Out) -> Result<(), String> {
     use iced::futures::SinkExt;
-    let bindings: Vec<_> = shortcuts
-        .iter()
-        .filter_map(|s| Some((s.id, s.x11.clone()?)))
-        .collect();
+    let bindings: Vec<_> = shortcuts.iter().map(|s| (s.id, s.x11.clone())).collect();
     let (conn, screen) = x11rb::connect(None).map_err(|e| e.to_string())?;
     let conn = Arc::new(conn);
     let root = conn.setup().roots[screen].root;
@@ -72,10 +69,20 @@ pub(super) async fn run(shortcuts: &[Shortcut], out: &mut Out) -> Result<(), Str
     .map_err(|e| e.to_string())?
     .check()
     .map_err(|e| e.to_string())?;
-    let label = bindings
-        .iter()
-        .find(|(id, _)| *id == TALK)
-        .map(|(_, trigger)| label(trigger));
+    // Named as the app names them, for what this keyboard could resolve.
+    let bound = |id: &str| {
+        keys.combos
+            .iter()
+            .any(|(listened, _)| *listened == id)
+            .then(|| bindings.iter().find(|(b, _)| *b == id))
+            .flatten()
+            .map(|(_, trigger)| label(trigger))
+    };
+    let ready = super::Bound {
+        talk: bound(TALK),
+        mute: bound(MUTE),
+        deafen: bound(DEAFEN),
+    };
     let (events, received) = async_channel::unbounded();
     let stop = Arc::new(AtomicBool::new(false));
     let _waker = Waker {
@@ -88,7 +95,7 @@ pub(super) async fn run(shortcuts: &[Shortcut], out: &mut Out) -> Result<(), Str
         .name("x11-hotkeys".into())
         .spawn(move || listen(&listener, keys, bindings, &events, &stop))
         .map_err(|e| e.to_string())?;
-    out.send(Event::Ready(label))
+    out.send(Event::Ready(ready))
         .await
         .map_err(|e| e.to_string())?;
     while let Ok(event) = received.recv().await {
@@ -175,11 +182,16 @@ struct Combo {
     key: Vec<u32>,
     /// For each required modifier, the keycodes that set it.
     modifiers: Vec<Vec<u32>>,
+    /// For a toggle, the keycodes of the other modifiers, none of which
+    /// may be held: Ctrl+M mustn't fire on Ctrl+Shift+M, which may be the
+    /// window's own Toggle mute. Push to talk keeps holding whatever else
+    /// is pressed.
+    excluded: Vec<u32>,
 }
 impl Combo {
     fn held(&self, pressed: &HashSet<u32>) -> bool {
         let any = |codes: &Vec<u32>| codes.iter().any(|c| pressed.contains(c));
-        any(&self.key) && self.modifiers.iter().all(any)
+        any(&self.key) && self.modifiers.iter().all(any) && !any(&self.excluded)
     }
 }
 impl Keys {
@@ -218,16 +230,41 @@ impl Keys {
         };
         let mut combos = Vec::new();
         for (id, trigger) in bindings {
-            let (modifiers, keysym) = parse(trigger)?;
-            let key = codes(keysym);
-            if key.is_empty() {
-                return Err(format!("no key on this keyboard produces {trigger}"));
-            }
+            let resolved = parse(trigger).and_then(|(modifiers, keysym)| {
+                let key = codes(keysym);
+                if key.is_empty() {
+                    Err(format!("no key on this keyboard produces {trigger}"))
+                } else {
+                    Ok((modifiers, key))
+                }
+            });
+            // A toggle this keyboard can't press mustn't take push to talk
+            // down with it.
+            let (modifiers, key) = match resolved {
+                Ok(resolved) => resolved,
+                Err(why) if *id == TALK => return Err(why),
+                Err(why) => {
+                    eprintln!("Desktop-wide {id} is off: {why}");
+                    continue;
+                }
+            };
+            let excluded = if *id == TALK {
+                Vec::new()
+            } else {
+                // Shift, Ctrl, Alt (Mod1) and Super (Mod4) not in the trigger.
+                [0, 2, 3, 6]
+                    .into_iter()
+                    .filter(|m| !modifiers.contains(m))
+                    .flat_map(modifier)
+                    .filter(|code| !key.contains(code))
+                    .collect()
+            };
             combos.push((
                 *id,
                 Combo {
                     key,
                     modifiers: modifiers.into_iter().map(modifier).collect(),
+                    excluded,
                 },
             ));
         }
@@ -301,11 +338,21 @@ mod tests {
         let combo = Combo {
             key: vec![58],
             modifiers: vec![vec![37, 105], vec![50, 62]],
+            excluded: vec![],
         };
         let held = |codes: &[u32]| combo.held(&codes.iter().copied().collect());
         assert!(held(&[105, 62, 58]));
         assert!(held(&[37, 50, 58]));
         assert!(!held(&[37, 58]));
         assert!(!held(&[37, 50]));
+        // A toggle's Ctrl+M doesn't fire with Shift held too.
+        let toggle = Combo {
+            key: vec![58],
+            modifiers: vec![vec![37, 105]],
+            excluded: vec![50, 62, 64],
+        };
+        let held = |codes: &[u32]| toggle.held(&codes.iter().copied().collect());
+        assert!(held(&[37, 58]));
+        assert!(!held(&[37, 50, 58]));
     }
 }
