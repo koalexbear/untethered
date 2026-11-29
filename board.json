@@ -109,6 +109,11 @@
      "at": "2026-11-28T23:56:15Z",
      "by": "c4-connection",
      "text": "c4-connection: added 5 lines to scripts/qa_voice_room.py after the 'Three joined devices\u2026' print: waits for every panel's C4 connection signal (control map tag 'connection') to read good with a ping tooltip. Separate spot, no other change."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, rust-client/src/view.rs, rust-client/src/view/call_stage.rs, scripts/qa_layout.py, scripts/qa_window_share.py: builds on overnight, where that work is merged"
     }
    ],
    "owner": "u4-go-live",
@@ -182,6 +187,11 @@
      "at": "2026-11-29T00:25:00Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, rust-client/src/stage.rs, rust-client/src/view.rs, rust-client/src/view/call_stage.rs, scripts/qa_layout.py, scripts/qa_window_share.py: builds on overnight, where that work is merged"
     }
    ],
    "owner": "u6-stage",
@@ -224,6 +234,11 @@
      "at": "2026-11-29T00:25:04Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md: builds on overnight, where that work is merged"
     }
    ],
    "owner": "c2-system-audio",
@@ -333,6 +348,11 @@
      "at": "2026-11-29T00:04:28Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): engine/rooms.rs summary(): call_members is now computed before the RoomSummary literal (same value, same voice||dm condition) so its senders' stored profiles go into a new RoomSummary.people field; avatars.rs wants every room's voice users' and DM peers' pictures, not only the open room's. Builds on overnight."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/view.rs: builds on overnight, where that work is merged"
     }
    ],
    "owner": "c3-group-calls",
@@ -386,6 +406,11 @@
      "at": "2026-11-29T00:25:02Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares ROADMAP.md, rust-client/docs/calls-parity-plan.md, rust-client/src/main.rs, rust-client/src/qa_layout.rs, scripts/qa_layout.py: builds on overnight, where that work is merged"
     }
    ],
    "owner": "c4-connection",
@@ -415,6 +440,30 @@
    "title": "Call connection info",
    "updated": "2026-11-29T00:08:46Z",
    "worktree": ".claude/worktrees/calls-c4-connection-e7783a"
+  },
+  "calls-c5": {
+   "branch": "claude/calls-c5-popout",
+   "claimed": "2026-11-29T00:28:47Z",
+   "notes": [],
+   "owner": "c5-popout",
+   "paths": [
+    "README.md",
+    "ROADMAP.md",
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/main.rs",
+    "rust-client/src/popout.rs",
+    "rust-client/src/qa_layout.rs",
+    "rust-client/src/stage.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/call_stage.rs",
+    "rust-client/src/view/popout.rs",
+    "scripts/qa_layout.py",
+    "scripts/qa_window_share.py"
+   ],
+   "status": "working",
+   "title": "Popout stream window",
+   "updated": "2026-11-29T00:28:47Z",
+   "worktree": ".claude/worktrees/agent-a6ea67d8cb683986d"
   },
   "known-gaps": {
    "branch": "claude/known-gaps-sweep-9d52e0",
@@ -454,6 +503,11 @@
      "at": "2026-11-29T00:25:06Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares README.md, ROADMAP.md: builds on overnight, where that work is merged"
     }
    ],
    "owner": "gaps-sweep",
@@ -546,6 +600,11 @@
      "at": "2026-11-29T00:24:58Z",
      "by": "main-session",
      "text": "main-session: merged into branch 'overnight' (25022a8) with the rest of batch 2 and M11; five checks pass there (506 tests). Not on main yet: waiting for the user's go to land and push."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares README.md, ROADMAP.md, rust-client/src/main.rs, scripts/qa_layout.py: builds on overnight, where that work is merged"
     }
    ],
    "owner": "packs-m11",
@@ -643,6 +702,11 @@
      "at": "2026-11-28T23:57:35Z",
      "by": "gaps-sweep",
      "text": "gaps-sweep (known-gaps): engine/mod.rs: one new field at the end of RoomSummary (people: Vec<Person>, member profiles from the store) and a doc line on Person; nothing else there."
+    },
+    {
+     "at": "2026-11-29T00:28:47Z",
+     "by": "c5-popout",
+     "text": "[calls-c5] shares ROADMAP.md, rust-client/src/view.rs: builds on overnight, where that work is merged"
     }
    ],
    "owner": "polls-m9",
