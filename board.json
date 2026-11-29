@@ -38,11 +38,12 @@
     "rust-client/src/preview.rs",
     "rust-client/src/web_files.rs",
     "rust-client/web/files.js",
-    "scripts/qa_web_animated_images.py"
+    "scripts/qa_web_animated_images.py",
+    "scripts/qa_web_login.py"
    ],
    "status": "working",
    "title": "P1/M11 browser follow-up: animate GIFs and WebP emoji while visible",
-   "updated": "2026-11-29T15:08:21Z",
+   "updated": "2026-11-29T15:11:07Z",
    "worktree": ".opencode/worktrees/web-animated-images"
   }
  },

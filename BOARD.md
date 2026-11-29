@@ -5,7 +5,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | m9-moderator-end | M9 follow-up: recognize authorized moderator end events for stable-name polls | opencode/m9-moderator-end | `opencode/m9-moderator-end` | review | 2026-11-29T14:50:03Z | `ROADMAP.md`, `rust-client/src/engine/polls.rs`, `rust-client/src/engine/timeline.rs`, `scripts/qa_polls.py` |
-| web-animated-images | P1/M11 browser follow-up: animate GIFs and WebP emoji while visible | opencode/web-animated-images | `opencode/web-animated-images` | working | 2026-11-29T15:08:21Z | `ROADMAP.md`, `rust-client/src/engine/worker.rs`, `rust-client/src/preview.rs`, `rust-client/src/web_files.rs`, `rust-client/web/files.js`, `scripts/qa_web_animated_images.py` |
+| web-animated-images | P1/M11 browser follow-up: animate GIFs and WebP emoji while visible | opencode/web-animated-images | `opencode/web-animated-images` | working | 2026-11-29T15:11:07Z | `ROADMAP.md`, `rust-client/src/engine/worker.rs`, `rust-client/src/preview.rs`, `rust-client/src/web_files.rs`, `rust-client/web/files.js`, `scripts/qa_web_animated_images.py`, `scripts/qa_web_login.py` |
 
 ## Done
 
