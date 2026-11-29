@@ -32,7 +32,7 @@ Synapse and verifies **Account default** deletes that override.
 
 ## Verify browser tab notifications
 
-Build the [web app](../README.md#browser) and use the same disposable
+Build the [web app](../docs/getting-started.md#browser) and use the same disposable
 Synapse/Element and Linux desktop prerequisites above. Use a Playwright
 version with `connect_over_cdp(no_defaults=True)`. For a loopback-only run:
 
