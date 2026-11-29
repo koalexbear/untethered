@@ -1007,6 +1007,11 @@
      "at": "2026-11-29T01:04:37Z",
      "by": "claude/keybinds",
      "text": "keybinds: call_settings.rs, push-to-talk recorder only: key_note is Option<String> and recorded_key refuses a combination another shortcut has (talk_clash in shortcuts.rs), plus one test. No audio code touched."
+    },
+    {
+     "at": "2026-11-29T01:04:52Z",
+     "by": "keybinds",
+     "text": "keybinds: also view/user_settings.rs, two lines: key_dialog clones voice.key_note (now a String), and settings_frame's stack gets the Keybinds page's binding dialog as a third layer. Nothing on the Voice & Video page itself."
     }
    ],
    "owner": "rnnoise",
