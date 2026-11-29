@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| readme-guide | Rewrite the README for new readers and move the detailed reference into topic guides | opencode/readme-guide | `opencode/readme-guide` | working | 2026-11-29T21:09:54Z | `README.md`, `docs`, `scripts/room-alerts.md` |
 
 ## Done
 
