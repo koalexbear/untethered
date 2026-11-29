@@ -894,9 +894,9 @@
     "scripts/room-alerts.md",
     "scripts/room-search.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Fixtures that rotted under N4, N7 and S1",
-   "updated": "2026-11-29T02:55:01Z",
+   "updated": "2026-11-29T02:58:45Z",
    "worktree": ".claude/worktrees/agent-a2c3ea99dfcf530c6"
   },
   "keybinds": {
