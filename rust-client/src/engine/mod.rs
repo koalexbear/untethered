@@ -478,6 +478,12 @@ pub enum Command {
         rule_id: String,
         change: crate::notifications::RuleChange,
     },
+    #[cfg(target_arch = "wasm32")]
+    WebPusher {
+        id: i64,
+        user: String,
+        action: matrix_sdk::ruma::api::client::push::set_pusher::v3::PusherAction,
+    },
     /// Replace a room's account data of `kind` (Matrix event type).
     /// Only the alert settings send it today.
     #[cfg_attr(
@@ -2033,6 +2039,21 @@ impl Engine {
             } => {
                 self.job(id, move |client, _, _| async move {
                     alerts::room_account_data(&client, &room, &kind, content).await
+                })
+                .await
+            }
+            #[cfg(target_arch = "wasm32")]
+            Command::WebPusher { id, user, action } => {
+                self.job(id, move |client, _, _| async move {
+                    if client.user_id().map(|id| id.as_str()) != Some(user.as_str()) {
+                        return Err(Failure::Unavailable);
+                    }
+                    use matrix_sdk::ruma::api::client::push::set_pusher::v3::Request;
+                    client
+                        .send(Request::new(action))
+                        .await
+                        .map(|_| ())
+                        .map_err(|_| Failure::Failed)
                 })
                 .await
             }

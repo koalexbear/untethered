@@ -156,6 +156,16 @@ enum Msg {
     #[cfg(target_arch = "wasm32")]
     BrowserPermissionDone,
     #[cfg(target_arch = "wasm32")]
+    WebPush(bool),
+    #[cfg(target_arch = "wasm32")]
+    RegisterWebPush(
+        String,
+        matrix_sdk::ruma::api::client::push::set_pusher::v3::PusherAction,
+        async_channel::Sender<bool>,
+    ),
+    #[cfg(target_arch = "wasm32")]
+    WebPushDone(String, bool),
+    #[cfg(target_arch = "wasm32")]
     OpenBrowserAlert(String, String),
     #[cfg(target_os = "linux")]
     WaylandDrop(async_channel::Receiver<smithay_clipboard::FileDrop>),
@@ -513,6 +523,8 @@ impl std::fmt::Debug for Msg {
     }
 }
 enum Request {
+    #[cfg(target_arch = "wasm32")]
+    WebPush(async_channel::Sender<bool>),
     Setup(community::Step),
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     NotifyRule(notifications::Change),
@@ -1299,11 +1311,34 @@ impl App {
             #[cfg(target_arch = "wasm32")]
             Msg::BrowserPermissionDone => self.alerts.asking = false,
             #[cfg(target_arch = "wasm32")]
+            Msg::WebPush(enable)
+                if self.verified
+                    && !self.alerts.push_busy
+                    && (!enable || self.desktop_notifications()) =>
+            {
+                return self.configure_web_push(enable);
+            }
+            #[cfg(target_arch = "wasm32")]
+            Msg::RegisterWebPush(user, action, reply)
+                if self.verified && user == self.matrix_id =>
+            {
+                self.command(
+                    |id| engine::Command::WebPusher { id, user, action },
+                    Request::WebPush(reply),
+                );
+            }
+            #[cfg(target_arch = "wasm32")]
+            Msg::WebPushDone(user, ok) if self.matrix_id == user => {
+                self.alerts.push_busy = false;
+                self.alerts.push_error = !ok;
+            }
+            #[cfg(target_arch = "wasm32")]
             Msg::OpenBrowserAlert(user, room)
                 if self.verified
                     && self.matrix_id == user
                     && self.live.list.contains_key(&room) =>
             {
+                notifications::browser::opened_push_room();
                 self.account = false;
                 self.close_mentions();
                 self.section = Section::All;
@@ -1378,12 +1413,24 @@ impl App {
             Msg::PlayerScrub(at) => self.player_scrub(at),
             Msg::ShowInline(key) => self.inline.request(key),
             Msg::Engine(event) => {
+                #[cfg(target_arch = "wasm32")]
+                let room_list = matches!(&event, engine::Event::Rooms(_));
+                #[cfg(target_arch = "wasm32")]
+                let account_report = matches!(&event, engine::Event::Account(_));
+                #[cfg(target_arch = "wasm32")]
+                let was_verified = self.verified;
                 let was_connected = self.connected;
                 let jumped = matches!(event, engine::Event::Context { .. });
                 #[cfg(target_os = "linux")]
                 let video =
                     matches!(&event, engine::Event::CallFrame(f) if f["command"] == "video_redraw");
                 self.engine_event(event);
+                #[cfg(target_arch = "wasm32")]
+                if (room_list || account_report)
+                    && let Some(task) = self.restore_web_push(account_report, was_verified)
+                {
+                    return task;
+                }
                 if !was_connected && self.connected && self.account && !self.logged_in {
                     return self.schedule_login_discovery();
                 }

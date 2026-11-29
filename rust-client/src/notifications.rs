@@ -75,6 +75,10 @@ pub struct Alerts {
     pub panel: bool,
     #[cfg(target_arch = "wasm32")]
     pub asking: bool,
+    #[cfg(target_arch = "wasm32")]
+    pub push_busy: bool,
+    #[cfg(target_arch = "wasm32")]
+    pub push_error: bool,
     pub ready: bool,
     // None if the homeserver hasn't supplied an unmodified suppress-all master rule.
     pub dnd: Option<bool>,

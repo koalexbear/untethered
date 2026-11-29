@@ -318,6 +318,37 @@ impl App {
                     .on_press_maybe(can_ask.then_some(Msg::AllowBrowserAlerts))
                     .into(),
             ));
+            use crate::notifications::browser;
+            let enabled = browser::push_enabled(&self.matrix_id);
+            if browser::push_available() || enabled {
+                let can_change = self.verified
+                    && self.connected
+                    && !self.alerts.push_busy
+                    && (enabled || browser::permission() == "granted");
+                let detail = if self.alerts.push_error {
+                    "Update failed. Check the browser permission and push gateway, then retry."
+                } else if self.alerts.push_busy {
+                    "Updating the browser subscription…"
+                } else {
+                    "Show room activity when all Untethered tabs are closed. Requires browser permission."
+                };
+                desktop_rows.push(setting(
+                    "Closed-tab notifications",
+                    detail.into(),
+                    button(
+                        text(if enabled {
+                            "Disable push"
+                        } else {
+                            "Enable push"
+                        })
+                        .size(14),
+                    )
+                    .padding([7, 14])
+                    .style(secondary)
+                    .on_press_maybe(can_change.then_some(Msg::WebPush(!enabled)))
+                    .into(),
+                ));
+            }
         }
         // The group room default, in the push rules.
         let all = self.all_messages();

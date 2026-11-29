@@ -17,6 +17,14 @@ extern "C" {
         silent: bool,
     ) -> Result<(), JsValue>;
     fn install_alerts(open: JsValue, failed: JsValue);
+    pub fn push_available() -> bool;
+    pub fn push_enabled(user: &str) -> bool;
+    pub fn push_owner() -> Option<String>;
+    pub fn pending_push_room(user: &str) -> Option<String>;
+    pub fn opened_push_room();
+    pub fn forget_push();
+    #[wasm_bindgen(catch)]
+    async fn configure_push(user: &str, enable: bool, register: &JsValue) -> Result<(), JsValue>;
 }
 pub fn ask() -> Task<Msg> {
     // Initiate the permission request during the button action, not on startup
@@ -42,4 +50,72 @@ pub fn listen() -> Task<Msg> {
     });
     install_alerts(open.into_js_value(), failed.into_js_value());
     Task::run(rx, |m| m)
+}
+
+impl crate::App {
+    // On cold launch the click usually arrives before either the account or
+    // its rooms. Keep it until both are ready, and only for its owner.
+    pub(crate) fn restore_web_push(
+        &mut self,
+        account_report: bool,
+        was_verified: bool,
+    ) -> Option<Task<Msg>> {
+        let mut tasks = Vec::new();
+        if account_report {
+            let owner = push_owner();
+            if (was_verified && !self.verified)
+                || owner
+                    .as_ref()
+                    .is_some_and(|u| !self.logged_in || *u != self.matrix_id)
+            {
+                forget_push();
+            } else if self.verified && !was_verified && owner.is_some() {
+                tasks.push(self.configure_web_push(
+                    self.desktop_notifications()
+                        && push_enabled(&self.matrix_id)
+                        && push_available()
+                        && permission() == "granted",
+                ));
+            }
+        }
+        if self.verified
+            && let Some(room) = pending_push_room(&self.matrix_id)
+            && self.live.list.contains_key(&room)
+        {
+            tasks.push(self.update(Msg::OpenBrowserAlert(self.matrix_id.clone(), room)));
+        }
+        (!tasks.is_empty()).then(|| Task::batch(tasks))
+    }
+
+    pub(crate) fn configure_web_push(&mut self, enable: bool) -> Task<Msg> {
+        let user = self.matrix_id.clone();
+        self.alerts.push_busy = true;
+        self.alerts.push_error = false;
+        let (tx, rx) = async_channel::bounded(1);
+        let account = user.clone();
+        let write = Closure::<dyn Fn(String) -> js_sys::Promise>::new(move |json: String| {
+            let (tx, user) = (tx.clone(), account.clone());
+            wasm_bindgen_futures::future_to_promise(async move {
+                let action = serde_json::from_str(&json).map_err(|_| JsValue::NULL)?;
+                let (reply, result) = async_channel::bounded(1);
+                tx.send(Msg::RegisterWebPush(user, action, reply))
+                    .await
+                    .map_err(|_| JsValue::NULL)?;
+                match result.recv().await {
+                    Ok(true) => Ok(JsValue::UNDEFINED),
+                    _ => Err(JsValue::NULL),
+                }
+            })
+        });
+        Task::batch([
+            Task::run(rx, |m| m),
+            Task::perform(
+                async move {
+                    let ok = configure_push(&user, enable, write.as_ref()).await.is_ok();
+                    (user, ok)
+                },
+                |(user, ok)| Msg::WebPushDone(user, ok),
+            ),
+        ])
+    }
 }

@@ -1085,10 +1085,27 @@ in once more, as on the desktop.
 **Browser notifications:** In a room, open **Alerts → Enable browser
 notifications** and allow the site in your browser’s prompt. **Mute
 ordinary** suppresses routine messages while retaining direct mentions
-under the default Matrix mention rule. Keep Untethered open: it can notify
-from a background tab, and clicking the notification returns to its room.
+under the default Matrix mention rule. An open background tab can notify
+after decryption, and clicking the notification returns to its room.
 If you previously blocked notifications, change the permission in your
 browser’s site settings. [Verified in desktop Chromium on Linux](scripts/room-alerts.md#verify-browser-tab-notifications).
+
+**Closed-tab notifications:** On a configured deployment, go to **User Settings →
+Notifications**, allow browser notifications, then choose **Enable push**. With
+the browser running and every Untethered tab closed, a notification opens the
+room when clicked. **Disable push** removes the browser subscription and its
+Matrix pusher. Turning desktop notifications off also disables push.
+
+For deployment, configure a [Sygnal WebPush application](https://github.com/element-hq/sygnal/blob/main/docs/applications.md#webpush)
+named `io.github.koalexbear.untethered.web`. In the served `index.html`, set
+`untethered-push-url` to its HTTPS `/_matrix/push/v1/notify` URL and
+`untethered-push-key` to its public base64url VAPID application server key.
+Keep the private key on the gateway. With either value absent the browser
+offers open-tab notifications only. Closed-tab delivery follows the
+homeserver's push rules and shows **New activity in a room**: the worker
+has no decryption keys, and the gateway gets event and room IDs rather than
+message text. In encrypted rooms the homeserver cannot distinguish mentions
+in ciphertext. Subscription changes are reconciled when the app reopens.
 
 ```sh
 rustup target add wasm32-unknown-unknown

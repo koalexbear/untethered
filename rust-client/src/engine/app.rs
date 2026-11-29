@@ -569,6 +569,8 @@ impl App {
             return;
         };
         match (request, result) {
+            #[cfg(target_arch = "wasm32")]
+            (Request::WebPush(reply), result) => { let _ = reply.try_send(result.is_ok()); }
             (Request::Login, Ok(())) => self.password.clear(),
             (Request::Login, Err(failure)) => {
                 self.status = match failure {

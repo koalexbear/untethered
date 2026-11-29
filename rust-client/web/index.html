@@ -8,6 +8,10 @@
   <link data-trunk rel="rust" href="../Cargo.toml" data-bin="untethered-iced">
   <link data-trunk rel="copy-file" href="engine-worker.js">
   <link data-trunk rel="copy-file" href="auth-callback.html">
+  <link data-trunk rel="copy-file" href="push-worker.js">
+  <!-- Set both values on deployments with a Sygnal WebPush gateway. -->
+  <meta name="untethered-push-url" content="">
+  <meta name="untethered-push-key" content="">
   <style>
     html,body,canvas{margin:0;width:100%;height:100%;overflow:hidden;background:#1a1b1e}canvas{outline:0}
     #browser-login{position:fixed;bottom:20px;z-index:10;background:#2b2d31;color:#f2f3f5;border:0;border-radius:8px;padding:16px;font:16px system-ui,sans-serif}

@@ -341,6 +341,12 @@ impl App {
                 });
                 if !on {
                     self.drop_alerts();
+                    #[cfg(target_arch = "wasm32")]
+                    if crate::notifications::browser::push_enabled(&self.matrix_id)
+                        || self.alerts.push_busy
+                    {
+                        return self.configure_web_push(false);
+                    }
                 }
             }
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
