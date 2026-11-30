@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| receipt-tip | Receipt pictures' Seen by hover clear of the message toolbar | main-session | `claude/receipt-tip` | working | 2026-11-30T15:08:03Z | `rust-client/src/view/receipts.rs`, `scripts/qa_read_avatars.py` |
+| receipt-tip | Receipt pictures' Seen by hover clear of the message toolbar | main-session | `claude/receipt-tip` | review | 2026-11-30T15:12:31Z | `rust-client/src/view/receipts.rs`, `scripts/qa_read_avatars.py` |
 
 ## Done
 
