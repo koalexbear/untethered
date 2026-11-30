@@ -149,6 +149,8 @@ impl App {
             #[cfg(any(target_os = "linux", windows))]
             file: None,
         });
+        // A menu about the picture before is about nothing on screen now.
+        self.prune_context_menu();
         // Arrow keys and Space go to the viewer, not the composer.
         let unfocus = iced::widget::operation::focus("media-viewer");
         let load = match media.kind {
@@ -378,6 +380,7 @@ impl App {
         }
         self.viewer = None;
         self.copy_note = None;
+        self.prune_context_menu();
         // The decoded originals are large; they load again next time.
         self.originals = Originals::default();
     }

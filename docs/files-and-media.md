@@ -71,7 +71,13 @@ either side load ahead, so stepping through screenshots doesn't wait. **Escape**
 its size, or to its own pixels if it was shrunk to fit) and again to fit it;
 the mouse wheel zooms in and out around the pointer, up to eight times, and a
 drag moves a zoomed picture around. Zooming into a picture larger than
-2560×1600 loads it sharper, up to 4096 pixels across.
+2560×1600 loads it sharper, up to 4096 pixels across. Right-click the picture
+or video (also while it plays) for the media part of its message's menu:
+**Forward**, **Copy Image** (pictures, desktop only), **Save Image** or **Save
+Video**, and **Copy Message Link**, about whatever the viewer shows. Escape or
+a click elsewhere closes the menu and leaves the viewer open; **Forward**
+closes the viewer and opens its picker over the room. In the browser a
+playing video is the browser's own player, so it shows the browser's menu.
 **Galleries:** pictures sent together (one sender, a minute apart at most,
 without captions) lay out as a grid under one header, as Discord shows a
 message's attachments; each still has its own menu and opens in the viewer.

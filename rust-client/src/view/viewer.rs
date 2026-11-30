@@ -3,7 +3,9 @@
 //! Copy (pictures), Download and Close at the top right, and arrows to the
 //! room's previous and next images and videos, with a strip of them along the
 //! bottom. A loaded picture zooms with the mouse wheel and a click (zoom.rs),
-//! and loads sharper once zoomed into.
+//! and loads sharper once zoomed into. A right click on the picture or video
+//! opens the media entries of its message's menu (`context_menu::Target::
+//! Media`), drawn over the viewer.
 use super::{App, BOLD, CHANNEL, El, Icon, Msg, TEXT, face, icon, surface};
 use crate::{
     media::{Kind, Media},
@@ -62,14 +64,23 @@ fn fit(natural: (f32, f32), room: Size) -> (f32, f32) {
     )
 }
 
+/// `content` standing for the shown item, with its right-click menu
+/// (view/context_menu.rs): the timeline's Forward, Copy Image, Save and Copy
+/// Message Link, acting on what the viewer shows.
+fn item<'a>(app: &'a App, v: &Viewer, content: impl Into<El<'a>>) -> El<'a> {
+    app.media_area(v, content, false)
+}
+
 /// A picture at `size`, which a click doesn't pass to the backdrop.
-fn picture<'a>(h: &Handle, size: (f32, f32)) -> El<'a> {
-    opaque(
+fn picture<'a>(app: &'a App, v: &Viewer, h: &Handle, size: (f32, f32)) -> El<'a> {
+    opaque(item(
+        app,
+        v,
         image(h.clone())
             .width(size.0)
             .height(size.1)
             .content_fit(iced::ContentFit::Fill),
-    )
+    ))
 }
 
 /// Tells one picture's zoom from the next one's.
@@ -80,18 +91,23 @@ fn key(event: &str) -> u64 {
     hasher.finish()
 }
 
-fn note<'a>(line: &'a str, media: &Media) -> El<'a> {
-    opaque(
-        column![
-            text(line).size(15).color(TEXT),
-            button(text("Download").size(14).font(BOLD))
-                .padding([6, 14])
-                .style(super::primary)
-                .on_press(Msg::SaveFile(media.clone())),
-        ]
-        .spacing(12)
-        .align_x(Center),
-    )
+/// Why the item doesn't show, with its menu.
+fn note<'a>(app: &'a App, v: &Viewer, line: &'a str, media: &Media) -> El<'a> {
+    opaque(item(app, v, saying(line, media)))
+}
+
+/// A line over a Download button.
+fn saying<'a>(line: &'a str, media: &Media) -> El<'a> {
+    column![
+        text(line).size(15).color(TEXT),
+        button(text("Download").size(14).font(BOLD))
+            .padding([6, 14])
+            .style(super::primary)
+            .on_press(Msg::SaveFile(media.clone())),
+    ]
+    .spacing(12)
+    .align_x(Center)
+    .into()
 }
 
 fn image_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) -> El<'a> {
@@ -101,13 +117,19 @@ fn image_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
         .as_ref()
         .or(v.image.as_ref())
         .or_else(|| media.preview.as_ref().and_then(|p| app.inline.ready(p)));
-    // An animated picture plays, fitted (it doesn't zoom).
+    // An animated picture plays, fitted (it doesn't zoom), and its menu
+    // opens on the picture rather than the whole stage.
     if let Some(frames) = &v.moving {
-        return super::animated::animated(frames.clone())
-            .width(Fill)
-            .height(Fill)
-            .content_fit(iced::ContentFit::ScaleDown)
-            .into();
+        let moving =
+            super::animated::animated(frames.clone()).content_fit(iced::ContentFit::ScaleDown);
+        let moving = match v.image.as_ref().and_then(dims) {
+            Some(natural) => {
+                let (w, h) = fit(natural, room);
+                moving.width(w).height(h)
+            }
+            None => moving.width(Fill).height(Fill),
+        };
+        return item(app, v, moving);
     }
     match shown {
         Some(h) => {
@@ -121,15 +143,15 @@ fn image_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
             };
             if v.image.is_some() {
                 let (w, h2) = natural.unwrap_or((room.width, room.height));
-                return super::zoom::zoom(h.clone(), Size::new(w, h2), key(&v.event))
-                    .on_zoom(Msg::ViewerZoomed)
-                    .into();
+                let zoom = super::zoom::zoom(h.clone(), Size::new(w, h2), key(&v.event))
+                    .on_zoom(Msg::ViewerZoomed);
+                return app.media_area(v, zoom, true);
             }
             let size = fit(natural.unwrap_or((room.width, room.height)), room);
-            picture(h, size)
+            picture(app, v, h, size)
         }
-        None if v.failed => note("This image couldn't be loaded.", media),
-        None => text("Loading…").size(15).color(CHANNEL).into(),
+        None if v.failed => note(app, v, "This image couldn't be loaded.", media),
+        None => item(app, v, text("Loading…").size(15).color(CHANNEL)),
     }
 }
 
@@ -148,14 +170,14 @@ fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
                     .map(|(w, h)| (w as f32, h as f32))
                     .or_else(|| dims(h));
                 let size = fit(natural.unwrap_or((room.width, room.height)), room);
-                stack![picture(h, size), container(loading).center(Fill)].into()
+                stack![picture(app, v, h, size), container(loading).center(Fill)].into()
             }
-            None => loading.into(),
+            None => item(app, v, loading),
         }
     };
     let Some(player) = &v.video else {
         if v.failed {
-            return note("This video can't be played here.", media);
+            return note(app, v, "This video can't be played here.", media);
         }
         return waiting();
     };
@@ -212,13 +234,17 @@ fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
     .height(BAR);
     opaque(
         column![
-            mouse_area(
-                image(frame.clone())
-                    .width(size.0)
-                    .height(size.1)
-                    .content_fit(iced::ContentFit::Fill)
-            )
-            .on_press(Msg::PlayerControl(Control::Toggle)),
+            item(
+                app,
+                v,
+                mouse_area(
+                    image(frame.clone())
+                        .width(size.0)
+                        .height(size.1)
+                        .content_fit(iced::ContentFit::Fill)
+                )
+                .on_press(Msg::PlayerControl(Control::Toggle))
+            ),
             controls
         ]
         .align_x(Center),
@@ -233,7 +259,7 @@ fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
         return Space::new().into();
     }
     if v.failed {
-        return note("This video can't be played here.", media);
+        return note(app, v, "This video can't be played here.", media);
     }
     let loading = text("Loading video…").size(15).color(TEXT);
     match media.preview.as_ref().and_then(|p| app.inline.ready(p)) {
@@ -243,14 +269,14 @@ fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
                 .map(|(w, h)| (w as f32, h as f32))
                 .or_else(|| dims(h));
             let size = fit(natural.unwrap_or((room.width, room.height)), room);
-            stack![picture(h, size), container(loading).center(Fill)].into()
+            stack![picture(app, v, h, size), container(loading).center(Fill)].into()
         }
-        None => loading.into(),
+        None => item(app, v, loading),
     }
 }
 
 #[cfg(not(any(target_os = "linux", windows, target_arch = "wasm32")))]
-fn video_stage<'a>(app: &'a App, _: &'a Viewer, media: &'a Media, room: Size) -> El<'a> {
+fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) -> El<'a> {
     match media.preview.as_ref().and_then(|p| app.inline.ready(p)) {
         Some(h) => {
             let natural = media
@@ -258,15 +284,16 @@ fn video_stage<'a>(app: &'a App, _: &'a Viewer, media: &'a Media, room: Size) ->
                 .map(|(w, h)| (w as f32, h as f32))
                 .or_else(|| dims(h));
             let size = fit(natural.unwrap_or((room.width, room.height)), room);
+            // The poster has the menu.
             column![
-                picture(h, size),
-                note("Download the video to watch it.", media)
+                picture(app, v, h, size),
+                opaque(saying("Download the video to watch it.", media))
             ]
             .spacing(16)
             .align_x(Center)
             .into()
         }
-        None => note("Download the video to watch it.", media),
+        None => note(app, v, "Download the video to watch it.", media),
     }
 }
 
