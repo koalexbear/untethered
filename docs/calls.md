@@ -323,6 +323,14 @@ leaving voice. Capture requires a ScreenCast portal backend, PipeWire and
 GStreamer (`gst-launch-1.0`, `pipewiresrc`, and the base video plugins).
 The share carries screen pixels; microphones remain separate encrypted tracks.
 
+When sharing a **window**, resizing it or entering fullscreen keeps the same
+share. The new shape is fitted into the stream's original frame, with borders
+if needed. Minimizing is not a pause control: on KDE, a shared Firefox
+window can still send updates while minimized. Viewers don't have to rejoin
+when you restore it. Firefox Split View shows both panes; detaching a tab
+leaves the share on the original window. KDE also includes attached popup
+menus, but a separate browser window opened over the shared one stays out.
+
 The **Camera** button (**Start camera**) uses the Linux Camera portal and the camera selected on the
 **Voice & Video** page (system default initially). Other participants see a **Camera** tile with your name.
 **Stop camera** releases capture and removes the tile while voice continues.

@@ -26,6 +26,12 @@ def area(peer,palette):
     return 0<b[0]-a[1]<16 and abs(a[2]-b[2])<10 and abs(a[3]-b[3])<10
 
 
+def green_marker(image):
+    """Does a solid lime popup-sized patch appear, allowing codec loss?"""
+    return sum(g>200 and r<60 and b<60 for r,g,b in
+               image.convert("RGB").resize((160,100)).getdata())>45
+
+
 STAT=re.compile(r"^RTC video (inbound|outbound|render) sid=(\S+) (?:source=(\w+) )?(?:rid=(\S+) )?"
                 r"width=(\d+) height=(\d+) fps=([\d.]+)(.*)$",re.M)
 def video_stats(desk,direction,source=None):
@@ -319,7 +325,7 @@ def go_live(desk,res=None,fps=None,pick="picker"):
 def picker_window(kde):
     return kde.window("^Screen Sharing Requested")
 
-def choose_window(sender,*,cancel=False):
+def choose_window(sender,*,cancel=False,title="Prism"):
     kde=sender.kde
     def picker():return picker_window(kde)
     def request():
@@ -341,7 +347,7 @@ def choose_window(sender,*,cancel=False):
             x,y=map(int,re.search(r"Position: (-?\d+),(-?\d+)",geom).groups())
             w,h=map(int,re.search(r"Geometry: (\d+)x(\d+)",geom).groups())
             words=kde.words((x,y+24,x+w,y+h))
-            if hit:=next(((a,b) for t,a,b in words if t.strip("|:").lower()=="prism"),None):
+            if hit:=next(((a,b) for t,a,b in words if t.strip("|:").lower()==title.lower()),None):
                 kde.actions("pointer",[{"type":"pointerMove","x":hit[0],"y":hit[1]},{"type":"pause","duration":300},
                     {"type":"pointerDown","button":0},{"type":"pause","duration":120},{"type":"pointerUp","button":0}])
                 time.sleep(1.5)
@@ -349,7 +355,7 @@ def choose_window(sender,*,cancel=False):
                                                 if t.strip("|:").lower()=="share"),None)):
                 kde.click(*button);time.sleep(1)
             return picker()!=wid
-        wait_for("Prism chosen in the KDE picker",chosen,30)
+        wait_for(title+" chosen in the KDE picker",chosen,30)
         return
     kde.keys(("Down","\ue00c"),("Up","\ue00c"))  # Escape in the private chooser.
     wait_for("cancelled picker closed",lambda:not picker())
@@ -558,10 +564,14 @@ def window_share(stack,desks,secret,original,publications,users):
     bruno,clara=peers
     alice=users[0]
     kde=sender.kde
-    source=pattern_window(stack,sender)
     def video():
         return [(p["identity"],t) for p in sfu_participants(secret) for t in p.get("tracks",[]) if t.get("type")=="VIDEO"]
     for p in peers:p.open_stage()
+    if os.getenv("RTC_QA_FIREFOX"):
+        from qa_share_transitions import firefox_window
+        firefox_window(stack,sender,bruno,alice,video)
+        return
+    source=pattern_window(stack,sender)
     if sender.stats:
         idle=process_cpu([p.client.pid for p in peers],4)
         print("Receiver CPU on the stage before any video (100% = one core): "
@@ -601,6 +611,24 @@ def window_share(stack,desks,secret,original,publications,users):
                      and min_width()<=i["width"]<=1920 and i["height"]<=1080 and i["fps"]>=24 and i,30)
         print(f"Bruno watches: inbound {got['width']}x{got['height']} at {got['fps']:.1f} fps; Clara still received nothing.",flush=True)
     else:print("Bruno watches and renders Prism; Clara still shows nothing.",flush=True)
+    # Change the picture after each configure: a repeated last frame can
+    # keep a publication (and even its fps counter) looking healthy.
+    wid=kde.window("^Prism$");place=geometry(kde,wid)
+    kde.position(wid,1190,0,982,716)
+    source.stdin.write(b"change\n");source.stdin.flush()
+    wait_for("new pixels after resizing the shared window",lambda:area(bruno,SECOND),5)
+    kde.position(wid,*place)
+    source.stdin.write(b"first\n");source.stdin.flush()
+    wait_for("new pixels after growing the shared window",lambda:area(bruno,FIRST),5)
+    kde.command("kdotool","windowactivate",wid)
+    source.stdin.write(b"menu\n");source.stdin.flush()
+    def popup_visible():return green_marker(bruno.image().crop((290,90,1175,630)))
+    wait_for("KWin includes the shared window's attached popup",popup_visible,8)
+    source.stdin.write(b"dismiss\n");source.stdin.flush()
+    wait_for("attached popup gone from the share",lambda:not popup_visible() and area(bruno,FIRST),8)
+    assert sessions(kde)-before_sessions==active and video()[0][1]["sid"]==share[0][1]["sid"]
+    kde.command("kdotool","windowactivate",sender.win)
+    print("Window shrank and grew; attached popup appeared and disappeared on the same share.",flush=True)
     own_share(desks,sender)
     steady([sender,bruno])
     if sender.stats:check_video_rate(sender,[bruno],[("KWin",kde.kw.pid),("pattern window",source.pid)])
