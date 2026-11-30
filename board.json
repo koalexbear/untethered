@@ -1,45 +1,5 @@
 {
  "claims": {
-  "fix-tray-focus": {
-   "branch": "claude/tray-focus",
-   "claimed": "2026-11-30T12:00:03Z",
-   "notes": [
-    {
-     "at": "2026-11-30T12:00:37Z",
-     "by": "edit-focus",
-     "text": "[edit-focus] shares rust-client/src/main.rs: edits.rs: start_edit cursor to end, save_edit returns a focus Task (not finish_edit); main.rs: only the SaveEdit/CancelEdit arms"
-    },
-    {
-     "at": "2026-11-30T12:24:48Z",
-     "by": "tray-focus",
-     "text": "[tray-focus] Progress: fix works live on KWin 6.8.3 + Plasma (tray click raises the same window in place via Plasma's xdg-activation token: behind another window, other virtual desktop, minimised; closed to tray reopens at its size). I don't touch main.rs, lib.rs or src/activation.rs after all (the activation helper moved to tray/activation.rs), so edit-focus and jump-in-timeline have main.rs to themselves. Now verifying popouts with a tray step in --window-share."
-    },
-    {
-     "at": "2026-11-30T12:47:29Z",
-     "by": "tray-focus",
-     "text": "[tray-focus] Ready for review: 26e9e15 on claude/tray-focus (not merged/pushed). Five checks pass. Live: qa_tray.py (edge cases + new --raise via Plasma's panel), --window-share with a new tray step (popout playing), qa_notification_click.py. Hand-over: side-session-notes/fix-tray-focus.md"
-    }
-   ],
-   "owner": "tray-focus",
-   "paths": [
-    "docs/settings-and-alerts.md",
-    "rust-client/src/activation.rs",
-    "rust-client/src/lib.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/notifications.rs",
-    "rust-client/src/notifications/activation.rs",
-    "rust-client/src/tray.rs",
-    "rust-client/src/tray/*",
-    "scripts/qa_tray.py",
-    "scripts/qa_voice_room.py",
-    "scripts/qa_window_share.py",
-    "scripts/tray.md"
-   ],
-   "status": "review",
-   "title": "Tray click raises the open window in place instead of reopening it",
-   "updated": "2026-11-30T12:47:29Z",
-   "worktree": ".claude/worktrees/tray-focus"
-  },
   "fix-voice-roster-blink": {
    "branch": "claude/voice-roster-blink",
    "claimed": "2026-11-30T11:34:05Z",
@@ -1129,6 +1089,15 @@
    "owner": "edit-focus",
    "result": "merged as 006dfba and pushed to main",
    "title": "Up-to-edit puts the cursor at the end; closing the edit box refocuses the composer"
+  },
+  {
+   "branch": "claude/tray-focus",
+   "claimed": "2026-11-30T12:00:03Z",
+   "finished": "2026-11-30T12:53:20Z",
+   "id": "fix-tray-focus",
+   "owner": "tray-focus",
+   "result": "merged as 006dfba and pushed to main",
+   "title": "Tray click raises the open window in place instead of reopening it"
   }
  ]
 }
