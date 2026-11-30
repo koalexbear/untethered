@@ -1,29 +1,5 @@
 {
- "claims": {
-  "fix-nvenc-streaming": {
-   "branch": "fix-nvenc-streaming",
-   "claimed": "2026-11-30T17:16:43Z",
-   "notes": [],
-   "owner": "fix-nvenc-streaming",
-   "paths": [
-    "ROADMAP.md",
-    "docs/calls.md",
-    "experiments/rtc-audio/README.md",
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/docs/calls-parity-plan.md",
-    "rust-client/src/desktop_call/encoding.rs",
-    "rust-client/src/desktop_call/room_video.rs",
-    "rust-client/src/view/go_live.rs",
-    "rust-client/vendor/webrtc-sys",
-    "scripts/qa_window_share.py"
-   ],
-   "status": "review",
-   "title": "Use NVENC for high-resolution screen shares with negotiated H.264 support",
-   "updated": "2026-11-30T17:35:01Z",
-   "worktree": ".opencode/worktrees/fix-nvenc-streaming"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -987,6 +963,15 @@
    "owner": "main-session",
    "result": "merged as 512b970 and pushed to main",
    "title": "Receipt pictures' Seen by hover clear of the message toolbar"
+  },
+  {
+   "branch": "fix-nvenc-streaming",
+   "claimed": "2026-11-30T17:16:43Z",
+   "finished": "2026-11-30T17:40:29Z",
+   "id": "fix-nvenc-streaming",
+   "owner": "fix-nvenc-streaming",
+   "result": "merged as bc91621 and pushed to main",
+   "title": "Use NVENC for high-resolution screen shares with negotiated H.264 support"
   }
  ]
 }

@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| fix-nvenc-streaming | Use NVENC for high-resolution screen shares with negotiated H.264 support | fix-nvenc-streaming | `fix-nvenc-streaming` | review | 2026-11-30T17:35:01Z | `ROADMAP.md`, `docs/calls.md`, `experiments/rtc-audio/README.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/desktop_call/encoding.rs`, `rust-client/src/desktop_call/room_video.rs`, `rust-client/src/view/go_live.rs`, `rust-client/vendor/webrtc-sys`, `scripts/qa_window_share.py` |
+Nothing claimed.
 
 ## Done
 
+- 2026-11-30 **fix-nvenc-streaming** Use NVENC for high-resolution screen shares with negotiated H.264 support (fix-nvenc-streaming): merged as bc91621 and pushed to main
 - 2026-11-30 **receipt-tip** Receipt pictures' Seen by hover clear of the message toolbar (main-session): merged as 512b970 and pushed to main
 - 2026-11-30 **read-avatars** Read receipts as profile pictures (Element style), a choice beside Seen by (read-avatars): merged as 66eedf6 and pushed to main
 - 2026-11-30 **fix-voice-roster-blink** Voice channel participants vanish and come back without anyone leaving (voice-roster-blink): merged as 006dfba and pushed to main
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **m11-packs** Emoji packs: channel and personal packs, animation (packs-m11): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **known-gaps** Known gaps: rail folders, viewer line, member pictures, old room keys (gaps-sweep): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **keybinds** Rebindable shortcuts, global mute and deafen (keybinds): merged as d8ea716 (via branch overnight), pushed to main
-- 2026-11-29 **fixture-sweep** Fixtures that rotted under N4, N7 and S1 (fixture-sweep): merged as d8ea716 (via branch overnight), pushed to main
