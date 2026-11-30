@@ -1397,7 +1397,7 @@ impl App {
                 self.pasting = true;
                 let seq = self.paste_seq;
                 let room = self.selected.clone();
-                return Task::perform(paste::read(self.media_limit), move |result| {
+                return Task::perform(paste::read(), move |result| {
                     Msg::ClipboardReady(seq, room, result)
                 });
             }

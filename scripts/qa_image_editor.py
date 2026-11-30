@@ -7,6 +7,8 @@ from http.server import ThreadingHTTPServer
 import io
 import base64
 import os
+import random
+import time
 from pathlib import Path
 import shutil
 import tempfile
@@ -24,7 +26,7 @@ DIST = Path(__file__).resolve().parents[1] / "rust-client/web/dist"
 
 
 def run(tmp, stack):
-    synapse, hs = homeserver(tmp)
+    synapse, hs = homeserver(tmp, "max_upload_size: 32K")
     stack.callback(synapse.wait, timeout=20)
     stack.callback(synapse.terminate)
     fixture, hdr = interop().seed(tmp, hs, encrypted=False)
@@ -121,11 +123,13 @@ def run(tmp, stack):
     print(f"PASS: the live preview and uploaded {image.width}px square both show only the selected red stripe.")
     page.keyboard.press("Escape")
     page.wait_for_function("document.title.includes('media-proof')")
-    page.evaluate("""b64 => {
+    def drop(data, name, mime):
+        page.evaluate("""([b64, name, mime]) => {
         const data = new DataTransfer();
-        data.items.add(new File([Uint8Array.fromBase64(b64)], 'stripes.png', {type:'image/png'}));
+        data.items.add(new File([Uint8Array.fromBase64(b64)], name, {type:mime}));
         window.dispatchEvent(new DragEvent('drop', {bubbles:true, dataTransfer:data}));
-    }""", base64.b64encode(before).decode())
+        }""", [base64.b64encode(data).decode(), name, mime])
+    drop(before,"stripes.png","image/png")
     click("edit")
     click("rotate")
     (x,y,w,h), _ = panels()
@@ -150,6 +154,81 @@ def run(tmp, stack):
     assert result.getpixel((result.width//2, 10)) == (255, 0, 0)
     assert result.getpixel((result.width//2, result.height-10)) == (0, 0, 255)
     print("PASS: drawing a freeform crop on a rotated attachment preserved the selected pixels and only uploaded on Send.")
+
+    # Each noisy frame has an identifiable solid center. The source exceeds
+    # the server cap; the middle two frames fit. Nothing is sent until Send.
+    rng = random.Random(17)
+    colors = [(225,25,30),(25,210,35),(30,40,230),(235,185,20),(200,30,190),(20,190,195)]
+    palette = [v for color in colors for v in color] + list(rng.randbytes(3*(128-len(colors))))
+    frames = []
+    for i in range(len(colors)):
+        im = Image.frombytes("P",(128,96),rng.randbytes(128*96)).point(lambda n:n%128)
+        im.putpalette(palette)
+        im.paste(i,(44,30,84,66))
+        frames.append(im)
+    buf=io.BytesIO()
+    frames[0].save(buf,"GIF",save_all=True,append_images=frames[1:],loop=2,
+                   duration=[200,300,400,500,600,700],optimize=False)
+    assert len(buf.getvalue())>32*1024
+    drop(buf.getvalue(),"animation.gif","image/gif")
+    # On a noisy thumbnail a whole-window OCR pass may miss the button.
+    # It sits at the top-left of this file's card, above its filename.
+    x,y=label("animation.gif")
+    page.mouse.click(x-24,y-73)
+    label("pause")
+    label("over")
+    # Click on the disabled button; the same editor must remain open.
+    click("apply");label("pause")
+    (x,y,w,h),preview=panels()
+    left_center=(round(x+w/2),round(y+h/2))
+    right_center=((preview[0]+preview[2])//2,(preview[1]+preview[3])//2)
+    def marker(point,shot):
+        rgb=shot.getpixel(point)
+        return next((i for i,c in enumerate(colors) if max(abs(a-b) for a,b in zip(rgb,c))<14),None)
+    seen=set()
+    def moving():
+        im=screenshot()
+        a,b=marker(left_center,im),marker(right_center,im)
+        if a is not None and a==b:seen.add(a)
+        return len(seen)>=3
+    wait_for("both panes play matching GIF frames",moving,8)
+    # Keep holding the spatial selection through a frame change. Replacing
+    # a texture as the GIF plays must not cancel an in-progress crop drag.
+    page.mouse.move(x+w*.05,y+h*.05)
+    page.mouse.down()
+    page.mouse.move(x+w*.45,y+h*.5,steps=6)
+    time.sleep(.8)
+    page.mouse.move(x+w*.94,y+h*.92,steps=6)
+    page.mouse.up()
+    click("pause");label("play")
+    # Locate the initially full highlighted track between its caption and Play.
+    top=label("trim")[1];bottom=label("play")[1];im=screenshot()
+    def accent_line(y):
+        return [x for x in range(100,1080) if (lambda p:p[2]>150 and p[2]-p[0]>65)(im.getpixel((x,y)))]
+    _,xs,ty=max((len(xs),xs,y) for y in range(top+8,bottom-10) if len(xs:=accent_line(y))>500)
+    a,b=min(xs)-4,max(xs)+4
+    at=lambda ms:(round(a+(b-a)*ms/2700),ty)
+    drag(at(2700),at(1400));drag(at(0),at(500))
+    label("within")
+    page.mouse.click(*at(1100))
+    wait_for("scrub to last kept frame",lambda:marker(right_center,screenshot())==3,5)
+    time.sleep(.65)
+    assert marker(right_center,screenshot())==3,"scrubbing must stay paused"
+    measured=[word.strip("()") for word,_,_ in words(page)]
+    click("apply"); wait_for("trimmed GIF staged",staged_again)
+    page.mouse.click(1140,708)
+    event=wait_for("trimmed animation sent",lambda:(e:=sent_image()) and e.get("body")=="animation.gif" and e,40)
+    raw=http("GET",hs+"/_matrix/client/v1/media/download/"+event["url"].removeprefix("mxc://"),headers=hdr).content
+    assert str(len(raw)) in measured,(len(raw),measured)
+    gif=Image.open(io.BytesIO(raw))
+    assert gif.n_frames==2 and gif.info["loop"]==2
+    assert abs(gif.width-114)<=2 and abs(gif.height-84)<=2, gif.size
+    for i in range(2):
+        gif.seek(i)
+        assert gif.info["duration"]==[400,500][i]
+        assert marker((gif.width//2,gif.height//2),gif.convert("RGB"))==i+2
+    print(f"PASS: oversize {len(buf.getvalue())}-byte GIF played in both panes; trimming to 0.50–1.40 s "
+          f"produced exactly the displayed {len(raw)} bytes, including both frame delays and the loop count.")
 
 
 if __name__ == "__main__":

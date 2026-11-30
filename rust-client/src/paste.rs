@@ -80,7 +80,9 @@ fn portable(limit: usize) -> Result {
                     img.height as u32,
                     image::ExtendedColorType::Rgba8,
                 )
-                .map_err(|_| "Could not encode the screenshot within the upload limit.")?;
+                .map_err(
+                    |_| "Could not prepare the screenshot within the local image size limit.",
+                )?;
             screenshot(png.bytes, limit)
         }
         // X11 owners such as xclip may return "incorrect type" rather than
@@ -97,8 +99,8 @@ fn portable(limit: usize) -> Result {
     }
 }
 
-pub async fn read(limit: u64) -> Result {
-    let limit = limit.min(crate::media::MAX_BYTES) as usize;
+pub async fn read() -> Result {
+    let limit = crate::media::MAX_EDIT_BYTES as usize;
     #[cfg(target_os = "linux")]
     if let Some(offer) = tokio::task::spawn_blocking(smithay_clipboard::composer_offer)
         .await

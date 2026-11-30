@@ -40,6 +40,8 @@ impl LocalFile {
 // The browser worker buffers an entire file. Enforce the same initial limit on
 // both clients; apply a smaller limit when advertised by the homeserver.
 pub const MAX_BYTES: u64 = 64 * 1024 * 1024;
+/// Local input only: allow a larger image to be trimmed before uploading.
+pub const MAX_EDIT_BYTES: u64 = 96 << 20;
 pub const MAX_FILES: usize = 10;
 
 #[derive(Clone)]
@@ -137,6 +139,15 @@ impl Attachment {
     }
 }
 impl Outbox {
+    fn can_trim(file: &LocalFile) -> bool {
+        file.size <= MAX_EDIT_BYTES && crate::preview::editable_format(file)
+    }
+    pub fn needs_trim(&self, room: &str, limit: u64) -> bool {
+        self.rooms.get(room).is_some_and(|q| {
+            q.iter()
+                .any(|a| a.descriptor.is_none() && a.source.size > limit)
+        })
+    }
     fn too_large(file: &LocalFile, limit: u64) -> String {
         let name: String = file
             .name
@@ -169,13 +180,20 @@ impl Outbox {
         // A pick/drop can finish before get_media_config. Recheck staged
         // sources without discarding other files or their caption.
         self.rooms.retain(|room, q| {
-            if let Some(a) = q
-                .iter()
-                .find(|a| !a.busy && a.descriptor.is_none() && a.source.size > limit)
-            {
+            if let Some(a) = q.iter().find(|a| {
+                !a.busy
+                    && a.descriptor.is_none()
+                    && a.source.size > limit
+                    && !Self::can_trim(&a.source)
+            }) {
                 self.skipped
                     .insert(room.clone(), Self::too_large(&a.source, limit));
-                q.retain(|a| a.busy || a.descriptor.is_some() || a.source.size <= limit);
+                q.retain(|a| {
+                    a.busy
+                        || a.descriptor.is_some()
+                        || a.source.size <= limit
+                        || Self::can_trim(&a.source)
+                });
             }
             !q.is_empty()
         });
@@ -191,7 +209,7 @@ impl Outbox {
         let mut full = false;
         let mut previews = vec![];
         for file in files {
-            if file.size > limit {
+            if file.size > limit && !Self::can_trim(&file) {
                 oversized.get_or_insert_with(|| Self::too_large(&file, limit));
                 continue;
             }
@@ -494,6 +512,37 @@ pub fn drop_paths(uris: &str) -> Vec<std::path::PathBuf> {
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
+    #[test]
+    fn oversized_animations_stay_editable_but_block_the_whole_batch() {
+        let mut out = super::Outbox::default();
+        let file = |name: &str, size| super::LocalFile {
+            name: name.into(),
+            size,
+            origin: super::NativeSource::Path("unused".into()),
+        };
+        out.stage(
+            "room",
+            vec![
+                file("caption.txt", 2),
+                file("big.gif", 100),
+                file("other.webp", 101),
+            ],
+            200,
+        );
+        out.apply_limit(64);
+        assert_eq!(out.rooms["room"].len(), 3);
+        assert!(out.needs_trim("room", 64));
+        out.get_mut("room", 2).unwrap().source = file("trim.gif", 64);
+        out.remove("room", 3);
+        assert!(!out.needs_trim("room", 64));
+        out.stage(
+            "room",
+            vec![file("too-big.gif", super::MAX_EDIT_BYTES + 1)],
+            64,
+        );
+        assert_eq!(out.rooms["room"].len(), 2);
+        assert!(out.skipped["room"].contains("too-big.gif"));
+    }
     #[test]
     fn multi_file_drafts_obey_per_room_count_and_server_size_limit() {
         let mut out = super::Outbox::default();

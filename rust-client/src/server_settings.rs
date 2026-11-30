@@ -373,7 +373,7 @@ fn msg(input: Input) -> Msg {
 }
 
 impl App {
-    pub(crate) fn server_crop(&self, id: i64) -> Option<(crate::image_editor::Ratio, u32)> {
+    pub(crate) fn server_crop(&self, id: i64) -> Option<(crate::image_editor::Ratio, u32, u64)> {
         let state = &self.server_settings;
         let (_, target) = [
             state.page.as_ref().and_then(|p| p.picking.as_ref()),
@@ -384,9 +384,9 @@ impl App {
         .find(|(key, _)| *key == id)?;
         use crate::image_editor::Ratio;
         Some(match target {
-            Target::Picture(Kind::Banner) => (Ratio::Wide, PICTURE_SIDE),
-            Target::Picture(Kind::Icon) => (Ratio::Square, PICTURE_SIDE),
-            Target::Image(..) => (Ratio::Original, EMOTE_SIDE),
+            Target::Picture(Kind::Banner) => (Ratio::Wide, PICTURE_SIDE, PICTURE_LIMIT),
+            Target::Picture(Kind::Icon) => (Ratio::Square, PICTURE_SIDE, PICTURE_LIMIT),
+            Target::Image(..) => (Ratio::Original, EMOTE_SIDE, EMOTE_BYTES),
         })
     }
     /// Server Settings is offered: the matrix-sdk engine, signed in and

@@ -442,7 +442,7 @@ fn toolbar<'a>(tools: impl Into<El<'a>>) -> El<'a> {
         })
         .into()
 }
-fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
+fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment, limit: u64) -> El<'a> {
     let name = &a.source.name;
     let ext = name
         .rsplit_once('.')
@@ -516,17 +516,24 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
             .style(|_| surface(pal().bg_tertiary, 6.)),
         container(remove).padding(3).align_right(Fill)
     ];
-    let edit = ((a.thumbnail.is_some()
-        || matches!(ext.as_str(), "PNG" | "JPEG" | "JPG" | "GIF" | "WEBP"))
+    let oversized = a.descriptor.is_none() && a.source.size > limit;
+    let edit = ((a.thumbnail.is_some() || crate::preview::editable_format(&a.source))
         && !a.busy
         && a.descriptor.is_none())
     .then(|| {
-        button(text("Edit image").size(14))
-            .padding([1, 6])
-            .on_press(Msg::ImageEdit(crate::image_editor::Input::Attachment(
-                room.to_owned(),
-                a.id,
-            )))
+        button(
+            text(if oversized {
+                "Edit to fit"
+            } else {
+                "Edit image"
+            })
+            .size(14),
+        )
+        .padding([1, 6])
+        .on_press(Msg::ImageEdit(crate::image_editor::Input::Attachment(
+            room.to_owned(),
+            a.id,
+        )))
     });
     let picture = if let Some(edit) = edit {
         picture.push(container(edit).padding(3))
@@ -547,10 +554,16 @@ fn attachment_card<'a>(room: &str, a: &'a crate::media::Attachment) -> El<'a> {
     } else {
         name.clone()
     };
-    let state = a.status_label();
+    let state = if oversized {
+        "Over limit".into()
+    } else {
+        a.status_label()
+    };
     let meta = text(format!("{}  ·  {state}", crate::media::size(a.source.size)))
         .size(11)
-        .color(if a.error.is_some() {
+        .color(if oversized {
+            pal().text_warning
+        } else if a.error.is_some() {
             pal().text_danger_soft
         } else {
             pal().text_secondary
@@ -1007,7 +1020,7 @@ impl App {
             profile.unwrap_or_else(none),
             self.image_editor
                 .as_ref()
-                .map(|e| e.view())
+                .map(|e| e.view(self.media_limit))
                 .unwrap_or_else(none),
             incoming
         ]
@@ -3300,7 +3313,10 @@ impl App {
         let can_send = !sending
             && !restricted
             && (!self.logged_in || self.connected)
-            && (has_files && self.batch.is_none() && !self.media_config_pending()
+            && (has_files
+                && self.batch.is_none()
+                && !self.media_config_pending()
+                && !self.outbox.needs_trim(&self.selected, self.media_limit)
                 || !has_files && skipped.is_none() && !self.editor.text().trim().is_empty());
         let retry = files.is_some_and(|q| q.iter().any(|a| a.cancelled || a.error.is_some()));
         let send: El = if retry && !(sending || uploading) {
@@ -3340,10 +3356,13 @@ impl App {
         // wouldn't send.
         let staged: El = match files.filter(|q| !q.is_empty()) {
             Some(files) => {
-                let cards =
-                    Row::with_children(files.iter().map(|a| attachment_card(&self.selected, a)))
-                        .spacing(8)
-                        .padding([2, 0]);
+                let cards = Row::with_children(
+                    files
+                        .iter()
+                        .map(|a| attachment_card(&self.selected, a, self.media_limit)),
+                )
+                .spacing(8)
+                .padding([2, 0]);
                 column![
                     container(scrollable(cards).horizontal().width(Fill).height(140)).padding(
                         Padding {

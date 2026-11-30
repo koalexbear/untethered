@@ -5,7 +5,7 @@ use iced::Task;
 use matrix_sdk::{Client, ruma::UserId};
 
 pub(crate) const AVATAR_PICKER: &str = "profile-avatar:";
-const AVATAR_LIMIT: u64 = 8 * 1024 * 1024;
+pub(crate) const AVATAR_LIMIT: u64 = 8 * 1024 * 1024;
 
 #[derive(Clone)]
 pub enum Action {

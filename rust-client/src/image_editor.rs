@@ -8,15 +8,13 @@ use iced::{
         scrollable, text,
     },
 };
-use image::{
-    AnimationDecoder, DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, codecs,
-};
-use std::{
-    borrow::Cow,
-    io::{self, Cursor, Write},
-    sync::Arc,
-};
+use image::DynamicImage;
+use std::{borrow::Cow, sync::Arc, time::Duration};
+mod codec;
 mod selection;
+mod timeline;
+use codec::Measured;
+use timeline::{Change, Timeline};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ratio {
@@ -111,11 +109,16 @@ pub enum Input {
     Original,
     Apply,
     Cancel,
-    Saved(i64, Result<LocalFile, &'static str>),
+    Timeline(Change),
+    Tick(i64, u64),
+    Estimate(i64, u64),
+    Measured(i64, u64, Result<Arc<Measured>, &'static str>),
 }
 pub struct Source {
     bytes: Vec<u8>,
-    preview: DynamicImage,
+    previews: Vec<DynamicImage>,
+    /// Cumulative frame boundaries in milliseconds for playback and trimming.
+    times: Vec<u64>,
     size: Size<u32>,
 }
 #[derive(Clone, Copy)]
@@ -150,129 +153,6 @@ impl Frame {
         }
     }
 }
-fn decode(bytes: &[u8]) -> Result<DynamicImage, &'static str> {
-    let mut r = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()
-        .map_err(|_| "Unknown image type.")?;
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(16384);
-    limits.max_image_height = Some(16384);
-    limits.max_alloc = Some(96 << 20);
-    r.limits(limits);
-    let mut d = r
-        .into_decoder()
-        .map_err(|_| "This image cannot be edited.")?;
-    let (w, h) = d.dimensions();
-    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > 24_000_000 || d.total_bytes() > 96 << 20 {
-        return Err("Image is too large to edit.");
-    }
-    let orientation = d.orientation().ok();
-    let mut img = DynamicImage::from_decoder(d).map_err(|_| "Cannot decode image.")?;
-    if let Some(o) = orientation {
-        img.apply_orientation(o);
-    }
-    Ok(img)
-}
-fn encode(
-    bytes: &[u8],
-    frame: Frame,
-    side: u32,
-    limit: u64,
-) -> Result<(Vec<u8>, &'static str), &'static str> {
-    let format = image::guess_format(bytes).map_err(|_| "Unsupported image type.")?;
-    let frames = match format {
-        ImageFormat::Gif => {
-            let d = codecs::gif::GifDecoder::new(Cursor::new(bytes)).map_err(|_| "Invalid GIF.")?;
-            Some((
-                d.loop_count(),
-                image::metadata::Orientation::NoTransforms,
-                d.into_frames(),
-            ))
-        }
-        ImageFormat::WebP => {
-            let mut d =
-                codecs::webp::WebPDecoder::new(Cursor::new(bytes)).map_err(|_| "Invalid WebP.")?;
-            d.has_animation().then(|| {
-                let orientation = d
-                    .orientation()
-                    .unwrap_or(image::metadata::Orientation::NoTransforms);
-                (d.loop_count(), orientation, d.into_frames())
-            })
-        }
-        _ => None,
-    };
-    // Enforce the destination's byte limit while encoding: an animated
-    // source can expand greatly when converted to a GIF.
-    let mut out = Output {
-        bytes: Vec::new(),
-        limit,
-        exceeded: false,
-    };
-    let ext = if let Some((repeat, orientation, frames)) = frames {
-        // Frame delays and composited pixels survive editing animated emoji.
-        // Bound total decode work as well as the encoded size.
-        let mut pixels = 0u64;
-        let mut encoder = codecs::gif::GifEncoder::new_with_speed(&mut out, 10);
-        encoder
-            .set_repeat(match repeat {
-                image::metadata::LoopCount::Infinite => codecs::gif::Repeat::Infinite,
-                image::metadata::LoopCount::Finite(n) => {
-                    codecs::gif::Repeat::Finite(n.get().min(u16::MAX.into()) as u16)
-                }
-            })
-            .map_err(|_| "Couldn't encode animation.")?;
-        for (i, f) in frames.enumerate() {
-            let f = f.map_err(|_| "Cannot decode animation.")?;
-            pixels += u64::from(f.buffer().width()) * u64::from(f.buffer().height());
-            if i >= 300 || pixels > 100_000_000 {
-                return Err("Animation is too large to edit. You can still use the original.");
-            }
-            let delay = f.delay();
-            let mut image = DynamicImage::ImageRgba8(f.into_buffer());
-            image.apply_orientation(orientation);
-            let crop = frame.render(&image, side).into_rgba8();
-            encoder
-                .encode_frame(image::Frame::from_parts(crop, 0, 0, delay))
-                .map_err(|_| "Couldn't encode the animation within the upload limit.")?;
-        }
-        "gif"
-    } else {
-        let crop = frame.render(&decode(bytes)?, side).into_rgba8();
-        codecs::png::PngEncoder::new(&mut out)
-            .write_image(
-                &crop,
-                crop.width(),
-                crop.height(),
-                image::ExtendedColorType::Rgba8,
-            )
-            .map_err(|_| "Edited image exceeds the upload limit or couldn't be encoded.")?;
-        "png"
-    };
-    if out.exceeded {
-        return Err("Edited image exceeds the upload limit.");
-    }
-    Ok((out.bytes, ext))
-}
-
-struct Output {
-    bytes: Vec<u8>,
-    limit: u64,
-    exceeded: bool,
-}
-impl Write for Output {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if buf.len() as u64 > self.limit - self.bytes.len() as u64 {
-            self.exceeded = true;
-            return Err(io::Error::other("Upload limit exceeded"));
-        }
-        self.bytes.extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
 pub struct Editor {
     id: i64,
     owner: String,
@@ -281,28 +161,51 @@ pub struct Editor {
     source: Option<Arc<Source>>,
     frame: Frame,
     ratio: Ratio,
-    image: Option<picture::Handle>,
+    timeline: Timeline,
+    /// Each frame is uploaded on first display and reused until rotation.
+    textures: Vec<Option<picture::Handle>>,
+    revision: u64,
+    current: Arc<()>,
+    measured: Option<Arc<Measured>>,
     side: u32,
     limit: u64,
-    saving: bool,
     error: Option<&'static str>,
 }
 impl Editor {
-    // Both panes share this texture; dragging updates only the selection.
-    fn refresh_image(&mut self) {
-        if let Some(s) = &self.source {
-            let small = self.frame.rotated(&s.preview).to_rgba8();
-            self.image = Some(picture::Handle::from_rgba(
-                small.width(),
-                small.height(),
-                small.into_raw(),
+    fn refresh_texture(&mut self) {
+        let Some(source) = &self.source else { return };
+        let i = self.timeline.current;
+        if self.textures[i].is_none() {
+            let p = self.frame.rotated(&source.previews[i]).to_rgba8();
+            self.textures[i] = Some(picture::Handle::from_rgba(
+                p.width(),
+                p.height(),
+                p.into_raw(),
             ));
         }
     }
-    pub fn view(&self) -> Element<'_, Msg> {
-        responsive(|available| self.panel(available)).into()
+    fn tick(&mut self) -> Task<Msg> {
+        let task = self
+            .timeline
+            .tick(self.id, &self.source.as_ref().unwrap().times);
+        self.refresh_texture();
+        task
     }
-    fn panel(&self, available: Size) -> Element<'_, Msg> {
+    fn changed(&mut self) -> Task<Msg> {
+        self.revision += 1;
+        self.current = Arc::new(());
+        self.measured = None;
+        self.error = None;
+        let (id, revision) = (self.id, self.revision);
+        Task::perform(
+            crate::engine::rt::sleep(Duration::from_millis(220)),
+            move |_| Msg::ImageEdit(Input::Estimate(id, revision)),
+        )
+    }
+    pub fn view(&self, media_limit: u64) -> Element<'_, Msg> {
+        responsive(move |available| self.panel(available, self.limit.min(media_limit))).into()
+    }
+    fn panel(&self, available: Size, limit: u64) -> Element<'_, Msg> {
         let pal = crate::palette::pal();
         let action = |i| Msg::ImageEdit(i);
         let mut content = column![
@@ -310,12 +213,15 @@ impl Editor {
             text(&self.file.name).size(14).color(pal.text_secondary)
         ]
         .spacing(8);
-        if let (Some(source), Some(image)) = (&self.source, &self.image) {
+        if let Some(source) = &self.source
+            && let Some(image) = &self.textures[self.timeline.current]
+        {
             let narrow = available.width < 580.;
             let size = self.frame.size(source);
             let r = self.frame.region;
             let height = (available.height * if narrow { 0.32 } else { 0.45 }).clamp(128., 340.);
-            let board = selection::CropView::new(image, size, r, self.ratio);
+            let board =
+                selection::CropView::new(image, (self.id, self.frame.turns), size, r, self.ratio);
             let original = column![
                 row![
                     text("Selection").size(14),
@@ -324,7 +230,7 @@ impl Editor {
                         .size(13)
                         .color(pal.text_secondary)
                 ],
-                board.selection(height, !self.saving),
+                board.selection(height),
             ]
             .spacing(6)
             .width(iced::Length::FillPortion(3));
@@ -344,17 +250,49 @@ impl Editor {
                 .push(row![
                     pick_list([Ratio::Free, Ratio::Original, Ratio::Square, Ratio::Wide, Ratio::Banner, Ratio::Portrait],
                         Some(self.ratio), |r| Msg::ImageEdit(Input::Ratio(r))),
-                    button("Rotate 90°").style(button::background).on_press_maybe((!self.saving).then_some(action(Input::Rotate))),
+                    button("Rotate 90°").style(button::background).on_press(action(Input::Rotate)),
                 ].spacing(10));
+            if source.previews.len() > 1 {
+                content = content.push(self.timeline.view(&source.times));
+            }
         }
+        let (status, color) = match &self.measured {
+            Some(m) if m.size > limit => (
+                format!(
+                    "Edited size: {} ({} bytes)  ·  {} over the {} limit",
+                    crate::media::size(m.size),
+                    m.size,
+                    crate::media::size(m.size - limit),
+                    crate::media::size(limit)
+                ),
+                pal.text_warning,
+            ),
+            Some(m) => (
+                format!(
+                    "Edited size: {} ({} bytes)  ·  Within the {} limit",
+                    crate::media::size(m.size),
+                    m.size,
+                    crate::media::size(limit)
+                ),
+                pal.text_positive,
+            ),
+            None if self.source.is_some() && self.error.is_none() => (
+                format!(
+                    "Measuring edited size…  ·  Limit: {}",
+                    crate::media::size(limit)
+                ),
+                pal.text_secondary,
+            ),
+            None => (
+                format!("Upload limit: {}", crate::media::size(limit)),
+                pal.text_secondary,
+            ),
+        };
+        content = content.push(text(status).size(14).color(color));
         if let Some(note) = self.error {
             content = content.push(text(note));
-        } else if self.saving || self.source.is_none() {
-            content = content.push(text(if self.saving {
-                "Preparing image…"
-            } else {
-                "Opening image…"
-            }));
+        } else if self.source.is_none() {
+            content = content.push(text("Opening image…"));
         }
         content = content.push(
             row![
@@ -364,9 +302,12 @@ impl Editor {
                 Space::new().width(Fill),
                 button("Use original")
                     .style(button::background)
-                    .on_press(action(Input::Original)),
+                    .on_press_maybe((self.file.size <= limit).then_some(action(Input::Original))),
                 button("Apply crop").on_press_maybe(
-                    (self.source.is_some() && !self.saving).then_some(action(Input::Apply))
+                    self.measured
+                        .as_ref()
+                        .is_some_and(|m| m.size <= limit && m.file.is_some())
+                        .then_some(action(Input::Apply))
                 )
             ]
             .spacing(10),
@@ -398,30 +339,30 @@ impl App {
         let Some(file) = file else {
             return target.complete(self, None);
         };
-        let (ratio, side) = match target {
-            Target::Avatar(_) | Target::Profile(false, _) => (Ratio::Square, 4096),
-            Target::Profile(true, _) => (Ratio::Banner, 4096),
+        let (ratio, side, limit) = match target {
+            Target::Avatar(_) | Target::Profile(false, _) => {
+                (Ratio::Square, 4096, crate::engine::profile::AVATAR_LIMIT)
+            }
+            Target::Profile(true, _) => (Ratio::Banner, 4096, crate::engine::profile::AVATAR_LIMIT),
             Target::Server(id) => match self.server_crop(id) {
                 Some(v) => v,
                 None => return Task::none(),
             },
-            _ => (Ratio::Free, 16384),
+            _ => (Ratio::Free, 16384, crate::media::MAX_BYTES),
         };
         self.seq += 1;
         let id = self.seq;
-        let limit = match target {
-            Target::Avatar(_) | Target::Profile(..) | Target::Server(_) => self
-                .media_limit
-                .min(if side == 1024 { 1 << 20 } else { 8 << 20 }),
-            _ => self.media_limit,
-        };
         self.image_editor = Some(Editor {
             id,
             owner: self.matrix_id.clone(),
             file: file.clone(),
             target,
             source: None,
-            image: None,
+            timeline: Timeline::new(1),
+            textures: Vec::new(),
+            revision: 0,
+            current: Arc::new(()),
+            measured: None,
             ratio,
             frame: Frame {
                 turns: 0,
@@ -429,22 +370,12 @@ impl App {
             },
             side,
             limit,
-            saving: false,
             error: None,
         });
         Task::perform(
             async move {
-                let bytes = file.read_bytes(crate::media::MAX_BYTES).await?;
-                crate::engine::rt::blocking(move || {
-                    let im = decode(&bytes)?;
-                    Ok(Arc::new(Source {
-                        bytes,
-                        size: Size::new(im.width(), im.height()),
-                        preview: im.thumbnail(640, 640),
-                    }))
-                })
-                .await
-                .ok_or("Image decoding failed.")?
+                let bytes = file.read_bytes(crate::media::MAX_EDIT_BYTES).await?;
+                codec::run(move || Source::load(bytes)).await.map(Arc::new)
             },
             move |r| Msg::ImageEdit(Input::Loaded(id, r)),
         )
@@ -471,6 +402,9 @@ impl App {
         }
         match input {
             Input::Original | Input::Cancel => {
+                if matches!(input, Input::Original) && e.file.size > e.limit.min(self.media_limit) {
+                    return Task::none();
+                }
                 let e = self.image_editor.take().unwrap();
                 let original =
                     matches!(input, Input::Original) && !matches!(e.target, Target::Attachment(..));
@@ -480,22 +414,61 @@ impl App {
                 Ok(s) => {
                     e.frame.region =
                         selection::with_ratio(Rectangle::with_size(s.size), s.size, e.ratio);
+                    e.timeline = Timeline::new(s.previews.len());
+                    e.textures = vec![None; s.previews.len()];
                     e.source = Some(s);
-                    e.refresh_image();
-                }
-                Err(why) => e.error = Some(why),
-            },
-            Input::Saved(id, result) if e.id == id => match result {
-                Ok(file) => {
-                    let target = self.image_editor.take().unwrap().target;
-                    return target.complete(self, Some(file));
+                    return Task::batch([e.tick(), e.changed()]);
                 }
                 Err(why) => {
-                    e.saving = false;
                     e.error = Some(why);
+                    return Task::none();
                 }
             },
-            _ if e.saving => return Task::none(),
+            Input::Tick(id, generation) if id == e.id && e.timeline.accepts(generation) => {
+                return e.tick();
+            }
+            Input::Timeline(change) => {
+                let Some(s) = &e.source else {
+                    return Task::none();
+                };
+                if s.previews.len() < 2 {
+                    return Task::none();
+                }
+                let old = e.timeline.range.clone();
+                e.timeline.change(change, s.previews.len());
+                let tick = e.tick();
+                return if old != e.timeline.range {
+                    Task::batch([tick, e.changed()])
+                } else {
+                    tick
+                };
+            }
+            Input::Estimate(id, rev) if id == e.id && rev == e.revision => {
+                let Some(source) = e.source.clone() else {
+                    return Task::none();
+                };
+                let (frame, side, limit, name) = (e.frame, e.side, e.limit, e.file.name.clone());
+                let range = e.timeline.range.clone();
+                let current = Arc::downgrade(&e.current);
+                return Task::perform(
+                    codec::run(move || async move {
+                        if current.strong_count() == 0 {
+                            return Err("Edit changed.");
+                        }
+                        codec::measure(&source, frame, range, side, limit, &name, current)
+                            .await
+                            .map(Arc::new)
+                    }),
+                    move |result| Msg::ImageEdit(Input::Measured(id, rev, result)),
+                );
+            }
+            Input::Measured(id, rev, result) if id == e.id && rev == e.revision => {
+                match result {
+                    Ok(m) => e.measured = Some(m),
+                    Err(why) => e.error = Some(why),
+                }
+                return Task::none();
+            }
             Input::Select(region) => e.frame.region = region,
             Input::Rotate => {
                 let Some(s) = &e.source else {
@@ -511,7 +484,8 @@ impl App {
                     height: r.width,
                 };
                 e.frame.region = selection::with_ratio(rotated, e.frame.size(s), e.ratio);
-                e.refresh_image();
+                e.textures.fill(None);
+                e.refresh_texture();
             }
             Input::Ratio(ratio) => {
                 let Some(s) = &e.source else {
@@ -521,47 +495,24 @@ impl App {
                 e.frame.region = selection::with_ratio(e.frame.region, e.frame.size(s), ratio);
             }
             Input::Apply => {
-                let Some(source) = e.source.clone() else {
+                let Some(file) = e
+                    .measured
+                    .as_ref()
+                    .filter(|m| m.size <= e.limit.min(self.media_limit))
+                    .and_then(|m| m.file.clone())
+                else {
                     return Task::none();
                 };
-                let (id, frame, side, limit) = (e.id, e.frame, e.side, e.limit);
-                let name = e.file.name.clone();
-                e.saving = true;
-                e.error = None;
-                return Task::perform(
-                    async move {
-                        let (bytes, ext) = crate::engine::rt::blocking(move || {
-                            encode(&source.bytes, frame, side, limit)
-                        })
-                        .await
-                        .ok_or("Image encoding failed.")??;
-                        let name = format!(
-                            "{}.{}",
-                            std::path::Path::new(&name)
-                                .file_stem()
-                                .and_then(|n| n.to_str())
-                                .unwrap_or("image"),
-                            ext
-                        );
-                        Ok(LocalFile {
-                            size: bytes.len() as u64,
-                            #[cfg(target_arch = "wasm32")]
-                            file: web_sys::File::new_with_u8_array_sequence(
-                                &js_sys::Array::of1(&js_sys::Uint8Array::from(bytes.as_slice())),
-                                &name,
-                            )
-                            .map_err(|_| "Cannot prepare upload.")?,
-                            #[cfg(not(target_arch = "wasm32"))]
-                            origin: crate::media::NativeSource::Clipboard(bytes.into()),
-                            name,
-                        })
-                    },
-                    move |r| Msg::ImageEdit(Input::Saved(id, r)),
-                );
+                return self
+                    .image_editor
+                    .take()
+                    .unwrap()
+                    .target
+                    .complete(self, Some(file));
             }
             _ => return Task::none(),
         }
-        Task::none()
+        e.changed()
     }
 }
 
@@ -569,9 +520,11 @@ impl App {
 mod tests {
     use super::*;
 
-    #[test]
-    fn transformed_animation_keeps_frames_and_delays() {
-        use image::{Delay, Frame as GifFrame, Rgba, RgbaImage};
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn transformed_animation_keeps_frames_and_delays() {
+        use image::{AnimationDecoder, Delay, Frame as GifFrame, Rgba, RgbaImage, codecs};
+        use std::io::Cursor;
         let mut input = Vec::new();
         {
             let mut gif = codecs::gif::GifEncoder::new(&mut input);
@@ -596,8 +549,24 @@ mod tests {
                 height: 2,
             },
         };
-        let (bytes, ext) = encode(&input, crop, 128, 4096).unwrap();
-        assert_eq!(ext, "gif");
+        let source = Source::load(input).await.unwrap();
+        let live = Arc::new(());
+        let measure = |range, limit| {
+            codec::measure(
+                &source,
+                crop,
+                range,
+                128,
+                limit,
+                "a.webp",
+                Arc::downgrade(&live),
+            )
+        };
+        let full = measure(0..2, 4096).await.unwrap();
+        let file = full.file.unwrap();
+        assert_eq!(file.name, "a.gif");
+        let bytes = file.read_bytes(4096).await.unwrap();
+        assert_eq!(bytes.len() as u64, full.size);
         let frames = codecs::gif::GifDecoder::new(Cursor::new(bytes))
             .unwrap()
             .into_frames()
@@ -609,6 +578,18 @@ mod tests {
             assert!(frame.buffer().pixels().all(|p| p[0] == red));
             assert_eq!(frame.delay().numer_denom_ms(), (ms, 1));
         }
-        assert!(encode(&input, crop, 128, 4).is_err());
+        let over = measure(0..2, 4).await.unwrap();
+        assert_eq!(over.size, full.size);
+        assert!(over.file.is_none());
+        let trim = measure(1..2, full.size - 1).await.unwrap();
+        let bytes = trim.file.unwrap().read_bytes(4096).await.unwrap();
+        let kept = codecs::gif::GifDecoder::new(Cursor::new(bytes))
+            .unwrap()
+            .into_frames()
+            .collect_frames()
+            .unwrap();
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].delay().numer_denom_ms(), (160, 1));
+        assert!(kept[0].buffer().pixels().all(|p| p[0] == 200));
     }
 }

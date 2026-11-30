@@ -38,6 +38,13 @@ impl App {
         if !self.can_stage() || self.batch.is_some() || self.media_config_pending() {
             return;
         }
+        if self.outbox.needs_trim(&room, self.media_limit) {
+            self.status = format!(
+                "Edit or remove the image over the {} upload limit.",
+                media::size(self.media_limit)
+            );
+            return;
+        }
         self.outbox.skipped.remove(&room);
         if !self.logged_in {
             if let Some(q) = self.outbox.rooms.remove(&room)
