@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| read-avatars | Read receipts as profile pictures (Element style), a choice beside Seen by | read-avatars | `claude/read-avatars` | working | 2026-11-30T14:41:08Z | `README.md`, `docs/messaging.md`, `docs/settings-and-alerts.md`, `rust-client/src/avatars.rs`, `rust-client/src/main.rs`, `rust-client/src/reading.rs`, `rust-client/src/settings.rs`, `rust-client/src/view.rs`, `rust-client/src/view/gallery.rs`, `rust-client/src/view/hover.rs`, `rust-client/src/view/receipts.rs`, `rust-client/src/view/settings_pages.rs`, `scripts/qa_read_avatars.py` |
+| read-avatars | Read receipts as profile pictures (Element style), a choice beside Seen by | read-avatars | `claude/read-avatars` | working | 2026-11-30T14:43:10Z | `README.md`, `docs/messaging.md`, `docs/settings-and-alerts.md`, `rust-client/src/avatars.rs`, `rust-client/src/forward.rs`, `rust-client/src/main.rs`, `rust-client/src/reading.rs`, `rust-client/src/settings.rs`, `rust-client/src/switcher.rs`, `rust-client/src/view.rs`, `rust-client/src/view/gallery.rs`, `rust-client/src/view/hover.rs`, `rust-client/src/view/receipts.rs`, `rust-client/src/view/settings_pages.rs`, `scripts/qa_read_avatars.py` |
 
 ## Done
 
