@@ -180,6 +180,11 @@
      "at": "2026-11-30T11:44:26Z",
      "by": "jump-in-timeline",
      "text": "[jump-in-timeline] shares docs/messaging.md, rust-client/src/context_menu.rs: jump-in-timeline removes App.original: context_menu.rs keyboard_target() switches to self.jumped_to() (3 lines); docs/messaging.md: only the Replies sentence about Preceding messages/Back to latest and the search sentence about Back to results"
+    },
+    {
+     "at": "2026-11-30T12:07:10Z",
+     "by": "edit-focus",
+     "text": "[edit-focus] docs/messaging.md: I change only the **Edits:** paragraph (cursor starts at the end; Enter with nothing changed closes; typing goes back to the composer however the edit closes). Not Replies, search or Right-click menus."
     }
    ],
    "owner": "viewer-context-menu",
