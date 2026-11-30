@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| animated-crop | Play and trim animations in the crop editor with encoded upload size feedback | animated-crop | `animated-crop` | working | 2026-11-30T20:12:52Z | `docs/files-and-media.md`, `rust-client/src/engine/app.rs`, `rust-client/src/image_editor`, `rust-client/src/image_editor.rs`, `rust-client/src/media.rs`, `rust-client/src/transfers.rs`, `scripts/qa_image_editor.py` |
 
 ## Done
 

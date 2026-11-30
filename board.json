@@ -1,5 +1,25 @@
 {
- "claims": {},
+ "claims": {
+  "animated-crop": {
+   "branch": "animated-crop",
+   "claimed": "2026-11-30T20:12:52Z",
+   "notes": [],
+   "owner": "animated-crop",
+   "paths": [
+    "docs/files-and-media.md",
+    "rust-client/src/engine/app.rs",
+    "rust-client/src/image_editor",
+    "rust-client/src/image_editor.rs",
+    "rust-client/src/media.rs",
+    "rust-client/src/transfers.rs",
+    "scripts/qa_image_editor.py"
+   ],
+   "status": "working",
+   "title": "Play and trim animations in the crop editor with encoded upload size feedback",
+   "updated": "2026-11-30T20:12:52Z",
+   "worktree": ".opencode/worktrees/animated-crop"
+  }
+ },
  "done": [
   {
    "branch": "main",
