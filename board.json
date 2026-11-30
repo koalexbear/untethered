@@ -87,9 +87,9 @@
     "rust-client/src/viewer.rs",
     "scripts/qa_context_menus.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Right-click menu for the media shown in the viewer",
-   "updated": "2026-11-30T11:43:07Z",
+   "updated": "2026-11-30T11:44:20Z",
    "worktree": ".claude/worktrees/viewer-context-menu"
   }
  },
