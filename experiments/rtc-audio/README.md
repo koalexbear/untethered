@@ -539,6 +539,14 @@ keeps the picture), and after **Stop sharing** Alice goes live again with
 **Share last selection**: the portal's restore token reshares Prism without
 any picker, and Clara must click Watch Stream again to see it.
 
+`--window-share` also shrinks and grows the **source window** and opens and
+closes an attached popup. The viewer must receive the changed pixels on
+the original track and portal session. To run the Firefox variant instead,
+set `RTC_QA_FIREFOX` to the Firefox binary (with Split View support) and
+put `geckodriver` on `PATH`. It starts a disposable Firefox profile on the
+fixture compositor and checks resize, fullscreen, minimize/restore, Split
+View, moving a tab to a new window and opening a separate popup window.
+
 The share's encoder (calls plan C1) is checked in the same run: on Go
 Live's Auto codec, a share a hardware encoder takes goes out in H.264 on it
 and any other in VP8, and libwebrtc's OpenH264 fallback for an

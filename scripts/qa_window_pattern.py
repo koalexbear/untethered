@@ -50,9 +50,18 @@ class Pattern(QtWidgets.QWidget):
 target=Pattern("Prism",["#eb2477","#0ecc99"],(1598,900),moving=True)
 other=Pattern("Decoy",["#ffff00","#ffff00"],(480,270))
 target.show();other.show()
+menu=QtWidgets.QMenu(target)
+menu.addAction("Prism popup")
+menu.setStyleSheet("QMenu { background: lime; min-width: 230px; padding: 25px; }")
 def change():
     cmd=sys.stdin.readline().strip()
-    if cmd:
+    if cmd=="menu":
+        menu.popup(target.mapToGlobal(QtCore.QPoint(target.width()-100,180)))
+    elif cmd=="dismiss":
+        menu.hide()
+    elif cmd=="first":
+        target.colors=["#eb2477","#0ecc99"];target.update()
+    elif cmd:
         target.colors=None if cmd=="board" else ["#184fea","#f58421"];target.update()
 notifier=QtCore.QSocketNotifier(0,QtCore.QSocketNotifier.Type.Read)
 notifier.activated.connect(change)

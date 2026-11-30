@@ -1133,9 +1133,17 @@ impl Capture {
         // Stdio maps the already-authorized FD to descriptor 0 in the child;
         // no inheritance of arbitrary FDs, temporary recording or shell needed.
         let mut pipeline = Command::new("gst-launch-1.0");
-        pipeline.args(["-q", "pipewiresrc", "fd=0"]);
+        pipeline.args(["-q", "pipewiresrc", "fd=0", "do-timestamp=true"]);
         if let ReaderTarget::Screen(node) = target {
-            pipeline.args([format!("path={node}"), "keepalive-time=300".into()]);
+            // A window resize renegotiates the PipeWire buffers and can reset
+            // its stream clock. Pace against GStreamer's monotonic system
+            // clock so new frames don't wait for the old clock time.
+            pipeline
+                .arg(format!("path={node}"))
+                .args(["provide-clock=false", "keepalive-time=300"]);
+            // Fix the pixel aspect, not the source dimensions: videoscale's
+            // input range can otherwise fixate to 1/INT_MAX after a resize.
+            pipeline.args(["!", "video/x-raw,pixel-aspect-ratio=1/1"]);
         } else if let CameraChoice::Source { target, .. } = &route {
             pipeline.args([format!("target-object={target}"),"stream-properties=props,media.role=Camera,node.dont-fallback=true,node.dont-reconnect=true,node.name=untethered-camera-capture".into()]);
         } else {
@@ -1146,7 +1154,6 @@ impl Capture {
             );
         }
         let fps = quality.fps.max(1);
-        pipeline.arg("do-timestamp=true");
         if matches!(target, ReaderTarget::NativeCamera) {
             // Let the camera choose a raw mode before negotiating the size
             // downstream. Otherwise pipewiresrc can ask a fixed-size V4L2
