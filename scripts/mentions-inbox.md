@@ -24,7 +24,7 @@ matrix-sdk worker. The fixture reads the actual rendered entries and clicks each
 | Add or remove the recipient through an edit | One entry for the newly addressed base message, none for the removed address. |
 | 65 newer non-recipient messages in each room | Synapse shows 65 distinct Megolm events per room. Searching each room for “Ledger” on the receiver finds all 65 (an encrypted room is searched only in what this device decrypted). |
 | Native process restart or close/reopen Chromium tab on the same origin | Exactly the same three entries. Their reconstruction does not request homeserver event context. |
-| Select each entry | The message opens in place when the timeline already holds it; otherwise the gateway sees precisely `/rooms/{room_id}/context/{event_id}` for that message, including the **base** for the edited hit. Both the highlighted text and the expected next message appear on screen. |
+| Select each entry | The room's own timeline scrolls to the message: with no lookup when the timeline already holds it; otherwise the gateway sees precisely `/rooms/{room_id}/context/{event_id}` for that message (the lookup while older pages load), including the **base** for the edited hit. Both the highlighted text and the expected next message appear on screen. |
 | Leave the second room while viewing the inbox | The visible count drops from three to one; the first room’s entry stays. |
 
 The inbox reads the messages the matrix-sdk event cache stored on this

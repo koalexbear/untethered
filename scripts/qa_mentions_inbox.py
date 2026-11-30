@@ -105,15 +105,16 @@ def check_inbox(hs,peer,one,hdr,http,restart,locate,click,paths,search):
                                    (two,"violet","jade",ids["base"])]:
         hits=locate("inbox before target selection",entries)
         paths.clear();click(hits[(room,w)])
-        # "You're viewing older messages" over the context: OCR reads its
-        # "older" as "alder" at times.
-        locate("highlighted target and correct neighbor",lambda ws:points(ws,"viewing") and points(ws,"original")
+        # The room's own timeline scrolls to it, highlighted ("Original
+        # message" above it), with the next message below.
+        locate("highlighted target and correct neighbor",lambda ws:points(ws,"original")
                and points(ws,w) and points(ws,neighbor))
         # The engine's timeline, built from the event cache, may hold the
-        # message already: then it opens in place (replies.rs jump()).
-        # Otherwise the one /context is for it, the base of an edited hit.
+        # message already: then it's scrolled to (replies.rs). Otherwise the
+        # one /context (the lookup while older pages load) is for it, the
+        # base of an edited hit.
         assert paths in ([],[f"/_matrix/client/v3/rooms/{room}/context/{target}"]),paths
-        how="fetched its context" if paths else "opened in place, no context fetch"
+        how="looked it up and paged to it" if paths else "scrolled to it, no lookup"
         print(f"Cold inbox selected {room} → {target} ({how}); original and {neighbor.title()} marker visible.",flush=True)
         tap_inbox()
     locate("return shows exactly those same three mentions",entries)

@@ -349,17 +349,17 @@ impl App {
         let Some(r) = self.live.list.get(&self.selected) else {
             return Task::none();
         };
-        // A message in the shown window stays where it is; otherwise the
-        // window moves to it.
+        // A message in the shown window stays where it is (the timeline
+        // says whether it scrolled away); otherwise the window moves to it.
         if !self.timeline_range(r).contains(&index) {
             let len = r.posts().len();
             let end = (index + BELOW).min(len);
             self.timeline_end = if end >= len { None } else { r.key_at(end) };
+            self.scrolled_away = true;
         }
         // The room may have just opened: this scroll replaces the one to
         // its newest messages.
         self.snap_to_newest = false;
-        self.scrolled_away = true;
         self.timeline_restoring = true;
         crate::search::bookmark::reveal(self.timeline_id(), &event)
             .chain(Task::done(Msg::TimelineRestored))
@@ -586,6 +586,9 @@ mod tests {
         let _ = app.update(Msg::Jump("$250".into()));
         assert_eq!(app.jumped_to(), Some("$250"));
         assert!(app.timeline_end.is_none());
+        // Nothing may have scrolled: the timeline says whether it did, and
+        // the read marker can follow at the newest message.
+        assert!(!app.scrolled_away);
     }
 
     #[test]

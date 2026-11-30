@@ -118,6 +118,13 @@ def look(tmp, shots):
             return next(((x, y) for w, x, y in (seen if seen is not None else words(rect))
                          if part in w.lower()), None)
 
+        def highlighted(seen=None):
+            """The "Original message" label over the message jumped to (the
+            replies' quoted lines say "View original")."""
+            seen = words() if seen is None else seen
+            return next(((x, y) for w, x, y in seen if w.lower() == "original"
+                         and not any(v.lower() == "view" and abs(vy - y) < 6 for v, _, vy in seen)), None)
+
         def word(part, seen=None):
             """A whole word: "old" isn't in "older messages"."""
             return next(((x, y) for w, x, y in (seen if seen is not None else words())
@@ -146,13 +153,13 @@ def look(tmp, shots):
             return line[0] if line else (x + 40, y - 46)
 
         try:
-            steps(kde, shot, words, containing, word, entries, median, quote_of, read, wait_for)
+            steps(kde, shot, words, containing, word, highlighted, entries, median, quote_of, read, wait_for)
         except BaseException:
             shot("failed")
             raise
 
 
-def steps(kde, shot, words, containing, word, entries, median, quote_of, read, wait_for):
+def steps(kde, shot, words, containing, word, highlighted, entries, median, quote_of, read, wait_for):
         tap(kde, *wait_for("history", lambda: containing("history", SIDEBAR), 30))
         wait_for("history open at its newest", lambda: word("old") and word("lost"), 30)
         shot("opened")
@@ -172,7 +179,7 @@ def steps(kde, shot, words, containing, word, entries, median, quote_of, read, w
                   "Cancel shows", flush=True)
         time.sleep(4)
         ws = words()
-        if word("old", seen=ws) and not containing("finding", seen=ws) and not containing("original", seen=ws):
+        if word("old", seen=ws) and not containing("finding", seen=ws) and not highlighted(ws):
             print("UI: Escape stopped the search, leaving the timeline at its newest", flush=True)
             shot("cancelled")
             tap(kde, *wait_for("the old reply's quote", lambda: quote_of("old"), 10))
@@ -183,7 +190,7 @@ def steps(kde, shot, words, containing, word, entries, median, quote_of, read, w
         def jumped():
             ws = words()
             shown = entries(ws)
-            return (TARGET in shown and median(shown) < 100 and containing("original", seen=ws)
+            return (TARGET in shown and median(shown) < 100 and highlighted(ws)
                     and containing("present", seen=ws)) and ws
         try:
             ws = wait_for("the timeline at entry 5, highlighted", jumped, 240)
@@ -217,7 +224,7 @@ def steps(kde, shot, words, containing, word, entries, median, quote_of, read, w
 
         tap(kde, *wait_for("Jump to present", lambda: containing("present"), 10))
         try:
-            wait_for("the newest messages", lambda: word("old") and not containing("original")
+            wait_for("the newest messages", lambda: word("old") and not highlighted()
                      and (median(entries()) or 0) > COUNT - 100, 30)
         finally:
             shot("present")
@@ -229,7 +236,7 @@ def steps(kde, shot, words, containing, word, entries, median, quote_of, read, w
                      and containing("dismiss", seen=ws), 30)
         finally:
             shot("missing")
-        assert word("lost"), "the timeline stayed at its newest"
+        assert word("old"), "the timeline stayed at its newest"
         print("UI: a quote of a message that isn't there said it couldn't find it", flush=True)
         tap(kde, *containing("dismiss"))
         wait_for("the notice gone", lambda: not containing("dismiss"), 10)

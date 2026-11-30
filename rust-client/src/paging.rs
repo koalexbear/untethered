@@ -91,7 +91,9 @@ impl App {
             || self.scrolled_away
             || self.restarted.as_ref() == Some(&room)
             || self.timeline_end.is_some()
-            || self.seeking()
+            // A jump keeps its message (replies.rs): the timeline starts
+            // over once it ends (Jump to present, another room).
+            || self.jumping.is_some()
             || self.search.is_some()
             || self.editing.is_some()
             || self.timeline_restoring
@@ -108,8 +110,6 @@ impl App {
         // Once per visit to the newest messages: a timeline that opens with
         // more (the SDK still holding them) mustn't start over again.
         self.restarted = Some(room.clone());
-        // The message jumped to goes with the older posts.
-        self.end_jump();
         self.release_timeline(room.clone());
         // The SDK lets go of a room's events once its last timeline is gone,
         // which takes a moment; opening again at once would get them back.

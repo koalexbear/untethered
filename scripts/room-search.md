@@ -22,14 +22,16 @@ count with this line). Searching “saffron comet” must return the edited repl
 alone. A loopback proxy checks that searching makes no Matrix search, event
 lookup or context request.
 
-Opening the hit must render the **base reply** with its edited body,
-identify the quoted parent and show the neighboring message. A reply the
-timeline already holds opens in place; otherwise the only `/context`
-request must be for the base reply, never the edit.
-**Back to results** must retain the hit. While the user is in context again,
-three messages arrive and an offscreen row above the bookmark grows to
-five lines. **Return to timeline** must restore the same ledger row within
-one pixel of its prior place in the timeline. If the room was read before,
+While the results show, three messages arrive and an offscreen row above
+the bookmark grows to five lines. **Return to timeline** must restore the
+same ledger row within one pixel of its prior place in the timeline. If the room was read before,
 the new messages bring the “3 new messages since …” banner, which sits
 above the timeline and moves it down by its height (35 px): the row moves
 with it.
+
+Searching again and opening the hit must scroll the room’s own timeline to
+the **base reply** with its edited body, highlighted as the search match,
+with the quoted parent and the neighboring message. A reply the timeline
+already holds is scrolled to; otherwise the only `/context` request must be
+for the base reply, never the edit. Opening Search again must show the same
+result, and opening it again must jump to it again.
