@@ -17,7 +17,9 @@ edited or leaves the shown timeline (120 messages).
 
 **Right-click menus:** Right-click a message for everything its toolbar does
 plus **Copy Text**, **Copy Message Link** (a matrix.to link) and **Mark
-Unread** (Matrix receipts can't move back, so this marks the room unread).
+Unread** (Matrix receipts can't move back, so this marks the room unread);
+an attachment's message also has **Save Image**, **Save Video** or **Save
+File**, and a picture's **Copy Image**.
 Right-click a person (their picture or name on a message, or a member-list
 entry) for **Profile** (their member card), **Mention**, **Message** (when
 you already have a DM with them), **Copy User ID**, and **Kick…** / **Ban…**

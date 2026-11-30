@@ -24,6 +24,12 @@ pub enum Target {
         user: String,
     },
     Channel(String),
+    /// The image or video the media viewer shows (viewer.rs): the media
+    /// entries of its message's menu.
+    Media {
+        room: String,
+        event: String,
+    },
 }
 
 /// The menu on screen.
@@ -150,6 +156,8 @@ pub enum Entry {
     CopyText,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     CopyImage,
+    /// An attachment, as the viewer's Download button saves it.
+    Save(crate::media::Kind),
     MarkUnread,
     CopyMessageLink,
     ReplyInThread,
@@ -196,6 +204,9 @@ impl Entry {
             Self::EndPoll => "End Poll Now…",
             Self::CopyText => "Copy Text",
             Self::CopyImage => "Copy Image",
+            Self::Save(crate::media::Kind::Image) => "Save Image",
+            Self::Save(crate::media::Kind::Video) => "Save Video",
+            Self::Save(_) => "Save File",
             Self::MarkUnread => "Mark Unread",
             Self::CopyMessageLink => "Copy Message Link",
             Self::ReplyInThread => "Reply in Thread",
@@ -253,6 +264,7 @@ impl Entry {
             | Self::EndPoll
             | Self::CopyText
             | Self::CopyImage
+            | Self::Save(_)
             | Self::MarkUnread
             | Self::CopyMessageLink
             | Self::ReplyInThread
@@ -268,6 +280,14 @@ impl Entry {
             Self::Report | Self::CopyUserId | Self::CopyLink => 2,
             Self::Delete | Self::LeaveChannel | Self::LeaveConversation => 3,
         }
+    }
+    /// In the media viewer's menu too: what acts on the shown picture or
+    /// video, and nothing that needs the timeline beneath.
+    pub fn media(self) -> bool {
+        matches!(
+            self,
+            Self::Forward | Self::CopyImage | Self::Save(_) | Self::CopyMessageLink
+        )
     }
     /// Red, as Discord marks what affects someone else or can't be undone.
     pub fn danger(self) -> bool {
@@ -313,6 +333,16 @@ pub struct Slider {
 }
 fn act(e: Event) -> Msg {
     Msg::ContextMenu(e)
+}
+
+/// What a media viewer menu's entry can do with the viewer still up: copy
+/// or save. Anything else opens beneath it.
+fn over_viewer(msg: &Msg) -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    if matches!(msg, Msg::CopyImage(_)) {
+        return true;
+    }
+    matches!(msg, Msg::SaveFile(_) | Msg::ContextMenu(_))
 }
 
 /// A matrix.to permalink, as Element builds them: the room ID, the event ID
@@ -470,6 +500,12 @@ impl App {
             items.push(item(
                 Entry::CopyImage,
                 (self.connected && !self.copying_image()).then(|| Msg::CopyImage(media.clone())),
+            ));
+        }
+        if let Some(media) = &p.media {
+            items.push(item(
+                Entry::Save(media.kind),
+                self.connected.then(|| Msg::SaveFile(media.clone())),
             ));
         }
         // Receipts never move back in Matrix, so this marks the room unread
@@ -726,7 +762,23 @@ impl App {
                 .unwrap_or_default(),
             Target::User { room, user } => self.user_items(room, user),
             Target::Channel(room) => self.channel_items(room),
+            Target::Media { room, event } => self.media_items(room, event),
         }
+    }
+
+    /// What the media viewer's menu offers while it shows `event`: the
+    /// [`Entry::media`] entries of the message's own menu, so the two agree.
+    pub fn media_items(&self, room: &str, event: &str) -> Vec<Item> {
+        let shown = self
+            .viewer
+            .as_ref()
+            .is_some_and(|v| v.room == room && v.event == event);
+        let Some(p) = self.visible_post(event).filter(|_| shown) else {
+            return Vec::new();
+        };
+        let mut items = self.message_items(room, p);
+        items.retain(|i| i.entry.media());
+        items
     }
 
     /// Use the SDK's direct target even before the room's timeline is loaded.
@@ -757,8 +809,20 @@ impl App {
             .any(|p| matches!(p, Request::LeaveRoom(r) if r == room))
     }
 
-    /// The newest message on screen, for Shift+F10 with nothing hovered.
+    /// The newest message on screen, for Shift+F10 with nothing hovered;
+    /// over the media viewer, what it shows.
     fn keyboard_target(&self) -> Option<Target> {
+        if let Some(v) = &self.viewer {
+            // The browser's video is the page's own player, over the menu.
+            #[cfg(target_arch = "wasm32")]
+            if v.web_video {
+                return None;
+            }
+            return Some(Target::Media {
+                room: v.room.clone(),
+                event: v.event.clone(),
+            });
+        }
         let event = if let Some(c) = self.original.as_ref().filter(|c| c.room == self.selected) {
             c.event.clone()
         } else {
@@ -783,8 +847,11 @@ impl App {
                 at,
                 keyboard,
             } => {
+                // Over the media viewer only its own menu opens: the rest
+                // would be about the timeline it covers.
+                let media = matches!(target, Target::Media { .. });
                 if !self.account
-                    && self.viewer.is_none()
+                    && self.viewer.is_some() == media
                     && self.context_menu.leaving.is_none()
                     && self.context_menu.deleting.is_none()
                     && !self.menu_items(&target).is_empty()
@@ -816,7 +883,13 @@ impl App {
             }
             Event::Close => self.context_menu.dismiss(),
             Event::Pick(msg) => {
-                self.context_menu.open = None;
+                let open = self.context_menu.open.take();
+                // Copying and saving leave the viewer up; the rest (the
+                // forward picker) opens over the room, which it covers.
+                let media = open.is_some_and(|o| matches!(o.target, Target::Media { .. }));
+                if media && !over_viewer(&msg) {
+                    self.close_viewer();
+                }
                 return self.update(*msg);
             }
             Event::Copy(text) => return copy(text),
@@ -1378,5 +1451,99 @@ mod tests {
         assert_eq!(a.context_menu.leaving.as_deref(), Some(ROOM));
         let _ = a.update(Msg::Escape);
         assert!(a.context_menu.leaving.is_none());
+    }
+
+    #[test]
+    fn the_media_viewer_menu_acts_on_what_it_shows() {
+        use crate::{
+            media::Kind as Media,
+            viewer::tests::{picture, room_with},
+        };
+        use Entry::*;
+        let (mut a, _commands) =
+            room_with((1..=3).map(|n| picture(n, "@mira:h", n * 1000)).collect());
+        let room = "!r:h";
+        let media = |event: &str| Target::Media {
+            room: room.into(),
+            event: event.into(),
+        };
+        let open = |a: &mut App, target: Target| {
+            let _ = a.update(Msg::ContextMenu(Event::Open {
+                target,
+                place: String::new(),
+                at: Some(Vector::new(4., 4.)),
+                keyboard: false,
+            }));
+            a.context_menu.open.as_ref().map(|o| o.target.clone())
+        };
+        let pick = |a: &mut App, event: &str, entry: Entry| {
+            let items = a.menu_items(&media(event));
+            let msg = items.into_iter().find(|i| i.entry == entry).unwrap().msg;
+            let _ = a.update(Msg::ContextMenu(Event::Pick(Box::new(msg.unwrap()))));
+        };
+        // The timeline's menu saves an attachment as the viewer does.
+        let timeline = entries(&a.message_items(room, a.visible_post("$2").unwrap()));
+        assert!(timeline.contains(&Save(Media::Image)));
+        assert_eq!(open(&mut a, media("$2")), None, "no viewer, no media menu");
+
+        let _ = a.update(Msg::OpenViewer("$2".into()));
+        // The timeline beneath has no menu now, nor does a picture not shown.
+        let message = Target::Message {
+            room: room.into(),
+            event: "$2".into(),
+        };
+        assert_eq!(open(&mut a, message), None);
+        assert_eq!(open(&mut a, media("$1")), None);
+        // The shown picture's menu: its message's media entries, in order.
+        assert_eq!(open(&mut a, media("$2")), Some(media("$2")));
+        let shown = entries(&a.menu_items(&media("$2")));
+        assert_eq!(
+            shown,
+            [Forward, CopyImage, Save(Media::Image), CopyMessageLink]
+        );
+        assert_eq!(
+            shown,
+            timeline
+                .into_iter()
+                .filter(|e| e.media())
+                .collect::<Vec<_>>()
+        );
+        // Escape closes the menu and leaves the viewer up for the next one.
+        let _ = a.update(Msg::Escape);
+        assert!(a.context_menu.open.is_none());
+        assert!(a.viewer.is_some());
+
+        // Stepping on leaves the old picture's menu behind.
+        open(&mut a, media("$2"));
+        let _ = a.update(Msg::ViewerStep(1));
+        assert!(a.context_menu.open.is_none());
+        // Copy Message Link names the shown message, and the viewer stays.
+        let link = a
+            .menu_items(&media("$3"))
+            .into_iter()
+            .find(|i| i.entry == CopyMessageLink)
+            .and_then(|i| i.msg);
+        assert!(matches!(
+            link,
+            Some(Msg::ContextMenu(Event::CopyLink { room: ref r, event: Some(ref e) }))
+                if r == room && e == "$3"
+        ));
+        open(&mut a, media("$3"));
+        pick(&mut a, "$3", CopyMessageLink);
+        assert!(a.context_menu.open.is_none());
+        open(&mut a, media("$3"));
+        pick(&mut a, "$3", Save(Media::Image));
+        assert_eq!(a.viewer.as_ref().map(|v| v.event.as_str()), Some("$3"));
+
+        // Shift+F10 with nothing hovered opens it from the keyboard.
+        let _ = a.update(Msg::ContextMenu(Event::Keyboard));
+        let open = a.context_menu.open.clone().unwrap();
+        assert!(open.keyboard);
+        assert_eq!(open.target, media("$3"));
+        // Forward's picker opens over the room, so the viewer closes first.
+        pick(&mut a, "$3", Forward);
+        assert!(a.viewer.is_none());
+        let form = a.forwarding.as_ref().unwrap();
+        assert_eq!((form.room.as_str(), form.event.as_str()), (room, "$3"));
     }
 }

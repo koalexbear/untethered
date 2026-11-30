@@ -40,6 +40,33 @@ impl App {
         place: String,
         highlight: Option<Color>,
     ) -> El<'a> {
+        self.area(content, target, place, highlight, false)
+    }
+
+    /// The picture or video the media viewer shows, with its menu. `solid`
+    /// opens it only where `content` takes the pointer: a zoomable picture
+    /// fills the stage, but only the picture itself is the item.
+    pub(super) fn media_area<'a>(
+        &'a self,
+        v: &crate::viewer::Viewer,
+        content: impl Into<El<'a>>,
+        solid: bool,
+    ) -> El<'a> {
+        let target = Target::Media {
+            room: v.room.clone(),
+            event: v.event.clone(),
+        };
+        self.area(content, target, String::new(), None, solid)
+    }
+
+    fn area<'a>(
+        &'a self,
+        content: impl Into<El<'a>>,
+        target: Target,
+        place: String,
+        highlight: Option<Color>,
+        solid: bool,
+    ) -> El<'a> {
         let popup = self
             .context_menu
             .open
@@ -55,6 +82,7 @@ impl App {
             place,
             popup,
             highlight,
+            solid,
         })
     }
 
@@ -235,6 +263,7 @@ fn glyph(entry: Entry) -> Option<Icon> {
         Entry::Edit | Entry::EditPoll | Entry::EditServerProfile => Some(Icon::Pencil),
         Entry::EndPoll => Some(Icon::Poll),
         Entry::CopyText | Entry::CopyImage => Some(Icon::Copy),
+        Entry::Save(_) => Some(Icon::Download),
         Entry::Mention => Some(Icon::At),
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         Entry::Notifications => Some(Icon::Bell),
@@ -454,6 +483,8 @@ struct Area<'a> {
     place: String,
     popup: Option<Popup<'a>>,
     highlight: Option<Color>,
+    /// Opens only where the content takes the pointer (`App::media_area`).
+    solid: bool,
 }
 
 #[derive(Default)]
@@ -588,11 +619,19 @@ impl Widget<Msg, Theme, Renderer> for Area<'_> {
             return;
         };
         let keyboard = menu_key(event);
-        if keyboard
+        if (keyboard
             || matches!(
                 event,
                 Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Right))
-            )
+            ))
+            && (!self.solid
+                || self.content.as_widget().mouse_interaction(
+                    &tree.children[0],
+                    layout,
+                    cursor,
+                    viewport,
+                    renderer,
+                ) != mouse::Interaction::None)
         {
             shell.publish(self.open(at - bounds.position(), keyboard));
             shell.capture_event();
