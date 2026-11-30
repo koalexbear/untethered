@@ -96,6 +96,11 @@
      "at": "2026-11-30T12:00:37Z",
      "by": "edit-focus",
      "text": "[edit-focus] shares rust-client/src/edits.rs, rust-client/src/main.rs: edits.rs: start_edit cursor to end, save_edit returns a focus Task (not finish_edit); main.rs: only the SaveEdit/CancelEdit arms"
+    },
+    {
+     "at": "2026-11-30T12:03:00Z",
+     "by": "claude/edit-focus",
+     "text": "[edit-focus] One more line in a file you claim: engine/live_test.rs 'app.save_edit();' becomes 'let _ = app.save_edit();' since save_edit now returns a Task."
     }
    ],
    "owner": "jump-in-timeline",
