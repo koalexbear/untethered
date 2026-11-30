@@ -146,7 +146,13 @@ Read receipts are private by default. To let other room members see your
 future reads, turn on **User Settings → Privacy → Send read receipts**; turn it
 off to stop sharing. Other people’s public receipts
 appear as **Seen by** beneath the message. [Linux, Chromium and Element
-test](../scripts/read-state.md).
+test](../scripts/read-state.md). To see them as Element shows them instead,
+pick **Profile pictures** under **User Settings → Appearance → Read
+receipts**: each reader’s small picture sits at the right of the newest
+message they’ve read and moves down as they read on, three at most and
+**+N** for the rest. Hover over them to see who; click for everyone, with
+when they read. Neither style shows your own receipt or the author’s on
+their own message. [Live test](../scripts/qa_read_avatars.py).
 
 **Search:** Click the **Search** box in the room header, type what you're
 looking for and press Enter. Choose where at the top: the channel, its server

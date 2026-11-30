@@ -43,6 +43,7 @@ mod presence;
 mod profile;
 mod profile_fields;
 mod reaction_bar;
+mod receipts;
 mod rich;
 mod room_people;
 mod room_search;
@@ -618,13 +619,14 @@ impl App {
         let Some(id) = p.event_id.clone() else {
             return row;
         };
-        // The toolbar rises 16 px above the row's top-right corner, 16 px in,
-        // and is about 36 px tall (view/hover.rs).
+        // The toolbar rises 16 px above the row's top-right corner, 16 px in
+        // (more beside receipt pictures), and is about 36 px tall
+        // (view/hover.rs).
         popover::popover(
             row,
             popup,
             popover::Place::UnderCorner {
-                inset: 16.,
+                inset: self.toolbar_inset(),
                 drop: 20.,
             },
             Msg::ReactionPicker(id),
@@ -2728,7 +2730,7 @@ impl App {
             if !(jumped.is_some() && jumped == p.event_id.as_deref())
                 && let Some(last) = run.last()
             {
-                feed = feed.push(self.gallery_row(r, &run, group, stamp(p)));
+                feed = feed.push(self.gallery_row(r, &run, group, stamp(p), &seen));
                 prev = Some((last.sender.as_str(), last.time, last.day));
                 shown_in_gallery = run.len() - 1;
                 continue;
@@ -2816,11 +2818,13 @@ impl App {
             if let Some(bar) = reaction_bar::view(self, p) {
                 message = message.push(bar);
             }
+            // As text unless they show as pictures (view/receipts.rs).
             if self.logged_in
+                && !self.receipt_pictures()
                 && let Some(id) = p.event_id.as_deref()
                 && let Some(names) = seen.get(id)
             {
-                let mut readers = names.iter().copied().filter(|u| *u != p.sender);
+                let mut readers = names.iter().map(|(u, _)| *u).filter(|u| *u != p.sender);
                 let head: Vec<_> = readers.by_ref().take(3).map(|u| r.display(u)).collect();
                 if !head.is_empty() {
                     let more = readers.count();
@@ -2894,8 +2898,14 @@ impl App {
                         top: 2.,
                         bottom: 2.,
                         left: 14.,
-                        right: 48.,
-                    })
+                        right: self.row_margin(),
+                    }),
+                    self.receipt_column(
+                        r,
+                        &seen,
+                        p.event_id.as_deref().map(|e| (e, p.sender.as_str())),
+                        p.event_id.as_deref(),
+                    )
                 ]
                 .height(Length::Shrink),
             )
@@ -2915,7 +2925,10 @@ impl App {
             feed = feed.push(
                 container(self.message_area(
                     p,
-                    self.reaction_popover(p, hover::row(body, gutter, tools, pal().row_hover)),
+                    self.reaction_popover(
+                        p,
+                        hover::row(body, gutter, tools, pal().row_hover, self.toolbar_inset()),
+                    ),
                 ))
                 .width(Fill)
                 .padding(Padding {

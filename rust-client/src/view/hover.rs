@@ -9,13 +9,15 @@ use iced::{
 
 /// A message row: highlighted while hovered, with an optional `layer` drawn
 /// over it (such as the gutter timestamp) and a `float` toolbar that rises
-/// above its top-right edge, as on Discord. The toolbar is an overlay, so a
-/// short row never clips it and hovering it keeps the row active.
+/// above its top-right edge, as on Discord, `inset` in from the right. The
+/// toolbar is an overlay, so a short row never clips it and hovering it
+/// keeps the row active.
 pub(super) struct Row<'a, Message> {
     base: Element<'a, Message>,
     layer: Element<'a, Message>,
     float: Element<'a, Message>,
     background: Color,
+    inset: f32,
 }
 
 #[derive(Default)]
@@ -48,19 +50,22 @@ thread_local! {
 }
 
 const LIFT: f32 = 16.;
-const INSET: f32 = 16.;
+/// The toolbar's usual distance from the row's right edge.
+pub(super) const INSET: f32 = 16.;
 
 pub(super) fn row<'a, Message: 'a>(
     base: impl Into<Element<'a, Message>>,
     layer: impl Into<Element<'a, Message>>,
     float: Option<Element<'a, Message>>,
     background: Color,
+    inset: f32,
 ) -> Element<'a, Message> {
     Element::new(Row {
         base: base.into(),
         layer: layer.into(),
         float: float.unwrap_or_else(|| iced::widget::Space::new().into()),
         background,
+        inset,
     })
 }
 
@@ -108,7 +113,7 @@ impl<Message> Widget<Message, Theme, Renderer> for Row<'_, Message> {
             renderer,
             &layout::Limits::new(Size::ZERO, Size::new(size.width, f32::INFINITY)),
         );
-        let x = (size.width - float.size().width - INSET).max(0.);
+        let x = (size.width - float.size().width - self.inset).max(0.);
         layout::Node::with_children(
             size,
             vec![base, layer, float.move_to(iced::Point::new(x, -LIFT))],

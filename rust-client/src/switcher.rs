@@ -156,6 +156,7 @@ impl App {
                 self.context_menu.dismiss();
                 self.sdk_ui.profile.dismiss_card();
                 self.reaction_picker = None;
+                self.readers = None;
                 if self.viewer.is_some() {
                     self.close_viewer();
                 }

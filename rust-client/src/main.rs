@@ -374,6 +374,9 @@ enum Msg {
     SubmitReport,
     CancelReport,
     ReactionPicker(String),
+    /// Who has read up to a message, from its row's receipt pictures
+    /// (view/receipts.rs): open it for that event, or close it (None).
+    Readers(Option<String>),
     /// The reaction picker, from the smile beside a message's reactions.
     ReactionPickerChips(String),
     ReactionInput(String),
@@ -785,6 +788,8 @@ struct App {
     copied_code: Option<String>,
     reporting: Option<reports::Draft>,
     reaction_picker: Option<reactions::Picker>,
+    /// The open list of who has read up to a message: (room, event).
+    readers: Option<(String, String)>,
     editor: text_editor::Content,
     completion: autocomplete::State,
     typing: typing::Typing,
@@ -949,6 +954,7 @@ impl App {
             copied_code: None,
             reporting: None,
             reaction_picker: None,
+            readers: None,
             editor: text_editor::Content::new(),
             completion: Default::default(),
             typing: Default::default(),
@@ -2099,6 +2105,8 @@ impl App {
                     self.account = false;
                 } else if self.explore.page.is_some() {
                     return self.explore(explore::Input::Close);
+                } else if self.readers.is_some() {
+                    self.readers = None;
                 } else if self.reaction_picker.is_some() {
                     self.reaction_picker = None;
                 } else if self.jumping.is_some() && self.jumped_to().is_none() {
@@ -2244,6 +2252,7 @@ impl App {
                 let task = self.toggle_reaction_picker(id, false);
                 return Task::batch([task, self.schedule_emotes()]);
             }
+            Msg::Readers(event) => self.show_readers(event),
             Msg::ReactionPickerChips(id) => {
                 let task = self.toggle_reaction_picker(id, true);
                 return Task::batch([task, self.schedule_emotes()]);

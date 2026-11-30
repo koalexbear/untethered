@@ -51,14 +51,17 @@ impl State {
             .or_else(|| self.timeline.last_key_value().map(|(_, e)| e.as_str()))
             .or(self.preview.as_deref())
     }
-    pub fn seen(&self, me: &str) -> BTreeMap<&str, Vec<&str>> {
+    /// Who has read up to each event, and when (0 if the receipt has no
+    /// time): each reader once, at the newest event they've read, never
+    /// `me`; in user ID order.
+    pub fn seen(&self, me: &str) -> BTreeMap<&str, Vec<(&str, i64)>> {
         let mut by_event = BTreeMap::new();
-        for (user, (id, _)) in &self.readers {
+        for (user, (id, ts)) in &self.readers {
             if user != me {
                 by_event
                     .entry(id.as_str())
                     .or_insert_with(Vec::new)
-                    .push(user.as_str());
+                    .push((user.as_str(), *ts));
             }
         }
         by_event
@@ -95,6 +98,38 @@ impl State {
             .map(String::as_str)
     }
 }
+/// How many readers' pictures a row shows: Element's three.
+pub const PICTURES: usize = 3;
+
+/// A row's readers as its receipt pictures show them (view/receipts.rs):
+/// those `seen` has at the row's messages, given as (event, author), but
+/// never a message's author, who read it by sending it ("Seen by" leaves
+/// them out too); the latest reader first. A gallery row gathers several
+/// messages; a reader is at one event only, so each comes once.
+pub fn row_readers<'a, 'b>(
+    seen: &BTreeMap<&str, Vec<(&'a str, i64)>>,
+    posts: impl IntoIterator<Item = (&'b str, &'b str)>,
+) -> Vec<(&'a str, i64)> {
+    let mut readers: Vec<(&'a str, i64)> = posts
+        .into_iter()
+        .filter_map(|(event, author)| Some((seen.get(event)?, author)))
+        .flat_map(|(list, author)| list.iter().copied().filter(move |(u, _)| *u != author))
+        .collect();
+    readers.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    readers
+}
+
+/// Of `readers` on a row, how many pictures show and the "+N" after them:
+/// all of up to [`PICTURES`]; past that, one fewer and the count of the
+/// rest, so "+N" takes the last picture's place and never says "+1".
+pub fn pictures_shown(readers: usize) -> (usize, usize) {
+    if readers <= PICTURES {
+        (readers, 0)
+    } else {
+        (PICTURES - 1, readers - (PICTURES - 1))
+    }
+}
+
 #[derive(Default)]
 pub struct Sharing {
     pub public: bool,
@@ -135,6 +170,23 @@ impl App {
             |id| crate::engine::Command::ShareReads { id, public: value },
             Request::ShareReads(value, self.read_sharing.revision),
         );
+    }
+    /// Opens who has read up to `event` in the open room, or closes the
+    /// list (None, or the same event again).
+    pub fn show_readers(&mut self, event: Option<String>) {
+        let next = event.map(|e| (self.selected.clone(), e));
+        self.readers = if next.is_some() && next != self.readers {
+            next
+        } else {
+            None
+        };
+    }
+    /// The event whose readers' list is open in the open room.
+    pub fn readers_open(&self) -> Option<&str> {
+        self.readers
+            .as_ref()
+            .filter(|(room, _)| *room == self.selected)
+            .map(|(_, event)| event.as_str())
     }
     pub fn reading_focused(&self) -> bool {
         #[cfg(target_arch = "wasm32")]
@@ -243,6 +295,88 @@ impl App {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+
+    /// Receipts from an engine snapshot of events $1..$5 in order.
+    fn read(state: &mut State, receipts: &[(&str, &str, i64)]) {
+        state.apply_engine(
+            ["$1", "$2", "$3", "$4", "$5"].into_iter(),
+            receipts.iter().copied(),
+        );
+    }
+
+    #[test]
+    fn each_readers_picture_sits_on_the_newest_message_they_read() {
+        let mut state = State::default();
+        read(
+            &mut state,
+            &[
+                ("$2", "@alice:x", 10),
+                ("$3", "@bob:x", 20),
+                ("$3", "@carol:x", 30),
+                ("$5", "@me:x", 50),
+                ("$5", "@dave:x", 40),
+            ],
+        );
+        let seen = state.seen("@me:x");
+        let row = |event, author| row_readers(&seen, [(event, author)]);
+        assert_eq!(row("$1", "@dave:x"), vec![]);
+        assert_eq!(row("$2", "@dave:x"), vec![("@alice:x", 10)]);
+        // The latest reader first.
+        assert_eq!(row("$3", "@dave:x"), vec![("@carol:x", 30), ("@bob:x", 20)]);
+        // Not yourself, nor the message's author.
+        assert_eq!(row("$5", "@dave:x"), vec![]);
+        assert_eq!(row("$5", "@erin:x"), vec![("@dave:x", 40)]);
+        // A gallery row gathers its messages' readers.
+        assert_eq!(
+            row_readers(&seen, [("$2", "@dave:x"), ("$3", "@dave:x")]),
+            vec![("@carol:x", 30), ("@bob:x", 20), ("@alice:x", 10)]
+        );
+
+        // Alice reads on: her picture moves down to $4. An older receipt
+        // (Bob's on $1, say from a paginated page) moves no one back.
+        read(
+            &mut state,
+            &[
+                ("$4", "@alice:x", 60),
+                ("$1", "@bob:x", 5),
+                ("$3", "@carol:x", 30),
+            ],
+        );
+        let seen = state.seen("@me:x");
+        let row = |event| row_readers(&seen, [(event, "@dave:x")]);
+        assert_eq!(row("$1"), vec![]);
+        assert_eq!(row("$2"), vec![]);
+        assert_eq!(row("$3"), vec![("@carol:x", 30), ("@bob:x", 20)]);
+        assert_eq!(row("$4"), vec![("@alice:x", 60)]);
+    }
+
+    #[test]
+    fn past_three_pictures_two_show_and_a_count_of_the_rest() {
+        assert_eq!(pictures_shown(0), (0, 0));
+        assert_eq!(pictures_shown(1), (1, 0));
+        assert_eq!(pictures_shown(3), (3, 0));
+        assert_eq!(pictures_shown(4), (2, 2));
+        assert_eq!(pictures_shown(25), (2, 23));
+    }
+
+    #[test]
+    fn the_readers_list_toggles_and_belongs_to_its_room() {
+        let (transfers, _) = async_channel::bounded(1);
+        let mut app = App::new(transfers);
+        app.selected = "!a:x".into();
+        app.show_readers(Some("$1".into()));
+        assert_eq!(app.readers_open(), Some("$1"));
+        app.show_readers(Some("$2".into()));
+        assert_eq!(app.readers_open(), Some("$2"));
+        app.selected = "!b:x".into();
+        assert_eq!(app.readers_open(), None, "not shown in another room");
+        app.selected = "!a:x".into();
+        app.show_readers(Some("$2".into()));
+        assert_eq!(app.readers_open(), None, "the same pictures close it");
+        app.show_readers(Some("$1".into()));
+        app.show_readers(None);
+        assert_eq!(app.readers_open(), None);
+    }
 
     #[test]
     fn unread_summary_keeps_the_server_count_when_the_marker_is_unloaded() {

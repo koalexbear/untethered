@@ -6,7 +6,11 @@ use super::{BOLD, El, Icon, Msg, icon, label, surface, user_settings::Page};
 #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 use super::{input_style, primary};
 use crate::palette::{Theme, pal};
-use crate::{App, search::index, settings::Input};
+use crate::{
+    App,
+    search::index,
+    settings::{Input, Receipts},
+};
 use iced::{
     Alignment::Center,
     Border, Fill,
@@ -229,6 +233,27 @@ impl App {
             note("Follows your account to your other devices."),
         ]
         .spacing(14);
+        let receipts = self.settings.local.receipts;
+        let seen = column![
+            choice(
+                "receipts-text",
+                "Seen by",
+                "“Seen by” and who under the messages people have read up to.",
+                Receipts::Text,
+                Some(receipts),
+                |r| Msg::Settings(Input::Receipts(r)),
+            ),
+            choice(
+                "receipts-pictures",
+                "Profile pictures",
+                "Each person’s picture at the right of the newest message they’ve read, as on Element.",
+                Receipts::Pictures,
+                Some(receipts),
+                |r| Msg::Settings(Input::Receipts(r)),
+            ),
+            note("Kept on this device. Whether others see your own is under Privacy."),
+        ]
+        .spacing(14);
         let px = self.settings.local.font_size;
         let scale = column![
             row![
@@ -275,6 +300,7 @@ impl App {
             title("Appearance"),
             group("THEME", vec![themes.into()]),
             group("MESSAGE DISPLAY", vec![display.into()]),
+            group("READ RECEIPTS", vec![seen.into()]),
             group("CHAT FONT SCALING", vec![scale.into()]),
         ]
         .spacing(20);
