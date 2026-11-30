@@ -4,7 +4,8 @@
 //!
 //! - This device only, in `settings.json` beside the profile (localStorage
 //!   on the web): the theme and the chat font size, which suit one screen
-//!   and room and not another (and the theme draws before you sign in), and
+//!   and room and not another (and the theme draws before you sign in), how
+//!   read receipts show (as the theme, a matter of taste and room), and
 //!   whether this device shows desktop notifications.
 //! - All your devices, as account data under our own name: compact
 //!   message display ([`APPEARANCE`]); read receipts and typing notices
@@ -32,6 +33,44 @@ pub const APPEARANCE: &str = "io.github.koalexbear.untethered.appearance";
 pub const FONT_SIZES: std::ops::RangeInclusive<u8> = 12..=24;
 pub const FONT_SIZE: u8 = 16;
 
+/// How the timeline shows who has read up to a message.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Receipts {
+    /// "Seen by Alice, Bob +2" under the message, as Untethered always has.
+    #[default]
+    Text,
+    /// Element's: each reader's small picture at the right of the newest
+    /// message they've read, a few overlapping and "+N" for the rest
+    /// (view/receipts.rs).
+    Pictures,
+}
+impl Receipts {
+    /// Its name in settings.json and the QA control map.
+    pub fn key(self) -> &'static str {
+        match self {
+            Receipts::Text => "text",
+            Receipts::Pictures => "pictures",
+        }
+    }
+}
+impl serde::Serialize for Receipts {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(self.key())
+    }
+}
+impl<'de> serde::Deserialize<'de> for Receipts {
+    /// A name this version doesn't know is the text, rather than losing the
+    /// device's other settings.
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(d)?;
+        Ok(if key == Receipts::Pictures.key() {
+            Receipts::Pictures
+        } else {
+            Receipts::Text
+        })
+    }
+}
+
 /// Settings kept on this device.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -40,6 +79,8 @@ pub struct Local {
     pub theme: palette::Theme,
     /// The timeline's text size in pixels.
     pub font_size: u8,
+    /// Read receipts as "Seen by" text or as pictures.
+    pub receipts: Receipts,
     /// Show desktop notifications for messages and calls on this device.
     pub desktop_notifications: bool,
 }
@@ -48,6 +89,7 @@ impl Default for Local {
         Self {
             theme: palette::Theme::default(),
             font_size: FONT_SIZE,
+            receipts: Receipts::default(),
             desktop_notifications: true,
         }
     }
@@ -85,6 +127,7 @@ pub enum Synced {
 pub enum Input {
     Theme(palette::Theme),
     FontSize(u8),
+    Receipts(Receipts),
     Compact(bool),
     PreviewDefault(bool),
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
@@ -229,6 +272,10 @@ impl App {
     pub fn scaled(&self, size: f32) -> f32 {
         (size * self.font_size() / f32::from(FONT_SIZE)).round()
     }
+    /// Read receipts show as pictures at the right of the timeline.
+    pub fn receipt_pictures(&self) -> bool {
+        self.settings.local.receipts == Receipts::Pictures
+    }
     /// The link preview default as shown, None until known.
     pub fn preview_default(&self) -> Option<bool> {
         self.saving()
@@ -319,6 +366,18 @@ impl App {
                         font_size: px,
                         ..self.settings.local
                     });
+                }
+            }
+            Input::Receipts(receipts) => {
+                if receipts != self.settings.local.receipts {
+                    self.save_local(Local {
+                        receipts,
+                        ..self.settings.local
+                    });
+                }
+                // The readers' list belongs to the pictures.
+                if receipts == Receipts::Text {
+                    self.readers = None;
                 }
             }
             Input::Compact(compact) => {
@@ -608,6 +667,30 @@ mod tests {
         assert_eq!(app.preview_default(), None);
         assert_eq!(app.font_size(), 20.);
         assert_eq!(app.scaled(16.), 20.);
+    }
+
+    #[test]
+    fn receipt_pictures_stay_on_this_device_and_old_files_show_text() {
+        let (mut app, rx) = signed_in();
+        assert!(!app.receipt_pictures(), "Seen by text unless chosen");
+        let _ = app.update(Msg::Settings(Input::Receipts(Receipts::Pictures)));
+        assert!(app.receipt_pictures());
+        assert!(sent(&rx).is_empty(), "nothing goes to the account");
+        let saved = serde_json::to_value(app.settings.local).unwrap();
+        assert_eq!(saved["receipts"], "pictures");
+        app.readers = Some(("!r:x".into(), "$e".into()));
+        let _ = app.update(Msg::Settings(Input::Receipts(Receipts::Text)));
+        assert!(!app.receipt_pictures());
+        assert_eq!(app.readers, None, "the readers' list closes with them");
+        // A settings.json from before the choice, or from a later version
+        // with a style this one lacks, keeps its other settings.
+        let old: Local =
+            serde_json::from_value(json!({"theme": "light", "font_size": 20})).unwrap();
+        assert_eq!((old.receipts, old.font_size), (Receipts::Text, 20));
+        let later: Local =
+            serde_json::from_value(json!({"theme": "ash", "receipts": "bubbles"})).unwrap();
+        assert_eq!(later.receipts, Receipts::Text);
+        assert_eq!(later.theme, palette::Theme::Ash);
     }
 
     #[test]

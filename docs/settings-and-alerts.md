@@ -8,14 +8,16 @@ preview default, background search indexing and blocked people.
 dark), **Dark** (the default) and **Onyx** (near-black), applied at once and
 Iced's own sliders, switches and lists with it; **Cozy** or **Compact**
 message display (Compact puts each message on one line after its time and
-its author's name, without pictures) and the chat font size, 12 to 24 px.
+its author's name, without pictures); read receipts as **Seen by** text (the
+default) or as Element's **Profile pictures** (see [read
+receipts](messaging.md)); and the chat font size, 12 to 24 px.
 For **Voice & Video**, see [calls and audio devices](calls.md#devices-and-call-quality).
 **Notifications** has desktop notifications, the default for group rooms
 (**All messages** or **Only @mentions and keywords**), keywords, the sounds
 and a link to Do Not Disturb in your status. **Keybinds** has push to talk's
 key, which you can record there too, and every other shortcut to record,
 reset or clear (see [navigation shortcuts](rooms-and-spaces.md#find-your-way-around)). Each setting is kept by who
-needs it: the theme, the font size, desktop notifications, sounds,
+needs it: the theme, the font size, the read receipt style, desktop notifications, sounds,
 shortcuts, push to talk and background indexing on this device (the profile
 directory, or the browser's storage on the web; the theme suits a screen
 and a room, and it shows before you sign in);

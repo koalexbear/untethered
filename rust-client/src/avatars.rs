@@ -163,6 +163,14 @@ impl App {
             for p in r.posts().skip(range.start).take(range.end - range.start) {
                 wanted.extend(self.member_avatar(r, &p.sender));
             }
+            // Readers' pictures at the timeline's right (view/receipts.rs).
+            if self.receipt_pictures() {
+                for readers in r.read.seen(&self.matrix_id).into_values() {
+                    for (user, _) in readers {
+                        wanted.extend(self.member_avatar(r, user));
+                    }
+                }
+            }
             if self.people {
                 wanted.extend(r.avatars.values().map(String::as_str));
                 wanted.extend(

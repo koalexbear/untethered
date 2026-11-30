@@ -85,6 +85,7 @@ impl App {
         run: &[&'a Post],
         group: bool,
         stamp: String,
+        seen: &std::collections::BTreeMap<&str, Vec<(&'a str, i64)>>,
     ) -> El<'a> {
         let first = run[0];
         let grid = self.gallery_grid(run);
@@ -102,6 +103,15 @@ impl App {
             grid,
         );
         let (block, gutter) = (layout.block, layout.gutter);
+        // Who has read up to any of its pictures, as pictures at its right
+        // when receipts show that way (view/receipts.rs).
+        let receipts = self.receipt_column(
+            r,
+            seen,
+            run.iter()
+                .filter_map(|p| Some((p.event_id.as_deref()?, p.sender.as_str()))),
+            run.iter().rev().find_map(|p| p.event_id.as_deref()),
+        );
         container(row![
             gutter,
             Space::new().width(2),
@@ -109,8 +119,9 @@ impl App {
                 top: 2.,
                 bottom: 2.,
                 left: 14.,
-                right: 48.,
-            })
+                right: self.row_margin(),
+            }),
+            receipts
         ])
         .width(Fill)
         .padding(Padding {
