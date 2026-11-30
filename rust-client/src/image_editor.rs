@@ -2,20 +2,25 @@
 //! original file. Pickers retain their request IDs until Apply or Cancel.
 use crate::{App, Msg, media::LocalFile};
 use iced::{
-    Element, Fill, Task,
-    widget::{button, column, container, image as picture, opaque, pick_list, row, slider, text},
+    Element, Fill, Rectangle, Size, Task,
+    widget::{
+        Space, button, column, container, image as picture, opaque, pick_list, responsive, row,
+        scrollable, text,
+    },
 };
 use image::{
-    AnimationDecoder, DynamicImage, GenericImageView, ImageDecoder, ImageEncoder, ImageFormat,
-    ImageReader, codecs,
+    AnimationDecoder, DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, codecs,
 };
 use std::{
+    borrow::Cow,
     io::{self, Cursor, Write},
     sync::Arc,
 };
+mod selection;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ratio {
+    Free,
     Original,
     Square,
     Wide,
@@ -25,11 +30,24 @@ pub enum Ratio {
 impl std::fmt::Display for Ratio {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
+            Self::Free => "Freeform",
             Self::Original => "Original ratio",
             Self::Square => "Square (1:1)",
             Self::Wide => "Wide (16:9)",
             Self::Banner => "Profile banner",
             Self::Portrait => "Portrait (4:5)",
+        })
+    }
+}
+impl Ratio {
+    fn aspect(self, size: Size<u32>) -> Option<f32> {
+        Some(match self {
+            Self::Free => return None,
+            Self::Original => size.width as f32 / size.height as f32,
+            Self::Square => 1.,
+            Self::Wide => 16. / 9.,
+            Self::Banner => 392. / 120.,
+            Self::Portrait => 4. / 5.,
         })
     }
 }
@@ -87,9 +105,7 @@ impl Target {
 pub enum Input {
     Attachment(String, u64),
     Loaded(i64, Result<Arc<Source>, &'static str>),
-    Zoom(f32),
-    X(f32),
-    Y(f32),
+    Select(Rectangle<u32>),
     Rotate,
     Ratio(Ratio),
     Original,
@@ -100,51 +116,34 @@ pub enum Input {
 pub struct Source {
     bytes: Vec<u8>,
     preview: DynamicImage,
+    size: Size<u32>,
 }
 #[derive(Clone, Copy)]
 struct Frame {
-    ratio: Ratio,
     turns: u8,
-    zoom: f32,
-    x: f32,
-    y: f32,
+    /// Pixels of the full-resolution image after rotating, not the thumbnail.
+    region: Rectangle<u32>,
 }
 impl Frame {
+    fn rotated(self, input: &DynamicImage) -> Cow<'_, DynamicImage> {
+        match self.turns {
+            1 => Cow::Owned(input.rotate90()),
+            2 => Cow::Owned(input.rotate180()),
+            3 => Cow::Owned(input.rotate270()),
+            _ => Cow::Borrowed(input),
+        }
+    }
+    fn size(self, source: &Source) -> Size<u32> {
+        if self.turns % 2 == 1 {
+            Size::new(source.size.height, source.size.width)
+        } else {
+            source.size
+        }
+    }
     fn render(self, input: &DynamicImage, max: u32) -> DynamicImage {
-        let rotated;
-        let image = match self.turns {
-            1 => {
-                rotated = input.rotate90();
-                &rotated
-            }
-            2 => {
-                rotated = input.rotate180();
-                &rotated
-            }
-            3 => {
-                rotated = input.rotate270();
-                &rotated
-            }
-            _ => input,
-        };
-        let (w, h) = image.dimensions();
-        let ratio = match self.ratio {
-            Ratio::Original => w as f64 / h as f64,
-            Ratio::Square => 1.,
-            Ratio::Wide => 16. / 9.,
-            Ratio::Banner => 392. / 120.,
-            Ratio::Portrait => 4. / 5.,
-        };
-        let cw = ((w as f64).min(h as f64 * ratio) / self.zoom as f64)
-            .round()
-            .clamp(1., w as f64) as u32;
-        let ch = ((h as f64).min(w as f64 / ratio) / self.zoom as f64)
-            .round()
-            .clamp(1., h as f64) as u32;
-        let x = ((w - cw) as f32 * self.x).round() as u32;
-        let y = ((h - ch) as f32 * self.y).round() as u32;
-        let crop = image.crop_imm(x, y, cw, ch);
-        if cw.max(ch) > max {
+        let r = self.region;
+        let crop = self.rotated(input).crop_imm(r.x, r.y, r.width, r.height);
+        if crop.width().max(crop.height()) > max {
             crop.thumbnail(max, max)
         } else {
             crop
@@ -184,12 +183,21 @@ fn encode(
     let frames = match format {
         ImageFormat::Gif => {
             let d = codecs::gif::GifDecoder::new(Cursor::new(bytes)).map_err(|_| "Invalid GIF.")?;
-            Some((d.loop_count(), d.into_frames()))
+            Some((
+                d.loop_count(),
+                image::metadata::Orientation::NoTransforms,
+                d.into_frames(),
+            ))
         }
         ImageFormat::WebP => {
-            let d =
+            let mut d =
                 codecs::webp::WebPDecoder::new(Cursor::new(bytes)).map_err(|_| "Invalid WebP.")?;
-            d.has_animation().then(|| (d.loop_count(), d.into_frames()))
+            d.has_animation().then(|| {
+                let orientation = d
+                    .orientation()
+                    .unwrap_or(image::metadata::Orientation::NoTransforms);
+                (d.loop_count(), orientation, d.into_frames())
+            })
         }
         _ => None,
     };
@@ -200,7 +208,7 @@ fn encode(
         limit,
         exceeded: false,
     };
-    let ext = if let Some((repeat, frames)) = frames {
+    let ext = if let Some((repeat, orientation, frames)) = frames {
         // Frame delays and composited pixels survive editing animated emoji.
         // Bound total decode work as well as the encoded size.
         let mut pixels = 0u64;
@@ -220,9 +228,9 @@ fn encode(
                 return Err("Animation is too large to edit. You can still use the original.");
             }
             let delay = f.delay();
-            let crop = frame
-                .render(&DynamicImage::ImageRgba8(f.into_buffer()), side)
-                .into_rgba8();
+            let mut image = DynamicImage::ImageRgba8(f.into_buffer());
+            image.apply_orientation(orientation);
+            let crop = frame.render(&image, side).into_rgba8();
             encoder
                 .encode_frame(image::Frame::from_parts(crop, 0, 0, delay))
                 .map_err(|_| "Couldn't encode the animation within the upload limit.")?;
@@ -272,17 +280,19 @@ pub struct Editor {
     file: LocalFile,
     source: Option<Arc<Source>>,
     frame: Frame,
-    preview: Option<picture::Handle>,
+    ratio: Ratio,
+    image: Option<picture::Handle>,
     side: u32,
     limit: u64,
     saving: bool,
     error: Option<&'static str>,
 }
 impl Editor {
-    fn redraw(&mut self) {
+    // Both panes share this texture; dragging updates only the selection.
+    fn refresh_image(&mut self) {
         if let Some(s) = &self.source {
-            let small = self.frame.render(&s.preview, 480).into_rgba8();
-            self.preview = Some(picture::Handle::from_rgba(
+            let small = self.frame.rotated(&s.preview).to_rgba8();
+            self.image = Some(picture::Handle::from_rgba(
                 small.width(),
                 small.height(),
                 small.into_raw(),
@@ -290,52 +300,52 @@ impl Editor {
         }
     }
     pub fn view(&self) -> Element<'_, Msg> {
+        responsive(|available| self.panel(available)).into()
+    }
+    fn panel(&self, available: Size) -> Element<'_, Msg> {
+        let pal = crate::palette::pal();
         let action = |i| Msg::ImageEdit(i);
-        let mut content =
-            column![text("Edit image").size(22), text(&self.file.name).size(14)].spacing(8);
-        if let Some(h) = &self.preview {
-            content = content
-                .push(
-                    container(
-                        picture(h)
-                            .width(Fill)
-                            .height(180)
-                            .content_fit(iced::ContentFit::Contain),
-                    )
-                    .width(Fill),
-                )
-                .push(
-                    row![
-                        pick_list(
-                            [
-                                Ratio::Original,
-                                Ratio::Square,
-                                Ratio::Wide,
-                                Ratio::Banner,
-                                Ratio::Portrait
-                            ],
-                            Some(self.frame.ratio),
-                            |r| Msg::ImageEdit(Input::Ratio(r))
-                        ),
-                        button("Rotate 90°").on_press(action(Input::Rotate))
-                    ]
-                    .spacing(8),
-                )
+        let mut content = column![
+            text("Edit image").size(22),
+            text(&self.file.name).size(14).color(pal.text_secondary)
+        ]
+        .spacing(8);
+        if let (Some(source), Some(image)) = (&self.source, &self.image) {
+            let narrow = available.width < 580.;
+            let size = self.frame.size(source);
+            let r = self.frame.region;
+            let height = (available.height * if narrow { 0.32 } else { 0.45 }).clamp(128., 340.);
+            let board = selection::CropView::new(image, size, r, self.ratio);
+            let original = column![
+                row![
+                    text("Selection").size(14),
+                    Space::new().width(Fill),
+                    text(format!("{} × {} px", r.width, r.height))
+                        .size(13)
+                        .color(pal.text_secondary)
+                ],
+                board.selection(height, !self.saving),
+            ]
+            .spacing(6)
+            .width(iced::Length::FillPortion(3));
+            let result = column![
+                text("Preview").size(14),
+                board.preview(if narrow { 96. } else { height }),
+            ]
+            .spacing(6)
+            .width(iced::Length::FillPortion(1));
+            let panes: Element<'_, Msg> = if narrow {
+                column![original, result].spacing(8).into()
+            } else {
+                row![original, result].spacing(14).into()
+            };
+            content = content.push(panes)
+                .push(text("Drag to select. Drag inside the selection to move it, or drag a corner to resize.").size(13).color(pal.text_secondary))
                 .push(row![
-                    text("Zoom").width(95),
-                    slider(1.0..=8.0, self.frame.zoom, |v| Msg::ImageEdit(Input::Zoom(
-                        v
-                    )))
-                    .step(0.05_f32)
-                ])
-                .push(row![
-                    text("Horizontal").width(95),
-                    slider(0.0..=1.0, self.frame.x, |v| Msg::ImageEdit(Input::X(v))).step(0.01_f32)
-                ])
-                .push(row![
-                    text("Vertical").width(95),
-                    slider(0.0..=1.0, self.frame.y, |v| Msg::ImageEdit(Input::Y(v))).step(0.01_f32)
-                ]);
+                    pick_list([Ratio::Free, Ratio::Original, Ratio::Square, Ratio::Wide, Ratio::Banner, Ratio::Portrait],
+                        Some(self.ratio), |r| Msg::ImageEdit(Input::Ratio(r))),
+                    button("Rotate 90°").style(button::background).on_press_maybe((!self.saving).then_some(action(Input::Rotate))),
+                ].spacing(10));
         }
         if let Some(note) = self.error {
             content = content.push(text(note));
@@ -348,8 +358,13 @@ impl Editor {
         }
         content = content.push(
             row![
-                button("Cancel").on_press(action(Input::Cancel)),
-                button("Use original").on_press(action(Input::Original)),
+                button("Cancel")
+                    .style(button::text)
+                    .on_press(action(Input::Cancel)),
+                Space::new().width(Fill),
+                button("Use original")
+                    .style(button::background)
+                    .on_press(action(Input::Original)),
                 button("Apply crop").on_press_maybe(
                     (self.source.is_some() && !self.saving).then_some(action(Input::Apply))
                 )
@@ -358,10 +373,16 @@ impl Editor {
         );
         opaque(
             container(
-                container(content)
-                    .max_width(510)
-                    .padding(16)
-                    .style(container::rounded_box),
+                container(scrollable(content.padding(16)))
+                    .max_width(780)
+                    .style(move |_| container::Style {
+                        background: Some(pal.bg_primary.into()),
+                        border: iced::Border::default()
+                            .color(pal.border_card)
+                            .width(1.)
+                            .rounded(10.),
+                        ..Default::default()
+                    }),
             )
             .center(Fill)
             .style(|_| container::Style {
@@ -384,7 +405,7 @@ impl App {
                 Some(v) => v,
                 None => return Task::none(),
             },
-            _ => (Ratio::Original, 16384),
+            _ => (Ratio::Free, 16384),
         };
         self.seq += 1;
         let id = self.seq;
@@ -400,13 +421,11 @@ impl App {
             file: file.clone(),
             target,
             source: None,
-            preview: None,
+            image: None,
+            ratio,
             frame: Frame {
-                ratio,
                 turns: 0,
-                zoom: 1.,
-                x: 0.5,
-                y: 0.5,
+                region: Rectangle::with_size(Size::new(1, 1)),
             },
             side,
             limit,
@@ -420,6 +439,7 @@ impl App {
                     let im = decode(&bytes)?;
                     Ok(Arc::new(Source {
                         bytes,
+                        size: Size::new(im.width(), im.height()),
                         preview: im.thumbnail(640, 640),
                     }))
                 })
@@ -457,7 +477,12 @@ impl App {
                 return e.target.complete(self, original.then_some(e.file));
             }
             Input::Loaded(id, result) if e.id == id => match result {
-                Ok(s) => e.source = Some(s),
+                Ok(s) => {
+                    e.frame.region =
+                        selection::with_ratio(Rectangle::with_size(s.size), s.size, e.ratio);
+                    e.source = Some(s);
+                    e.refresh_image();
+                }
                 Err(why) => e.error = Some(why),
             },
             Input::Saved(id, result) if e.id == id => match result {
@@ -471,11 +496,30 @@ impl App {
                 }
             },
             _ if e.saving => return Task::none(),
-            Input::Zoom(v) => e.frame.zoom = v,
-            Input::X(v) => e.frame.x = v,
-            Input::Y(v) => e.frame.y = v,
-            Input::Rotate => e.frame.turns = (e.frame.turns + 1) % 4,
-            Input::Ratio(v) => e.frame.ratio = v,
+            Input::Select(region) => e.frame.region = region,
+            Input::Rotate => {
+                let Some(s) = &e.source else {
+                    return Task::none();
+                };
+                let height = e.frame.size(s).height;
+                let r = e.frame.region;
+                e.frame.turns = (e.frame.turns + 1) % 4;
+                let rotated = Rectangle {
+                    x: height - r.y - r.height,
+                    y: r.x,
+                    width: r.height,
+                    height: r.width,
+                };
+                e.frame.region = selection::with_ratio(rotated, e.frame.size(s), e.ratio);
+                e.refresh_image();
+            }
+            Input::Ratio(ratio) => {
+                let Some(s) = &e.source else {
+                    return Task::none();
+                };
+                e.ratio = ratio;
+                e.frame.region = selection::with_ratio(e.frame.region, e.frame.size(s), ratio);
+            }
             Input::Apply => {
                 let Some(source) = e.source.clone() else {
                     return Task::none();
@@ -517,7 +561,6 @@ impl App {
             }
             _ => return Task::none(),
         }
-        e.redraw();
         Task::none()
     }
 }
@@ -545,11 +588,13 @@ mod tests {
             }
         }
         let crop = Frame {
-            ratio: Ratio::Square,
             turns: 1,
-            zoom: 2.,
-            x: 0.5,
-            y: 0.,
+            region: Rectangle {
+                x: 1,
+                y: 0,
+                width: 2,
+                height: 2,
+            },
         };
         let (bytes, ext) = encode(&input, crop, 128, 4096).unwrap();
         assert_eq!(ext, "gif");
