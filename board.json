@@ -1,22 +1,5 @@
 {
- "claims": {
-  "visual-image-crop": {
-   "branch": "visual-image-crop",
-   "claimed": "2026-11-30T19:09:47Z",
-   "notes": [],
-   "owner": "visual-image-crop",
-   "paths": [
-    "docs/files-and-media.md",
-    "rust-client/src/image_editor.rs",
-    "rust-client/src/image_editor/selection.rs",
-    "scripts/qa_image_editor.py"
-   ],
-   "status": "review",
-   "title": "Direct image crop selection with a live output preview",
-   "updated": "2026-11-30T19:30:17Z",
-   "worktree": ".opencode/worktrees/visual-image-crop"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -1007,6 +990,15 @@
    "owner": "share-window-resize",
    "result": "merged as 99cec83 and pushed to main",
    "title": "Keep live window shares working across resize and window state changes"
+  },
+  {
+   "branch": "visual-image-crop",
+   "claimed": "2026-11-30T19:09:47Z",
+   "finished": "2026-11-30T19:31:06Z",
+   "id": "visual-image-crop",
+   "owner": "visual-image-crop",
+   "result": "merged as 17613e4 and pushed to main",
+   "title": "Direct image crop selection with a live output preview"
   }
  ]
 }
