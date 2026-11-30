@@ -2274,10 +2274,10 @@ impl App {
                     self.edited(autocomplete::Field::Edit, typed);
                 }
             }
-            Msg::SaveEdit => self.save_edit(),
+            Msg::SaveEdit => return self.save_edit(),
             Msg::CancelEdit => {
                 if self.editing.as_ref().is_some_and(|d| d.pending.is_none()) {
-                    self.editing = None;
+                    return self.close_edit();
                 }
             }
             Msg::Latest => {

@@ -8,11 +8,22 @@
 //! widget captured reaches [`App::escape_fallback`]; the composer lets it
 //! through and keeps its focus, so typing can go on, as on Discord. There
 //! it cancels an edit or a reply, and otherwise marks the open channel read.
-use crate::{App, Msg, context_menu};
+//!
+//! However the inline editor closes (Enter, Escape, its links), the
+//! keyboard goes back to the composer, so typing goes on there.
+use crate::{App, Msg, autocomplete::Field, context_menu};
 use iced::{
     Task, keyboard,
-    widget::text_editor::{self, KeyPress},
+    widget::{
+        operation,
+        text_editor::{self, KeyPress},
+    },
 };
+
+/// Give the open room's composer the keyboard.
+pub fn focus() -> Task<Msg> {
+    operation::focus(Field::Composer.id())
+}
 
 /// Escape in the focused composer: no binding, so the editor neither
 /// captures the key nor gives up its focus.
@@ -37,6 +48,12 @@ impl App {
             return None;
         }
         self.last_editable().map(Msg::Edit)
+    }
+
+    /// Close the inline editor and give the composer the keyboard back.
+    pub fn close_edit(&mut self) -> Task<Msg> {
+        self.editing = None;
+        focus()
     }
 
     /// Our newest message in the open channel that we can edit.
@@ -77,8 +94,7 @@ impl App {
             .as_ref()
             .is_some_and(|d| d.room == room && d.pending.is_none())
         {
-            self.editing = None;
-            return Task::none();
+            return self.close_edit();
         }
         if self.reply_drafts.remove(&room).is_some() {
             return Task::none();
@@ -174,7 +190,7 @@ mod tests {
             room: ROOM.into(),
             messages: vec![
                 message(1, "@you:h", "first"),
-                message(2, "@you:h", "mine"),
+                message(2, "@you:h", "mine,\non two lines"),
                 message(3, "@mira:h", "theirs"),
                 Message {
                     text: false,
@@ -198,6 +214,110 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Whether `task` gives the keyboard to the widget `id`, as the
+    /// runtime would run its focus operation on the widget tree.
+    fn focuses(task: Task<Msg>, id: &'static str) -> bool {
+        use iced::advanced::widget::{Id, Operation as _, operation::Focusable};
+        use iced::futures::StreamExt as _;
+        struct Probe(bool);
+        impl Focusable for Probe {
+            fn is_focused(&self) -> bool {
+                self.0
+            }
+            fn focus(&mut self) {
+                self.0 = true;
+            }
+            fn unfocus(&mut self) {
+                self.0 = false;
+            }
+        }
+        let Some(mut actions) = iced_runtime::task::into_stream(task) else {
+            return false;
+        };
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        let mut focused = false;
+        while let std::task::Poll::Ready(Some(action)) = actions.poll_next_unpin(&mut cx) {
+            if let iced_runtime::Action::Widget(mut operation) = action {
+                let mut probe = Probe(false);
+                operation.focusable(Some(&Id::from(id)), iced::Rectangle::default(), &mut probe);
+                focused |= probe.0;
+            }
+        }
+        focused
+    }
+
+    fn edits(rx: &async_channel::Receiver<Command>) -> Vec<String> {
+        std::iter::from_fn(|| rx.try_recv().ok())
+            .filter_map(|c| match c {
+                Command::Edit { event, body, .. } => Some(format!("{event} {body}")),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_edit_opens_with_the_cursor_after_the_last_character() {
+        let (mut app, _rx) = app();
+        let task = app.update(Msg::Edit("$2".into()));
+        assert!(focuses(task, "message-edit"));
+        let cursor = app.editing.as_ref().unwrap().input.cursor();
+        // The end of the second line, nothing selected.
+        assert_eq!(
+            cursor.position,
+            text_editor::Position {
+                line: 1,
+                column: "on two lines".len()
+            }
+        );
+        assert_eq!(cursor.selection, None);
+    }
+
+    #[test]
+    fn closing_the_edit_any_way_gives_the_composer_the_keyboard() {
+        let open = |app: &mut App| {
+            let _ = app.update(Msg::Edit("$2".into()));
+            assert!(app.editing.is_some());
+        };
+        let (mut app, rx) = app();
+        // Escape in the editor, or its "cancel" link.
+        open(&mut app);
+        let task = app.update(Msg::CancelEdit);
+        assert!(app.editing.is_none());
+        assert!(focuses(task, "composer"));
+        // An Escape nothing captured, as after clicking the messages.
+        open(&mut app);
+        let task = app.update(Msg::FreeEscape);
+        assert!(app.editing.is_none());
+        assert!(focuses(task, "composer"));
+        assert!(marked(&rx).is_empty(), "the Escape only closed the edit");
+        // Enter with the text unchanged closes it, as on Discord.
+        open(&mut app);
+        let task = app.update(Msg::SaveEdit);
+        assert!(app.editing.is_none());
+        assert!(focuses(task, "composer"));
+        assert!(edits(&rx).is_empty());
+        // Enter with new text sends it; the editor says "saving…" until it
+        // lands, and the keyboard is back in the composer meanwhile.
+        open(&mut app);
+        app.editing.as_mut().unwrap().input = text_editor::Content::with_text("mine, edited");
+        let task = app.update(Msg::SaveEdit);
+        assert!(focuses(task, "composer"));
+        assert!(!focuses(app.update(Msg::SaveEdit), "composer"), "sent once");
+        assert_eq!(edits(&rx), ["$2 mine, edited"]);
+        assert!(app.editing.as_ref().unwrap().pending.is_some());
+    }
+
+    #[test]
+    fn an_edit_that_cannot_be_saved_keeps_the_keyboard() {
+        let (mut app, rx) = app();
+        let _ = app.update(Msg::Edit("$2".into()));
+        app.editing.as_mut().unwrap().input = text_editor::Content::with_text("  ");
+        let task = app.update(Msg::SaveEdit);
+        assert!(!focuses(task, "composer"));
+        assert!(app.editing.is_some());
+        assert!(edits(&rx).is_empty());
     }
 
     #[test]

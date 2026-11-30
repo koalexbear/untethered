@@ -55,10 +55,13 @@ is outside the loaded timeline, Untethered loads that part of the room’s
 history from the homeserver. **Preceding messages** shows what led up to it, and
 **Back to latest** returns to the conversation.
 
-**Edits:** Hover one of your sent text messages or replies and click **Edit**.
-Press Enter or **save edit** to update it in place; **cancel** or Escape discards
-the change. Editing leaves your unsent composer draft alone. An edited reply
-keeps its link to the original.
+**Edits:** Hover one of your sent text messages or replies and click **Edit**,
+or press **↑** in an empty composer; the cursor starts at the end of the text.
+Press Enter or **save edit** to update it in place (Enter with nothing changed
+just closes it); **cancel** or Escape discards the change. However the edit
+closes, typing goes on in the composer, as on Discord. Editing leaves your
+unsent composer draft alone. An edited reply keeps its link to the original.
+Test: [`scripts/qa_edit_focus.py`](../scripts/qa_edit_focus.py).
 
 **Mentions, channels and emoji:** In the composer, a reply or an edit, type
 `@` to list the room's members, `#` to list channels and `:` plus two letters
