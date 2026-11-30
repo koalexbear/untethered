@@ -8,12 +8,13 @@
    "paths": [
     "rust-client/src/composer.rs",
     "rust-client/src/edits.rs",
+    "rust-client/src/engine/live_test.rs",
     "rust-client/src/main.rs",
     "scripts/qa_edit_focus*.py"
    ],
    "status": "working",
    "title": "Up-to-edit puts the cursor at the end; closing the edit box refocuses the composer",
-   "updated": "2026-11-30T12:00:37Z",
+   "updated": "2026-11-30T12:03:11Z",
    "worktree": ".claude/worktrees/edit-focus"
   },
   "fix-tray-focus": {
