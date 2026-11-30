@@ -11,9 +11,9 @@
     "rust-client/src/image_editor/selection.rs",
     "scripts/qa_image_editor.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Direct image crop selection with a live output preview",
-   "updated": "2026-11-30T19:09:47Z",
+   "updated": "2026-11-30T19:30:17Z",
    "worktree": ".opencode/worktrees/visual-image-crop"
   }
  },
