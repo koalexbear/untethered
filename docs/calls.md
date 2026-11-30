@@ -64,10 +64,10 @@ the desktop shares it again without asking), the **Resolution** (720p,
 free: there are no tiers. **Codec** is **Auto** (H.264 on your graphics
 card where it can take the stream, else VP8), **H.264**, **VP9** (sharper
 text for more CPU) or **VP8**; the line under it says what will encode it.
-With NVIDIA's encoder that's up to 720p at 30 fps for now: larger, and 60
-fps, are encoded in software, which the sheet warns costs a lot of CPU. A
-camera uses the graphics card the same way. The connection signal's
-popover shows the encoder each video you send runs on (**Screen encoder**,
+On Linux, NVIDIA NVENC can encode up to 1440p at 60 fps. AMD uses VA-API when
+the driver provides an H.264 encoder. The sheet warns about CPU use if
+software encoding is expected. Cameras also use hardware when available.
+The connection signal's popover shows the encoder each video you send runs on (**Screen encoder**,
 **Camera encoder**: "H.264 · NVENC (GPU)", "VP8 · libvpx (CPU)").
 `UNTETHERED_VIDEO_ENCODER=software` turns hardware encoding off.
 Your own tile, **Your screen · LIVE**, opens on the stage; hover it for

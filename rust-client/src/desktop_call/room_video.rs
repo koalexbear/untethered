@@ -1530,15 +1530,9 @@ impl Publisher {
                 // hasn't finished (calls plan C1).
                 let input = self.input;
                 let codec = settings.map_or(Codec::Auto, |s| s.codec);
-                let frame = encoding::Frame {
-                    width: cap.layout.width,
-                    height: cap.layout.height,
-                    fps: quality.fps,
-                };
-                let choice =
-                    tokio::task::spawn_blocking(move || encoding::choose(input, codec, frame))
-                        .await
-                        .unwrap_or_else(|_| encoding::plan(input, codec, None, frame));
+                let choice = tokio::task::spawn_blocking(move || encoding::choose(input, codec))
+                    .await
+                    .unwrap_or_else(|_| encoding::plan(input, codec, None));
                 let src = NativeVideoSource::new(
                     VideoResolution {
                         width: cap.layout.width,

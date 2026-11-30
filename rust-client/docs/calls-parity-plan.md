@@ -1052,8 +1052,8 @@ restores the earlier geometry.
 - **C1 Hardware encoding and codec · partly done** (`desktop_call/encoding.rs`,
   `room_video.rs`, `connection.rs`, `view/go_live.rs`, `view/voice_panel.rs`).
   The codec choice, the encoder plumbing with its software fallback and the
-  stats line are done; 1080p and 60 fps on a hardware encoder wait for a
-  webrtc-sys fix (below).
+  stats line are done. NVENC supports 1080p60; VA-API still needs testing
+  on hardware.
   webrtc-sys 0.3.55 compiles NVENC (CUDA headers at build time: `CUDA_HOME`
   or `/usr/local/cuda`) and VA-API (libva's pkg-config) into the client and
   loads libcuda, libnvidia-encode and libva at run time; both encode H.264
@@ -1073,21 +1073,27 @@ restores the earlier geometry.
   software for H.264): a named backend that fails to start is retried
   forever and sends nothing. `UNTETHERED_VIDEO_ENCODER=software` turns
   hardware off, `nvenc` or `vaapi` allows only that one (at any size).
-  **What stops 1080p60:** webrtc-sys 0.3.55's NVENC H.264 wrapper
-  (`src/nvidia/h264_encoder_impl.cpp`) hands NVENC the level of the
-  negotiated `profile-level-id`, and LiveKit answers `42e01f`: level 3.1,
-  at most 3600 macroblocks a frame and 108,000 a second (720p30). It also
-  copies `nv_profile_guid_`, a member it never initialises, into
-  `profileGUID`. Above level 3.1, `nvEncInitializeEncoder` returned
-  `NV_ENC_ERR_INVALID_PARAM` (8) in 5 of 6 client processes for a
-  1596×928 share (one started, depending on what the heap held:
-  `MALLOC_PERTURB_` made the same run fail), and libwebrtc then switches to
-  OpenH264; within level 3.1 (every camera layer, every 1236×720 share) it
-  started every time. So NVENC is used only up to 720p at 30 fps
-  (`Hardware::takes`); a webrtc-sys that sets `NV_ENC_LEVEL_AUTOSELECT` and
-  a constrained baseline profile GUID (two lines) would lift that, through a
-  release or a `[patch.crates-io]` copy of the crate (6.8 MB). VA-API's
-  wrapper maps the profile itself; it's untested (no VA-API driver here).
+  **HD shares on NVIDIA:** `rust-client/vendor/webrtc-sys` patches 0.3.55.
+  The working FFmpeg decoder advertises constrained baseline, packetization
+  mode 1 through level 5.1 in the offer. LiveKit 1.13.11 accepts `42e033`;
+  the upstream offer negotiated `42e01f` (level 3.1, enough for 720p30).
+  NVENC gets an explicit baseline profile instead of an uninitialized GUID.
+  The driver picks the bitstream level for each layer; the wrapper checks
+  its SPS against the negotiated profile and ceiling before sending. This
+  keeps small camera layers usable without labeling them level 5.1. A
+  two-client test on an RTX 5090 reported `NVIDIA H264 Encoder` at
+  1920×1080/60 on all six fresh starts with different `MALLOC_PERTURB_`
+  values; the viewer decoded at 59–60 fps. 2560×1440/60 also passed. With
+  the original 3.1 receive offer, 720p30 still used NVENC and 1080p60 fell
+  back to OpenH264. The encrypted `--window-share` fixture at the 1080p60
+  preset sent its 1596×928 window on Auto/NVENC at 59–60 fps, verified the
+  viewer's pixels and the encoder popover, then switched to 720p15 live.
+  Element Web also rendered both patterns from the encrypted share in
+  `--element-video --dm-window --incoming-dm` with the 60 fps preset.
+  **AMD on Linux:** VA-API maps the H.264 profile explicitly, so it does not
+  have the NVENC startup bug or the old app cap. Its upstream encoder writes
+  `level_idc = 41` in the sequence header even when the requested rate would
+  need a higher level (1080p60 needs 4.2). AMD hardware is untested here.
   **Decoding:** webrtc-sys's NVDEC H.264 decoder corrupted a receiving
   client's heap when a simulcast camera switched layers (`malloc(): invalid
   size (unsorted)`, `--room-camera`); the client sets `LK_DISABLE_NVDEC`
@@ -1102,7 +1108,7 @@ restores the earlier geometry.
   `connection-camera-encoder`, state hardware or software); debug builds log
   each change to the QA event log (`video_encoder`), and the video stats
   trace prints `codec=`, `hw=` and `decoder=`.
-  *Verified* (RTX 5090, driver 620.73, debug client, load 2–8):
+  *Before the NVENC fix* (RTX 5090, driver 620.73, debug client, load 2–8):
   `--window-share` asserts the policy (Auto at 1080p sends VP8, at 720p
   H.264 on NVENC, OpenH264 accepted as libwebrtc's fallback and said so) and
   that the stats, the QA event log and the popover agree;
@@ -1365,7 +1371,7 @@ pattern checks.
 | **AGC/NS distort the tone fixtures** | A2, all audio tests | Confirmed in A2: NS holds a steady tone ≈13 dB down, and a loud steady far-end tone makes AEC3 suppress the near end even with no echo path, and keep it suppressed long after (speech-like far ends don't). The voice-room fixtures save processing off (`qa_voice_room.RAW`); `--voice-processing` measures processing with syllables |
 | **GlobalShortcuts portal UX**: a compositor dialog, binding may swallow the key (one user report about Discord), GNOME support only since 48 | K1 | X11 grab fallback. In-window fallback. README note. Test KDE in the private KWin with kglobalaccel; it currently runs with `--no-global-shortcuts` |
 | **Simulcast + E2EE + Element** | V2 | livekit-client supports E2EE simulcast. `--element-video` must pass before shipping. If it fails, keep simulcast between native peers only and gate by peer |
-| **Hardware encoders in the prebuilt webrtc-sys** (VAAPI/NVENC may not be compiled in; H.264 with E2EE needs NAL-aware encryption) | C1 | Read the backend from stats. Fall back to software. Test H.264 E2EE against Element before offering it. *Found:* compiled in where the headers are at build time; H.264 E2EE works with Element; webrtc-sys 0.3.55's NVENC wrapper takes only level 3.1 (720p30) and has an uninitialised profile GUID, and its NVDEC decoder corrupts the heap on a size change (off: `LK_DISABLE_NVDEC`). See C1 |
+| **Hardware encoders in the prebuilt webrtc-sys** (VAAPI/NVENC may not be compiled in; H.264 with E2EE needs NAL-aware encryption) | C1 | Read the backend from stats. Fall back to software. H.264 E2EE works with Element; our webrtc-sys patch fixes NVENC's level negotiation and unset profile. Its NVDEC decoder corrupts the heap on a size change (off: `LK_DISABLE_NVDEC`). See C1 |
 | **Viewer counts / who is watching**: no MatrixRTC or LiveKit primitive. Participant attributes need `canUpdateOwnMetadata`, which lk-jwt-service may not grant. Data packets would need their own encryption | U4 | Still deferred after U4. lk-jwt-service leaves `canUpdateOwnMetadata` off (U3). U3's encrypted `io.untethered.call.state` data packet could carry a "watching" flag between Untethered peers; Element viewers would stay uncounted |
 | **Remote deafen state** is not part of MatrixRTC | U3 | Done in U3: mute from LiveKit; deafen between Untethered peers in a LiveKit data packet on `io.untethered.call.state` (attributes need a grant lk-jwt-service leaves off). Element users show mute only |
 | **Rejoin after expiry** could duplicate a user or race the delayed leave | R1 | Always a fresh `created_ts` and fresh key. Assert no duplicate roster entries in `--room-reconnect` (c) |
