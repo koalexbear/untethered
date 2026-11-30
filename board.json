@@ -1,5 +1,23 @@
 {
  "claims": {
+  "fix-voice-roster-blink": {
+   "branch": "claude/voice-roster-blink",
+   "claimed": "2026-11-30T11:34:05Z",
+   "notes": [],
+   "owner": "voice-roster-blink",
+   "paths": [
+    "rust-client/src/desktop_call/recovery.rs",
+    "rust-client/src/engine/rooms.rs",
+    "rust-client/src/rooms.rs",
+    "rust-client/src/rooms/engine.rs",
+    "rust-client/src/rtc_membership.rs",
+    "rust-client/src/view/voice_roster.rs"
+   ],
+   "status": "working",
+   "title": "Voice channel participants vanish and come back without anyone leaving",
+   "updated": "2026-11-30T11:34:05Z",
+   "worktree": ".claude/worktrees/voice-roster-blink"
+  },
   "jump-in-timeline": {
    "branch": "claude/jump-in-timeline",
    "claimed": "2026-11-30T11:33:21Z",
