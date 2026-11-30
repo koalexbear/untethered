@@ -8,6 +8,11 @@
      "at": "2026-11-30T12:10:52Z",
      "by": "edit-focus",
      "text": "[edit-focus] Fix in place (uncommitted): start_edit moves the cursor to DocumentEnd; save/cancel/free-Escape close via composer::close_edit/focus(). Unit tests pass (and fail without the fix). Live fixture scripts/qa_edit_focus.py: \u2191, Enter and Escape routes pass; rerunning with the cancel-link fix. Then the five checks and commit."
+    },
+    {
+     "at": "2026-11-30T12:15:15Z",
+     "by": "edit-focus",
+     "text": "[edit-focus] Ready for review: 522881a on claude/edit-focus (not merged/pushed). Five checks pass (fmt, clippy clean, 568 tests, wasm32, windows-gnu); work.py check clean. scripts/qa_edit_focus.py PASSES live (all close routes). Hand-over: side-session-notes/edit-focus.md"
     }
    ],
    "owner": "edit-focus",
@@ -21,7 +26,7 @@
    ],
    "status": "review",
    "title": "Up-to-edit puts the cursor at the end; closing the edit box refocuses the composer",
-   "updated": "2026-11-30T12:15:13Z",
+   "updated": "2026-11-30T12:15:15Z",
    "worktree": ".claude/worktrees/edit-focus"
   },
   "fix-tray-focus": {
