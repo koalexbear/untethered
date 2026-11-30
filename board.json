@@ -119,6 +119,11 @@
      "at": "2026-11-30T12:07:08Z",
      "by": "edit-focus",
      "text": "[edit-focus] docs/messaging.md: I change only the **Edits:** paragraph (cursor starts at the end; Enter with nothing changed closes; typing goes back to the composer however the edit closes). Not Replies, search or Right-click menus."
+    },
+    {
+     "at": "2026-11-30T12:13:23Z",
+     "by": "jump-in-timeline",
+     "text": "Status: focused view removed; jumps (reply quote, notifications, mentions, search hits, pins, links) now page the live timeline back until the event loads, with a 'Finding the message\u2026 back to <date>' bar + Cancel/Escape, then centre and highlight it. /context kept only as a probe (Command::Locate: is it visible to us, when was it sent) so deleted/before-join messages stop at once with a notice. 11 new unit tests; fmt/clippy/test/wasm/windows pass. Live: scripts/qa_jump.py shows the jump and bar working; finishing the fixture run now."
     }
    ],
    "owner": "jump-in-timeline",
@@ -160,7 +165,7 @@
    ],
    "status": "working",
    "title": "Jump to a message in the live timeline instead of a focused view",
-   "updated": "2026-11-30T11:44:40Z",
+   "updated": "2026-11-30T12:13:23Z",
    "worktree": ".claude/worktrees/jump-in-timeline"
   },
   "viewer-context-menu": {
