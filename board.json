@@ -1,40 +1,5 @@
 {
- "claims": {
-  "fix-voice-roster-blink": {
-   "branch": "claude/voice-roster-blink",
-   "claimed": "2026-11-30T11:34:05Z",
-   "notes": [
-    {
-     "at": "2026-11-30T11:50:44Z",
-     "by": "claude/voice-roster-blink",
-     "text": "Cause found (not the view switch): the desktop's call membership expiry is only 60 s past each 36-40 s renewal, judged by receivers against their own clock. A renewal >~20 s late (slow server, federation) or a clock that far apart drops the member until the next renewal arrives. Reproduced live with the observer's clock +30 s (LD_PRELOAD shim in new scripts/qa_voice_roster.py, --voice-roster). Fix: rtc_membership::EXPIRY_MARGIN_MS = 5 min; unit test in desktop_call/recovery.rs."
-    },
-    {
-     "at": "2026-11-30T12:07:01Z",
-     "by": "claude/voice-roster-blink",
-     "text": "Ready for review at f6cd90b (one commit on main 558ca0d, not pushed). Five checks pass. Live: --voice-roster with real view switching + observer clock +30 s: main missed Bruno 3 times (2.6/6.2/0.4 s); fixed: 35 switches, 516 visible samples, no gaps, leave shown in 0.2 s. --desktop-dm passes with the new renewal check (renewed 35 s after join, expiry 5.0 min out). Notes: side-session-notes/.../fix-voice-roster-blink.md"
-    }
-   ],
-   "owner": "voice-roster-blink",
-   "paths": [
-    "experiments/rtc-audio/README.md",
-    "experiments/rtc-audio/run_element.sh",
-    "rust-client/src/desktop_call/recovery.rs",
-    "rust-client/src/engine/rooms.rs",
-    "rust-client/src/rooms.rs",
-    "rust-client/src/rooms/engine.rs",
-    "rust-client/src/rtc_membership.rs",
-    "rust-client/src/view/voice_roster.rs",
-    "scripts/qa_desktop_dm.py",
-    "scripts/qa_voice_roster.py",
-    "scripts/test-media-interop.py"
-   ],
-   "status": "review",
-   "title": "Voice channel participants vanish and come back without anyone leaving",
-   "updated": "2026-11-30T12:06:59Z",
-   "worktree": ".claude/worktrees/voice-roster-blink"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -971,6 +936,15 @@
    "owner": "viewer-context-menu",
    "result": "merged as 006dfba and pushed to main",
    "title": "Right-click menu for the media shown in the viewer"
+  },
+  {
+   "branch": "claude/voice-roster-blink",
+   "claimed": "2026-11-30T11:34:05Z",
+   "finished": "2026-11-30T12:53:32Z",
+   "id": "fix-voice-roster-blink",
+   "owner": "voice-roster-blink",
+   "result": "merged as 006dfba and pushed to main",
+   "title": "Voice channel participants vanish and come back without anyone leaving"
   }
  ]
 }
