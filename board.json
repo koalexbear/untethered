@@ -12,6 +12,7 @@
    ],
    "owner": "voice-roster-blink",
    "paths": [
+    "experiments/rtc-audio/README.md",
     "experiments/rtc-audio/run_element.sh",
     "rust-client/src/desktop_call/recovery.rs",
     "rust-client/src/engine/rooms.rs",
@@ -19,12 +20,13 @@
     "rust-client/src/rooms/engine.rs",
     "rust-client/src/rtc_membership.rs",
     "rust-client/src/view/voice_roster.rs",
+    "scripts/qa_desktop_dm.py",
     "scripts/qa_voice_roster.py",
     "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Voice channel participants vanish and come back without anyone leaving",
-   "updated": "2026-11-30T11:51:21Z",
+   "updated": "2026-11-30T11:56:44Z",
    "worktree": ".claude/worktrees/voice-roster-blink"
   },
   "jump-in-timeline": {
