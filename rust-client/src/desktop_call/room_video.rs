@@ -1116,9 +1116,15 @@ impl Capture {
             );
         }
         let fps = quality.fps.max(1);
+        pipeline.arg("do-timestamp=true");
+        if node.is_none() {
+            // Let the camera choose a raw mode before negotiating the size
+            // downstream. Otherwise pipewiresrc can ask a fixed-size V4L2
+            // source for the preview/call size and fail before videoscale.
+            pipeline.args(["!", "video/x-raw", "!", "typefind"]);
+        }
         let mut child = pipeline
             .args([
-                "do-timestamp=true",
                 "!",
                 "queue",
                 "max-size-buffers=2",
@@ -1915,6 +1921,30 @@ mod tests {
         assert_eq!(buf.strides(), (1600, 800, 800));
         let (y, u, v) = buf.data();
         assert_eq!([y, u, v].concat(), frame);
+    }
+
+    /// Run with a fixed-mode camera (e.g. a 4K V4L2 loopback) as the
+    /// desktop default. Read locally through the portal, without publishing.
+    #[tokio::test]
+    #[ignore = "requires a live camera and a desktop portal grant"]
+    async fn fixed_mode_camera_feeds_preview_and_call() {
+        let mut frames = Box::pin(preview(None));
+        for _ in 0..2 {
+            match frames.next().await {
+                Some(Preview::Frame(_)) => (),
+                other => panic!("expected a local preview frame, got {other:?}"),
+            }
+        }
+        drop(frames);
+
+        let mut capture = Capture::open(VideoInput::Camera, Source::default())
+            .await
+            .unwrap();
+        assert_eq!((capture.layout.width, capture.layout.height), (1280, 720));
+        time::timeout(SECOND * 12, capture.pipe.read_exact(&mut capture.pixels))
+            .await
+            .expect("second call frame timed out")
+            .unwrap();
     }
 
     #[test]
