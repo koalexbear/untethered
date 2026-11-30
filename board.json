@@ -1,5 +1,21 @@
 {
- "claims": {},
+ "claims": {
+  "emoji-name-clip": {
+   "branch": "opencode/emoji-name-clip",
+   "claimed": "2026-11-30T08:09:39Z",
+   "notes": [],
+   "owner": "opencode/emoji-name-clip",
+   "paths": [
+    "ROADMAP.md",
+    "rust-client/src/view/server_settings.rs",
+    "scripts/qa_server_settings.py"
+   ],
+   "status": "working",
+   "title": "Show full emoji shortcodes in the software-rendered pack editor",
+   "updated": "2026-11-30T08:09:39Z",
+   "worktree": ".opencode/worktrees/emoji-name-clip"
+  }
+ },
  "done": [
   {
    "branch": "main",
