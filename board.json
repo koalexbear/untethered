@@ -1,5 +1,29 @@
 {
- "claims": {},
+ "claims": {
+  "read-avatars": {
+   "branch": "claude/read-avatars",
+   "claimed": "2026-11-30T14:15:43Z",
+   "notes": [],
+   "owner": "read-avatars",
+   "paths": [
+    "README.md",
+    "rust-client/src/avatars.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/reading.rs",
+    "rust-client/src/settings.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/gallery.rs",
+    "rust-client/src/view/hover.rs",
+    "rust-client/src/view/receipts.rs",
+    "rust-client/src/view/settings_pages.rs",
+    "scripts/qa_read_avatars.py"
+   ],
+   "status": "working",
+   "title": "Read receipts as profile pictures (Element style), a choice beside Seen by",
+   "updated": "2026-11-30T14:15:43Z",
+   "worktree": ".claude/worktrees/read-avatars"
+  }
+ },
  "done": [
   {
    "branch": "main",
