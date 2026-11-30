@@ -13,7 +13,7 @@ import tempfile
 from threading import Thread
 from urllib.parse import quote
 
-from PIL import Image
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 from qa_matrix_sdk import http
 from qa_matrix_sdk_web import Quiet, VIEWPORT, wait_for, words
@@ -48,6 +48,40 @@ def run(tmp, stack):
             raise
     def click(name):
         page.mouse.click(*label(name))
+    def screenshot():
+        return Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+    def stripe_box(image):
+        red, green, blue = image.split()
+        # Both the bright selected pixels and the dimmed excluded pixels.
+        colored = ImageChops.subtract(ImageChops.lighter(red, blue), green)
+        return colored.point(lambda v: 255 if v > 75 else 0).getbbox()
+    def panels():
+        sx, top = label("selection")
+        px, py = label("preview")
+        assert abs(top - py) < 8, "wide viewport should show both panes side by side"
+        bottom = label("rotate")[1] - 48
+        shot = screenshot()
+        region = (sx - 38, top + 16, px - 38, bottom)
+        left, upper, right, lower = stripe_box(shot.crop(region))
+        board = (region[0] + left, region[1] + upper, right - left, lower - upper)
+        preview = (px - 30, py + 16, px + 152, bottom)
+        return board, preview
+    def preview_is_solid(rect, color):
+        im = screenshot().crop(rect)
+        box = stripe_box(im)
+        if not box:
+            return False
+        # Check the whole interior, not an incidental pixel of the right colour.
+        a,b,c,d = box
+        if min(c-a, d-b) < 30:
+            return False
+        ranges = im.crop((a+3,b+3,c-3,d-3)).getextrema()
+        return all(target-8 <= low <= high <= target+8 for (low, high), target in zip(ranges, color))
+    def drag(start, end):
+        page.mouse.move(*start)
+        page.mouse.down()
+        page.mouse.move(*end, steps=8)
+        page.mouse.up()
     photo = tmp / "stripes.png"
     im = Image.new("RGB", (240, 120), "red")
     im.paste("blue", (120, 0, 240, 120))
@@ -64,12 +98,19 @@ def run(tmp, stack):
     assert not http("GET", profile, headers=hdr).json().get("avatar_url")
     choose()
     click("rotate")
-    # Zoom to a smaller square; shift vertically after rotating the two
-    # stripes so the crop is solid red rather than half red and half blue.
-    x, y = label("zoom")
-    page.mouse.click(x + 240, y)
-    x, y = label("vertical")
-    page.mouse.click(x + 94, y)
+    (x,y,w,h), preview = panels()
+    # Rotated stripes run top/bottom. Resize the centered square using its
+    # bottom-right handle, then move it into the red stripe without releasing.
+    drag((x+w, y+h*.75), (x+w*.59, y+h*.25+w*.59))
+    page.mouse.move(x+w*.29, y+h*.25+w*.29)
+    page.mouse.down()
+    page.mouse.move(x+w*.29, y+h*.06+w*.29, steps=8)
+    wait_for("live preview turned red during drag", lambda: preview_is_solid(preview,(255,0,0)), 6)
+    frame = screenshot()
+    selected = frame.getpixel((round(x+w*.29), round(y+h*.18)))
+    excluded = frame.getpixel((round(x+w*.85), round(y+h*.36)))
+    assert selected[0] > 245 and excluded[0] < selected[0]-40, (selected, excluded)
+    page.mouse.up()
     click("apply")
     mxc = wait_for("cropped avatar saved", lambda: http("GET", profile, headers=hdr).json().get("avatar_url"), 30)
     data = http("GET", hs + "/_matrix/client/v1/media/download/" + mxc.removeprefix("mxc://"), headers=hdr).content
@@ -77,7 +118,7 @@ def run(tmp, stack):
     assert 0 < image.width == image.height < 120, image.size
     assert image.getcolors() == [(image.width * image.height, (255, 0, 0))], image.getcolors()
     assert photo.read_bytes() == before
-    print(f"PASS: Cancel left the profile unchanged; rotate, zoom and position uploaded a solid red {image.width}px square.")
+    print(f"PASS: the live preview and uploaded {image.width}px square both show only the selected red stripe.")
     page.keyboard.press("Escape")
     page.wait_for_function("document.title.includes('media-proof')")
     page.evaluate("""b64 => {
@@ -87,8 +128,13 @@ def run(tmp, stack):
     }""", base64.b64encode(before).decode())
     click("edit")
     click("rotate")
+    (x,y,w,h), _ = panels()
+    drag((x+w*.1, y+h*.25),(x+w*.85, y+h*.9))
     click("apply")
-    label("edit")  # the edited attachment is staged again, not sent
+    def staged_again():
+        labels = {w for w, _, _ in words(page)}
+        return "edit" in labels and "apply" not in labels
+    wait_for("edited attachment staged again", staged_again)
     room = quote(fixture["room"], safe="")
     def sent_image():
         events = http("GET", f"{hs}/_matrix/client/v3/rooms/{room}/messages", headers=hdr,
@@ -100,9 +146,10 @@ def run(tmp, stack):
     uri = attachment["url"].removeprefix("mxc://")
     raw = http("GET", hs + "/_matrix/client/v1/media/download/" + uri, headers=hdr).content
     result = Image.open(io.BytesIO(raw)).convert("RGB")
-    assert result.size == (120, 240) and result.getpixel((60, 10)) == (255, 0, 0)
-    assert result.getpixel((60, 230)) == (0, 0, 255)
-    print("PASS: the dropped image remained staged until Send; downloaded pixels match a clockwise rotation.")
+    assert abs(result.width-90) <= 2 and abs(result.height-156) <= 2, result.size
+    assert result.getpixel((result.width//2, 10)) == (255, 0, 0)
+    assert result.getpixel((result.width//2, result.height-10)) == (0, 0, 255)
+    print("PASS: drawing a freeform crop on a rotated attachment preserved the selected pixels and only uploaded on Send.")
 
 
 if __name__ == "__main__":

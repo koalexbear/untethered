@@ -10,8 +10,10 @@ JPEG, GIF and WebP previews are static. Oversized or unsupported images still
 send as ordinary attachments within the upload limit. Each file is a standard
 Matrix media event. Draft attachments stay in their original room when you switch.
 
-Choose **Edit image** on a staged photo to crop, zoom, reposition, or rotate
-it. **Apply crop** changes the staged copy; you still choose when to send it.
+Choose **Edit image** on a staged photo. Drag on the photo to select a crop;
+the dimmed area is left out. Move the selection or drag a corner to resize
+it, and check the live **Preview** before choosing **Apply crop**. Only the
+staged copy changes; you still choose when to send it.
 When picking a profile picture, banner, custom emoji, sticker, or thread
 image, the same editor opens before upload. Profile pictures start with a
 square crop and banners with a wide one. **Use original** keeps the file
