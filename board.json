@@ -45,11 +45,13 @@
     "rust-client/src/tray.rs",
     "rust-client/src/tray/*",
     "scripts/qa_tray.py",
+    "scripts/qa_voice_room.py",
+    "scripts/qa_window_share.py",
     "scripts/tray.md"
    ],
    "status": "working",
    "title": "Tray click raises the open window in place instead of reopening it",
-   "updated": "2026-11-30T12:00:03Z",
+   "updated": "2026-11-30T12:14:45Z",
    "worktree": ".claude/worktrees/tray-focus"
   },
   "fix-voice-roster-blink": {
