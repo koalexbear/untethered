@@ -159,13 +159,14 @@
     "scripts/qa_jump*.py",
     "scripts/qa_notification_click.py",
     "scripts/qa_replies.py",
+    "scripts/qa_room_search.py",
     "scripts/qa_space_search.py",
     "scripts/replies-element.md",
     "scripts/room-search.md"
    ],
    "status": "working",
    "title": "Jump to a message in the live timeline instead of a focused view",
-   "updated": "2026-11-30T12:13:23Z",
+   "updated": "2026-11-30T12:13:25Z",
    "worktree": ".claude/worktrees/jump-in-timeline"
   },
   "viewer-context-menu": {
