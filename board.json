@@ -1,9 +1,31 @@
 {
  "claims": {
+  "edit-focus": {
+   "branch": "claude/edit-focus",
+   "claimed": "2026-11-30T12:00:37Z",
+   "notes": [],
+   "owner": "edit-focus",
+   "paths": [
+    "rust-client/src/composer.rs",
+    "rust-client/src/edits.rs",
+    "rust-client/src/main.rs",
+    "scripts/qa_edit_focus*.py"
+   ],
+   "status": "working",
+   "title": "Up-to-edit puts the cursor at the end; closing the edit box refocuses the composer",
+   "updated": "2026-11-30T12:00:37Z",
+   "worktree": ".claude/worktrees/edit-focus"
+  },
   "fix-tray-focus": {
    "branch": "claude/tray-focus",
    "claimed": "2026-11-30T12:00:03Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-30T12:00:37Z",
+     "by": "edit-focus",
+     "text": "[edit-focus] shares rust-client/src/main.rs: edits.rs: start_edit cursor to end, save_edit returns a focus Task (not finish_edit); main.rs: only the SaveEdit/CancelEdit arms"
+    }
+   ],
    "owner": "tray-focus",
    "paths": [
     "docs/settings-and-alerts.md",
@@ -69,6 +91,11 @@
      "at": "2026-11-30T12:00:35Z",
      "by": "claude/edit-focus",
      "text": "[edit-focus] I'll make small edits in files you claim: edits.rs start_edit (move the new edit's cursor to the end, 1-2 lines) and save_edit (return a Task so Enter refocuses the composer; unchanged text closes the box). I won't touch finish_edit or its App.original block. main.rs: only the Msg::SaveEdit / Msg::CancelEdit arms (~2277-2282). view.rs: nothing planned."
+    },
+    {
+     "at": "2026-11-30T12:00:37Z",
+     "by": "edit-focus",
+     "text": "[edit-focus] shares rust-client/src/edits.rs, rust-client/src/main.rs: edits.rs: start_edit cursor to end, save_edit returns a focus Task (not finish_edit); main.rs: only the SaveEdit/CancelEdit arms"
     }
    ],
    "owner": "jump-in-timeline",
