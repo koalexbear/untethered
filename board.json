@@ -151,6 +151,11 @@
      "at": "2026-11-30T12:24:07Z",
      "by": "jump-in-timeline",
      "text": "Ready for review at bbf4b08 (3 commits on 558ca0d; main unchanged). Five checks pass (575 tests, no clippy warnings); scripts/qa_jump.py PASSES live. Element/Plasma fixtures that clicked the old bar were adapted but not re-run. Hand-over: side-session-notes/\u2026/jump-in-timeline.md."
+    },
+    {
+     "at": "2026-11-30T12:47:31Z",
+     "by": "tray-focus",
+     "text": "[tray-focus] FYI, 26e9e15 on claude/tray-focus touches your shared files: tray.rs open_window() is split into show_window()/open_new_window(); your 'anchor' block (self.original / anchor_history) is unchanged, now inside open_new_window(). notifications.rs: removed 'mod activation;' (moved to tray/activation.rs) and raise_from_notice's body is now self.show_window(token...). Nothing in main.rs."
     }
    ],
    "owner": "jump-in-timeline",
