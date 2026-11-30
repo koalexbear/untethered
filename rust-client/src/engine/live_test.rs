@@ -905,7 +905,7 @@ async fn matrix_sdk_login_restore_and_encrypted_round_trip() {
     let edited = format!("edited from matrix-sdk {}", uuid::Uuid::new_v4());
     assert!(app.start_edit(mine_id.clone()), "our message is editable");
     app.editing.as_mut().unwrap().input = text_editor::Content::with_text(&edited);
-    app.save_edit();
+    let _ = app.save_edit();
     wait(&mut app, &rx, "edit applied", |a| {
         a.editing.is_none()
             && a.visible_post(&mine_id)

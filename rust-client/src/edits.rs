@@ -1,10 +1,10 @@
 //! Matrix replacements change the body of a timeline event, not its identity
 //! or reply relation. The composer draft stays separate from an in-place edit.
 use crate::{
-    App, Request,
+    App, Msg, Request,
     rooms::{self, Post},
 };
-use iced::widget::text_editor;
+use iced::{Task, widget::text_editor};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -154,41 +154,48 @@ impl App {
         {
             return false;
         }
+        // Typing goes on from the end of the text, as on Discord.
+        let mut input = text_editor::Content::with_text(p.text());
+        input.perform(text_editor::Action::Move(text_editor::Motion::DocumentEnd));
         self.editing = Some(Editing {
             room: self.selected.clone(),
-            input: text_editor::Content::with_text(p.text()),
+            input,
             event: id,
             pending: None,
         });
         true
     }
-    pub fn save_edit(&mut self) {
+    /// Enter in the inline editor: send the new text, or close the editor
+    /// when nothing changed, as on Discord. Either way the keyboard goes
+    /// back to the composer; a sent edit shows "saving…" until it lands.
+    pub fn save_edit(&mut self) -> Task<Msg> {
         let Some(d) = self
             .editing
             .as_ref()
             .filter(|d| d.room == self.selected && d.pending.is_none())
         else {
-            return;
+            return Task::none();
         };
         let Some(post) = self
             .visible_post(&d.event)
             .filter(|p| p.may_edit(&self.matrix_id))
         else {
-            return;
+            return Task::none();
         };
+        let body = d.input.text();
+        if body == post.text() {
+            return self.close_edit();
+        }
         let Some(room) = self.live.list.get(&d.room) else {
-            return;
+            return Task::none();
         };
         if !self.verified
             || !self.connected
             || !room.has_metadata
             || post.encrypted != room.encrypted
+            || body.trim().is_empty()
         {
-            return;
-        }
-        let body = d.input.text();
-        if body.trim().is_empty() || body == post.text() {
-            return;
+            return Task::none();
         }
         let mentions = post.current_mentions();
         let mut new = json!({"body":body,"msgtype":"m.text"});
@@ -203,9 +210,11 @@ impl App {
             params,
             Request::Edit(d.room.clone(), d.event.clone()),
         );
-        if self.pending.contains_key(&self.seq) {
-            self.editing.as_mut().unwrap().pending = Some(self.seq);
+        if !self.pending.contains_key(&self.seq) {
+            return Task::none();
         }
+        self.editing.as_mut().unwrap().pending = Some(self.seq);
+        crate::composer::focus()
     }
     pub fn finish_edit(&mut self, seq: i64, room: &str, id: &str, event: &Value) {
         let ok = rooms::server_confirmed(event)
