@@ -1,5 +1,22 @@
 {
- "claims": {},
+ "claims": {
+  "visual-image-crop": {
+   "branch": "visual-image-crop",
+   "claimed": "2026-11-30T19:09:47Z",
+   "notes": [],
+   "owner": "visual-image-crop",
+   "paths": [
+    "docs/files-and-media.md",
+    "rust-client/src/image_editor.rs",
+    "rust-client/src/image_editor/selection.rs",
+    "scripts/qa_image_editor.py"
+   ],
+   "status": "working",
+   "title": "Direct image crop selection with a live output preview",
+   "updated": "2026-11-30T19:09:47Z",
+   "worktree": ".opencode/worktrees/visual-image-crop"
+  }
+ },
  "done": [
   {
    "branch": "main",

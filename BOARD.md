@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| visual-image-crop | Direct image crop selection with a live output preview | visual-image-crop | `visual-image-crop` | working | 2026-11-30T19:09:47Z | `docs/files-and-media.md`, `rust-client/src/image_editor.rs`, `rust-client/src/image_editor/selection.rs`, `scripts/qa_image_editor.py` |
 
 ## Done
 
