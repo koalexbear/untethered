@@ -19,6 +19,10 @@ use iced::Task;
 
 /// Posts shown below the message once it's found.
 const BELOW: usize = 60;
+/// Posts loaded above it before it's shown, unless the room starts
+/// sooner: it opens with what led up to it, and loading more above it
+/// later moves nothing on screen.
+const ABOVE: usize = 10;
 /// Older pages loaded past the message's time before it counts as not
 /// in the timeline: servers' clocks differ a little.
 const PAST: u32 = 3;
@@ -61,12 +65,25 @@ pub struct Seeking {
     pub past: u32,
     /// When the message was sent, once the engine has looked it up.
     pub time: Option<i64>,
+    /// It was loaded among the oldest posts, and a page above it was
+    /// asked for.
+    pub above: bool,
     /// The engine is still looking it up.
     pub locating: bool,
     /// How many posts the room had when its start first seemed reached,
     /// and when: a snapshot can say so before a page's older posts are all
     /// in it.
     pub ended: Option<(usize, Instant)>,
+}
+
+/// Whether the room's history can load an older page now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pager {
+    Ready,
+    /// A page is loading.
+    Busy,
+    /// Offline, or the room's timeline isn't open (yet).
+    Off,
 }
 
 /// What a search does next, given the room's loaded posts.
@@ -77,6 +94,9 @@ pub enum Next {
     /// Nothing for now: a page is loading, or the room's timeline isn't
     /// open yet.
     Wait,
+    /// It's loaded, but among the oldest posts: load a page above it
+    /// first.
+    Above,
     /// The start seems reached: look again in a moment, once the page's
     /// last posts are in (this many posts now).
     Settle(usize),
@@ -88,13 +108,18 @@ pub enum Next {
 }
 
 impl Seeking {
-    /// The next step: `can_page` says whether an older page may be asked
-    /// for now.
-    pub fn next(&self, r: &Room, event: &str, can_page: bool) -> Next {
+    /// The next step, with the room's history `pager`.
+    pub fn next(&self, r: &Room, event: &str, pager: Pager) -> Next {
         if let Some(index) = r.position(event) {
-            return Next::Show(index);
+            return match pager {
+                _ if index >= ABOVE || r.end || self.above => Next::Show(index),
+                Pager::Ready => Next::Above,
+                Pager::Busy => Next::Wait,
+                // Without more to load, it shows as it is.
+                Pager::Off => Next::Show(index),
+            };
         }
-        if !can_page {
+        if pager != Pager::Ready {
             return Next::Wait;
         }
         let len = r.posts().len();
@@ -268,13 +293,19 @@ impl App {
         let Some(r) = self.live.list.get(&room) else {
             return Task::none();
         };
-        let can_page = self.verified
-            && self.connected
-            && self.loaded.contains(&room)
-            && !self.released.contains(&room)
-            && self.reopening.as_ref() != Some(&room)
-            && !self.paging(&room);
-        let (next, passed) = (s.next(r, &event, can_page), s.passed(r));
+        let pager = if !self.verified
+            || !self.connected
+            || !self.loaded.contains(&room)
+            || self.released.contains(&room)
+            || self.reopening.as_ref() == Some(&room)
+        {
+            Pager::Off
+        } else if self.paging(&room) {
+            Pager::Busy
+        } else {
+            Pager::Ready
+        };
+        let (next, passed) = (s.next(r, &event, pager), s.passed(r));
         match next {
             Next::Show(index) => self.show_jump(index),
             Next::Wait => Task::none(),
@@ -291,12 +322,13 @@ impl App {
                 }
                 Task::none()
             }
-            Next::Page => {
+            Next::Page | Next::Above => {
                 self.page();
                 if self.paging(&room)
                     && let Some(s) = self.seeking_for(&room, &event)
                 {
                     s.pages += 1;
+                    s.above |= next == Next::Above;
                     if passed {
                         s.past += 1;
                     }
@@ -333,8 +365,9 @@ impl App {
             .chain(Task::done(Msg::TimelineRestored))
     }
 
-    /// Scroll the highlighted message back into view (the window opened
-    /// again from the tray, or the search view closed).
+    /// Scroll the highlighted message back into view: the window opened
+    /// again from the tray (tray.rs).
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn reveal_jump(&mut self) -> Option<Task<Msg>> {
         let event = self.jumped_to()?;
         let index = self.live.list.get(&self.selected)?.position(event)?;
@@ -462,9 +495,24 @@ mod tests {
     fn the_next_step_of_a_search() {
         let r = room(200..=300, false);
         let s = Seeking::default();
-        assert_eq!(s.next(&r, "$250", false), Next::Show(50));
-        assert_eq!(s.next(&r, "$20", false), Next::Wait);
-        assert_eq!(s.next(&r, "$20", true), Next::Page);
+        assert_eq!(s.next(&r, "$250", Pager::Busy), Next::Show(50));
+        assert_eq!(s.next(&r, "$20", Pager::Busy), Next::Wait);
+        assert_eq!(s.next(&r, "$20", Pager::Off), Next::Wait);
+        assert_eq!(s.next(&r, "$20", Pager::Ready), Next::Page);
+        // Among the oldest loaded: a page above it first, unless one was
+        // asked for already, or the room starts there, or nothing loads.
+        assert_eq!(s.next(&r, "$205", Pager::Ready), Next::Above);
+        assert_eq!(s.next(&r, "$205", Pager::Busy), Next::Wait);
+        assert_eq!(s.next(&r, "$205", Pager::Off), Next::Show(5));
+        let above = Seeking {
+            above: true,
+            ..Seeking::default()
+        };
+        assert_eq!(above.next(&r, "$205", Pager::Ready), Next::Show(5));
+        assert_eq!(
+            s.next(&room(200..=300, true), "$205", Pager::Ready),
+            Next::Show(5)
+        );
         // Its time known, pages past it count toward giving up.
         let known = Seeking {
             time: Some(20),
@@ -476,37 +524,43 @@ mod tests {
             past: PAST,
             ..known.clone()
         };
-        assert_eq!(past.next(&r, "$20", true), Next::Missing(TOO_FAR));
+        assert_eq!(past.next(&r, "$20", Pager::Ready), Next::Missing(TOO_FAR));
         // Its time unknown: give up after a while, unless the engine is
         // still looking it up.
         let blind = Seeking {
             pages: BLIND,
             ..Seeking::default()
         };
-        assert_eq!(blind.next(&r, "$20", true), Next::Missing(TOO_FAR));
+        assert_eq!(blind.next(&r, "$20", Pager::Ready), Next::Missing(TOO_FAR));
         let locating = Seeking {
             locating: true,
             ..blind
         };
-        assert_eq!(locating.next(&r, "$20", true), Next::Page);
-        assert_eq!(known.next(&room(200..=300, false), "$20", true), Next::Page);
+        assert_eq!(locating.next(&r, "$20", Pager::Ready), Next::Page);
+        assert_eq!(
+            known.next(&room(200..=300, false), "$20", Pager::Ready),
+            Next::Page
+        );
         // The start: look again once, then it's not there.
         let start = room(100..=300, true);
-        assert_eq!(s.next(&start, "$20", true), Next::Settle(201));
+        assert_eq!(s.next(&start, "$20", Pager::Ready), Next::Settle(201));
         // Not until a moment has passed.
         let just = Seeking {
             ended: Some((201, Instant::now())),
             ..Seeking::default()
         };
-        assert_eq!(just.next(&start, "$20", true), Next::Wait);
+        assert_eq!(just.next(&start, "$20", Pager::Ready), Next::Wait);
         let settled = Seeking {
             ended: Some((201, Instant::now() - SETTLE)),
             ..Seeking::default()
         };
-        assert_eq!(settled.next(&start, "$20", true), Next::Missing(MISSING));
+        assert_eq!(
+            settled.next(&start, "$20", Pager::Ready),
+            Next::Missing(MISSING)
+        );
         // More came in meanwhile: look again.
         assert_eq!(
-            settled.next(&room(90..=300, true), "$20", true),
+            settled.next(&room(90..=300, true), "$20", Pager::Ready),
             Next::Settle(211)
         );
     }
@@ -578,6 +632,21 @@ mod tests {
         // Opening another room ends the jump.
         let _ = app.update(Msg::Open("!a:h".into()));
         assert!(app.jumping.is_none());
+    }
+
+    #[test]
+    fn a_message_among_the_oldest_loaded_waits_for_a_page_above_it() {
+        let (mut app, rx) = opened(200..=300, false);
+        let _ = app.update(Msg::Jump("$150".into()));
+        assert!(page_done(&mut app));
+        app.engine_event(snapshot("!b:h", 148..=300, false));
+        let _ = app.update(Msg::JumpTick);
+        assert!(app.seeking(), "a page above it first");
+        assert!(page_done(&mut app));
+        app.engine_event(snapshot("!b:h", 100..=300, false));
+        let _ = app.update(Msg::JumpTick);
+        assert_eq!(app.jumped_to(), Some("$150"));
+        assert_eq!(pages(&sent(&rx)), 2);
     }
 
     #[test]
@@ -682,6 +751,13 @@ mod tests {
         let _ = app.update(Msg::Jump("$250".into()));
         let _ = app.update(Msg::CancelJump);
         assert_eq!(app.jumped_to(), Some("$250"));
+        let _ = app.update(Msg::Escape);
+        assert_eq!(app.jumped_to(), Some("$250"));
+        // Escape stops a search as Cancel does.
+        let _ = app.update(Msg::Jump("$20".into()));
+        assert!(app.seeking());
+        let _ = app.update(Msg::Escape);
+        assert!(app.jumping.is_none());
     }
 
     #[test]

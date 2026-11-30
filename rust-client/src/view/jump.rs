@@ -10,12 +10,20 @@ use iced::{
     widget::{button, column, container, progress_bar, row, text},
 };
 
-fn day(ms: i64) -> String {
-    chrono::DateTime::from_timestamp_millis(ms)
-        .unwrap_or_default()
-        .with_timezone(&chrono::Local)
-        .format("%-d %b %Y")
-        .to_string()
+/// When `ms` was, beside `other`: a date, or a time when they're on the
+/// same day.
+fn when(ms: i64, other: i64) -> String {
+    let local = |ms| {
+        chrono::DateTime::from_timestamp_millis(ms)
+            .unwrap_or_default()
+            .with_timezone(&chrono::Local)
+    };
+    let (at, beside) = (local(ms), local(other));
+    if at.date_naive() == beside.date_naive() {
+        at.format("%H:%M").to_string()
+    } else {
+        at.format("%-d %b %Y").to_string()
+    }
 }
 
 impl App {
@@ -28,11 +36,13 @@ impl App {
                 let oldest = r.posts().next().map(|p| p.time);
                 let newest = r.posts().next_back().map(|p| p.time);
                 let caption = match (s.time, oldest) {
-                    (Some(t), Some(o)) => {
-                        format!("Finding the message from {}… back to {}", day(t), day(o))
-                    }
-                    (None, Some(o)) => format!("Finding the message… back to {}", day(o)),
-                    (Some(t), None) => format!("Finding the message from {}…", day(t)),
+                    (Some(t), Some(o)) => format!(
+                        "Finding the message from {}… back to {}",
+                        when(t, o),
+                        when(o, t)
+                    ),
+                    (None, Some(o)) => format!("Finding the message… back to {}", when(o, 0)),
+                    (Some(t), None) => format!("Finding the message from {}…", when(t, 0)),
                     (None, None) => "Finding the message…".to_owned(),
                 };
                 // How much of the way back to its time is loaded.

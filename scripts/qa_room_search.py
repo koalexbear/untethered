@@ -89,22 +89,9 @@ def check_room_search(tmp,hs,page,room,native,hdr,http,messages,restart,words,lo
     assert not any("/context/" in p or "/event/" in p or "/search" in p for p in paths),paths
     print("Searched on this device only: #media-proof from its start. Both encrypted rooms decrypted; 150 newer messages; retired wording absent; "
           "one current-room result for 'saffron comet', no homeserver search or event fetch.",flush=True)
-    click(hit)
-    def edited(ws,w):
-        # The small grey "(edited)" after the text needs its own reading.
-        at=point(ws,w)
-        return at and any(v=="edited" for v,_,_ in line_words(ui.image(),*at))
-    locate("exact edited reply highlighted with context",lambda ws:edited(ws,"launch")
-           and point(ws,"beacon") and point(ws,"briefing") and point(ws,"match"))
-    # A reply the timeline already holds opens in place (replies.rs jump());
-    # otherwise the client fetches its context: then for the base, not the edit.
-    contexts=[p for p in paths if "/context/" in p]
-    assert contexts in ([],[f"/_matrix/client/v3/rooms/{room}/context/{reply}"]),paths
-    how=f"fetched the context of base reply {reply} (not edit {edit})" if contexts else "opened the loaded reply in place, no context fetch"
-    print(f"Search result {how}; screen showed 'Saffron comet launch' and 'Context beacon'.",flush=True)
-    tap("results")
-    click(locate("retained search results",result))
-    locate("reopened result in context",lambda ws:point(ws,"launch") and point(ws,"match") and point(ws,"beacon"))
+    # While the results show, three messages arrive and an offscreen row
+    # above the reading bookmark grows; Return to timeline puts the reading
+    # position back.
     new=messages(["While away one","While away two","While away three"])
     # The bookmark may be the clipped row above the first OCR-readable one.
     # Grow an offscreen row, not the bookmark itself.
@@ -137,3 +124,27 @@ def check_room_search(tmp,hs,page,room,native,hdr,http,messages,restart,words,lo
     below=f" (below the new {shift} px unread banner)" if shift else ""
     print(f"Reading position restored: Ledger {anchor:03} at y={y} before search, y={yy} after return{below}, "
           f"despite three new messages and Ledger {above:03} expanding to five lines above it.",flush=True)
+    # Opening a hit jumps the room's own timeline to it (replies.rs),
+    # highlighted as the search match; Search opens again on its results.
+    tap("search")
+    locate("search panel",panel)
+    paths.clear()
+    submit("saffron comet")
+    hit=locate("the edited result again",result)
+    click(hit)
+    def edited(ws,w):
+        # The small grey "(edited)" after the text needs its own reading.
+        at=point(ws,w)
+        return at and any(v=="edited" for v,_,_ in line_words(ui.image(),*at))
+    locate("exact edited reply highlighted in the timeline",lambda ws:edited(ws,"launch")
+           and point(ws,"beacon") and point(ws,"briefing") and point(ws,"match"))
+    # A reply the timeline already holds is scrolled to; otherwise the client
+    # looks it up while it loads older pages: the base, not the edit.
+    contexts=[p for p in paths if "/context/" in p]
+    assert contexts in ([],[f"/_matrix/client/v3/rooms/{room}/context/{reply}"]),paths
+    how=f"looked up base reply {reply} (not edit {edit}) and paged to it" if contexts else "scrolled to the loaded reply, no lookup"
+    print(f"Search result {how}; the timeline showed 'Saffron comet launch' and 'Context beacon'.",flush=True)
+    tap("search")
+    click(locate("retained search results",result))
+    locate("reopened result in the timeline",lambda ws:point(ws,"launch") and point(ws,"match") and point(ws,"beacon"))
+    print("Search opened again on the same result, which jumped to it again.",flush=True)

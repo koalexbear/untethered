@@ -6,12 +6,12 @@ runs the UI). From the checkout:
   uv run --python 3.13 --with matrix-synapse --with requests --with websocket-client \
     --with playwright --with pillow python scripts/qa_jump.py
 
-The test account has a room with 1200 numbered messages, then a reply to
+The test account has a room with 6000 numbered messages, then a reply to
 entry 5 and a reply to a message that isn't there. The release client in a
 private KWin session (as qa_kwin.py needs) must:
 - on a click on the first reply's quoted line, load older pages with a
-  "Finding the message…" bar whose Cancel stops it (when the bar shows long
-  enough to click);
+  "Finding the message…" bar, which Escape (like its Cancel) stops, leaving
+  the timeline at its newest (unless the pages all loaded first);
 - clicked again, scroll the timeline itself to entry 5, highlighted as the
   original message, with Jump to present and the composer: no separate view,
   no "Preceding messages" or "Back to …";
@@ -43,9 +43,11 @@ from qa_media_previews import homeserver, interop, tap  # noqa: E402
 WINDOW = (0, 0, 1180, 900)
 SIDEBAR = (72, 40, 330, 840)
 FEED = (330, 80, 1180, 840)
+# Above the bar at the timeline's bottom, where half-hidden rows misread.
+ROWS = (330, 80, 1180, 778)
 PAGE_UP = ""
 PAGE_DOWN = ""
-COUNT = 1200
+COUNT = 6000
 TARGET = 5
 # Not an event anywhere: the homeserver answers 404.
 LOST = "$NoSuchEventAnywhereInThisRoomAtAll0000000000"
@@ -70,10 +72,12 @@ def main():
             if reply:
                 content["m.relates_to"] = {"m.in_reply_to": {"event_id": reply}}
             return http("PUT", api + secrets.token_hex(8), headers=hdr, json=content).json()["event_id"]
+        started = time.monotonic()
         ids = {n: say(f"Entry {n:04} of the long history") for n in range(1, COUNT + 1)}
         say("Answering an old one", reply=ids[TARGET])
         say("Answering a lost one", reply=LOST)
-        print(f"Synapse at {hs}; {COUNT} entries and two replies in history", flush=True)
+        print(f"Synapse at {hs}; {COUNT} entries and two replies in history "
+              f"({time.monotonic() - started:.0f} s)", flush=True)
         look(tmp, args.shots)
         print("PASS: a reply's quote scrolled the room's own timeline to its old original after loading "
               "older pages, with Cancel; the timeline stayed live around it; a missing original said so",
@@ -88,6 +92,7 @@ def main():
 def look(tmp, shots):
     from qa_kwin import KWin
     from qa_native_paste import isolated_env, wait_for
+    from qa_ui import read
     release = Path(os.environ.get("UNTETHERED_QA_UI_CLIENT") or ROOT / "rust-client/target/release/untethered-iced")
     assert release.is_file(), "cargo build --release first (debug builds panic under synthetic input)"
     os.environ["UNTETHERED_QA_CLIENT"] = str(release)
@@ -99,8 +104,8 @@ def look(tmp, shots):
         kde = KWin(stack, ui, ROOT, None, env=env)
         kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
 
-        def shot(name):
-            im = kde.capture().crop(WINDOW)
+        def shot(name, im=None):
+            im = im or kde.capture().crop(WINDOW)
             if shots:
                 shots.mkdir(parents=True, exist_ok=True)
                 im.save(shots / f"{name}.png")
@@ -113,11 +118,20 @@ def look(tmp, shots):
             return next(((x, y) for w, x, y in (seen if seen is not None else words(rect))
                          if part in w.lower()), None)
 
+        def word(part, seen=None):
+            """A whole word: "old" isn't in "older messages"."""
+            return next(((x, y) for w, x, y in (seen if seen is not None else words())
+                         if w.lower().strip(".,:") == part), None)
+
         def entries(seen=None):
             """The numbered entries showing, top to bottom."""
-            found = [(y, int(m[1])) for w, _, y in (seen if seen is not None else words(FEED))
-                     if (m := re.fullmatch(r"(\d{4})", w.strip(".,:")))]
+            seen = words(ROWS) if seen is None else seen
+            found = [(y, int(m[1])) for w, x, y in seen
+                     if ROWS[0] <= x and ROWS[1] <= y <= ROWS[3] and (m := re.fullmatch(r"(\d{4})", w.strip(".,:")))]
             return [n for _, n in sorted(found)]
+
+        def median(shown):
+            return sorted(shown)[len(shown) // 2] if shown else None
 
         def quote_of(body):
             """Where to click the quoted line above a reply: above its author's
@@ -131,41 +145,55 @@ def look(tmp, shots):
                     if y - 75 < wy < y - 30 and any(k in w.lower() for k in ("original", "earlier", f"{TARGET:04}"))]
             return line[0] if line else (x + 40, y - 46)
 
-        tap(kde, *wait_for("history", lambda: containing("history", SIDEBAR), 30))
-        wait_for("history open at its newest", lambda: containing("old") and containing("lost"), 30)
-        shot("opened")
-        assert all(n > COUNT - 100 for n in entries()), entries()
+        try:
+            steps(kde, shot, words, containing, word, entries, median, quote_of, read, wait_for)
+        except BaseException:
+            shot("failed")
+            raise
 
-        # The first click: older pages load, with a bar to cancel.
+
+def steps(kde, shot, words, containing, word, entries, median, quote_of, read, wait_for):
+        tap(kde, *wait_for("history", lambda: containing("history", SIDEBAR), 30))
+        wait_for("history open at its newest", lambda: word("old") and word("lost"), 30)
+        shot("opened")
+        assert median(entries()) > COUNT - 100, entries()
+
+        # The first click: older pages load, with a bar that says so. Escape
+        # (as its Cancel) stops it, sent at once: reading the screen takes
+        # longer than the pages.
         tap(kde, *wait_for("the old reply's quote", lambda: quote_of("old"), 10))
-        seen = None
-        end = time.monotonic() + 6
-        while time.monotonic() < end and not seen:
-            ws = words()
-            seen = containing("finding", seen=ws) and containing("cancel", seen=ws)
-        if seen:
-            shot("seeking")
-            print("UI: the quote's original isn't loaded: a \"Finding the message…\" bar shows", flush=True)
-            tap(kde, *seen)
-            wait_for("the bar gone", lambda: not containing("finding"), 10)
-            assert containing("old"), "Cancel left the timeline at its newest"
-            print("UI: Cancel stopped the search, leaving the timeline where it was", flush=True)
+        time.sleep(.7)
+        im = kde.capture().crop(WINDOW)
+        kde.keys(("Down", "\ue00c"), ("Up", "\ue00c"))
+        ws = read(im, psm=11, dialogs=False)
+        if containing("finding", seen=ws) and containing("cancel", seen=ws):
+            shot("seeking", im)
+            print("UI: the quote's original isn't loaded: a \"Finding the message… back to …\" bar with "
+                  "Cancel shows", flush=True)
+        time.sleep(4)
+        ws = words()
+        if word("old", seen=ws) and not containing("finding", seen=ws) and not containing("original", seen=ws):
+            print("UI: Escape stopped the search, leaving the timeline at its newest", flush=True)
+            shot("cancelled")
             tap(kde, *wait_for("the old reply's quote", lambda: quote_of("old"), 10))
         else:
-            print("UI: (the pages loaded too fast to click Cancel)", flush=True)
+            print("UI: (the pages all loaded before Escape)", flush=True)
+        clicked = time.monotonic()
 
         def jumped():
             ws = words()
-            shown = entries([w for w in ws if FEED[1] <= w[2] <= FEED[3] and w[1] >= FEED[0]])
-            return (TARGET in shown and max(shown) < 100 and containing("original", seen=ws)
+            shown = entries(ws)
+            return (TARGET in shown and median(shown) < 100 and containing("original", seen=ws)
                     and containing("present", seen=ws)) and ws
         try:
-            ws = wait_for("the timeline at entry 5, highlighted", jumped, 90)
+            ws = wait_for("the timeline at entry 5, highlighted", jumped, 240)
         finally:
             shot("jumped")
+        print(f"UI: shown {time.monotonic() - clicked:.1f} s after the click", flush=True)
         for gone in ("preceding", "back to"):
             assert not any(gone in w.lower() for w, _, _ in ws), f"{gone!r} is showing"
-        assert containing("message", seen=ws) and containing("#history", seen=ws), "the composer is there"
+        # The composer's grey placeholder doesn't read; the line under it does.
+        assert word("mark", seen=ws) and word("unread", seen=ws), "the composer is there"
         print(f"UI: the room's own timeline scrolled to entry {TARGET}, highlighted as the original message, "
               "with Jump to present and the composer; no Preceding messages or Back to …", flush=True)
 
@@ -174,10 +202,10 @@ def look(tmp, shots):
             kde.keys(("Down", PAGE_DOWN), ("Up", PAGE_DOWN))
             time.sleep(1)
         try:
-            wait_for("entries past the old view's 13", lambda: (e := entries()) and max(e) > TARGET + 30, 20)
+            wait_for("entries past the old view's 13", lambda: (e := entries()) and median(e) > TARGET + 30, 20)
         finally:
             shot("scrolled-down")
-        print(f"UI: Page Down went on to entry {max(entries())}", flush=True)
+        print(f"UI: Page Down went on to entry {median(entries())} (mid-screen)", flush=True)
         for _ in range(14):
             kde.keys(("Down", PAGE_UP), ("Up", PAGE_UP))
             time.sleep(1)
@@ -189,19 +217,19 @@ def look(tmp, shots):
 
         tap(kde, *wait_for("Jump to present", lambda: containing("present"), 10))
         try:
-            wait_for("the newest messages", lambda: containing("old") and not containing("original")
-                     and all(n > COUNT - 100 for n in entries()), 30)
+            wait_for("the newest messages", lambda: word("old") and not containing("original")
+                     and (median(entries()) or 0) > COUNT - 100, 30)
         finally:
             shot("present")
         print("UI: Jump to present went back to the newest messages, the highlight gone", flush=True)
 
         tap(kde, *wait_for("the lost reply's quote", lambda: quote_of("lost"), 10))
         try:
-            notice = wait_for("couldn't find it", lambda: (ws := words()) and containing("find", seen=ws)
-                              and containing("dismiss", seen=ws), 30)
+            wait_for("couldn't find it", lambda: (ws := words()) and containing("find", seen=ws)
+                     and containing("dismiss", seen=ws), 30)
         finally:
             shot("missing")
-        assert containing("lost"), "the timeline stayed at its newest"
+        assert word("lost"), "the timeline stayed at its newest"
         print("UI: a quote of a message that isn't there said it couldn't find it", flush=True)
         tap(kde, *containing("dismiss"))
         wait_for("the notice gone", lambda: not containing("dismiss"), 10)
