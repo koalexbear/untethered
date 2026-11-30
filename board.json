@@ -1,5 +1,19 @@
 {
- "claims": {},
+ "claims": {
+  "camera-native-format": {
+   "branch": "camera-native-format",
+   "claimed": "2026-11-30T17:43:36Z",
+   "notes": [],
+   "owner": "camera-native-format",
+   "paths": [
+    "rust-client/src/desktop_call/room_video.rs"
+   ],
+   "status": "working",
+   "title": "Capture fixed-format PipeWire cameras at their native size before scaling preview and call video",
+   "updated": "2026-11-30T17:43:36Z",
+   "worktree": ".opencode/worktrees/camera-native-format"
+  }
+ },
  "done": [
   {
    "branch": "main",

@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| camera-native-format | Capture fixed-format PipeWire cameras at their native size before scaling preview and call video | camera-native-format | `camera-native-format` | working | 2026-11-30T17:43:36Z | `rust-client/src/desktop_call/room_video.rs` |
 
 ## Done
 
