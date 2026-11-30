@@ -1,5 +1,24 @@
 {
- "claims": {},
+ "claims": {
+  "share-window-resize": {
+   "branch": "share-window-resize",
+   "claimed": "2026-11-30T18:21:29Z",
+   "notes": [],
+   "owner": "share-window-resize",
+   "paths": [
+    "docs/calls.md",
+    "experiments/rtc-audio/README.md",
+    "rust-client/src/desktop_call/room_video.rs",
+    "scripts/qa_share_transitions.py",
+    "scripts/qa_window_pattern.py",
+    "scripts/qa_window_share.py"
+   ],
+   "status": "working",
+   "title": "Keep live window shares working across resize and window state changes",
+   "updated": "2026-11-30T18:21:29Z",
+   "worktree": ".opencode/worktrees/share-window-resize"
+  }
+ },
  "done": [
   {
    "branch": "main",

@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| share-window-resize | Keep live window shares working across resize and window state changes | share-window-resize | `share-window-resize` | working | 2026-11-30T18:21:29Z | `docs/calls.md`, `experiments/rtc-audio/README.md`, `rust-client/src/desktop_call/room_video.rs`, `scripts/qa_share_transitions.py`, `scripts/qa_window_pattern.py`, `scripts/qa_window_share.py` |
 
 ## Done
 
