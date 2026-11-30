@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| receipt-tip | Receipt pictures' Seen by hover clear of the message toolbar | main-session | `claude/receipt-tip` | review | 2026-11-30T15:12:31Z | `rust-client/src/view/receipts.rs`, `scripts/qa_read_avatars.py` |
+Nothing claimed.
 
 ## Done
 
+- 2026-11-30 **receipt-tip** Receipt pictures' Seen by hover clear of the message toolbar (main-session): merged as 512b970 and pushed to main
 - 2026-11-30 **read-avatars** Read receipts as profile pictures (Element style), a choice beside Seen by (read-avatars): merged as 66eedf6 and pushed to main
 - 2026-11-30 **fix-voice-roster-blink** Voice channel participants vanish and come back without anyone leaving (voice-roster-blink): merged as 006dfba and pushed to main
 - 2026-11-30 **viewer-context-menu** Right-click menu for the media shown in the viewer (viewer-context-menu): merged as 006dfba and pushed to main
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **known-gaps** Known gaps: rail folders, viewer line, member pictures, old room keys (gaps-sweep): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **keybinds** Rebindable shortcuts, global mute and deafen (keybinds): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **fixture-sweep** Fixtures that rotted under N4, N7 and S1 (fixture-sweep): merged as d8ea716 (via branch overnight), pushed to main
-- 2026-11-29 **fix-read-state-qa** qa_read_state.py waits for a name S1 retired (fix-read-state-qa): merged as d8ea716 (via branch overnight), pushed to main

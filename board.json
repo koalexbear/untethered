@@ -1,20 +1,5 @@
 {
- "claims": {
-  "receipt-tip": {
-   "branch": "claude/receipt-tip",
-   "claimed": "2026-11-30T15:08:03Z",
-   "notes": [],
-   "owner": "main-session",
-   "paths": [
-    "rust-client/src/view/receipts.rs",
-    "scripts/qa_read_avatars.py"
-   ],
-   "status": "review",
-   "title": "Receipt pictures' Seen by hover clear of the message toolbar",
-   "updated": "2026-11-30T15:12:31Z",
-   "worktree": ".claude/worktrees/receipt-tip"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -969,6 +954,15 @@
    "owner": "read-avatars",
    "result": "merged as 66eedf6 and pushed to main",
    "title": "Read receipts as profile pictures (Element style), a choice beside Seen by"
+  },
+  {
+   "branch": "claude/receipt-tip",
+   "claimed": "2026-11-30T15:08:03Z",
+   "finished": "2026-11-30T15:17:27Z",
+   "id": "receipt-tip",
+   "owner": "main-session",
+   "result": "merged as 512b970 and pushed to main",
+   "title": "Receipt pictures' Seen by hover clear of the message toolbar"
   }
  ]
 }
