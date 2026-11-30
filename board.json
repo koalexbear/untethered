@@ -1,44 +1,5 @@
 {
- "claims": {
-  "read-avatars": {
-   "branch": "claude/read-avatars",
-   "claimed": "2026-11-30T14:15:43Z",
-   "notes": [
-    {
-     "at": "2026-11-30T14:41:08Z",
-     "by": "read-avatars",
-     "text": "Implemented (uncommitted yet): Appearance > Read receipts (Seen by default | Profile pictures), settings.json receipts. Live fixture scripts/qa_read_avatars.py: placement, live moves, tooltip, list all seen working; full rerun in progress, then the five checks and a --compare run for Dark/text unchanged."
-    },
-    {
-     "at": "2026-11-30T14:47:07Z",
-     "by": "read-avatars",
-     "text": "Ready for review: d6cb4ce on claude/read-avatars (main 006dfba). Five checks pass; qa_read_avatars.py PASS; qa_themes --compare shows Dark/Seen by unchanged. Notes: side-session-notes/.../read-avatars.md"
-    }
-   ],
-   "owner": "read-avatars",
-   "paths": [
-    "README.md",
-    "docs/messaging.md",
-    "docs/settings-and-alerts.md",
-    "rust-client/src/avatars.rs",
-    "rust-client/src/forward.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/reading.rs",
-    "rust-client/src/settings.rs",
-    "rust-client/src/switcher.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/gallery.rs",
-    "rust-client/src/view/hover.rs",
-    "rust-client/src/view/receipts.rs",
-    "rust-client/src/view/settings_pages.rs",
-    "scripts/qa_read_avatars.py"
-   ],
-   "status": "review",
-   "title": "Read receipts as profile pictures (Element style), a choice beside Seen by",
-   "updated": "2026-11-30T14:47:07Z",
-   "worktree": ".claude/worktrees/read-avatars"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -984,6 +945,15 @@
    "owner": "voice-roster-blink",
    "result": "merged as 006dfba and pushed to main",
    "title": "Voice channel participants vanish and come back without anyone leaving"
+  },
+  {
+   "branch": "claude/read-avatars",
+   "claimed": "2026-11-30T14:15:43Z",
+   "finished": "2026-11-30T14:57:00Z",
+   "id": "read-avatars",
+   "owner": "read-avatars",
+   "result": "merged as 66eedf6 and pushed to main",
+   "title": "Read receipts as profile pictures (Element style), a choice beside Seen by"
   }
  ]
 }

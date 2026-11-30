@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| read-avatars | Read receipts as profile pictures (Element style), a choice beside Seen by | read-avatars | `claude/read-avatars` | review | 2026-11-30T14:47:07Z | `README.md`, `docs/messaging.md`, `docs/settings-and-alerts.md`, `rust-client/src/avatars.rs`, `rust-client/src/forward.rs`, `rust-client/src/main.rs`, `rust-client/src/reading.rs`, `rust-client/src/settings.rs`, `rust-client/src/switcher.rs`, `rust-client/src/view.rs`, `rust-client/src/view/gallery.rs`, `rust-client/src/view/hover.rs`, `rust-client/src/view/receipts.rs`, `rust-client/src/view/settings_pages.rs`, `scripts/qa_read_avatars.py` |
+Nothing claimed.
 
 ## Done
 
+- 2026-11-30 **read-avatars** Read receipts as profile pictures (Element style), a choice beside Seen by (read-avatars): merged as 66eedf6 and pushed to main
 - 2026-11-30 **fix-voice-roster-blink** Voice channel participants vanish and come back without anyone leaving (voice-roster-blink): merged as 006dfba and pushed to main
 - 2026-11-30 **viewer-context-menu** Right-click menu for the media shown in the viewer (viewer-context-menu): merged as 006dfba and pushed to main
 - 2026-11-30 **jump-in-timeline** Jump to a message in the live timeline instead of a focused view (jump-in-timeline): merged as 006dfba and pushed to main
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **keybinds** Rebindable shortcuts, global mute and deafen (keybinds): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **fixture-sweep** Fixtures that rotted under N4, N7 and S1 (fixture-sweep): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **fix-read-state-qa** qa_read_state.py waits for a name S1 retired (fix-read-state-qa): merged as d8ea716 (via branch overnight), pushed to main
-- 2026-11-29 **calls-c5** Popout stream window (c5-popout): merged as d8ea716 (via branch overnight), pushed to main
