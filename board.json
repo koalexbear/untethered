@@ -19,9 +19,9 @@
     "rust-client/src/main.rs",
     "scripts/qa_edit_focus*.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Up-to-edit puts the cursor at the end; closing the edit box refocuses the composer",
-   "updated": "2026-11-30T12:10:52Z",
+   "updated": "2026-11-30T12:15:13Z",
    "worktree": ".claude/worktrees/edit-focus"
   },
   "fix-tray-focus": {
