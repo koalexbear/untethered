@@ -8,9 +8,9 @@
    "paths": [
     "rust-client/src/desktop_call/room_video.rs"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Capture fixed-format PipeWire cameras at their native size before scaling preview and call video",
-   "updated": "2026-11-30T17:51:20Z",
+   "updated": "2026-11-30T17:54:37Z",
    "worktree": ".opencode/worktrees/camera-native-format"
   }
  },
