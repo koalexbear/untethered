@@ -13,9 +13,9 @@
     "scripts/qa_window_pattern.py",
     "scripts/qa_window_share.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Keep live window shares working across resize and window state changes",
-   "updated": "2026-11-30T18:21:29Z",
+   "updated": "2026-11-30T18:32:58Z",
    "worktree": ".opencode/worktrees/share-window-resize"
   }
  },
