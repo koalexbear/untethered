@@ -53,6 +53,11 @@
      "at": "2026-11-30T11:50:44Z",
      "by": "claude/voice-roster-blink",
      "text": "Cause found (not the view switch): the desktop's call membership expiry is only 60 s past each 36-40 s renewal, judged by receivers against their own clock. A renewal >~20 s late (slow server, federation) or a clock that far apart drops the member until the next renewal arrives. Reproduced live with the observer's clock +30 s (LD_PRELOAD shim in new scripts/qa_voice_roster.py, --voice-roster). Fix: rtc_membership::EXPIRY_MARGIN_MS = 5 min; unit test in desktop_call/recovery.rs."
+    },
+    {
+     "at": "2026-11-30T12:07:01Z",
+     "by": "claude/voice-roster-blink",
+     "text": "Ready for review at f6cd90b (one commit on main 558ca0d, not pushed). Five checks pass. Live: --voice-roster with real view switching + observer clock +30 s: main missed Bruno 3 times (2.6/6.2/0.4 s); fixed: 35 switches, 516 visible samples, no gaps, leave shown in 0.2 s. --desktop-dm passes with the new renewal check (renewed 35 s after join, expiry 5.0 min out). Notes: side-session-notes/.../fix-voice-roster-blink.md"
     }
    ],
    "owner": "voice-roster-blink",
