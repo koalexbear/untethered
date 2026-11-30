@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| camera-native-format | Capture fixed-format PipeWire cameras at their native size before scaling preview and call video | camera-native-format | `camera-native-format` | review | 2026-11-30T17:54:37Z | `rust-client/src/desktop_call/room_video.rs` |
+Nothing claimed.
 
 ## Done
 
+- 2026-11-30 **camera-native-format** Capture fixed-format PipeWire cameras at their native size before scaling preview and call video (camera-native-format): merged as aca072c and pushed to main; requested mode first, tested fallback with real Cam Link and encrypted room-camera fixture
 - 2026-11-30 **fix-nvenc-streaming** Use NVENC for high-resolution screen shares with negotiated H.264 support (fix-nvenc-streaming): merged as bc91621 and pushed to main
 - 2026-11-30 **receipt-tip** Receipt pictures' Seen by hover clear of the message toolbar (main-session): merged as 512b970 and pushed to main
 - 2026-11-30 **read-avatars** Read receipts as profile pictures (Element style), a choice beside Seen by (read-avatars): merged as 66eedf6 and pushed to main
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **m9-polls** Polls: stable names and editing (polls-m9): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **m11-packs** Emoji packs: channel and personal packs, animation (packs-m11): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **known-gaps** Known gaps: rail folders, viewer line, member pictures, old room keys (gaps-sweep): merged as d8ea716 (via branch overnight), pushed to main
-- 2026-11-29 **keybinds** Rebindable shortcuts, global mute and deafen (keybinds): merged as d8ea716 (via branch overnight), pushed to main

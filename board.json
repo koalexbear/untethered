@@ -1,19 +1,5 @@
 {
- "claims": {
-  "camera-native-format": {
-   "branch": "camera-native-format",
-   "claimed": "2026-11-30T17:43:36Z",
-   "notes": [],
-   "owner": "camera-native-format",
-   "paths": [
-    "rust-client/src/desktop_call/room_video.rs"
-   ],
-   "status": "review",
-   "title": "Capture fixed-format PipeWire cameras at their native size before scaling preview and call video",
-   "updated": "2026-11-30T17:54:37Z",
-   "worktree": ".opencode/worktrees/camera-native-format"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -986,6 +972,15 @@
    "owner": "fix-nvenc-streaming",
    "result": "merged as bc91621 and pushed to main",
    "title": "Use NVENC for high-resolution screen shares with negotiated H.264 support"
+  },
+  {
+   "branch": "camera-native-format",
+   "claimed": "2026-11-30T17:43:36Z",
+   "finished": "2026-11-30T17:55:53Z",
+   "id": "camera-native-format",
+   "owner": "camera-native-format",
+   "result": "merged as aca072c and pushed to main; requested mode first, tested fallback with real Cam Link and encrypted room-camera fixture",
+   "title": "Capture fixed-format PipeWire cameras at their native size before scaling preview and call video"
   }
  ]
 }
