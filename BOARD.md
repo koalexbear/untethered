@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| emoji-name-clip | Show full emoji shortcodes in the software-rendered pack editor | opencode/emoji-name-clip | `opencode/emoji-name-clip` | working | 2026-11-30T08:31:47Z | `ROADMAP.md`, `rust-client/src/view/server_settings.rs`, `scripts/qa_server_settings.py` |
+Nothing claimed.
 
 ## Done
 
+- 2026-11-30 **emoji-name-clip** Show full emoji shortcodes in the software-rendered pack editor (opencode/emoji-name-clip): merged as 558ca0d and pushed to main; reproduced :blobv clipping on tiny-skia, verified full :blobwave: at 1180 and 760 px and renamed :wave: in picker and autocomplete
 - 2026-11-29 **readme-guide** Rewrite the README for new readers and move the detailed reference into topic guides (opencode/readme-guide): merged as 02a3368 and pushed to main; all 75 local links and heading anchors verified
 - 2026-11-29 **upload-image-editor** Crop, zoom and rotate upload previews across profile, banner and attachment pickers (opencode/upload-image-editor): merged as 7492c59 and pushed to main; Chromium upload pixels and local staging verified, desktop server-image QA passed
 - 2026-11-29 **s5-windows-updates** Package signed Windows builds with App Installer updates and upgrade QA (opencode/s5-windows-updates): merged as 654a069 and pushed to main; signed MSIX pairs and tamper detection checked, native Windows install/upgrade with session preservation still unverified
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **calls-c2** Whole-system stream audio (c2-system-audio): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **calls-c1** Hardware video encoding and codec (c1-encoding): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **U6** Call stage polish (u6-stage): merged as d8ea716 (via branch overnight), pushed to main
-- 2026-11-29 **U4** Go Live sheet and Watch Stream (u4-go-live): merged as d8ea716 (via branch overnight), pushed to main

@@ -1,21 +1,5 @@
 {
- "claims": {
-  "emoji-name-clip": {
-   "branch": "opencode/emoji-name-clip",
-   "claimed": "2026-11-30T08:09:39Z",
-   "notes": [],
-   "owner": "opencode/emoji-name-clip",
-   "paths": [
-    "ROADMAP.md",
-    "rust-client/src/view/server_settings.rs",
-    "scripts/qa_server_settings.py"
-   ],
-   "status": "working",
-   "title": "Show full emoji shortcodes in the software-rendered pack editor",
-   "updated": "2026-11-30T08:31:47Z",
-   "worktree": ".opencode/worktrees/emoji-name-clip"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -907,6 +891,15 @@
    "owner": "opencode/readme-guide",
    "result": "merged as 02a3368 and pushed to main; all 75 local links and heading anchors verified",
    "title": "Rewrite the README for new readers and move the detailed reference into topic guides"
+  },
+  {
+   "branch": "opencode/emoji-name-clip",
+   "claimed": "2026-11-30T08:09:39Z",
+   "finished": "2026-11-30T08:32:23Z",
+   "id": "emoji-name-clip",
+   "owner": "opencode/emoji-name-clip",
+   "result": "merged as 558ca0d and pushed to main; reproduced :blobv clipping on tiny-skia, verified full :blobwave: at 1180 and 760 px and renamed :wave: in picker and autocomplete",
+   "title": "Show full emoji shortcodes in the software-rendered pack editor"
   }
  ]
 }
