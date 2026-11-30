@@ -17,7 +17,8 @@ client, through the QA control map and OCR:
   tooltip, never Quinn nor the line's author;
 - as receipts arrive (Sam reads the fifth line; Pippa posts a sixth and
   Theodore reads it) the pictures move down, and no line of text moves;
-- hovering the pictures names the readers; a click lists them all, latest
+- hovering the pictures names the readers under them, clear of the row's
+  hover toolbar (a short one-name tip too); a click lists them all, latest
   first, with when they read; Escape closes the list;
 - in Light, Ash and Onyx (screenshots), and after a restart, as saved;
 - back on Seen by: the text returns and the pictures go.
@@ -211,12 +212,20 @@ def run(shots, world):
             print("Live: Sam's picture moved to the fifth line and Theodore's to the new sixth, "
                   "no line of text moved", flush=True)
 
-            # Hover names them; a click lists them; Escape closes the list.
-            at = c.layout.centre(receipts()[events[2]])
-            kde.actions("pointer", [{"type": "pointerMove", "x": at[0], "y": at[1]}])
-            time.sleep(1.5)
-            tip = {w for w, _, _ in c.words((BOX[2] - 420, at[1] - 70, BOX[2], at[1] - 8))}
-            save(shots, "tooltip", c.grab())
+            # Hover names them, under the pictures, where the row's toolbar
+            # (which rises above the row, left of them) can't cover it: a
+            # short "Seen by Theodore" too. A click lists them; Escape
+            # closes the list.
+            def hover_tip(event, name):
+                at = c.layout.centre(receipts()[event])
+                kde.actions("pointer", [{"type": "pointerMove", "x": at[0], "y": at[1]}])
+                time.sleep(1.5)
+                tip = {w for w, _, _ in c.words((BOX[2] - 420, at[1] + 8, BOX[2], at[1] + 60))}
+                save(shots, f"tooltip-{name}", c.grab())
+                return at, tip
+            _, tip = hover_tip(sixth, "short")
+            assert {"seen", "theodore"} <= tip, f"the short tooltip reads {sorted(tip)}"
+            at, tip = hover_tip(events[2], "long")
             assert {"seen", "wren", "victor", "uma"} <= tip, f"the tooltip reads {sorted(tip)}"
             tap(kde, *at)
             c.wait_for("the readers' list", lambda: c.layout.get("readers"), 10)
