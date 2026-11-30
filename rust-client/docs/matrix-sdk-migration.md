@@ -735,7 +735,7 @@ Those marked *(0.20)* are new in 0.20.
 | gomuks call | Where the client uses it | matrix-sdk equivalent | Status |
 | --- | --- | --- | --- |
 | `create_room` | Space and channel setup (`community.rs`) | `Client::create_room` from the App's `createRoom` body; space edges with `send_state_event_for_key(SpaceChildEventContent)` | Done |
-| `get_event_context` | Opening a reply's original or a mention beyond loaded history (`replies.rs`) | `Room::event_with_context`; better, a second `Timeline` with `TimelineFocus::Event` that paginates both ways | Done (`event_with_context`) |
+| `get_event_context` | Opening a reply's original or a mention beyond loaded history (`replies.rs`) | Replaced: a jump pages the room's own `Timeline` back until the event is there; `Room::event_with_context` only says whether this account can see it and when it was sent (`Command::Locate`) | Done |
 | `get_media_config` | Upload size limit (`account.rs`, `transfers.rs`) | `Client::load_or_fetch_max_upload_size()` (cached) | Done |
 | `get_room_state` | Members and power levels (`main.rs`, `moderation.rs`, `permissions.rs`), call memberships (`desktop_call.rs`, `incoming.rs`), community setup | A fresh `/state` read (`get_state_events`) into `RoomState`; summaries carry the power levels from the store; `Room::subscribe_to_state_events` *(0.20)* for calls | Done |
 | `get_rtc_transports` | "Check call server support" (`main.rs`), call setup (`desktop_call.rs`) | `Client::discover_rtc_transports` (MSC4143 `/rtc/transports`); the well-known variant is `Client::rtc_foci()` | Done |

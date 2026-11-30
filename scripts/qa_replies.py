@@ -324,11 +324,16 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                 return max(quotes,key=lambda p:p[1],default=None)
             click(locate("original link for "+body,find))
         def check_marker(marker):
+            # The room's own timeline scrolls to it, highlighted ("Original
+            # message" above it), with what came after it below.
             locate("highlighted original in its actual history",lambda ws:
-                   lines(ws,"original") and lines(ws,"older") and lines(ws,"beacon") and
+                   lines(ws,"original") and lines(ws,"beacon") and
                    any(0<y-lines(ws,"beacon")[0][1]<54 for _,y in lines(ws,marker)))
         def latest():
-            click(locate("return to recent timeline",lambda ws:next(iter(lines(ws,"latest")),None)))
+            # Jump to present shows once the jump left the timeline a screen
+            # or more up; nearer, the replies are on screen already.
+            try:click(wait_for("jump to present",lambda:next(iter(lines(words(),"present")),None),5))
+            except RuntimeError:pass
             locate("reply timeline restored",edited_rows)
         paths.clear()
         jump_above("meridian");check_marker("amber");latest()
@@ -364,6 +369,7 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
             print(f"Restarted Untethered: fetched exact /context/{target}; original 'Beacon original' "
                   f"followed by '{marker.title()} waypoint' on screen.",flush=True)
             if target==second:
-                click(locate("earlier context",lambda ws:next(iter(lines(ws,"preceding")),None)))
+                # What led up to it is right above, in the same timeline.
+                x("key","--window",win,"Page_Up")
                 locate("both originals in preceding context",lambda ws:len(lines(ws,"beacon"))==2 and lines(ws,"cobalt"))
             latest()

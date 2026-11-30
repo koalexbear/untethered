@@ -124,7 +124,7 @@ impl App {
             #[cfg(target_os = "linux")]
             self.minimize_call();
             self.close_mentions();
-            self.close_original();
+            self.end_jump();
             self.clear_search();
             self.setup = Some(Form {
                 kind,

@@ -50,10 +50,13 @@ votes go both ways between Untethered and Element.
 **Replies:** Hover a message, click **Reply**, type your response, and send.
 The bar above the composer shows who you’re replying to; its **×** (Cancel
 reply) keeps your text. Click the quoted line above a reply to jump to the
-exact Matrix event. If it
-is outside the loaded timeline, Untethered loads that part of the room’s
-history from the homeserver. **Preceding messages** shows what led up to it, and
-**Back to latest** returns to the conversation.
+exact Matrix event: the timeline scrolls to it and highlights it, and you can
+scroll on either way or reply from there. If it is further back than what's
+loaded, Untethered loads older messages until it gets there, showing how far
+back it has reached; **Cancel** (or Escape) stops. A message that was deleted,
+or sent before you joined, gets a short notice instead. **Jump to present**
+takes you back to the newest messages. Notifications, the mentions inbox,
+pins, search results and message links jump the same way.
 
 **Edits:** Hover one of your sent text messages or replies and click **Edit**.
 Press Enter or **save edit** to update it in place; **cancel** or Escape discards
@@ -167,7 +170,6 @@ nothing ([live test on KWin](../scripts/qa_search_index.py),
 Untethered says which rooms were searched where and how far back (an
 encrypted room "from its start" once all of it is here), and an open search
 runs again as indexing reaches further. **Load older history** loads more of
-the encrypted ones at once and searches again. Open a result to see it in
-context, in its room.
-**Back to results** keeps your query; **Return to timeline** takes you back to
-where you were reading.
+the encrypted ones at once and searches again. Open a result to jump to it in
+its room's timeline; opening Search again in that room brings the same results
+back. **Return to timeline** takes you back to where you were reading.

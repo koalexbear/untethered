@@ -328,9 +328,10 @@ pub enum Command {
         id: i64,
         room: String,
     },
-    /// Messages around an event outside the loaded timeline, as
-    /// [`Event::Context`].
-    Context {
+    /// When an event was sent, as [`Event::Located`] (a jump to it,
+    /// replies.rs); fails if this account can't see it in `room` or the
+    /// rooms it was upgraded from.
+    Locate {
         id: i64,
         room: String,
         event: String,
@@ -590,11 +591,11 @@ pub enum Event {
         id: i64,
         options: LoginOptions,
     },
-    /// Messages around `event`, oldest first.
-    Context {
+    /// When `event` was sent (ms since the epoch).
+    Located {
         room: String,
         event: String,
-        messages: Vec<Message>,
+        time: i64,
     },
     /// The account's read receipt preference.
     ReadSharing(bool),
@@ -1882,17 +1883,10 @@ impl Engine {
                 })
                 .await
             }
-            Command::Context { id, room, event } => {
-                let sources = self.sources.clone();
+            Command::Locate { id, room, event } => {
                 self.job(id, move |client, _, events| async move {
-                    let messages = messaging::context(&client, &room, &event, &sources).await?;
-                    let _ = events
-                        .send(Event::Context {
-                            room,
-                            event,
-                            messages,
-                        })
-                        .await;
+                    let time = messaging::locate(&client, &room, &event).await?;
+                    let _ = events.send(Event::Located { room, event, time }).await;
                     Ok(())
                 })
                 .await

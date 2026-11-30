@@ -181,8 +181,10 @@ def look(tmp, shots):
             shot("hit-opened")
         print("UI: a word search found it too, and the hit opened old-archive at the file", flush=True)
 
-        # Search opens from the timeline, not from a message's context.
-        tap(kde, *wait_for("Back to latest", lambda: containing(MAIN, "latest"), 10))
+        # The hit opened in the room's own timeline; back at its newest
+        # messages (Jump to present shows only a screen or more up).
+        if at := containing(MAIN, "present"):
+            tap(kde, *at)
         wait_for("the timeline", lambda: not has(MAIN, "viewing", "older"), 20)
         search("from:enzo has:file", lambda: containing(MAIN, "device") and containing(MAIN, "older")
                and containing(MAIN, "matches") and not containing(MAIN, "secret"), "nothing yet")

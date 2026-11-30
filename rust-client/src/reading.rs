@@ -162,7 +162,6 @@ impl App {
             || self.setup.is_some()
             || self.mentions.is_some()
             || self.search.is_some()
-            || self.original.is_some()
             || self.reporting.is_some()
             || self.scrolled_away
             || self.writing_read(&self.selected)

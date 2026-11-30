@@ -132,23 +132,13 @@ impl App {
             self.inline.reset();
             self.inline.room.clone_from(&self.selected);
         }
-        // The messages the timeline shows: the window of the room's history,
-        // or of the context around a message jumped to.
-        let original = self.original.as_ref().filter(|c| c.room == self.selected);
-        let history = original.and_then(|c| c.slice.as_ref()).unwrap_or(room);
+        // The messages the timeline shows: the window of the room's history.
+        let history = room;
         let range = self.timeline_range(history);
-        // What's on screen loads first: around the message jumped to, or as
-        // far up the window as the timeline is scrolled.
-        let focus = original
-            .and_then(|c| {
-                history
-                    .posts()
-                    .position(|p| p.event_id.as_deref() == Some(c.event.as_str()))
-            })
-            .unwrap_or_else(|| {
-                let span = range.len().saturating_sub(1) as f32;
-                range.end.saturating_sub(1) - (self.inline.depth.clamp(0., 1.) * span) as usize
-            });
+        // What's on screen loads first: as far up the window as the
+        // timeline is scrolled.
+        let span = range.len().saturating_sub(1) as f32;
+        let focus = range.end.saturating_sub(1) - (self.inline.depth.clamp(0., 1.) * span) as usize;
         let mut shown: Vec<(usize, PreviewRef)> = history
             .posts_in(range.clone())
             .enumerate()

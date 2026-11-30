@@ -52,7 +52,7 @@ impl App {
         if !self.logged_in || !self.verified || !self.connected {
             return;
         }
-        self.close_original();
+        self.end_jump();
         self.clear_search();
         self.mentions.get_or_insert(Inbox {
             hits: vec![],
@@ -143,7 +143,7 @@ impl App {
             self.refresh_mentions();
         }
     }
-    pub fn open_mention(&mut self, room: String, id: String) -> bool {
+    pub fn open_mention(&mut self, room: String, id: String) {
         if !self.logged_in
             || !self.verified
             || !self.live.list.contains_key(&room)
@@ -152,14 +152,13 @@ impl App {
                 .as_ref()
                 .is_some_and(|i| i.hits.iter().any(|h| h.room == room && h.event == id))
         {
-            return false;
+            return;
         }
         self.close_mentions();
         self.clear_search();
         self.section = Section::All;
         self.open(room);
-        self.jump(id);
-        true
+        self.start_jump(id);
     }
 }
 

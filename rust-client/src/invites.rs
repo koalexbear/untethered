@@ -107,7 +107,7 @@ impl App {
         if !room.space {
             self.open(id);
             if let Some(event) = self.joined_event.take() {
-                self.jump(event);
+                self.start_jump(event);
             }
         }
         self.reconcile();

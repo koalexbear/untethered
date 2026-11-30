@@ -32,6 +32,8 @@ struct Measure {
     name: Option<String>,
     geometry: Option<(Rectangle, f32, f32)>,
     row: Option<(Id, f32)>,
+    /// The found row's height.
+    height: f32,
     enter: bool,
     inside: bool,
     visible: bool,
@@ -45,6 +47,7 @@ impl Measure {
             name: None,
             geometry: None,
             row: None,
+            height: 0.,
             enter: false,
             inside: false,
             visible: false,
@@ -55,6 +58,9 @@ impl Measure {
 struct Reading {
     name: Option<String>,
     row: Option<(Id, f32)>,
+    height: f32,
+    /// The view's height.
+    view: f32,
     top: f32,
     max: f32,
     visible: bool,
@@ -99,16 +105,19 @@ impl Operation<Reading> for Measure {
                 })
             {
                 self.row = Some((id.clone(), y));
+                self.height = bounds.height;
                 self.name = self.rows.as_ref().and_then(|rows| rows.get(id).cloned());
                 self.visible = y + bounds.height > top && y < top + view.height;
             }
         }
     }
     fn finish(&self) -> Outcome<Reading> {
-        let (_, top, max) = self.geometry.unwrap_or_default();
+        let (view, top, max) = self.geometry.unwrap_or_default();
         Outcome::Some(Reading {
             name: self.name.clone(),
             row: self.row.clone(),
+            height: self.height,
+            view: view.height,
             top,
             max,
             visible: self.visible,
@@ -139,6 +148,37 @@ pub fn visible_at_tail(timeline: Id, event: &str) -> Task<bool> {
     ))
     .map(|m| m.visible && (m.max - m.top).abs() <= 1.)
 }
+/// Where a row of `height` starting `y` down the content goes when
+/// revealed in a view `view` high: its top that far down the view, centred
+/// when it fits, else a little below the view's top.
+fn reveal_at(y: f32, height: f32, view: f32) -> f32 {
+    const MARGIN: f32 = 16.;
+    y - ((view - height) / 2.).max(MARGIN.min(view / 4.))
+}
+
+/// Scroll the timeline to a message's row (a jump, replies.rs). Does
+/// nothing if the row isn't there.
+pub fn reveal(timeline: Id, event: &str) -> Task<crate::Msg> {
+    operate(Measure::new(
+        timeline.clone(),
+        Some(Id::from(format!("post-{event}"))),
+    ))
+    .then(move |m| {
+        let Some((_, y)) = m.row else {
+            return Task::none();
+        };
+        let top = reveal_at(y, m.height, m.view);
+        // Bottom-anchored: the offset counts up from the newest message.
+        operation::scroll_to(
+            timeline.clone(),
+            operation::AbsoluteOffset {
+                x: None,
+                y: Some((m.max - top).clamp(0., m.max)),
+            },
+        )
+    })
+}
+
 pub fn restore_row(timeline: Id, mut b: Bookmark) -> Task<crate::Msg> {
     b.tail = false;
     restore(timeline, b)
@@ -167,4 +207,19 @@ pub fn restore(timeline: Id, b: Bookmark) -> Task<crate::Msg> {
             },
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reveal_at;
+
+    #[test]
+    fn a_revealed_row_is_centred_when_it_fits() {
+        // 100 high in a 500 high view: 200 above it.
+        assert_eq!(reveal_at(1000., 100., 500.), 800.);
+        // Taller than the view: its top just below the view's top.
+        assert_eq!(reveal_at(1000., 900., 500.), 984.);
+        // Never above the content's top (scroll_to clamps the offset).
+        assert!(reveal_at(10., 20., 500.) < 0.);
+    }
 }

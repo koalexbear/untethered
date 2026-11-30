@@ -81,7 +81,7 @@ impl App {
             self.reset_directory();
             self.leave_permission_panel();
             self.editing = None;
-            self.close_original();
+            self.end_jump();
             self.editor = text_editor::Content::new();
             self.loaded.clear();
             self.timeline_end = None;

@@ -4,7 +4,7 @@
 use super::{Account, Command, Connection, Event, Failure, Recovery, run};
 use crate::{
     App, Msg, Request, account, community::Step, moderation::Flight,
-    permissions::Flight as Flight2, replies::Original, room_state::RoomState, rooms,
+    permissions::Flight as Flight2, room_state::RoomState,
 };
 
 /// The gomuks path's message for the same failure.
@@ -127,10 +127,6 @@ impl App {
             Request::ReadState(room, None) => {
                 let room = room.clone();
                 self.command(|id| Command::MarkUnread { id, room }, request);
-            }
-            Request::Context(room, event) => {
-                let (room, event) = (room.clone(), event.clone());
-                self.command(|id| Command::Context { id, room, event }, request);
             }
             Request::MediaConfig => self.command(|id| Command::UploadLimit { id }, request),
             Request::Members(room) => {
@@ -426,11 +422,7 @@ impl App {
             }
             Event::Devices(list) => self.sdk_ui.devices = Some(list),
             Event::LoginOptions { id, options } => self.sdk_login_options(id, options),
-            Event::Context {
-                room,
-                event,
-                messages,
-            } => self.engine_context(room, event, messages),
+            Event::Located { room, event, time } => self.jump_located(&room, &event, time),
             Event::ReadSharing(public) => self.read_sharing.set_from_engine(public),
             Event::Setting(value) => self.settings.synced(value),
             Event::Typing { room, users } => self.typing_seen(room, users),
@@ -660,10 +652,9 @@ impl App {
                 self.invite_answered(room, false, result.is_ok())
             }
             (Request::FollowUpgrade(_), result) => self.followed(result.is_ok()),
-            (Request::Context(..), Ok(())) => {}
-            (Request::Context(..), Err(_)) => {
-                self.status =
-                    "Could not load the selected message. Try opening it again.".into();
+            (Request::Locate(..), Ok(())) => {}
+            (Request::Locate(room, event), Err(failure)) => {
+                self.jump_unlocated(&room, &event, failure)
             }
             (Request::ShareReads(public, revision), Ok(())) => {
                 self.read_sharing.saved(public, revision)
@@ -784,27 +775,6 @@ impl App {
             (Request::StartDm, result) => self.dm_started(result),
             _ => {}
         }
-    }
-
-    /// Messages around a reply's original, for "View original" when it is
-    /// outside the loaded timeline.
-    fn engine_context(&mut self, room: String, event: String, messages: Vec<super::Message>) {
-        if self.selected != room {
-            return;
-        }
-        let mut slice = rooms::Room::default();
-        slice.apply_engine(messages, false);
-        if slice.by_id(&event).is_none() {
-            self.status = "The original message is unavailable in this room.".into();
-            return;
-        }
-        self.status.clear();
-        self.original = Some(Original {
-            room,
-            event,
-            slice: Some(slice),
-            preceding: false,
-        });
     }
 }
 
@@ -1262,41 +1232,22 @@ mod tests {
             panic!("expected a report")
         };
         assert_eq!((event.as_str(), reason.as_str()), ("$1", "spam"));
-        app.engine_event(Event::Context {
+        // Jumping to a message that isn't loaded looks it up while it pages
+        // back (replies.rs).
+        let _ = app.update(Msg::Jump("$0".into()));
+        assert!(
+            std::iter::from_fn(|| rx.try_recv().ok())
+                .any(|c| matches!(c, Command::Locate { event, .. } if event == "$0"))
+        );
+        app.engine_event(Event::Located {
             room: room.clone(),
             event: "$0".into(),
-            messages: vec![Message {
-                row: 1,
-                event_id: Some("$0".into()),
-                sender: "@you:example".into(),
-                sender_name: None,
-                sender_avatar: None,
-                time: 0,
-                body: "original".into(),
-                formatted: None,
-                kind: crate::engine::Kind::Text,
-                encrypted: true,
-                delivery: crate::engine::Delivery::Sent,
-                edited: false,
-                reply_to: None,
-                reactions: vec![],
-                text: true,
-                editable: false,
-                mentions: None,
-                edit_id: None,
-                edit_time: None,
-                receipts: vec![],
-                media: None,
-                from: None,
-                poll: None,
-                emote: false,
-            }],
+            time: 0,
         });
-        let original = app.original.as_ref().expect("the original opens");
-        assert_eq!(
-            original.slice.as_ref().unwrap().by_id("$0").unwrap().body,
-            "original"
-        );
+        assert!(app.seeking());
+        let _ = app.update(Msg::CancelJump);
+        assert!(app.jumping.is_none());
+        while rx.try_recv().is_ok() {}
 
         // Call server discovery is a typed request.
         let _ = app.update(Msg::CheckCalls);

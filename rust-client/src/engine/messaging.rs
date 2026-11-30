@@ -1,6 +1,6 @@
 //! Messaging features beyond sending: reactions and edits (through the
 //! room's matrix-sdk-ui Timeline), reports, read receipts and the unread
-//! flag, events around a message outside the loaded timeline, and the
+//! flag, when a message outside the loaded timeline was sent, and the
 //! account's read receipt and typing notice preferences.
 use super::{Delivery, Event, Failure, Kind, Message, Reply, media::Sources};
 use async_channel::Sender;
@@ -81,30 +81,15 @@ pub async fn mark_unread(client: &Client, room: &str) -> Result<(), Failure> {
         .map_err(|e| http(&e))
 }
 
-/// The event and up to 12 events on each side, from `/context`.
-pub async fn context(
-    client: &Client,
-    room: &str,
-    event: &str,
-    sources: &Sources,
-) -> Result<Vec<Message>, Failure> {
+/// When an event was sent, from `/context`: the homeserver answers only
+/// for an event this account may see.
+pub async fn locate(client: &Client, room: &str, event: &str) -> Result<i64, Failure> {
     // The event may be in an older room this one was upgraded from, whose
     // history the App shows above this room's (upgrades.rs).
     let mut first = None;
-    for (i, id) in super::upgrades::lineage(client, room)
-        .await
-        .iter()
-        .enumerate()
-    {
-        match context_in(client, id, event, sources).await {
-            Ok(mut messages) => {
-                if i > 0 {
-                    for m in &mut messages {
-                        m.from = Some(id.clone());
-                    }
-                }
-                return Ok(messages);
-            }
+    for id in super::upgrades::lineage(client, room).await {
+        match locate_in(client, &id, event).await {
+            Ok(time) => return Ok(time),
             Err(failure) => {
                 first.get_or_insert(failure);
             }
@@ -113,33 +98,21 @@ pub async fn context(
     Err(first.unwrap_or(Failure::Unavailable))
 }
 
-async fn context_in(
-    client: &Client,
-    room: &str,
-    event: &str,
-    sources: &Sources,
-) -> Result<Vec<Message>, Failure> {
-    let me = client
-        .user_id()
-        .map(ToString::to_string)
-        .unwrap_or_default();
+async fn locate_in(client: &Client, room: &str, event: &str) -> Result<i64, Failure> {
     let room = self::room(client, room)?;
     let target = event_id(event)?;
     let context = room
-        .event_with_context(&target, false, UInt::from(12u32), None)
+        .event_with_context(&target, false, UInt::from(0u32), None)
         .await
         .map_err(|e| http(&e))?;
     let found = context.event.ok_or(Failure::Unavailable)?;
-    let ordered = context
-        .events_before
-        .iter()
-        .rev()
-        .chain(std::iter::once(&found))
-        .chain(context.events_after.iter());
-    Ok(ordered
-        .zip(1..)
-        .filter_map(|(event, row)| message(event, row, &me, sources))
-        .collect())
+    found
+        .raw()
+        .get_field::<matrix_sdk::ruma::MilliSecondsSinceUnixEpoch>("origin_server_ts")
+        .ok()
+        .flatten()
+        .map(|ts| u64::from(ts.0) as i64)
+        .ok_or(Failure::Unavailable)
 }
 
 /// A single event outside a Timeline, mapped like a timeline item.

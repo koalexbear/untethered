@@ -383,9 +383,14 @@ enum Msg {
     SaveEdit,
     CancelEdit,
     CancelReply,
+    /// Jump to a message in the open room's timeline (replies.rs).
     Jump(String),
+    /// Stop looking for the message jumped to, or dismiss the notice that
+    /// it couldn't be found.
+    CancelJump,
+    /// Look at a jump again: the room's start seemed reached a moment ago.
+    JumpTick,
     Latest,
-    Preceding,
     OpenSearch,
     SearchReady(String, search::Bookmark),
     SearchInput(String),
@@ -398,7 +403,6 @@ enum Msg {
     SearchIndex(search::index::Input),
     /// A hit: its room and event.
     SearchHit(String, String),
-    SearchResults,
     ReturnToReading,
     More,
     TimelineEdge(bool),
@@ -557,7 +561,8 @@ enum Request {
     Page(String),
     Members(String),
     Send(String, String, Option<rooms::Quote>),
-    Context(String, String),
+    /// When a message jumped to was sent (replies.rs).
+    Locate(String, String),
     Posting(permissions::Flight),
     Membership(moderation::Flight),
     Edit(String, String),
@@ -760,11 +765,16 @@ struct App {
     drafts: BTreeMap<String, String>,
     drafts_dirty: bool,
     reply_drafts: BTreeMap<String, rooms::Quote>,
-    original: Option<replies::Original>,
+    /// A jump to a message in the open room: looking for it, showing it
+    /// highlighted, or saying it couldn't be found (replies.rs).
+    jumping: Option<replies::Jump>,
     // Exclusive timestamp/row-ID boundary. None follows the latest message.
     timeline_end: Option<(i64, i64)>,
     timeline_restoring: bool,
     search: Option<search::Search>,
+    /// The search a hit was opened from, shown again when Search opens in
+    /// the same room (search.rs).
+    kept_search: Option<search::Search>,
     /// Background indexing of encrypted rooms for search.
     search_index: search::index::Indexing,
     mentions: Option<mentions::Inbox>,
@@ -927,10 +937,11 @@ impl App {
             drafts: Default::default(),
             drafts_dirty: false,
             reply_drafts: Default::default(),
-            original: None,
+            jumping: None,
             timeline_end: None,
             timeline_restoring: false,
             search: None,
+            kept_search: None,
             search_index: search::index::Indexing::load(),
             mentions: None,
             editing: None,
@@ -1022,7 +1033,6 @@ impl App {
             || !self.connected
             || r.end
             || count >= SCREENFUL
-            || self.original.is_some()
             || self.paging(&room)
             || self.auto_page_failed.as_ref() == Some(&room)
             || self.filled.get(&room).is_some_and(|last| *last >= count)
@@ -1056,7 +1066,7 @@ impl App {
         }
         #[cfg(target_os = "linux")]
         self.minimize_call();
-        self.close_original();
+        self.end_jump();
         self.close_viewer();
         self.scrolled_away = false;
         self.scrolled_far = false;
@@ -1321,8 +1331,9 @@ impl App {
                 token,
             } if self.verified && self.matrix_id == user && self.live.list.contains_key(&room) => {
                 let open = self.open_notice_room(room);
-                self.jump(event);
-                return Task::batch([open, self.raise_from_notice(token), self.anchor_history()]);
+                // Before raising: a window opened anew scrolls to it too.
+                let jump = self.jump(event);
+                return Task::batch([open, self.raise_from_notice(token), jump]);
             }
             #[cfg(target_arch = "wasm32")]
             Msg::AllowBrowserAlerts
@@ -1370,7 +1381,7 @@ impl App {
                 self.close_mentions();
                 self.section = Section::All;
                 self.clear_search();
-                self.close_original();
+                self.end_jump();
                 self.open(room);
                 return self.anchor_history();
             }
@@ -1447,7 +1458,6 @@ impl App {
                 #[cfg(target_arch = "wasm32")]
                 let was_verified = self.verified;
                 let was_connected = self.connected;
-                let jumped = matches!(event, engine::Event::Context { .. });
                 #[cfg(target_os = "linux")]
                 let video =
                     matches!(&event, engine::Event::CallFrame(f) if f["command"] == "video_redraw");
@@ -1464,9 +1474,6 @@ impl App {
                 #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
                 if let Some(focus) = self.voice_refocus() {
                     return focus;
-                }
-                if jumped && self.original.is_some() {
-                    return self.anchor_history();
                 }
                 // A call video tile has a new frame to upload (desktop_call.rs).
                 #[cfg(target_os = "linux")]
@@ -1997,7 +2004,7 @@ impl App {
             Msg::SavePlaces => self.persist_places(),
             Msg::AcceptInvite(id) => self.accept_invite(id),
             Msg::DeclineInvite(id) => self.decline_invite(id),
-            Msg::ReadingScroll(room, at) if room == self.selected && self.original.is_none() => {
+            Msg::ReadingScroll(room, at) if room == self.selected => {
                 if at.away {
                     // Scrolled up: the next return may start over (paging.rs).
                     self.restarted = None;
@@ -2039,11 +2046,8 @@ impl App {
                     i.shown = i.shown.saturating_add(50);
                 }
             }
-            Msg::MentionHit(room, id) => {
-                if self.open_mention(room, id) && self.original.is_some() {
-                    return self.anchor_history();
-                }
-            }
+            // The update carries the jump on (continue_jump).
+            Msg::MentionHit(room, id) => self.open_mention(room, id),
             Msg::ServerMenu(open) => self.server_menu = open,
             Msg::Escape if self.context_menu.is_open() => self.context_menu.dismiss(),
             Msg::Escape if self.order.held.is_some() => self.order = Default::default(),
@@ -2097,6 +2101,9 @@ impl App {
                     return self.explore(explore::Input::Close);
                 } else if self.reaction_picker.is_some() {
                     self.reaction_picker = None;
+                } else if self.jumping.is_some() && self.jumped_to().is_none() {
+                    // A jump still looking for its message, or its notice.
+                    self.end_jump();
                 } else if let Some(cancel) = self.escape_voice_message() {
                     return cancel;
                 } else if let Some(leave) = self.escape_stage() {
@@ -2232,7 +2239,6 @@ impl App {
             Msg::IndexSearch => self.index_search(),
             Msg::SearchIndex(input) => self.search_index_input(input),
             Msg::SearchHit(room, id) => return self.open_hit(room, id),
-            Msg::SearchResults => self.close_original(),
             Msg::ReturnToReading => return self.return_to_reading(),
             Msg::ReactionPicker(id) => {
                 let task = self.toggle_reaction_picker(id, false);
@@ -2281,24 +2287,20 @@ impl App {
                 }
             }
             Msg::Latest => {
-                self.close_original();
+                self.end_jump();
                 self.timeline_end = None;
                 self.scrolled_away = false;
                 self.scrolled_far = false;
                 return self.anchor_history();
             }
-            Msg::Preceding => {
-                if let Some(c) = &mut self.original {
-                    c.preceding = !c.preceding;
-                    return self.anchor_history();
+            Msg::Jump(id) => return self.jump(id),
+            Msg::CancelJump => {
+                if self.jumped_to().is_none() {
+                    self.end_jump();
                 }
             }
-            Msg::Jump(id) => {
-                self.jump(id);
-                if self.original.is_some() {
-                    return self.anchor_history();
-                }
-            }
+            // The update itself carries the jump on (continue_jump).
+            Msg::JumpTick => {}
             Msg::CancelReply => {
                 self.reply_drafts.remove(&self.selected);
             }
@@ -2308,13 +2310,11 @@ impl App {
                     .list
                     .get(&self.selected)
                     .and_then(|r| r.quote(&id))
-                    .or_else(|| self.original.as_ref()?.slice.as_ref()?.quote(&id))
                 {
                     self.reply_drafts.insert(self.selected.clone(), q);
                     if self.search.is_some() {
                         return self.return_to_reading().chain(operation::focus("composer"));
                     }
-                    self.close_original();
                     return operation::focus("composer");
                 }
             }
@@ -2350,7 +2350,7 @@ impl App {
             }
             Msg::TimelineRestored => self.timeline_restoring = false,
             Msg::TimelineEdge(older) => {
-                if self.timeline_restoring || self.original.is_some() || self.search.is_some() {
+                if self.timeline_restoring || self.seeking() || self.search.is_some() {
                     return Task::none();
                 }
                 let Some(room) = self.rooms().list.get(&self.selected) else {
@@ -2384,7 +2384,7 @@ impl App {
                 bookmark,
             } if room == self.selected
                 && from == self.timeline_end
-                && self.original.is_none()
+                && !self.seeking()
                 && self.search.is_none() =>
             {
                 self.timeline_end = to;
@@ -2411,8 +2411,6 @@ impl App {
             Msg::OpenLink(url) => {
                 if !self.open_permalink(&url) && !self.open_room_link(&url) {
                     rich::open(&url)
-                } else if self.original.is_some() {
-                    return self.anchor_history();
                 }
             }
             Msg::FollowUpgrade(room) => self.follow_upgrade(room),
@@ -2477,6 +2475,9 @@ impl App {
         self.prune_context_menu();
         // Previews and pictures for what's on screen now, also once a room's
         // messages arrive after it opened; both skip what they have.
+        // Before the scroll to a room's newest messages: showing the message
+        // jumped to replaces it (replies.rs).
+        let jump = self.continue_jump();
         let snap = if std::mem::take(&mut self.snap_to_newest) {
             self.anchor_history()
         } else {
@@ -2484,6 +2485,7 @@ impl App {
         };
         let task = Task::batch([
             snap,
+            jump,
             self.schedule_inline(),
             self.keep_paging(),
             self.bound_history(),
