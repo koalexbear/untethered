@@ -311,6 +311,68 @@ mod tests {
         assert!(!Rejoin::new(Lost::Media).fresh);
     }
 
+    /// What a renewal sends stays a member, for the call and the voice
+    /// channel's roster, in the eyes of someone who sees it two minutes
+    /// late (a slow homeserver, federation) or whose clock runs that far
+    /// ahead, until the next renewal could reach them. A 60 s expiry
+    /// lapsed 20 s after the next renewal was due: the member vanished from
+    /// the voice channel and came back. Once renewals stop, it does lapse.
+    #[test]
+    fn a_renewed_membership_outlasts_late_delivery_and_clock_skew() {
+        use futures_util::FutureExt;
+        use untethered_iced::rtc_membership::EXPIRY_MARGIN_MS;
+        let mut sent = Vec::new();
+        let mut rpc =
+            async |cmd: &'static str, body: Value| -> std::result::Result<Value, String> {
+                Ok(match (cmd, body.get("delay_ms")) {
+                    ("set_state", Some(_)) => json!("delay"),
+                    ("set_state", None) => {
+                        sent.push(body);
+                        json!("$renewed")
+                    }
+                    _ => Value::Null,
+                })
+            };
+        let service = Url::parse("https://rtc.example").unwrap();
+        let mut m = Membership::join(
+            "!r:h",
+            "@a:h",
+            "D",
+            &service,
+            LEASE.as_millis() as u32,
+            &mut rpc,
+        )
+        .now_or_never()
+        .unwrap()
+        .unwrap();
+        m.renew(&mut rpc).now_or_never().unwrap().unwrap();
+        drop(rpc);
+        let renewal = &sent.last().unwrap()["content"];
+        // Seen `ago` after it was sent, by the receiver's clock.
+        let seen = |ago: Duration| {
+            let mut content = renewal.clone();
+            let shift = ago.as_millis() as u64;
+            content["created_ts"] = (content["created_ts"].as_u64().unwrap() - shift).into();
+            json!({"type":EVENT_TYPE,"state_key":"_@a:h_D_m.call","sender":"@a:h",
+                "event_id":"$renewed","origin_server_ts":now() - shift,"content":content})
+        };
+        let listed = |e: &Value| {
+            let mut room = crate::rooms::Room {
+                voice: true,
+                ..Default::default()
+            };
+            room.voice_state(e);
+            room.voice_users().contains("@a:h")
+        };
+        // The next renewal goes out after RENEW_EVERY, at the next 4 s
+        // heartbeat, and may take up to 8 s.
+        let next = RENEW_EVERY + SECOND * 12;
+        let late = seen(next + SECOND * 120);
+        assert!(active_member(&late) && listed(&late));
+        let stopped = seen(Duration::from_millis(EXPIRY_MARGIN_MS) + SECOND);
+        assert!(!active_member(&stopped) && !listed(&stopped));
+    }
+
     #[test]
     fn only_our_current_membership_counts() {
         let m = |event: &str, content: Value| json!({"type":EVENT_TYPE,"sender":"@a:h","event_id":event,"origin_server_ts":now(),"content":content});

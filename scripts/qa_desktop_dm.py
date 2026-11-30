@@ -353,16 +353,22 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
             cmd("xdotool","mousemove","--window",win,str(x),str(y),"click","1",check=True)
             wait_for("original DM selected",lambda:"media-proof" in cmd("xdotool","getwindowname",win,text=True).stdout)
         else:
-            while time.time()*1000 < first["expiry"]+1200:
-                assert set(roster())=={alice,bob}, f"lost a member {int((time.time()*1000-first['expiry'])/1000+60)}s after join"
-                page.wait_for_timeout(400)
-            updated=lease()
-            assert updated["event"]!=first["event"] and updated["expiry"]>time.time()*1000
+            # The desktop renews its membership every 36-40 s, moving its
+            # absolute expiry five minutes past the renewal
+            # (rtc_membership.EXPIRY_MARGIN_MS), and both stay in the call.
+            joined=time.monotonic()
+            def renewed():
+                assert set(roster())=={alice,bob}, f"lost a member {time.monotonic()-joined:.0f} s after join"
+                now=lease()
+                return now if now and now["event"]!=first["event"] else None
+            updated=wait_for("the desktop's renewed membership",renewed,60)
+            assert updated["expiry"]>first["expiry"] and updated["expiry"]-time.time()*1000>4*60_000, (first,updated)
             sample=widget.evaluate("window.qaAudioStats()")
             assert sample["got480"] and sample["spectra"]-sample["last480"]<5
             received.clear()
             assert received.wait(3)
-            print("Both tones still present past the original 60-second membership expiry.",flush=True)
+            print(f"The desktop renewed its membership {time.monotonic()-joined:.0f} s after Element joined, "
+                  f"expiring {(updated['expiry']-time.time()*1000)/60_000:.1f} min later; both tones still present.",flush=True)
         if not live:pass  # Element already hung up.
         elif devices or network_ports or relay_links:widget.get_by_role("button",name="End call",exact=True).click(timeout=8000)
         else:click("Hang")
