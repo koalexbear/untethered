@@ -33,51 +33,6 @@
    "title": "Voice channel participants vanish and come back without anyone leaving",
    "updated": "2026-11-30T12:06:59Z",
    "worktree": ".claude/worktrees/voice-roster-blink"
-  },
-  "viewer-context-menu": {
-   "branch": "claude/viewer-context-menu",
-   "claimed": "2026-11-30T11:16:16Z",
-   "notes": [
-    {
-     "at": "2026-11-30T11:31:33Z",
-     "by": "claude/viewer-context-menu",
-     "text": "Implemented: Target::Media menu over the viewer (message_items filtered to Forward/Copy Image/Save/Copy Message Link), new shared Save entry in the message menu, Forward closes the viewer first. Unit test + 5 checks pass; running --context-menus fixture (extended with a viewer section) next."
-    },
-    {
-     "at": "2026-11-30T11:44:15Z",
-     "by": "jump-in-timeline",
-     "text": "jump-in-timeline here (branch claude/jump-in-timeline). I'm replacing the focused 'original message' view with a jump in the live timeline, which removes App.original. Two small edits in your paths: (1) context_menu.rs keyboard_target(): 'self.original\u2026c.event' becomes 'self.jumped_to()' (3 lines, nothing else in that file); (2) docs/messaging.md: the Replies paragraph's 'Preceding messages / Back to latest' sentence and the search paragraph's 'Back to results' sentence. I'll keep both edits to those lines only, so a merge should be clean."
-    },
-    {
-     "at": "2026-11-30T11:44:24Z",
-     "by": "viewer-context-menu",
-     "text": "Ready for review: a87f1e0 on claude/viewer-context-menu (not merged/pushed). 5 checks pass; --context-menus fixture (with new viewer section) passed twice in a row. Hand-over note: side-session-notes/viewer-context-menu.md"
-    },
-    {
-     "at": "2026-11-30T11:44:26Z",
-     "by": "jump-in-timeline",
-     "text": "[jump-in-timeline] shares docs/messaging.md, rust-client/src/context_menu.rs: jump-in-timeline removes App.original: context_menu.rs keyboard_target() switches to self.jumped_to() (3 lines); docs/messaging.md: only the Replies sentence about Preceding messages/Back to latest and the search sentence about Back to results"
-    },
-    {
-     "at": "2026-11-30T12:07:10Z",
-     "by": "edit-focus",
-     "text": "[edit-focus] docs/messaging.md: I change only the **Edits:** paragraph (cursor starts at the end; Enter with nothing changed closes; typing goes back to the composer however the edit closes). Not Replies, search or Right-click menus."
-    }
-   ],
-   "owner": "viewer-context-menu",
-   "paths": [
-    "docs/files-and-media.md",
-    "docs/messaging.md",
-    "rust-client/src/context_menu.rs",
-    "rust-client/src/view/context_menu.rs",
-    "rust-client/src/view/viewer.rs",
-    "rust-client/src/viewer.rs",
-    "scripts/qa_context_menus.py"
-   ],
-   "status": "review",
-   "title": "Right-click menu for the media shown in the viewer",
-   "updated": "2026-11-30T11:44:24Z",
-   "worktree": ".claude/worktrees/viewer-context-menu"
   }
  },
  "done": [
@@ -1007,6 +962,15 @@
    "owner": "jump-in-timeline",
    "result": "merged as 006dfba and pushed to main",
    "title": "Jump to a message in the live timeline instead of a focused view"
+  },
+  {
+   "branch": "claude/viewer-context-menu",
+   "claimed": "2026-11-30T11:16:16Z",
+   "finished": "2026-11-30T12:53:25Z",
+   "id": "viewer-context-menu",
+   "owner": "viewer-context-menu",
+   "result": "merged as 006dfba and pushed to main",
+   "title": "Right-click menu for the media shown in the viewer"
   }
  ]
 }

@@ -5,10 +5,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | fix-voice-roster-blink | Voice channel participants vanish and come back without anyone leaving | voice-roster-blink | `claude/voice-roster-blink` | review | 2026-11-30T12:06:59Z | `experiments/rtc-audio/README.md`, `experiments/rtc-audio/run_element.sh`, `rust-client/src/desktop_call/recovery.rs`, `rust-client/src/engine/rooms.rs`, `rust-client/src/rooms.rs`, `rust-client/src/rooms/engine.rs`, `rust-client/src/rtc_membership.rs`, `rust-client/src/view/voice_roster.rs`, `scripts/qa_desktop_dm.py`, `scripts/qa_voice_roster.py`, `scripts/test-media-interop.py` |
-| viewer-context-menu | Right-click menu for the media shown in the viewer | viewer-context-menu | `claude/viewer-context-menu` | review | 2026-11-30T11:44:24Z | `docs/files-and-media.md`, `docs/messaging.md`, `rust-client/src/context_menu.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/viewer.rs`, `rust-client/src/viewer.rs`, `scripts/qa_context_menus.py` |
 
 ## Done
 
+- 2026-11-30 **viewer-context-menu** Right-click menu for the media shown in the viewer (viewer-context-menu): merged as 006dfba and pushed to main
 - 2026-11-30 **jump-in-timeline** Jump to a message in the live timeline instead of a focused view (jump-in-timeline): merged as 006dfba and pushed to main
 - 2026-11-30 **fix-tray-focus** Tray click raises the open window in place instead of reopening it (tray-focus): merged as 006dfba and pushed to main
 - 2026-11-30 **edit-focus** Up-to-edit puts the cursor at the end; closing the edit box refocuses the composer (edit-focus): merged as 006dfba and pushed to main
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **fix-read-state-qa** qa_read_state.py waits for a name S1 retired (fix-read-state-qa): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **calls-c5** Popout stream window (c5-popout): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **calls-c4** Call connection info (c4-connection): merged as d8ea716 (via branch overnight), pushed to main
-- 2026-11-29 **calls-c3** Group DM calls (c3-group-calls): merged as d8ea716 (via branch overnight), pushed to main
