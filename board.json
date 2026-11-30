@@ -1,5 +1,20 @@
 {
- "claims": {},
+ "claims": {
+  "receipt-tip": {
+   "branch": "claude/receipt-tip",
+   "claimed": "2026-11-30T15:08:03Z",
+   "notes": [],
+   "owner": "main-session",
+   "paths": [
+    "rust-client/src/view/receipts.rs",
+    "scripts/qa_read_avatars.py"
+   ],
+   "status": "working",
+   "title": "Receipt pictures' Seen by hover clear of the message toolbar",
+   "updated": "2026-11-30T15:08:03Z",
+   "worktree": ".claude/worktrees/receipt-tip"
+  }
+ },
  "done": [
   {
    "branch": "main",
