@@ -1,24 +1,5 @@
 {
- "claims": {
-  "share-window-resize": {
-   "branch": "share-window-resize",
-   "claimed": "2026-11-30T18:21:29Z",
-   "notes": [],
-   "owner": "share-window-resize",
-   "paths": [
-    "docs/calls.md",
-    "experiments/rtc-audio/README.md",
-    "rust-client/src/desktop_call/room_video.rs",
-    "scripts/qa_share_transitions.py",
-    "scripts/qa_window_pattern.py",
-    "scripts/qa_window_share.py"
-   ],
-   "status": "review",
-   "title": "Keep live window shares working across resize and window state changes",
-   "updated": "2026-11-30T18:32:58Z",
-   "worktree": ".opencode/worktrees/share-window-resize"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -1000,6 +981,15 @@
    "owner": "camera-native-format",
    "result": "merged as aca072c and pushed to main; requested mode first, tested fallback with real Cam Link and encrypted room-camera fixture",
    "title": "Capture fixed-format PipeWire cameras at their native size before scaling preview and call video"
+  },
+  {
+   "branch": "share-window-resize",
+   "claimed": "2026-11-30T18:21:29Z",
+   "finished": "2026-11-30T18:52:27Z",
+   "id": "share-window-resize",
+   "owner": "share-window-resize",
+   "result": "merged as 99cec83 and pushed to main",
+   "title": "Keep live window shares working across resize and window state changes"
   }
  ]
 }
