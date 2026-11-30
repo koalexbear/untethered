@@ -20,7 +20,7 @@
    ],
    "status": "review",
    "title": "Use NVENC for high-resolution screen shares with negotiated H.264 support",
-   "updated": "2026-11-30T17:32:21Z",
+   "updated": "2026-11-30T17:33:19Z",
    "worktree": ".opencode/worktrees/fix-nvenc-streaming"
   }
  },
