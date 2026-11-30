@@ -81,6 +81,24 @@ impl Item {
 fn send(event: Event) -> Box<dyn Fn(&mut Item) + Send> {
     Box::new(move |item: &mut Item| item.send(event.clone()))
 }
+/// A menu entry that shows the window, with the click's token.
+fn send_shown(event: fn(Option<String>) -> Event) -> Box<dyn Fn(&mut Item) + Send> {
+    Box::new(move |item: &mut Item| item.send(event(click_token())))
+}
+/// The xdg-activation token the tray sent with this click, which Wayland
+/// needs before Untethered may bring its window forward (Plasma sends one).
+/// ksni knows it only while it handles the click, and it may arrive a moment
+/// after the click itself (ksni attaches one up to 20 ms late), so wait that
+/// long for it.
+fn click_token() -> Option<String> {
+    for _ in 0..25 {
+        if let Some(token) = ksni::current_xdg_activation_token() {
+            return Some(token);
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    None
+}
 impl ksni::Tray for Item {
     fn id(&self) -> String {
         crate::app_id::APP_ID.into()
@@ -132,7 +150,7 @@ impl ksni::Tray for Item {
         }
     }
     fn activate(&mut self, _x: i32, _y: i32) {
-        self.send(Event::Open);
+        self.send(Event::Open(click_token()));
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let now = self.now();
@@ -140,7 +158,7 @@ impl ksni::Tray for Item {
         let mut items = vec![
             StandardItem {
                 label: "Open Untethered".into(),
-                activate: send(Event::Open),
+                activate: send_shown(Event::Open),
                 ..Default::default()
             }
             .into(),
@@ -151,7 +169,7 @@ impl ksni::Tray for Item {
                 StandardItem {
                     label: format!("Answer {caller}"),
                     icon_name: "call-start".into(),
-                    activate: send(Event::Answer),
+                    activate: send_shown(Event::Answer),
                     ..Default::default()
                 }
                 .into(),

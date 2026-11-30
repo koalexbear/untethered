@@ -88,8 +88,13 @@ on screen every 40 ([live test](../scripts/qa_presence.py)).
 tray: a chat bubble with a red dot for mentions (every unread direct message
 counts, as on the server rail) or a white dot for other unread messages, and a
 green dot at the bottom during a call or while one rings (grey while you're
-muted or deafened). Hover it for the counts and the call; click it to open the
-window. Its menu has **Open Untethered**, **Mute**, **Deafen**, **Do Not
+muted or deafened). Hover it for the counts and the call; click it to bring
+the window to the front where it is, also when it's minimised or on another
+virtual desktop. Closed to the tray, the window opens again at its last size
+(and on X11 and Windows where it was; on Wayland the desktop places it). On
+Wayland an app may bring its window forward only with an activation token
+from the click, which KDE Plasma's panel sends; with panels that don't send
+one, the window opens anew in front instead. Its menu has **Open Untethered**, **Mute**, **Deafen**, **Do Not
 Disturb** and **Quit Untethered**, plus **Answer** and **Decline** while a call
 rings. Closing the window keeps Untethered running in the tray, as on Discord,
 so sync, notifications, ringing and calls carry on; **Quit** leaves any call

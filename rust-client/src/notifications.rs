@@ -1,8 +1,6 @@
 //! gomuks evaluates Matrix push rules on decrypted content. A room rule can
 //! mute ordinary chat without overriding the higher-priority mention rule.
 use crate::{App, Msg, Request, rooms::items};
-#[cfg(target_os = "linux")]
-mod activation;
 #[cfg(target_arch = "wasm32")]
 pub mod browser;
 #[cfg(target_os = "linux")]
@@ -501,30 +499,11 @@ impl App {
         self.update(Msg::Open(room))
     }
 
+    /// Show the window for a notification's click, raised with the click's
+    /// activation token where the desktop gave one (tray.rs).
     #[cfg(target_os = "linux")]
     pub(super) fn raise_from_notice(&mut self, token: Option<String>) -> Task<Msg> {
-        let Some(token) = token.filter(|s| !s.is_empty()) else {
-            return self.open_window();
-        };
-        let opened = if self.main_window_id().is_none() {
-            self.open_window()
-        } else {
-            Task::none()
-        };
-        let Some(id) = self.main_window_id() else {
-            return opened;
-        };
-        let activate =
-            iced::window::run(id, move |w| activation::activate(w, token)).then(move |activated| {
-                if activated {
-                    Task::none()
-                } else {
-                    iced::window::gain_focus(id)
-                }
-            });
-        opened
-            .chain(iced::window::minimize(id, false))
-            .chain(activate)
+        self.show_window(token.filter(|s| !s.is_empty()))
     }
 }
 

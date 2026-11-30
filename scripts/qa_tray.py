@@ -464,5 +464,130 @@ def edge_cases(root):
         assert kde.native.wait(timeout=15) == 0
 
 
+BLURPLE = (0x58, 0x65, 0xF2)
+PANEL_TOP = 945  # Plasma's panel runs along the bottom of the 1000 px screen.
+
+
+def panel_icon(kde):
+    """Where Plasma's panel shows the client's icon: the middle of its
+    blurple bubble, or None while it isn't drawn."""
+    shot = kde.capture()
+    px = shot.load()
+    hits = [(x, y) for y in range(PANEL_TOP, shot.height) for x in range(shot.width)
+            if max(abs(a - b) for a, b in zip(px[x, y], BLURPLE)) <= 12]
+    if len(hits) < 20:
+        return None
+    xs, ys = zip(*hits)
+    return sum(xs) // len(xs), sum(ys) // len(ys)
+
+
+_icon_at = {}
+
+
+def click_icon(kde, done, what, tries=3):
+    """Click the icon in Plasma's panel until `done()` holds. Under load
+    inputsynth or Plasma sometimes drops a click (the item gets no Activate),
+    so click again; the tries it took are printed. Plasma lightens the icon
+    under the pointer: then click where it was found last."""
+    for attempt in range(1, tries + 1):
+        at = panel_icon(kde) or _icon_at.get(id(kde))
+        at = at or wait_for("the icon in Plasma's panel", lambda: panel_icon(kde), 30)
+        _icon_at[id(kde)] = at
+        kde.click(*at)
+        try:
+            got = wait_for(what, done, 6)
+        except RuntimeError:
+            continue
+        if attempt > 1:
+            print(f"({what}: the click took {attempt} tries)", flush=True)
+        return got
+    raise RuntimeError(f"Timed out waiting for {what} after {tries} clicks on the tray icon")
+
+
+def raise_in_place(root):
+    """Clicking the icon in Plasma's panel brings the open window forward
+    where it is: Plasma sends the click's xdg-activation token, without which
+    a Wayland app can't raise its window and Untethered would open it anew
+    (moved to where KWin places new windows). The same window must come back
+    with the same place and size from behind another window, from another
+    virtual desktop and when minimised; closed to the tray, it opens again at
+    its size (Wayland leaves the place to KWin). No homeserver needed."""
+    import tempfile
+    from contextlib import ExitStack
+    release = root / "rust-client/target/release/untethered-iced"
+    if release.is_file():
+        os.environ.setdefault("UNTETHERED_QA_CLIENT", str(release))
+    with ExitStack() as stack:
+        tmp = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="untethered-tray-")))
+        (tmp / "seed").mkdir()
+        env = isolated_env(tmp, None, "wayland")
+        env["UNTETHERED_KEYRING"] = "off"
+        kde = KWin(stack, tmp, root, None, env=env, tray="plasma")
+        tray = Tray(kde)
+
+        def geometry(win):
+            info = kde.command("kdotool", "getwindowgeometry", win).stdout
+            return (tuple(map(int, re.search(r"Position: (-?\d+),(-?\d+)", info).groups())),
+                    tuple(map(int, re.search(r"Geometry: (\d+)x(\d+)", info).groups())))
+
+        def active():
+            return kde.command("kdotool", "getactivewindow", check=False).stdout.strip()
+
+        def windows():
+            return kde.command("kdotool", "search", "--title", "^Untethered", check=False).stdout.split()
+
+        def click():
+            return click_icon(kde, lambda: active() if active() in windows() else None,
+                              "an Untethered window focused after the click")
+
+        win = wait_for("window", lambda: windows() and windows()[0], 30)
+        kde.position(win, 300, 40, 1100, 760)
+        place = geometry(win)
+        wait_for("the icon in Plasma's panel", lambda: panel_icon(kde), 30)
+        # Another window opens over it and takes the focus.
+        stack.enter_context(child(["kwrite"], kde.env))
+        other = wait_for("KWrite focused", lambda: (a := active()) and a not in windows() and a, 20)
+        got = click()
+        assert got == win and windows() == [win], f"behind another window: opened anew ({win} -> {got})"
+        assert geometry(win) == place, f"behind another window: moved {place} -> {geometry(win)}"
+        print(f"Behind another window: the click raised the same window at {place}.", flush=True)
+
+        # On another virtual desktop: KWin switches there.
+        kde.command("qdbus6", "org.kde.KWin", "/VirtualDesktopManager",
+                    "org.kde.KWin.VirtualDesktopManager.createDesktop", "1", "Two")
+        wait_for("a second virtual desktop", lambda: kde.command("kdotool", "set_desktop_for_window", win, "2",
+                                                                 check=False).returncode == 0)
+        # KWin keeps a window it moved away active until something else is.
+        kde.command("kdotool", "windowactivate", other)
+        wait_for("the window away on desktop 2, KWrite focused on desktop 1",
+                 lambda: active() == other and kde.command("kdotool", "get_desktop").stdout.strip() == "1", 10)
+        got = click()
+        assert got == win and windows() == [win], f"on another desktop: opened anew ({win} -> {got})"
+        assert geometry(win) == place, f"on another desktop: moved {place} -> {geometry(win)}"
+        desktop = kde.command("kdotool", "get_desktop").stdout.strip()
+        print(f"On another virtual desktop: the click switched to desktop {desktop} and raised the same window.",
+              flush=True)
+
+        kde.command("kdotool", "windowminimize", win)
+        wait_for("the window minimised", lambda: active() != win, 10)
+        got = click()
+        assert got == win and windows() == [win], f"minimised: opened anew ({win} -> {got})"
+        assert geometry(win) == place, f"minimised: moved {place} -> {geometry(win)}"
+        print("Minimised: the click restored the same window in place.", flush=True)
+
+        kde.command("kdotool", "windowclose", win)
+        wait_for("window closed to the tray", lambda: not windows(), 10)
+        assert kde.native.poll() is None
+        got = click()
+        assert windows() == [got] and geometry(got)[1] == place[1], f"reopened at {geometry(got)}, closed at {place}"
+        print(f"Closed to the tray: the click opened it again at its size {place[1]}, at {geometry(got)[0]}.", flush=True)
+        tray.click("Quit")
+        assert kde.native.wait(timeout=15) == 0
+
+
 if __name__ == "__main__":
-    edge_cases(Path(__file__).resolve().parent.parent)
+    import sys
+    root = Path(__file__).resolve().parent.parent
+    if "--raise" not in sys.argv:
+        edge_cases(root)
+    raise_in_place(root)

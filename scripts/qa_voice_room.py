@@ -582,8 +582,9 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
             kde=None
             if wayland:
                 from qa_kwin import KWin
+                # The sharer's desktop has Plasma's panel and tray (qa_window_share.popout_tray).
                 kde=KWin(stack,d,root,backend,env=env,screencast=ptt!="wayland",native_log=log,
-                         global_shortcuts=ptt=="wayland")
+                         global_shortcuts=ptt=="wayland",tray="plasma" if share else False)
             prefix=link.prefix if reconnect and i==1 else ()
             desks.append(Desktop(stack,root,env,i,kde,prefix=prefix,log=log,pipe=16384 if processing and i==0 else None))
             if log:desks[-1].stats=logs

@@ -128,8 +128,8 @@ fn run(events: Sender<Event>, shown: Arc<Mutex<Snapshot>>, ready: Sender<Option<
         return;
     };
     let ids = [
-        (open.id().clone(), Event::Open),
-        (entries.answer.id().clone(), Event::Answer),
+        (open.id().clone(), Event::Open(None)),
+        (entries.answer.id().clone(), Event::Answer(None)),
         (entries.decline.id().clone(), Event::Decline),
         (entries.mute.id().clone(), Event::Mute),
         (entries.deafen.id().clone(), Event::Deafen),
@@ -149,7 +149,7 @@ fn run(events: Sender<Event>, shown: Arc<Mutex<Snapshot>>, ready: Sender<Option<
             ..
         } = e
         {
-            let _ = events.try_send(Event::Open);
+            let _ = events.try_send(Event::Open(None));
         }
     }));
     // SAFETY: plain Win32 calls on this thread's own message queue.
