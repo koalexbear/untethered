@@ -19,12 +19,23 @@ image, the same editor opens before upload. Profile pictures start with a
 square crop and banners with a wide one. **Use original** keeps the file
 as you picked it. [Image editor test](../scripts/qa_image_editor.py).
 
+GIFs, animated WebP and animated PNG play in both panes. Drag the ends of
+**Trim animation** to keep a frame range. The preview loops that range;
+click the range to scrub or use **Pause** to crop a still frame. **Edited
+size** measures the actual encoded file locally and shows how far over the
+limit it is. **Apply crop** becomes available when the result fits. Edited
+animations are saved as GIFs.
+
 Uploads are sequential, with up to 10 staged files per room and a 64 MiB/file cap
-(lower if the homeserver advertises a smaller limit). Click a received file’s
+(lower if the homeserver advertises a smaller limit, e.g. Synapse's
+`max_upload_size` in `homeserver.yaml`). Profile and server pictures also
+have an 8 MiB cap; custom emoji and stickers have a 1 MiB cap. Click a received file’s
 name or its **Download** button to save it. Preview mode simulates a send locally; it never uploads.
 
-If a file is too large, the composer shows its name, size, and the limit
-in bytes. Valid files from the same selection stay staged. If none fit,
+An oversized editable image (up to 96 MiB of local input) stays staged as
+**Edit to fit**. Trim, crop or remove it before sending the batch. Other
+oversized files are skipped with their name, size, and the limit in bytes.
+Valid files from the same selection stay staged. If none fit,
 your caption stays in the composer; choose another file or dismiss the
 notice to send just the text. [Linux and Chromium limit tests](../scripts/kwin-element.md#verify-plain-rooms-and-upload-limits).
 

@@ -38,6 +38,7 @@ pub(super) fn with_ratio(r: Rectangle<u32>, image: Size<u32>, ratio: Ratio) -> R
 #[derive(Clone, Copy)]
 pub(super) struct CropView<'a> {
     handle: &'a image::Handle,
+    key: (i64, u8),
     size: Size<u32>,
     region: Rectangle<u32>,
     ratio: Ratio,
@@ -46,23 +47,24 @@ pub(super) struct CropView<'a> {
 impl<'a> CropView<'a> {
     pub(super) fn new(
         handle: &'a image::Handle,
+        key: (i64, u8),
         size: Size<u32>,
         region: Rectangle<u32>,
         ratio: Ratio,
     ) -> Self {
         Self {
             handle,
+            key,
             size,
             region,
             ratio,
         }
     }
-    pub(super) fn selection(self, height: f32, enabled: bool) -> Element<'a, Msg> {
+    pub(super) fn selection(self, height: f32) -> Element<'a, Msg> {
         Element::new(Pane {
             view: self,
             height,
             preview: false,
-            enabled,
         })
     }
     pub(super) fn preview(self, height: f32) -> Element<'a, Msg> {
@@ -70,7 +72,6 @@ impl<'a> CropView<'a> {
             view: self,
             height,
             preview: true,
-            enabled: false,
         })
     }
 }
@@ -79,7 +80,6 @@ struct Pane<'a> {
     view: CropView<'a>,
     height: f32,
     preview: bool,
-    enabled: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -96,7 +96,7 @@ enum Grip {
 #[derive(Clone, Copy)]
 struct Drag {
     finger: Option<touch::Finger>,
-    image: image::Id,
+    image: (i64, u8),
     grip: Grip,
     start: Point,
     original: Rectangle<u32>,
@@ -134,7 +134,7 @@ impl Pane<'_> {
         Point::new((at.x - image.x) / scale, (at.y - image.y) / scale)
     }
     fn grip(&self, at: Point, bounds: Rectangle) -> Option<Grip> {
-        if !self.enabled || !bounds.contains(at) {
+        if self.preview || !bounds.contains(at) {
             return None;
         }
         let (image, scale) = fitted(bounds, self.full());
@@ -253,7 +253,7 @@ impl Widget<Msg, Theme, Renderer> for Pane<'_> {
         viewport: &Rectangle,
     ) {
         let state = tree.state.downcast_mut::<Option<Drag>>();
-        if !self.enabled || state.is_some_and(|d| d.image != self.view.handle.id()) {
+        if self.preview || state.is_some_and(|d| d.image != self.view.key) {
             *state = None;
             return;
         }
@@ -274,7 +274,7 @@ impl Widget<Msg, Theme, Renderer> for Pane<'_> {
             {
                 *state = Some(Drag {
                     finger,
-                    image: self.view.handle.id(),
+                    image: self.view.key,
                     grip,
                     start: self.pixel(at, bounds),
                     original: self.view.region,
@@ -442,7 +442,7 @@ mod tests {
         let size = Size::new(120, 240);
         let drag = Drag {
             finger: None,
-            image: image::Handle::from_rgba(1, 1, vec![0; 4]).id(),
+            image: (1, 0),
             grip: Grip::Draw,
             start: Point::new(85.3, 178.8),
             original: Rectangle::with_size(size),

@@ -33,18 +33,24 @@ const HEIGHT: u32 = 152;
 static DECODERS: async_lock::Semaphore = async_lock::Semaphore::new(2);
 
 pub fn candidate(file: &LocalFile) -> bool {
+    editable_format(file) && file.size <= MAX_SOURCE_BYTES
+}
+pub fn editable_format(file: &LocalFile) -> bool {
     let ext = file
         .name
         .rsplit_once('.')
         .map_or(String::new(), |(_, ext)| ext.to_ascii_lowercase());
-    let image = matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif");
+    let image = matches!(
+        ext.as_str(),
+        "jpg" | "jpeg" | "png" | "apng" | "webp" | "gif"
+    );
     #[cfg(target_arch = "wasm32")]
     let image = image
         || matches!(
             file.file.type_().as_str(),
             "image/jpeg" | "image/png" | "image/webp" | "image/gif"
         );
-    image && file.size <= MAX_SOURCE_BYTES
+    image
 }
 
 fn valid_size(w: u32, h: u32) -> bool {
