@@ -156,7 +156,9 @@
     "rust-client/src/view.rs",
     "rust-client/src/view/jump.rs",
     "rust-client/src/view/room_search.rs",
+    "scripts/mentions-inbox.md",
     "scripts/qa_jump*.py",
+    "scripts/qa_mentions_inbox.py",
     "scripts/qa_notification_click.py",
     "scripts/qa_replies.py",
     "scripts/qa_room_search.py",
@@ -166,7 +168,7 @@
    ],
    "status": "working",
    "title": "Jump to a message in the live timeline instead of a focused view",
-   "updated": "2026-11-30T12:13:25Z",
+   "updated": "2026-11-30T12:14:04Z",
    "worktree": ".claude/worktrees/jump-in-timeline"
   },
   "viewer-context-menu": {
