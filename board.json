@@ -7,6 +7,8 @@
    "owner": "read-avatars",
    "paths": [
     "README.md",
+    "docs/messaging.md",
+    "docs/settings-and-alerts.md",
     "rust-client/src/avatars.rs",
     "rust-client/src/main.rs",
     "rust-client/src/reading.rs",
@@ -20,7 +22,7 @@
    ],
    "status": "working",
    "title": "Read receipts as profile pictures (Element style), a choice beside Seen by",
-   "updated": "2026-11-30T14:15:43Z",
+   "updated": "2026-11-30T14:27:15Z",
    "worktree": ".claude/worktrees/read-avatars"
   }
  },
