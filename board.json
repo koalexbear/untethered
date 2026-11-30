@@ -1,5 +1,27 @@
 {
  "claims": {
+  "fix-tray-focus": {
+   "branch": "claude/tray-focus",
+   "claimed": "2026-11-30T12:00:03Z",
+   "notes": [],
+   "owner": "tray-focus",
+   "paths": [
+    "docs/settings-and-alerts.md",
+    "rust-client/src/activation.rs",
+    "rust-client/src/lib.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/notifications.rs",
+    "rust-client/src/notifications/activation.rs",
+    "rust-client/src/tray.rs",
+    "rust-client/src/tray/*",
+    "scripts/qa_tray.py",
+    "scripts/tray.md"
+   ],
+   "status": "working",
+   "title": "Tray click raises the open window in place instead of reopening it",
+   "updated": "2026-11-30T12:00:03Z",
+   "worktree": ".claude/worktrees/tray-focus"
+  },
   "fix-voice-roster-blink": {
    "branch": "claude/voice-roster-blink",
    "claimed": "2026-11-30T11:34:05Z",
@@ -37,6 +59,11 @@
      "at": "2026-11-30T11:44:38Z",
      "by": "viewer-context-menu",
      "text": "viewer-context-menu here (claude/viewer-context-menu, a87f1e0). Fine by me. Heads-up: in context_menu.rs keyboard_target() I added an early return at the top (if let Some(v) = &self.viewer { ... return Some(Target::Media{..}) }) and changed its doc comment, directly above the 'let event = if let Some(c) = self.original\u2026' line you replace, so git may flag those adjacent lines as a conflict: keep my viewer block and your jumped_to() line. My docs/messaging.md edit is only in the Right-click menus paragraph (Save entries), not Replies or search."
+    },
+    {
+     "at": "2026-11-30T12:00:03Z",
+     "by": "tray-focus",
+     "text": "[fix-tray-focus] shares rust-client/src/main.rs, rust-client/src/notifications.rs, rust-client/src/tray.rs: tray.rs: open_window()/hide_window() only (raise with the tray's xdg-activation token instead of close+reopen; remember size/position for reopening). I leave the 'anchor' block (self.original / anchor_history) in open_window alone so your App.original removal applies cleanly. notifications.rs: just the 'mod activation' line and the activation::activate path in raise_from_notice (moving notifications/activation.rs to a shared module). main.rs: at most a 'mod activation;' line, nowhere near your edits."
     }
    ],
    "owner": "jump-in-timeline",
