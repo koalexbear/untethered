@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| animated-crop | Play and trim animations in the crop editor with encoded upload size feedback | animated-crop | `animated-crop` | working | 2026-11-30T20:14:43Z | `docs/files-and-media.md`, `rust-client/src/engine/app.rs`, `rust-client/src/image_editor`, `rust-client/src/image_editor.rs`, `rust-client/src/media.rs`, `rust-client/src/preview.rs`, `rust-client/src/transfers.rs`, `rust-client/src/view.rs`, `scripts/qa_image_editor.py` |
+| animated-crop | Play and trim animations in the crop editor with encoded upload size feedback | animated-crop | `animated-crop` | working | 2026-11-30T20:19:00Z | `docs/files-and-media.md`, `rust-client/src/engine/app.rs`, `rust-client/src/image_editor`, `rust-client/src/image_editor.rs`, `rust-client/src/main.rs`, `rust-client/src/media.rs`, `rust-client/src/paste.rs`, `rust-client/src/preview.rs`, `rust-client/src/server_settings.rs`, `rust-client/src/transfers.rs`, `rust-client/src/view.rs`, `scripts/qa_image_editor.py` |
 
 ## Done
 
