@@ -1,5 +1,29 @@
 {
- "claims": {},
+ "claims": {
+  "fix-nvenc-streaming": {
+   "branch": "fix-nvenc-streaming",
+   "claimed": "2026-11-30T17:16:43Z",
+   "notes": [],
+   "owner": "fix-nvenc-streaming",
+   "paths": [
+    "ROADMAP.md",
+    "docs/calls.md",
+    "experiments/rtc-audio/README.md",
+    "rust-client/Cargo.lock",
+    "rust-client/Cargo.toml",
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/desktop_call/encoding.rs",
+    "rust-client/src/desktop_call/room_video.rs",
+    "rust-client/src/view/go_live.rs",
+    "rust-client/vendor/webrtc-sys",
+    "scripts/qa_window_share.py"
+   ],
+   "status": "working",
+   "title": "Use NVENC for high-resolution screen shares with negotiated H.264 support",
+   "updated": "2026-11-30T17:16:43Z",
+   "worktree": ".opencode/worktrees/fix-nvenc-streaming"
+  }
+ },
  "done": [
   {
    "branch": "main",

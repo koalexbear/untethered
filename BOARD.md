@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| fix-nvenc-streaming | Use NVENC for high-resolution screen shares with negotiated H.264 support | fix-nvenc-streaming | `fix-nvenc-streaming` | working | 2026-11-30T17:16:43Z | `ROADMAP.md`, `docs/calls.md`, `experiments/rtc-audio/README.md`, `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/docs/calls-parity-plan.md`, `rust-client/src/desktop_call/encoding.rs`, `rust-client/src/desktop_call/room_video.rs`, `rust-client/src/view/go_live.rs`, `rust-client/vendor/webrtc-sys`, `scripts/qa_window_share.py` |
 
 ## Done
 
