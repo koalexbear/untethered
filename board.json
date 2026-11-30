@@ -8,6 +8,7 @@
    "paths": [
     "docs/files-and-media.md",
     "rust-client/src/engine/app.rs",
+    "rust-client/src/engine/profile.rs",
     "rust-client/src/image_editor",
     "rust-client/src/image_editor.rs",
     "rust-client/src/main.rs",
@@ -21,7 +22,7 @@
    ],
    "status": "working",
    "title": "Play and trim animations in the crop editor with encoded upload size feedback",
-   "updated": "2026-11-30T20:19:00Z",
+   "updated": "2026-11-30T20:19:34Z",
    "worktree": ".opencode/worktrees/animated-crop"
   }
  },
