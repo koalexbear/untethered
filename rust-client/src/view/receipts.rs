@@ -8,7 +8,7 @@
 //! readers or not, and never set a row's height: message text neither
 //! reflows nor moves as receipts come and go. The column is always the
 //! row's last child, so nothing before it changes place in the widget tree.
-use super::{BOLD, El, Msg, hover, popover, surface, with_tip};
+use super::{BOLD, El, Msg, hover, icons, popover, surface};
 use crate::{App, palette::pal, reading, rooms::Room};
 use iced::{
     Alignment::Center,
@@ -149,7 +149,24 @@ impl App {
             .padding(0)
             .style(|_, _| button::Style::default())
             .on_press(Msg::Readers(Some(key.to_owned())));
-        let anchor = with_tip(control, hint.clone(), tooltip::Position::Top);
+        // The names show under the pictures: the hovered row's toolbar
+        // (view/hover.rs) floats left of them and above, and draws over
+        // what is there. While the list is open it says who, so the tip
+        // is empty rather than gone, keeping the widget tree the same.
+        let tip: El = if open {
+            Space::new().into()
+        } else {
+            icons::tip(hint.clone())
+        };
+        let anchor = tooltip(control, tip, tooltip::Position::Bottom)
+            .gap(6)
+            .style(move |_| {
+                if open {
+                    container::Style::default()
+                } else {
+                    surface(pal().tooltip_bg, 5.)
+                }
+            });
         let list = open.then(|| self.readers_list(r, &readers));
         let content = popover::popover(
             anchor,
