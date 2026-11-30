@@ -3,7 +3,13 @@
   "viewer-context-menu": {
    "branch": "claude/viewer-context-menu",
    "claimed": "2026-11-30T11:16:16Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-30T11:31:33Z",
+     "by": "claude/viewer-context-menu",
+     "text": "Implemented: Target::Media menu over the viewer (message_items filtered to Forward/Copy Image/Save/Copy Message Link), new shared Save entry in the message menu, Forward closes the viewer first. Unit test + 5 checks pass; running --context-menus fixture (extended with a viewer section) next."
+    }
+   ],
    "owner": "viewer-context-menu",
    "paths": [
     "rust-client/src/context_menu.rs",
