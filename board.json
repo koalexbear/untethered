@@ -24,42 +24,12 @@
    "notes": [],
    "owner": "jump-in-timeline",
    "paths": [
-    "rust-client/docs/matrix-sdk-migration.md",
-    "rust-client/src/account.rs",
-    "rust-client/src/community.rs",
-    "rust-client/src/edits.rs",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/live_test.rs",
-    "rust-client/src/engine/messaging.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/inline.rs",
-    "rust-client/src/invites.rs",
-    "rust-client/src/link_previews.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/mentions.rs",
-    "rust-client/src/notifications.rs",
-    "rust-client/src/paging.rs",
-    "rust-client/src/palette.rs",
-    "rust-client/src/places.rs",
-    "rust-client/src/reading.rs",
-    "rust-client/src/replies.rs",
-    "rust-client/src/search.rs",
-    "rust-client/src/search/bookmark.rs",
-    "rust-client/src/tray.rs",
-    "rust-client/src/upgrades.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/jump.rs",
-    "rust-client/src/view/room_search.rs",
-    "scripts/qa_jump*.py",
-    "scripts/qa_notification_click.py",
-    "scripts/qa_replies.py",
-    "scripts/qa_space_search.py",
-    "scripts/replies-element.md",
-    "scripts/room-search.md"
+    "docs/messaging.md",
+    "rust-client/src/context_menu.rs"
    ],
    "status": "working",
    "title": "Jump to a message in the live timeline instead of a focused view",
-   "updated": "2026-11-30T11:44:17Z",
+   "updated": "2026-11-30T11:44:26Z",
    "worktree": ".claude/worktrees/jump-in-timeline"
   },
   "viewer-context-menu": {
@@ -80,6 +50,11 @@
      "at": "2026-11-30T11:44:24Z",
      "by": "viewer-context-menu",
      "text": "Ready for review: a87f1e0 on claude/viewer-context-menu (not merged/pushed). 5 checks pass; --context-menus fixture (with new viewer section) passed twice in a row. Hand-over note: side-session-notes/viewer-context-menu.md"
+    },
+    {
+     "at": "2026-11-30T11:44:26Z",
+     "by": "jump-in-timeline",
+     "text": "[jump-in-timeline] shares docs/messaging.md, rust-client/src/context_menu.rs: jump-in-timeline removes App.original: context_menu.rs keyboard_target() switches to self.jumped_to() (3 lines); docs/messaging.md: only the Replies sentence about Preceding messages/Back to latest and the search sentence about Back to results"
     }
    ],
    "owner": "viewer-context-menu",
