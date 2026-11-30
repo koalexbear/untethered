@@ -31,7 +31,7 @@ use crate::{
     App,
     desktop_call::{
         Codec, Encoder, GoLiveMsg, Pick, Resolution, ShareSettings, ShareSound, VideoInput,
-        encoding::{self, Choice, Hardware},
+        encoding::{self, Choice},
     },
     qa_layout::tag,
 };
@@ -138,17 +138,9 @@ impl App {
         }))]
         .spacing(6);
         // What will encode the share: the probe's finding (it started with
-        // the call; until it's done, assume software), for the largest
-        // frames these settings send. While live with the same codec, what
-        // does (the stats): a smaller window may fit a hardware encoder
-        // after all, or one may fail to start.
-        let bounds = settings.quality();
-        let frame = encoding::Frame {
-            width: bounds.width,
-            height: bounds.height,
-            fps: bounds.fps,
-        };
-        let planned = encoding::plan(VideoInput::Window, settings.codec, encoding::known(), frame);
+        // the call; until it's done, assume software). While live with the
+        // same codec, use stats so the sheet reflects any software fallback.
+        let planned = encoding::plan(VideoInput::Window, settings.codec, encoding::known());
         let running = (sharing && call.audio.borrow().share.codec == settings.codec)
             .then(|| call.connection.borrow().screen.clone())
             .flatten();
@@ -285,30 +277,23 @@ impl App {
 }
 
 /// Auto, H.264, VP9 and VP8, and a line saying what will encode the
-/// chosen one: `encoder` is the hardware encoder it would run on.
+/// chosen one. While sharing, show the encoder reported by WebRTC.
 fn codec_choice<'a>(codec: Codec, planned: Choice, running: Option<&Encoder>) -> El<'a> {
-    // What a hardware encoder found can't take (calls plan C1): NVENC with
-    // this webrtc-sys, past 720p at 30 FPS.
-    let limit = |h: Hardware| format!("{} takes up to 720p at 30 FPS here", h.name());
-    let note = match (running, codec, planned.hardware, planned.too_big) {
-        (Some(e), _, Some(_), _) if !e.hardware => {
+    let note = match (running, codec, planned.hardware) {
+        (Some(e), _, Some(_)) if !e.hardware => {
             format!(
                 "Now {}: the graphics card's encoder didn't start.",
                 e.describe()
             )
         }
         (Some(e), ..) => format!("Now {}.", e.describe()),
-        (None, _, Some(h), _) => format!("H.264 on your graphics card ({}).", h.name()),
-        (None, Codec::Auto, None, Some(h)) => format!("VP8 in software: {}.", limit(h)),
-        (None, Codec::H264, None, Some(h)) => format!("In software (OpenH264): {}.", limit(h)),
-        (None, Codec::Auto, None, None) => "VP8 in software: no hardware encoder found.".to_owned(),
-        (None, Codec::H264, None, None) => {
+        (None, _, Some(h)) => format!("H.264 on your graphics card ({}).", h.name()),
+        (None, Codec::Auto, None) => "VP8 in software: no hardware encoder found.".to_owned(),
+        (None, Codec::H264, None) => {
             "In software (OpenH264): no hardware encoder found.".to_owned()
         }
-        (None, Codec::Vp9, None, _) => {
-            "In software: sharper text than VP8, for more CPU.".to_owned()
-        }
-        (None, Codec::Vp8, None, _) => "In software, as most clients send.".to_owned(),
+        (None, Codec::Vp9, None) => "In software: sharper text than VP8, for more CPU.".to_owned(),
+        (None, Codec::Vp8, None) => "In software, as most clients send.".to_owned(),
     };
     let hardware = running.map_or(planned.hardware.is_some(), |e| e.hardware);
     column![

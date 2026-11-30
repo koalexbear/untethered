@@ -109,6 +109,14 @@ std::vector<webrtc::SdpVideoFormat> VideoDecoderFactory::GetSupportedFormats()
     for (const webrtc::SdpVideoFormat& h264_format :
          webrtc::SupportedH264DecoderCodecs()) {
       formats.push_back(h264_format);
+      // The internal FFmpeg decoder can receive constrained baseline through
+      // level 5.1 (1440p60). LiveKit negotiates this receive capability in
+      // the bundled connection; keep the sender's baseline codec preference.
+      auto& parameters = formats.back().parameters;
+      if (parameters.at("profile-level-id") == "42e01f" &&
+          parameters.at("packetization-mode") == "1") {
+        parameters["profile-level-id"] = "42e033";
+      }
     }
   }
 

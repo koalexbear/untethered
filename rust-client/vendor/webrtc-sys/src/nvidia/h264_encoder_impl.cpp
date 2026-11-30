@@ -6,7 +6,7 @@
 #include <string>
 
 #include "i420_buffer_cuda.h"
-#include "absl/strings/match.h"
+#include "absl/strings/escaping.h"
 #include "absl/types/optional.h"
 #include "api/video/video_codec_constants.h"
 #include "api/video_codecs/scalability_mode.h"
@@ -34,46 +34,30 @@ enum H264EncoderImplEvent {
 };
 
 
-NV_ENC_LEVEL H264LevelToNvEncLevel(webrtc::H264Level level) {
-  switch (level) {
-    case H264Level::kLevel1_b:
-      return NV_ENC_LEVEL_H264_1b;
-    case H264Level::kLevel1:
-      return NV_ENC_LEVEL_H264_1;
-    case H264Level::kLevel1_1:
-      return NV_ENC_LEVEL_H264_11;
-    case H264Level::kLevel1_2:
-      return NV_ENC_LEVEL_H264_12;
-    case H264Level::kLevel1_3:
-      return NV_ENC_LEVEL_H264_13;
-    case H264Level::kLevel2:
-      return NV_ENC_LEVEL_H264_2;
-    case H264Level::kLevel2_1:
-      return NV_ENC_LEVEL_H264_21;
-    case H264Level::kLevel2_2:
-      return NV_ENC_LEVEL_H264_22;
-    case H264Level::kLevel3:
-      return NV_ENC_LEVEL_H264_3;
-    case H264Level::kLevel3_1:
-      return NV_ENC_LEVEL_H264_31;
-    case H264Level::kLevel3_2:
-      return NV_ENC_LEVEL_H264_32;
-    case H264Level::kLevel4:
-      return NV_ENC_LEVEL_H264_4;
-    case H264Level::kLevel4_1:
-      return NV_ENC_LEVEL_H264_41;
-    case H264Level::kLevel4_2:
-      return NV_ENC_LEVEL_H264_42;
-    case H264Level::kLevel5:
-      return NV_ENC_LEVEL_H264_5;
-    case H264Level::kLevel5_1:
-      return NV_ENC_LEVEL_H264_51;
-    case H264Level::kLevel5_2:
-      return NV_ENC_LEVEL_H264_52;
-  }
-  return NV_ENC_LEVEL_AUTOSELECT;  // Default value.
+namespace {
+bool LevelFits(H264Level stream, H264Level ceiling) {
+  // WebRTC numbers level 1b as zero; H.264 orders it between 1 and 1.1.
+  if (stream == H264Level::kLevel1 || ceiling == H264Level::kLevel1)
+    return stream == H264Level::kLevel1;
+  return stream <= ceiling;
 }
 
+// Ask the driver for the actual bitstream level before publishing any frame.
+// A small simulcast layer should not signal 5.1 just because it was offered.
+std::optional<H264ProfileLevelId> EncoderProfileLevel(NvEncoder& encoder) {
+  std::vector<uint8_t> headers;
+  encoder.GetSequenceParams(headers);
+  for (const auto& nalu : H264::FindNaluIndices(headers)) {
+    const auto* data = headers.data() + nalu.payload_start_offset;
+    if (nalu.payload_size >= 4 && H264::ParseNaluType(*data) == H264::kSps) {
+      auto id = absl::BytesToHexString(
+          absl::string_view(reinterpret_cast<const char*>(data + 1), 3));
+      return ParseH264ProfileLevelId(id.c_str());
+    }
+  }
+  return std::nullopt;
+}
+}  // namespace
 
 NvidiaH264EncoderImpl::NvidiaH264EncoderImpl(
     const webrtc::Environment& env,
@@ -89,21 +73,7 @@ NvidiaH264EncoderImpl::NvidiaH264EncoderImpl(
       nv_format_(nv_format),
       packetization_mode_(
           H264EncoderSettings::Parse(format).packetization_mode),
-      format_(format) {
-  std::string hexString = format_.parameters.at("profile-level-id");
-  std::optional<webrtc::H264ProfileLevelId> profile_level_id =
-      webrtc::ParseH264ProfileLevelId(hexString.c_str());
-  if (profile_level_id.has_value()) {
-    profile_ = profile_level_id->profile;
-    level_ = profile_level_id->level;
-  }
-
-  nv_enc_level_ = NV_ENC_LEVEL_AUTOSELECT;
-  if (level_ != H264Level::kLevel1_b) {
-    // Convert H264Level to NV_ENC_LEVEL.
-    nv_enc_level_ = webrtc::H264LevelToNvEncLevel(level_);
-  }
-
+      negotiated_(ParseSdpForH264ProfileLevelId(format.parameters)) {
   RTC_CHECK_NE(cu_memory_type_, CU_MEMORYTYPE_HOST);
 }
 
@@ -215,10 +185,11 @@ int32_t NvidiaH264EncoderImpl::InitEncode(
   nv_initialize_params_.frameRateDen = 1;
   nv_initialize_params_.bufferFormat = nv_format_;
 
-  nv_encode_config_.profileGUID = nv_profile_guid_;
+  // The NVENC factory offers constrained baseline only.
+  nv_encode_config_.profileGUID = NV_ENC_H264_PROFILE_BASELINE_GUID;
   nv_encode_config_.gopLength = NVENC_INFINITE_GOPLENGTH;
   nv_encode_config_.frameIntervalP = 1;
-  nv_encode_config_.encodeCodecConfig.h264Config.level = nv_enc_level_;
+  nv_encode_config_.encodeCodecConfig.h264Config.level = NV_ENC_LEVEL_AUTOSELECT;
   nv_encode_config_.encodeCodecConfig.h264Config.idrPeriod =
       NVENC_INFINITE_GOPLENGTH;
   nv_encode_config_.rcParams.version = NV_ENC_RC_PARAMS_VER;
@@ -234,6 +205,13 @@ int32_t NvidiaH264EncoderImpl::InitEncode(
 
   try {
     encoder_->CreateEncoder(&nv_initialize_params_);
+    const auto actual = EncoderProfileLevel(*encoder_);
+    if (!actual || !negotiated_ || actual->profile != negotiated_->profile ||
+        !LevelFits(actual->level, negotiated_->level)) {
+      RTC_LOG(LS_WARNING) << "NVENC stream exceeds negotiated H.264 profile/level";
+      Release();
+      return WEBRTC_VIDEO_CODEC_ERROR;
+    }
   } catch (const NVENCException& e) {
     RTC_LOG(LS_ERROR) << "Failed Initialize NvEncoder " << e.what();
     return WEBRTC_VIDEO_CODEC_ERROR;

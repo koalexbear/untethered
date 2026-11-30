@@ -19,18 +19,8 @@
 //! keeps its payload header in the clear, VP9 nothing, H.264 each slice's
 //! NAL header.
 //!
-//! webrtc-sys 0.3.55's NVENC H.264 encoder takes tracks up to 720p at 30
-//! fps only ([`Hardware::takes`]). It hands NVENC the level of the
-//! negotiated `profile-level-id`, and LiveKit's SFU answers `42e01f`: level
-//! 3.1, at most 3600 macroblocks a frame and 108,000 a second. Above that,
-//! `nvEncInitializeEncoder` mostly fails with `NV_ENC_ERR_INVALID_PARAM`
-//! (8) and libwebrtc falls back to OpenH264; it also never sets the
-//! profile GUID it hands NVENC (`nv_profile_guid_` in
-//! `src/nvidia/h264_encoder_impl.h`), so whether a bigger one starts
-//! depends on what the heap held (1 of 6 runs of a 1596×928 share did).
-//! Within level 3.1 it started every time. A webrtc-sys that sets
-//! `NV_ENC_LEVEL_AUTOSELECT` and a constrained baseline profile GUID would
-//! lift the limit (calls plan C1).
+//! Our webrtc-sys patch sets the NVENC H.264 profile explicitly and
+//! negotiates higher levels for HD shares (calls plan C1).
 //!
 //! libwebrtc picks NVENC first, then VA-API, then software for H.264 by
 //! itself; a sender names a backend only when it must differ (software, or
@@ -43,7 +33,7 @@
 //!
 //! `UNTETHERED_VIDEO_ENCODER=software` turns hardware encoding off (cameras
 //! and Auto then send VP8; a share set to H.264 uses OpenH264), `nvenc` or
-//! `vaapi` allows only that one, and tries it at any size (to measure it).
+//! `vaapi` allows only that one.
 //! Anything else, or nothing, uses whichever is there.
 //!
 //! Decoding stays in software: webrtc-sys's NVDEC H.264 decoder corrupts the
@@ -174,33 +164,6 @@ fn probe() -> (Allow, Option<Hardware>) {
     })
 }
 
-/// A track's frames: their size and top rate.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Frame {
-    pub width: u32,
-    pub height: u32,
-    pub fps: u32,
-}
-
-/// H.264 level 3.1's limits, in 16×16 macroblocks: a frame, and a second.
-const LEVEL_3_1_FRAME: u32 = 3_600;
-const LEVEL_3_1_RATE: u32 = 108_000;
-
-impl Hardware {
-    /// Whether this encoder takes such frames with this webrtc-sys: NVENC
-    /// within H.264 level 3.1 only (720p at 30 fps; see the module notes).
-    /// VA-API isn't limited that way (untested here: no VA-API driver).
-    pub fn takes(self, frame: Frame) -> bool {
-        match self {
-            Self::Nvenc => {
-                let blocks = frame.width.div_ceil(16) * frame.height.div_ceil(16);
-                blocks <= LEVEL_3_1_FRAME && blocks * frame.fps <= LEVEL_3_1_RATE
-            }
-            Self::Vaapi => true,
-        }
-    }
-}
-
 /// Start probing in the background, if nobody has. Calls do it when they
 /// start, so Go Live knows by the time it opens.
 pub fn warm() {
@@ -227,34 +190,22 @@ pub struct Choice {
     pub backend: VideoEncoderBackend,
     /// The hardware encoder expected to run it.
     pub hardware: Option<Hardware>,
-    /// The hardware encoder found that doesn't take these frames.
-    pub too_big: Option<Hardware>,
 }
 
 /// The codec and encoder backend for a track of these frames: a camera's,
 /// or a share's with Go Live's codec. Blocks on the probe if it hasn't
 /// finished.
-pub fn choose(input: VideoInput, codec: Codec, frame: Frame) -> Choice {
+pub fn choose(input: VideoInput, codec: Codec) -> Choice {
     let (allow, found) = probe();
-    decide(input, codec, allow, found, frame)
+    decide(input, codec, allow, found)
 }
 
 /// [`choose`] with the probe's result given: the view's (`known()`).
-pub fn plan(input: VideoInput, codec: Codec, found: Option<Hardware>, frame: Frame) -> Choice {
-    decide(input, codec, Allow::Any, found, frame)
+pub fn plan(input: VideoInput, codec: Codec, found: Option<Hardware>) -> Choice {
+    decide(input, codec, Allow::Any, found)
 }
 
-fn decide(
-    input: VideoInput,
-    codec: Codec,
-    allow: Allow,
-    found: Option<Hardware>,
-    frame: Frame,
-) -> Choice {
-    // Naming the encoder (a measurement) tries it at any size.
-    let takes = |h: &Hardware| allow == Allow::Only(*h) || h.takes(frame);
-    let hardware = found.filter(takes);
-    let too_big = found.filter(|h| !takes(h));
+fn decide(input: VideoInput, codec: Codec, allow: Allow, hardware: Option<Hardware>) -> Choice {
     let codec = match (input, codec) {
         (VideoInput::Camera, _) | (VideoInput::Window, Codec::Auto) => {
             if hardware.is_some() {
@@ -282,19 +233,17 @@ fn decide(
                 None => VideoEncoderBackend::Software,
             },
             hardware,
-            too_big,
         },
-        Codec::Vp9 => software(VideoCodec::VP9, too_big),
-        Codec::Vp8 | Codec::Auto => software(VideoCodec::VP8, too_big),
+        Codec::Vp9 => software(VideoCodec::VP9),
+        Codec::Vp8 | Codec::Auto => software(VideoCodec::VP8),
     }
 }
 
-fn software(codec: VideoCodec, too_big: Option<Hardware>) -> Choice {
+fn software(codec: VideoCodec) -> Choice {
     Choice {
         codec,
         backend: VideoEncoderBackend::Auto,
         hardware: None,
-        too_big,
     }
 }
 
@@ -312,68 +261,30 @@ pub fn codec_name(mime: &str) -> String {
 mod tests {
     use super::*;
 
-    const HD: Frame = Frame {
-        width: 1280,
-        height: 720,
-        fps: 30,
-    };
-
     #[test]
     fn hardware_means_h264_and_software_means_vp8() {
         let nvenc = Some(Hardware::Nvenc);
         for input in VideoInput::ALL {
-            let hw = decide(input, Codec::Auto, Allow::Any, nvenc, HD);
+            let hw = decide(input, Codec::Auto, Allow::Any, nvenc);
             assert_eq!(
-                (hw.codec, hw.backend, hw.hardware, hw.too_big),
-                (VideoCodec::H264, VideoEncoderBackend::Auto, nvenc, None)
+                (hw.codec, hw.backend, hw.hardware),
+                (VideoCodec::H264, VideoEncoderBackend::Auto, nvenc)
             );
-            let sw = decide(input, Codec::Auto, Allow::Any, None, HD);
+            let sw = decide(input, Codec::Auto, Allow::Any, None);
             assert_eq!((sw.codec, sw.hardware), (VideoCodec::VP8, None));
         }
         // A camera has no codec choice; a share does.
-        let camera = decide(VideoInput::Camera, Codec::Vp9, Allow::Any, nvenc, HD);
+        let camera = decide(VideoInput::Camera, Codec::Vp9, Allow::Any, nvenc);
         assert_eq!(camera.codec, VideoCodec::H264);
-        let vp9 = decide(VideoInput::Window, Codec::Vp9, Allow::Any, nvenc, HD);
+        let vp9 = decide(VideoInput::Window, Codec::Vp9, Allow::Any, nvenc);
         assert_eq!((vp9.codec, vp9.hardware), (VideoCodec::VP9, None));
-        let vp8 = decide(VideoInput::Window, Codec::Vp8, Allow::Any, nvenc, HD);
+        let vp8 = decide(VideoInput::Window, Codec::Vp8, Allow::Any, nvenc);
         assert_eq!((vp8.codec, vp8.hardware), (VideoCodec::VP8, None));
         // H.264 without hardware is OpenH264, never the GPU's.
-        let open = decide(VideoInput::Window, Codec::H264, Allow::Software, None, HD);
+        let open = decide(VideoInput::Window, Codec::H264, Allow::Software, None);
         assert_eq!(
             (open.codec, open.backend, open.hardware),
             (VideoCodec::H264, VideoEncoderBackend::Software, None)
-        );
-    }
-
-    #[test]
-    fn nvenc_takes_level_3_1_only() {
-        let nvenc = Some(Hardware::Nvenc);
-        let frame = |width, height, fps| Frame { width, height, fps };
-        // 720p at 30 fps is level 3.1's whole budget; a 720p share fits.
-        assert!(Hardware::Nvenc.takes(HD));
-        assert!(Hardware::Nvenc.takes(frame(1238, 720, 30)));
-        assert!(Hardware::Nvenc.takes(frame(640, 360, 60)));
-        assert!(!Hardware::Nvenc.takes(frame(1596, 928, 30)));
-        assert!(!Hardware::Nvenc.takes(frame(1280, 720, 60)));
-        assert!(Hardware::Vaapi.takes(frame(1920, 1080, 60)));
-        // Too big for NVENC: Auto sends VP8, H.264 goes to OpenH264.
-        let big = frame(1920, 1080, 30);
-        let auto = decide(VideoInput::Window, Codec::Auto, Allow::Any, nvenc, big);
-        assert_eq!(
-            (auto.codec, auto.hardware, auto.too_big),
-            (VideoCodec::VP8, None, nvenc)
-        );
-        let h264 = decide(VideoInput::Window, Codec::H264, Allow::Any, nvenc, big);
-        assert_eq!(
-            (h264.codec, h264.backend, h264.hardware),
-            (VideoCodec::H264, VideoEncoderBackend::Software, None)
-        );
-        // UNTETHERED_VIDEO_ENCODER=nvenc tries it anyway.
-        let only = Allow::Only(Hardware::Nvenc);
-        let forced = decide(VideoInput::Window, Codec::Auto, only, nvenc, big);
-        assert_eq!(
-            (forced.codec, forced.backend, forced.hardware),
-            (VideoCodec::H264, VideoEncoderBackend::Auto, nvenc)
         );
     }
 
@@ -406,7 +317,6 @@ mod tests {
             Codec::Auto,
             Allow::Only(Hardware::Vaapi),
             Some(Hardware::Vaapi),
-            HD,
         );
         assert_eq!(vaapi.backend, VideoEncoderBackend::Vaapi);
     }

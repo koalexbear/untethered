@@ -104,6 +104,8 @@ windows = { version = "0.58", features = ["ApplicationModel", "Storage", "Win32_
 
 [patch.crates-io]
 smithay-clipboard = { path = "vendor/smithay-clipboard" }
+# Advertise NVENC's HD H.264 capability and initialize its profile explicitly.
+webrtc-sys = { path = "vendor/webrtc-sys" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 matroska-demuxer = "0.8.1"

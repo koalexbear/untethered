@@ -230,12 +230,9 @@ partly done: cameras, and shares on Auto, go out in H.264 on the graphics
 card where libwebrtc found NVENC or VA-API and in VP8 otherwise, Go Live has
 a Codec choice (Auto, H.264, VP9, VP8) that says what will encode it, the
 connection popover shows each video's encoder, and Element decodes every
-codec offered under E2EE. With webrtc-sys 0.3.55 NVENC takes only up to
-720p at 30 fps (its wrapper passes LiveKit's H.264 level 3.1 to NVENC and
-leaves the profile unset; past that libwebrtc falls back to OpenH264), so
-1080p and 60 fps stay in software, with Go Live's CPU warning, until
-webrtc-sys sets the level and profile itself; its NVDEC decoder, which
-crashed a client on a camera's layer switch, is turned off.
+codec offered under E2EE. The patched webrtc-sys H.264 negotiation lets
+NVENC send 1080p60. AMD's VA-API path still needs hardware testing. NVDEC,
+which crashed a client on a camera's layer switch, stays off.
 
 ### Phase 6 — community management
 

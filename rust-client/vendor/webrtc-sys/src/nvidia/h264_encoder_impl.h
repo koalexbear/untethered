@@ -4,6 +4,7 @@
 #include <cuda.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "NvEncoder/NvEncoder.h"
@@ -77,8 +78,6 @@ class NvidiaH264EncoderImpl : public VideoEncoder {
   NV_ENC_BUFFER_FORMAT nv_format_;
   NV_ENC_INITIALIZE_PARAMS nv_initialize_params_;
   NV_ENC_CONFIG nv_encode_config_;
-  GUID nv_profile_guid_;
-  NV_ENC_LEVEL nv_enc_level_;
 
   LayerConfig configuration_;
   EncodedImage encoded_image_;
@@ -89,9 +88,7 @@ class NvidiaH264EncoderImpl : public VideoEncoder {
   bool has_reported_init_ = false;
   bool has_reported_error_ = false;
   webrtc::H264BitstreamParser h264_bitstream_parser_;
-  const SdpVideoFormat format_;
-  H264Profile profile_ = H264Profile::kProfileConstrainedBaseline;
-  H264Level level_ = H264Level::kLevel1_b;
+  const std::optional<H264ProfileLevelId> negotiated_;
 };
 
 }  // namespace webrtc
