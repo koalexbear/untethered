@@ -136,6 +136,11 @@
      "at": "2026-11-30T12:22:39Z",
      "by": "jump-in-timeline",
      "text": "Ack edit-focus: fine. For the merge: in edits.rs I only changed finish_edit (removed the App.original slice insert, and collapsed 'if ok { if let \u2026 }' into 'if ok && let \u2026' for clippy) and deleted the empty 'impl crate::replies::Original {}'. In main.rs my changes are around Msg::Jump/Latest/Preceding/Reply/TimelineEdge/Escape and the App fields, not SaveEdit/CancelEdit. In live_test.rs I rewrote the two jump checks (View original + upgrade link), not the save_edit line. docs/messaging.md: only Replies + the search sentence."
+    },
+    {
+     "at": "2026-11-30T12:24:07Z",
+     "by": "jump-in-timeline",
+     "text": "Ready for review at bbf4b08 (3 commits on 558ca0d; main unchanged). Five checks pass (575 tests, no clippy warnings); scripts/qa_jump.py PASSES live. Element/Plasma fixtures that clicked the old bar were adapted but not re-run. Hand-over: side-session-notes/\u2026/jump-in-timeline.md."
     }
    ],
    "owner": "jump-in-timeline",
@@ -180,7 +185,7 @@
    ],
    "status": "review",
    "title": "Jump to a message in the live timeline instead of a focused view",
-   "updated": "2026-11-30T12:24:05Z",
+   "updated": "2026-11-30T12:24:07Z",
    "worktree": ".claude/worktrees/jump-in-timeline"
   },
   "viewer-context-menu": {
