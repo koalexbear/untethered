@@ -189,6 +189,18 @@ pub trait CallSignal: StateSignal {
     }
 }
 
+/// How far past each renewal a membership's absolute expiry
+/// (`created_ts + expires`) lies. Everyone else in the room judges it by
+/// their own clock when the renewal reaches them, so it must outlast the
+/// time between renewals (36-40 s, `desktop_call/recovery.rs`) plus
+/// federation and sync delays and clock skew. At 60 s, a renewal more than
+/// about 20 s late, or a clock that far apart, dropped the member from
+/// everyone's call roster until the renewal arrived: they vanished from the
+/// voice channel and came back though nobody left. The delayed leave ends
+/// a call when its client goes away; this only bounds a membership whose
+/// client died before arming one.
+pub const EXPIRY_MARGIN_MS: u64 = 5 * 60_000;
+
 pub struct Membership {
     room: String,
     state_key: String,
@@ -254,7 +266,8 @@ impl Membership {
         }
         // Keep the same member identity and creation time, but advance expiry.
         // Identical content can be deduplicated to the original state event.
-        self.join_content["expires"] = (60_000 + self.started.elapsed().as_millis() as u64).into();
+        self.join_content["expires"] =
+            (EXPIRY_MARGIN_MS + self.started.elapsed().as_millis() as u64).into();
         self.event_id = rpc
             .set_state(
                 &self.room,

@@ -16,9 +16,9 @@ a private X display and a private audio server with two null sinks. It clicks
 **Voice call** in a live encrypted DM in Untethered, waits for Element's
 incoming-call toast and ringtone, then accepts. It checks the 480 Hz desktop
 mic at Element and the 960 Hz Element mic at the desktop speaker monitor,
-checks both GCM publications at the SFU, waits past the first 60-second
-membership expiry, confirms renewed membership and continuing audio, then
-clicks the desktop **Disconnect**.
+checks both GCM publications at the SFU, waits for the desktop to renew its
+membership (every 36-40 s, moving its expiry five minutes past the renewal),
+confirms continuing audio, then clicks the desktop **Disconnect**.
 It requires an empty remote call roster and no remaining desktop audio
 streams. Neither test client needs physical audio hardware.
 
@@ -346,6 +346,27 @@ two GCM microphones at the SFU. When Bob hangs up, Alice's call carries on,
 as a voice room's does, until she leaves. On failure the test prints Element
 Call's key log and the desktop's call trace (`native.log` under
 `KWIN_QA_DEBUG`).
+
+### Verify voice channel rosters
+
+```sh
+LIVEKIT_SERVER=/path/to/livekit-server LK_JWT_SERVICE=/path/to/lk-jwt-service \
+  PYTHON=/path/to/qa/venv/bin/python sh experiments/rtc-audio/run_element.sh --voice-roster [MINUTES]
+```
+
+Alice watches the voice channel Atrium, in the space Guild, from outside its
+call (`scripts/qa_voice_roster.py`). Bruno is in the call on his own Linux
+client; Clara is in it as Element Call leaves a membership (no `created_ts`,
+a four-hour expiry). Alice's wall clock runs 30 s ahead of Bruno's
+(`QA_ROSTER_SKEW_MS`, an `LD_PRELOAD` shim the test compiles with `cc`),
+which is how Bruno's renewals look to her when they reach her half a minute
+late, over federation or from a slow homeserver. For MINUTES (4 by default)
+her room list switches between Direct Messages, All Rooms, Guild and a second
+space with Ctrl+Alt+Down, holding each view 4 to 11 s, and the test samples
+the control map's `voice-user:` rows every 150 ms. Whenever Atrium is listed,
+Bruno and Clara must both be under it; the test prints every gap (who, when,
+for how long) and fails on any. Then Bruno leaves, and his row must go within
+15 s while Clara's stays.
 
 ### Verify voice processing
 
@@ -896,10 +917,15 @@ on explicit leave. A second join ends by disconnecting the native backend:
 Element sees the roster empty and Synapse confirms the empty state event.
 
 The probe implements the MSC3401 session membership that this Element release
-accepts in numbered room versions. It has a one-minute upper bound, even if the
-client dies before arming the delayed leave. The desktop renews the lease on
-longer calls. The advertised transport in this membership-only check is a
-sentinel, so a roster entry does not demonstrate a media connection.
+accepts in numbered room versions. Its absolute expiry lies five minutes past
+each renewal, a bound even if the client dies before arming the delayed leave.
+The desktop renews it every 36-40 s, and everyone else judges it by their own
+clock when a renewal reaches them: the margin covers a renewal that arrives
+late over federation or a slow homeserver, and clocks minutes apart. (At one
+minute, a renewal 20 s late dropped the member from others' voice channel
+lists until it arrived.) The advertised transport in this membership-only
+check is a sentinel, so a roster entry does not demonstrate a media
+connection.
 
 ## What comes next
 
