@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| emoji-name-clip | Show full emoji shortcodes in the software-rendered pack editor | opencode/emoji-name-clip | `opencode/emoji-name-clip` | working | 2026-11-30T08:09:39Z | `ROADMAP.md`, `rust-client/src/view/server_settings.rs`, `scripts/qa_server_settings.py` |
+| emoji-name-clip | Show full emoji shortcodes in the software-rendered pack editor | opencode/emoji-name-clip | `opencode/emoji-name-clip` | working | 2026-11-30T08:31:47Z | `ROADMAP.md`, `rust-client/src/view/server_settings.rs`, `scripts/qa_server_settings.py` |
 
 ## Done
 
