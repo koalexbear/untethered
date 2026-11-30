@@ -210,39 +210,49 @@ fn snippet(body: &str, text: &str) -> String {
 
 impl App {
     pub fn begin_search(&self) -> Task<Msg> {
-        if !self.logged_in
-            || !self.verified
-            || self.selected.is_empty()
-            || self.original.is_some()
-            || self.search.is_some()
-        {
+        if !self.logged_in || !self.verified || self.selected.is_empty() || self.search.is_some() {
             return Task::none();
         }
         let room = self.selected.clone();
         bookmark::capture(self.timeline_id()).map(move |b| Msg::SearchReady(room.clone(), b))
     }
     pub fn search_ready(&mut self, room: String, b: Bookmark) -> Task<Msg> {
-        if self.selected != room
-            || self.search.is_some()
-            || self.original.is_some()
-            || !self.verified
-        {
+        if self.selected != room || self.search.is_some() || !self.verified {
             return Task::none();
+        }
+        // The timeline goes while the search is up: a jump still looking
+        // for its message stops, one that found it stays highlighted.
+        if self.seeking() {
+            self.end_jump();
         }
         let space = match &self.section {
             Section::Space(id) => Some(id.clone()),
             _ => None,
         };
-        self.search = Some(Search::new(room, space, b));
+        // The search a hit was opened from comes back, from here.
+        self.search = Some(match self.kept_search.take() {
+            Some(kept) if kept.room == room => Search {
+                bookmark: b,
+                ..kept
+            },
+            _ => Search::new(room, space, b),
+        });
+        // Its answer was dropped with it: ask again.
+        if let Some(s) = &mut self.search
+            && std::mem::take(&mut s.busy) | std::mem::take(&mut s.indexing)
+            && !s.term.is_empty()
+        {
+            self.run_search();
+        }
         operation::focus("room-search-input")
     }
     pub fn clear_search(&mut self) {
         self.search = None;
+        self.kept_search = None;
         self.pending
             .retain(|_, p| !matches!(p, Request::Search | Request::IndexSearch));
     }
     pub fn return_to_reading(&mut self) -> Task<Msg> {
-        self.close_original();
         let Some(s) = self.search.take() else {
             return self.anchor_history();
         };
@@ -436,7 +446,9 @@ impl App {
         }
     }
 
-    /// Open a hit: in this room, its context; in another, that room at it.
+    /// Open a hit: the timeline of its room (this one or another) jumps
+    /// to it (replies.rs). In this room, Search opens again on the same
+    /// results.
     pub fn open_hit(&mut self, room: String, id: String) -> Task<Msg> {
         if !self
             .search
@@ -446,12 +458,10 @@ impl App {
             return Task::none();
         }
         if room == self.selected {
-            self.jump(id);
-            return if self.original.is_some() {
-                self.anchor_history()
-            } else {
-                Task::none()
-            };
+            let kept = self.search.take();
+            self.clear_search();
+            self.kept_search = kept;
+            return self.jump(id);
         }
         let Some(r) = self.live.list.get(&room) else {
             return Task::none();
@@ -470,13 +480,8 @@ impl App {
             };
         }
         self.open(room);
-        self.jump(id);
         self.reconcile();
-        if self.original.is_some() {
-            self.anchor_history()
-        } else {
-            Task::none()
-        }
+        self.jump(id)
     }
 }
 
@@ -677,5 +682,51 @@ mod tests {
         let _ = app.update(Msg::SearchHit("!archive:h".into(), "$plan".into()));
         assert_eq!(app.selected, "!archive:h");
         assert!(app.search.is_none());
+    }
+
+    #[test]
+    fn a_hit_here_jumps_the_timeline_and_search_opens_on_it_again() {
+        let (mut app, rx) = app();
+        let _ = app.search_ready("!design:h".into(), Bookmark::default());
+        app.search.as_mut().unwrap().input = "plan".into();
+        app.submit_search();
+        let _ = searched(&rx);
+        let id = *app
+            .pending
+            .iter()
+            .find(|(_, r)| matches!(r, Request::Search))
+            .unwrap()
+            .0;
+        app.engine_event(Event::RoomsFound {
+            id,
+            result: Ok(RoomsFound {
+                found: vec![Found {
+                    room: "!design:h".into(),
+                    event_id: "$plan".into(),
+                    sender: "@mira:h".into(),
+                    body: "the plan.pdf".into(),
+                    time: 5,
+                }],
+                ..Default::default()
+            }),
+        });
+        let _ = app.update(Msg::SearchHit("!design:h".into(), "$plan".into()));
+        // The timeline shows, looking for the hit (replies.rs).
+        assert!(app.search.is_none());
+        assert!(app.seeking());
+        assert!(
+            std::iter::from_fn(|| rx.try_recv().ok())
+                .any(|c| matches!(c, Command::Locate { event, .. } if event == "$plan"))
+        );
+        // Search again: the same results, and the jump stops looking.
+        let _ = app.search_ready("!design:h".into(), Bookmark::default());
+        let s = app.search.as_ref().unwrap();
+        assert_eq!((s.term.as_str(), s.hits.len()), ("plan", 1));
+        assert!(app.jumping.is_none());
+        // Return to timeline, then another room: they're gone.
+        let _ = app.update(Msg::ReturnToReading);
+        let _ = app.update(Msg::Open("!lounge:h".into()));
+        let _ = app.search_ready("!lounge:h".into(), Bookmark::default());
+        assert!(app.search.as_ref().unwrap().hits.is_empty());
     }
 }

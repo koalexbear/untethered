@@ -823,8 +823,8 @@ impl App {
                 event: v.event.clone(),
             });
         }
-        let event = if let Some(c) = self.original.as_ref().filter(|c| c.room == self.selected) {
-            c.event.clone()
+        let event = if let Some(jumped) = self.jumped_to() {
+            jumped.to_owned()
         } else {
             let r = self.live.list.get(&self.selected)?;
             r.posts_in(self.timeline_range(r))

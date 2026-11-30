@@ -28,12 +28,7 @@ fn date(ms: i64) -> String {
 }
 
 impl App {
-    pub(super) fn search_view<'a>(
-        &'a self,
-        s: &'a Search,
-        room: &'a Room,
-        opening: bool,
-    ) -> El<'a> {
+    pub(super) fn search_view<'a>(&'a self, s: &'a Search, room: &'a Room) -> El<'a> {
         let rooms = &self.rooms().list;
         let link = |label: String, msg: Option<Msg>| {
             button(text(label).size(14))
@@ -128,9 +123,7 @@ impl App {
         if !s.term.is_empty() {
             let count = s.hits.len();
             panel = panel.push(
-                text(if opening {
-                    "Opening the message…".into()
-                } else if s.indexing {
+                text(if s.indexing {
                     "Loading older encrypted history onto this device…".into()
                 } else if s.failed {
                     "Search failed. Try Find again.".into()

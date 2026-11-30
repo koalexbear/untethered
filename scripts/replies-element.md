@@ -27,9 +27,11 @@ request. After the native client restarts and Element reloads,
 both clients must display the two final texts on the original reply rows, and
 neither original may be in Element’s initial live timeline. Clicking each
 edited quote in Element must highlight the exact original. Each click on a native reply’s quoted line must
-make a room-scoped GET for the corresponding event ID and show that original
-with the correct neighboring text. The fixture also drives **Preceding
-messages** and **Back to latest**.
+make one room-scoped `/context` GET for the corresponding event ID (the lookup
+that says the event is there and when it was sent) and scroll the room’s own
+timeline to that original, highlighted, with the correct neighboring text.
+The fixture also pages up to what led up to it and goes back with **Jump to
+present**.
 
 ## Reactions on an edited reply
 

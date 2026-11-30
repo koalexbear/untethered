@@ -140,7 +140,7 @@ impl App {
         if self.returning.is_some()
             || self.timeline_restoring
             || self.search.is_some()
-            || self.original.is_some()
+            || self.seeking()
         {
             return;
         }
@@ -158,7 +158,7 @@ impl App {
             || self.returning.is_some()
             || self.timeline_restoring
             || self.search.is_some()
-            || self.original.is_some()
+            || self.seeking()
         {
             return Task::none();
         }
@@ -202,7 +202,7 @@ impl App {
         let room = ret.room.clone();
         if room != self.selected
             || !self.logged_in
-            || self.original.is_some()
+            || self.jumping.is_some()
             || self.search.is_some()
         {
             self.returning = None;

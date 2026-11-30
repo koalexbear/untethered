@@ -548,15 +548,13 @@ impl App {
         let (id, opened) = window::open(settings(self.tray.place));
         self.tray.window = Some(id);
         // The new window's timeline starts at the newest messages, so the
-        // reading position follows; a message opened in context keeps its place.
-        let anchor = if self.original.is_some() {
-            self.anchor_history()
-        } else {
+        // reading position follows; a message jumped to is scrolled to again.
+        let anchor = self.reveal_jump().unwrap_or_else(|| {
             self.timeline_end = None;
             self.scrolled_away = false;
             self.scrolled_far = false;
             Task::none()
-        };
+        });
         opened.discard().chain(anchor)
     }
     /// The window is open (not only in the tray).

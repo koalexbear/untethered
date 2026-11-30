@@ -93,6 +93,30 @@ async fn wait(app: &mut App, rx: &Receiver<Event>, label: &str, until: impl Fn(&
     });
 }
 
+/// Drive a jump (replies.rs) until it shows `event`: the App carries it on
+/// after each update, which `wait`'s events skip.
+async fn wait_jump(app: &mut App, rx: &Receiver<Event>, label: &str, event: &str) {
+    tokio::time::timeout(Duration::from_secs(120), async {
+        loop {
+            let _ = app.continue_jump();
+            if app.jumped_to() == Some(event) {
+                return;
+            }
+            if let Some(crate::replies::Jump {
+                stage: crate::replies::Stage::Missing(why),
+                ..
+            }) = &app.jumping
+            {
+                panic!("{label}: {why}");
+            }
+            let event = rx.recv().await.expect("engine exited");
+            app.engine_event(event);
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("timed out during {label}; status: {}", app.status));
+}
+
 /// Drive two engines at once, for flows between two devices.
 async fn wait2(
     a: &mut App,
@@ -783,24 +807,20 @@ async fn matrix_sdk_login_restore_and_encrypted_round_trip() {
     })
     .await;
     let first = app.live.list[room].posts().len();
-    // "View original" for an event outside the loaded window uses /context.
-    // Ask for it directly: jump() would show it locally once paginated.
+    // A jump to an event outside the loaded window looks it up (/context)
+    // and pages the room's own timeline back until it's there.
     let old = fixture["old_event"].as_str().unwrap();
-    app.engine_rpc(
-        "get_event_context",
-        Value::Null,
-        Request::Context(room.into(), old.into()),
+    let _ = app.update(Msg::Jump(old.into()));
+    assert!(
+        app.pending
+            .values()
+            .any(|p| matches!(p, Request::Locate(..)))
     );
-    wait(&mut app, &rx, "event context", |a| a.original.is_some()).await;
-    let context = app.original.as_ref().unwrap();
-    let found = context
-        .slice
-        .as_ref()
-        .and_then(|s| s.by_id(old))
-        .map(|p| p.text().to_owned());
+    wait_jump(&mut app, &rx, "jump to an old event", old).await;
+    let found = app.live.list[room].by_id(old).map(|p| p.text().to_owned());
     assert_eq!(found.as_deref(), Some("history 3"));
-    println!("matrix-sdk: View original loaded an event outside the timeline through /context");
-    app.close_original();
+    println!("matrix-sdk: a jump paged the timeline back to an event outside it");
+    let _ = app.update(Msg::Latest);
     let older = fixture["history"].as_u64().unwrap() as usize;
     paginate_to_start(&mut app, &rx, room).await;
     let loaded = app.live.list[room].posts().len();
@@ -1718,8 +1738,8 @@ async fn matrix_sdk_room_upgrades() {
         "matrix-sdk: the list shows one general (also in the space that lists its first version); the lounge offers its new room"
     );
 
-    // A link into the first version opens the newest at that message, which
-    // the engine finds in the older room before any history is loaded.
+    // A link into the first version opens the newest at that message: the
+    // jump pages back through the newest room into the older one.
     let _ = app.update(Msg::Section(crate::Section::All));
     let link = format!(
         "https://matrix.to/#/{}/{}?via=test.invalid",
@@ -1727,15 +1747,16 @@ async fn matrix_sdk_room_upgrades() {
     );
     let _ = app.update(Msg::OpenLink(link));
     assert_eq!(app.selected, newest);
-    wait(
+    wait_jump(
         &mut app,
         &rx,
-        "message context from the first version",
-        |a| a.original.as_ref().and_then(|o| o.slice.as_ref()).is_some(),
+        "jump into the first version",
+        before[9].as_str(),
     )
     .await;
-    let slice = app.original.as_ref().unwrap().slice.as_ref().unwrap();
-    let target = slice.by_id(&before[9]).expect("the linked message");
+    let target = app.live.list[&newest]
+        .by_id(&before[9])
+        .expect("the linked message");
     assert_eq!(target.text(), "before 10");
     assert_eq!(target.from.as_deref(), Some(general[0].as_str()));
     assert!(!target.reactable, "older rooms' messages are read-only");

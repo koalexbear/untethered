@@ -163,7 +163,7 @@ impl App {
         }
         self.open(newest);
         if let Some(event) = event {
-            self.jump(event);
+            self.start_jump(event);
         }
         true
     }

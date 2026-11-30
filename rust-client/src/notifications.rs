@@ -334,7 +334,6 @@ impl App {
                 && self.setup.is_none()
                 && self.mentions.is_none()
                 && self.search.is_none()
-                && self.original.is_none()
     }
     /// A message the matrix-sdk engine's push rule evaluation says to
     /// notify about.

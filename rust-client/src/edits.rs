@@ -227,18 +227,8 @@ impl App {
                 .is_some_and(|r| r.encrypted == (event["type"] == "m.room.encrypted"))
             && content(event)["m.relates_to"]["event_id"] == id
             && content(event)["m.relates_to"]["rel_type"] == "m.replace";
-        if ok {
-            if let Some(r) = self.live.list.get_mut(room) {
-                r.insert(event);
-            }
-            if let Some(slice) = self
-                .original
-                .as_mut()
-                .filter(|c| c.room == room)
-                .and_then(|c| c.slice.as_mut())
-            {
-                slice.insert(event);
-            }
+        if ok && let Some(r) = self.live.list.get_mut(room) {
+            r.insert(event);
         }
         if let Some(d) = &mut self.editing
             && d.pending == Some(seq)
@@ -253,8 +243,6 @@ impl App {
         }
     }
 }
-
-impl crate::replies::Original {}
 
 #[cfg(test)]
 mod tests {

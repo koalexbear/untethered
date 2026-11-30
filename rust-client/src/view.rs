@@ -23,6 +23,7 @@ mod icons;
 mod incoming;
 mod invites;
 mod joining;
+mod jump;
 mod link_preview;
 #[cfg(any(target_os = "linux", windows))]
 mod players;
@@ -2241,7 +2242,7 @@ impl App {
                 .width(if open { 220 } else { 150 })
                 .height(26)
                 .padding([0, 8])
-                .on_press_maybe((!open && self.original.is_none()).then_some(Msg::OpenSearch))
+                .on_press_maybe((!open).then_some(Msg::OpenSearch))
                 .style(|_, _| button::Style {
                     background: Some(pal().bg_tertiary.into()),
                     border: Border::default().rounded(4),
@@ -2484,16 +2485,9 @@ impl App {
             );
         }
         let body: El = if let Some(s) = &self.search
-            && self.original.is_none()
             && let Some(r) = room
         {
-            self.search_view(
-                s,
-                r,
-                self.pending
-                    .values()
-                    .any(|p| matches!(p, Request::Context(..))),
-            )
+            self.search_view(s, r)
         } else if let Some(r) = room {
             self.conversation(r)
         } else {
@@ -2568,9 +2562,10 @@ impl App {
     }
     fn conversation<'a>(&'a self, r: &'a Room) -> El<'a> {
         let mut feed = Column::new().padding([16, 0]).spacing(0);
-        let original = self.original.as_ref().filter(|c| c.room == self.selected);
-        let history = original.and_then(|c| c.slice.as_ref()).unwrap_or(r);
+        let history = r;
         let timeline = self.timeline_range(history);
+        // The message jumped to, highlighted (replies.rs).
+        let jumped = self.jumped_to();
         let edge = |label: &'static str, msg: Option<Msg>| {
             container(
                 button(text(label).size(13).font(BOLD))
@@ -2594,9 +2589,9 @@ impl App {
             .padding([4, 0])
         };
         let paging = self.paging(&self.selected);
-        if original.is_none() && timeline.start > 0 {
+        if timeline.start > 0 {
             feed = feed.push(edge("Earlier messages", Some(Msg::TimelineEdge(true))));
-        } else if original.is_none() && self.logged_in && !r.end && paging {
+        } else if self.logged_in && !r.end && paging {
             feed = feed.push(
                 container(
                     text("Loading earlier messages…")
@@ -2606,13 +2601,13 @@ impl App {
                 .center_x(Fill)
                 .padding([8, 0]),
             );
-        } else if original.is_none() && self.logged_in && !r.end {
+        } else if self.logged_in && !r.end {
             feed = feed.push(edge(
                 "Earlier messages",
                 self.connected.then_some(Msg::More),
             ));
         }
-        if original.is_none() && timeline.start == 0 && (r.end || !self.logged_in) {
+        if timeline.start == 0 && (r.end || !self.logged_in) {
             let (badge, title, intro): (El, String, String) = if r.dm {
                 (
                     self.room_face(r, 80.),
@@ -2659,35 +2654,11 @@ impl App {
         };
         let mut prev: Option<(&str, i64, chrono::NaiveDate)> = None;
         let count = history.posts().len();
-        let anchor = original.and_then(|c| history.position(&c.event));
-        let range = if let Some(c) = original {
-            let i = anchor.unwrap_or(count);
-            (if c.preceding { i.saturating_sub(6) } else { i })..count.min(i + 13)
-        } else {
-            timeline.clone()
-        };
-        let divider = if original.is_none() && r.unread {
-            r.read.divider(r)
-        } else {
-            None
-        };
+        let range = timeline.clone();
+        let divider = if r.unread { r.read.divider(r) } else { None };
         let seen = r.read.seen(&self.matrix_id);
-        let posts: Vec<(usize, &crate::rooms::Post)> = range
-            .clone()
-            .zip(history.posts_in(range))
-            .map(|(index, cached)| {
-                let p = if original.is_some() {
-                    cached
-                        .event_id
-                        .as_deref()
-                        .and_then(|id| r.by_id(id))
-                        .unwrap_or(cached)
-                } else {
-                    cached
-                };
-                (index, p)
-            })
-            .collect();
+        let posts: Vec<(usize, &crate::rooms::Post)> =
+            range.clone().zip(history.posts_in(range)).collect();
         // Messages a gallery (gallery.rs) already shows.
         let mut shown_in_gallery = 0;
         for (k, &(index, p)) in posts.iter().enumerate() {
@@ -2752,9 +2723,9 @@ impl App {
             let run = self.gallery_run(&posts[k..], |i, q| {
                 (divider.is_some() && q.event_id.as_deref() == divider)
                     || self.seams(history, i).is_some()
-                    || original.is_some_and(|c| Some(&c.event) == q.event_id.as_ref())
+                    || jumped.is_some() && jumped == q.event_id.as_deref()
             });
-            if !original.is_some_and(|c| Some(&c.event) == p.event_id.as_ref())
+            if !(jumped.is_some() && jumped == p.event_id.as_deref())
                 && let Some(last) = run.last()
             {
                 feed = feed.push(self.gallery_row(r, &run, group, stamp(p)));
@@ -2865,14 +2836,17 @@ impl App {
                     );
                 }
             }
-            let target = original.is_some_and(|c| Some(&c.event) == p.event_id.as_ref());
+            let target = jumped.is_some() && jumped == p.event_id.as_deref();
             let mut block = Column::new().spacing(2);
             if target {
                 block = block.push(
                     text(
-                        if self.search.as_ref().is_some_and(|s| {
-                            s.hits.iter().any(|h| Some(&h.id) == p.event_id.as_ref())
-                        }) {
+                        if self
+                            .search
+                            .iter()
+                            .chain(&self.kept_search)
+                            .any(|s| s.hits.iter().any(|h| Some(&h.id) == p.event_id.as_ref()))
+                        {
                             "Search match"
                         } else {
                             "Original message"
@@ -2951,20 +2925,19 @@ impl App {
                 .id(id),
             );
         }
-        if original.is_none() && timeline.end == count {
+        if timeline.end == count {
             feed = feed.extend(self.seams(history, count));
         }
         let has_newer = timeline.end < count;
-        if original.is_none() && has_newer {
+        if has_newer {
             feed = feed.push(edge("Newer messages", Some(Msg::TimelineEdge(false))));
         }
         // Selection across messages (view/selection.rs). Bottom-anchored,
         // a positive offset moves toward older messages, up the content.
-        let up = if original.is_some() { 1. } else { -1. };
         let feed = selection::area(
             feed,
             |text| Msg::ContextMenu(crate::context_menu::Event::Copy(text)),
-            move |by| Msg::ScrollTimeline(by * up),
+            move |by| Msg::ScrollTimeline(-by),
         );
         let feed = scrollable(feed)
             .height(Fill)
@@ -2976,25 +2949,22 @@ impl App {
                     .margin(4),
             ))
             .style(scroll_style(Some(pal().bg_secondary)));
-        let feed = if original.is_some() {
-            feed
-        } else {
-            // Where it is; paging.rs loads more at the edges (Discord offers
-            // Jump to present once you're a screen or so up).
-            feed.anchor_bottom().on_scroll(move |v| {
-                Msg::ReadingScroll(
-                    self.selected.clone(),
-                    crate::paging::Scrolled::of(v, has_newer),
-                )
-            })
-        };
+        // Where it is; paging.rs loads more at the edges (Discord offers
+        // Jump to present once you're a screen or so up).
+        let feed = feed.anchor_bottom().on_scroll(move |v| {
+            Msg::ReadingScroll(
+                self.selected.clone(),
+                crate::paging::Scrolled::of(v, has_newer),
+            )
+        });
         // Scrolled up, the live timeline keeps its messages still as new
-        // ones arrive below (view/anchored.rs). Always wrapped, so the
-        // scrollable keeps its place in the tree.
-        let feed = anchored::keep(feed, self.timeline_id(), original.is_none());
+        // ones arrive below (view/anchored.rs).
+        let feed = anchored::keep(feed, self.timeline_id(), true);
         // The feed always sits in this stack: adding the layer only while
         // scrolled up would rebuild the scrollable and lose its position.
-        let jump: El = if original.is_none() && self.scrolled_far {
+        let jump: El = if let Some(bar) = self.jump_bar(r) {
+            bar
+        } else if self.scrolled_far {
             // The whole bar is the button, as on Discord.
             let bar = button(
                 row![
@@ -3040,7 +3010,7 @@ impl App {
         };
         let feed: El = stack![feed, jump].into();
         let mut viewport = Column::new();
-        let unread_banner = if original.is_none() && r.unread {
+        let unread_banner = if r.unread {
             r.read.unread_summary(r)
         } else {
             None
@@ -3077,51 +3047,6 @@ impl App {
             Space::new().into()
         };
         viewport = viewport.push(banner);
-        if let Some(c) = original {
-            let jump = |label: &'static str, msg: Msg| {
-                button(text(label).size(14).font(BOLD))
-                    .padding([2, 8])
-                    .style(plain(Color::WHITE, pal().on_accent_hover))
-                    .on_press(msg)
-            };
-            let mut header = row![
-                text("You're viewing older messages")
-                    .size(14)
-                    .color(Color::WHITE)
-                    .width(Fill)
-            ];
-            if anchor.is_some_and(|i| i > 0) {
-                header = header.push(jump(
-                    if c.preceding {
-                        "Back to original"
-                    } else {
-                        "Preceding messages"
-                    },
-                    Msg::Preceding,
-                ));
-            }
-            let header = if self.search.is_some() {
-                header
-                    .push(jump("Back to results", Msg::SearchResults))
-                    .push(jump("Return to timeline", Msg::ReturnToReading))
-            } else {
-                header.push(jump("Back to latest", Msg::Latest))
-            };
-            let header = header.spacing(5).align_y(Center);
-            viewport = viewport.push(
-                container(header)
-                    .padding([6, 16])
-                    .width(Fill)
-                    .style(|_| surface(pal().banner, 0.)),
-            );
-        }
-        if self
-            .pending
-            .values()
-            .any(|p| matches!(p,Request::Context(room,_) if room==&self.selected))
-        {
-            viewport = viewport.push(text("Loading original message…").size(13));
-        }
         let upgraded = r.successor.is_some();
         let restricted = self.logged_in
             && (upgraded || r.posting.can_post(&self.matrix_id, r.encrypted) == Some(false));

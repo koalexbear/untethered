@@ -112,8 +112,7 @@ impl App {
         else {
             return;
         };
-        let original = self.original.as_ref().filter(|c| c.room == self.selected);
-        let history = original.and_then(|c| c.slice.as_ref()).unwrap_or(room);
+        let history = room;
         let range = self.timeline_range(history);
         let previews = &self.link_previews;
         let mut wanted: Vec<String> = Vec::new();

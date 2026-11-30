@@ -91,7 +91,9 @@ impl App {
             || self.scrolled_away
             || self.restarted.as_ref() == Some(&room)
             || self.timeline_end.is_some()
-            || self.original.is_some()
+            // A jump keeps its message (replies.rs): the timeline starts
+            // over once it ends (Jump to present, another room).
+            || self.jumping.is_some()
             || self.search.is_some()
             || self.editing.is_some()
             || self.timeline_restoring
@@ -136,7 +138,7 @@ impl App {
             self.scrolled = None;
             return Task::none();
         }
-        if self.original.is_some() || self.search.is_some() || self.timeline_restoring {
+        if self.seeking() || self.search.is_some() || self.timeline_restoring {
             return Task::none();
         }
         let Some(r) = self.rooms().list.get(&room) else {
