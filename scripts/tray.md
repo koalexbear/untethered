@@ -54,12 +54,31 @@ on the bus, closing the window must quit with status 0, and a
 the tray retries give up (about 10 s). With kded6's watcher, the same start
 shows no window until **Activate**, which opens it focused; after
 `kdotool windowminimize`, **Activate** must bring it back focused, as a new
-window (Wayland can't restore or raise a window without an activation
-token), with only one Untethered window left. Finally, with the window closed
+window (the fixture's Activate carries no activation token, without which
+Wayland can't restore or raise a window), with only one Untethered window
+left. Finally, with the window closed
 to the tray, starting the client again on the same profile must exit 0 and
 bring the running window back focused; a `--start-minimized` start must leave
 it alone; after `kdotool windowminimize`, starting it again must bring it back
 as a new window. One process, one window and one tray item throughout.
+
+The script then starts Plasma's panel and clicks the icon there, as a person
+does, so Plasma sends the click's xdg-activation token first
+(`python scripts/qa_tray.py --raise` runs only this part). With the window
+moved to (300, 40) at 1100x760: from behind a KWrite window, from a second
+virtual desktop and minimised, the click must bring the *same* window forward
+(same KWin window ID), focused, at the same place and size; on the second
+desktop KWin switches there. Closed to the tray, the click must open it again
+at 1100x760 (KWin chooses the place on Wayland). Under load, inputsynth or
+Plasma sometimes drops a click (the item gets no Activate), so the script
+clicks again, up to three times, and prints how many tries it took.
+
+The window share test (`run_element.sh --window-share`, see
+[portal window sharing](../experiments/rtc-audio/README.md#verify-portal-window-sharing)) gives the sharer's
+desktop Plasma's panel too: with a stream popped out and focused, a click on
+the icon must raise the main window in place, the popout playing on; closed
+to the tray the popout keeps playing, and the reopened window still shows the
+tile as popped out.
 
 ## Recorded result
 
@@ -77,3 +96,15 @@ again, and each second start handed over and exited 0 in under 0.1 s. Not
 covered live: a start while the running one quits (unit tests in
 `rust-client/src/instance.rs`), and Windows, where the second start lets the
 running one take the foreground (`AllowSetForegroundWindow`).
+
+2026-11-30, raising the window in place (`--raise`, release build, KWin 6.8.3
+and Plasma 6.8): passed every run at load averages under 10, and Plasma's
+token reached the client about 1 ms after its Activate. At load averages of
+20 to 50 one run in six opened the window anew instead: Plasma's token came
+later than the 20 ms after the click within which ksni hands it over. Before
+the change, main's build opened a new window on every click. The window share
+test passed with its tray step (a popout playing throughout), and
+`qa_notification_click.py` passed. With the client on KWin's Xwayland (X11), the click also raised the
+same window in place, but a window closed to the tray came back 28 px lower:
+winit can't tell the title bar's height when the window manager doesn't
+reparent windows, as KWin's Xwayland doesn't.

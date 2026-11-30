@@ -8,7 +8,16 @@
 //! Wayland can't hide a window, so "closing to the tray" really closes it and
 //! the tray opens a new one: on the desktop the app is an iced daemon that may
 //! have no window (main.rs). Everything the window shows lives in `App`, so
-//! only widget state such as scroll offsets and focus starts over.
+//! only widget state such as scroll offsets and focus starts over. The new
+//! window gets the old one's size, and its place where the desktop lets an app
+//! choose (X11, Windows).
+//!
+//! A tray click while the window is open brings that window forward where it
+//! is. Wayland allows that only with the xdg-activation token of the click,
+//! which Plasma's tray hands over; without one the window opens anew in front
+//! instead. On X11 the window manager decides whether it comes forward.
+#[cfg(target_os = "linux")]
+mod activation;
 mod autostart;
 mod icon;
 #[cfg(target_os = "linux")]
@@ -39,7 +48,7 @@ use linux as platform;
 use windows as platform;
 
 use crate::{App, Msg, rooms::Room};
-use iced::{Task, window};
+use iced::{Point, Size, Task, window};
 use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, time::Duration};
 
@@ -85,6 +94,84 @@ impl Settings {
         std::fs::write(&next, serde_json::to_vec_pretty(&self).map_err(|_| FAILED)?)
             .map_err(|_| FAILED)?;
         std::fs::rename(&next, &path).map_err(|_| FAILED)
+    }
+}
+
+/// Where the main window was when it last closed, to open it there again.
+/// Wayland tells an app neither where its window is nor lets it choose, so
+/// there only the size and whether it was maximised come back.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Place {
+    size: Size,
+    position: Option<Point>,
+    maximized: bool,
+}
+impl Place {
+    /// The place to keep now that the window was `now`: a maximised window
+    /// comes back maximised, over the size and place it had before.
+    fn remember(before: Option<Place>, now: Place) -> Place {
+        match before {
+            _ if !now.maximized => now,
+            Some(before) => Place {
+                maximized: true,
+                ..before
+            },
+            None => Place {
+                size: crate::main_window().size,
+                position: None,
+                maximized: true,
+            },
+        }
+    }
+}
+/// The main window's settings, at its remembered place.
+fn settings(place: Option<Place>) -> window::Settings {
+    let mut settings = crate::main_window();
+    if let Some(place) = place {
+        settings.size = place.size;
+        settings.maximized = place.maximized;
+        if let Some(at) = place.position {
+            settings.position = window::Position::Specific(at);
+        }
+    }
+    settings
+}
+/// Ask where the window is, then send what `then` makes of it.
+fn place_of(id: window::Id, then: impl Fn(Place) -> Event + Copy + Send + 'static) -> Task<Msg> {
+    window::is_maximized(id).then(move |maximized| {
+        window::size(id).then(move |size| {
+            window::position(id).map(move |position| {
+                Msg::Tray(then(Place {
+                    size,
+                    position,
+                    maximized,
+                }))
+            })
+        })
+    })
+}
+/// Ask the desktop to bring the open window forward, restored if minimised.
+/// With `reopen`, a window Wayland can't raise (no token came with the
+/// click) opens anew in front instead.
+fn raise(id: window::Id, token: Option<String>, reopen: bool) -> Task<Msg> {
+    let restore = window::minimize(id, false);
+    #[cfg(target_os = "linux")]
+    {
+        use activation::Raised;
+        let raised = window::run(id, move |w| activation::raise(w, token));
+        restore.chain(raised.then(move |raised| match raised {
+            // The compositor raises it.
+            Raised::Sent => Task::none(),
+            // winit asks the X11 window manager, which decides.
+            Raised::NotWayland => window::gain_focus(id),
+            Raised::Stuck if reopen => place_of(id, move |place| Event::Reopen(id, place)),
+            Raised::Stuck => Task::none(),
+        }))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (token, reopen);
+        restore.chain(window::gain_focus(id))
     }
 }
 
@@ -210,13 +297,18 @@ pub enum Event {
     /// icon back itself when Explorer restarts.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     Host(bool),
-    Open,
+    /// Show the window. The xdg-activation token of the click, where the
+    /// tray sent one, lets it come forward on Wayland.
+    Open(Option<String>),
     /// Untethered was launched again (instance.rs).
     Launched(crate::instance::Launch),
     Mute,
     Deafen,
     Dnd,
-    Answer,
+    /// Answer the ringing call, with the click's token as for `Open`.
+    /// Windows has no calls yet.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Answer(Option<String>),
     Decline,
     Quit,
     /// Quitting took too long: exit anyway.
@@ -224,6 +316,14 @@ pub enum Event {
     CloseToTray(bool),
     StartAtLogin(bool),
     Saved(Change, Result<(), &'static str>),
+    /// The window closing to the tray was here.
+    Placed(Place),
+    /// Close the window to the tray, now that its place is known.
+    Hide(window::Id),
+    /// Open this window anew in front, at the place it was: Wayland can't
+    /// raise it.
+    #[cfg(target_os = "linux")]
+    Reopen(window::Id, Place),
 }
 #[derive(Clone, Copy)]
 pub enum Change {
@@ -247,6 +347,8 @@ pub struct Tray {
     shown: Option<Snapshot>,
     /// The main window, None while Untethered is in the tray.
     window: Option<window::Id>,
+    /// Where it was when it last closed.
+    place: Option<Place>,
     /// Started at sign-in: stay in the tray once it shows the icon.
     hidden_start: bool,
 }
@@ -295,7 +397,7 @@ impl App {
                 // A panel that comes back starts with a blank item.
                 self.tray.shown = None;
             }
-            Event::Open => return self.open_window(),
+            Event::Open(token) => return self.show_window(token),
             // Launching Untethered again shows this one, as Open does. While
             // it quits, the new launch waits and then starts afresh.
             Event::Launched(launch) => {
@@ -315,8 +417,8 @@ impl App {
                 }
             }
             #[cfg(target_os = "linux")]
-            Event::Answer | Event::Decline => {
-                let accept = matches!(event, Event::Answer);
+            Event::Answer(_) | Event::Decline => {
+                let accept = matches!(event, Event::Answer(_));
                 if let Some((offer, _)) = &self.inbox.ringing {
                     let id = offer.event.clone();
                     let answer = if accept {
@@ -326,15 +428,14 @@ impl App {
                     };
                     let decided = self.update(Msg::DecideRing(id, answer));
                     // The call opens in the window, as answering on Discord does.
-                    return if accept {
-                        Task::batch([decided, self.open_window()])
-                    } else {
-                        decided
+                    return match event {
+                        Event::Answer(token) => Task::batch([decided, self.show_window(token)]),
+                        _ => decided,
                     };
                 }
             }
             #[cfg(not(target_os = "linux"))]
-            Event::Mute | Event::Deafen | Event::Dnd | Event::Answer | Event::Decline => {}
+            Event::Mute | Event::Deafen | Event::Dnd | Event::Answer(_) | Event::Decline => {}
             Event::Quit => return self.leave(),
             Event::Exit => return iced::exit(),
             Event::CloseToTray(on) => return self.save_tray_setting(Change::CloseToTray(on)),
@@ -347,6 +448,20 @@ impl App {
                         Change::CloseToTray(on) => self.tray.settings.close_to_tray = on,
                         Change::StartAtLogin(on) => self.tray.start_at_login = on,
                     }
+                }
+            }
+            Event::Placed(place) => self.tray.place = Some(Place::remember(self.tray.place, place)),
+            Event::Hide(id) => {
+                if self.tray.window == Some(id) {
+                    return self.close_to_tray(id);
+                }
+            }
+            #[cfg(target_os = "linux")]
+            Event::Reopen(id, place) => {
+                if self.tray.window == Some(id) && !self.closing {
+                    self.tray.place = Some(Place::remember(self.tray.place, place));
+                    self.tray.window = None;
+                    return Task::batch([self.open_window(), window::close(id)]);
                 }
             }
         }
@@ -392,9 +507,15 @@ impl App {
         Task::batch([self.quit(), deadline])
     }
     fn hide_window(&mut self) -> Task<Msg> {
-        let Some(id) = self.tray.window.take() else {
+        let Some(id) = self.tray.window else {
             return Task::none();
         };
+        // Note where it is first, to open it there again. It shows as it is
+        // until then.
+        place_of(id, Event::Placed).chain(Task::done(Msg::Tray(Event::Hide(id))))
+    }
+    fn close_to_tray(&mut self, id: window::Id) -> Task<Msg> {
+        self.tray.window = None;
         // A video would play on with nothing on screen; call video pauses.
         self.close_viewer();
         #[cfg(target_os = "linux")]
@@ -405,20 +526,26 @@ impl App {
         let unfocused = self.update(Msg::WindowFocus(false));
         Task::batch([unfocused, window::close(id)])
     }
-    /// Show the window: open a new one from the tray, or raise the open one.
+    /// Show the window: open it from the tray, or bring the open one forward
+    /// where it is (restored if minimised).
     pub fn open_window(&mut self) -> Task<Msg> {
-        if let Some(id) = self.tray.window {
-            // Wayland lets no app restore or raise its own window without an
-            // activation token from a click in it, so on Linux a window that
-            // isn't focused (behind others, or minimised) opens anew in front.
-            #[cfg(target_os = "linux")]
-            if !self.focused {
-                self.tray.window = None;
-                return Task::batch([self.open_window(), window::close(id)]);
-            }
-            return Task::batch([window::minimize(id, false), window::gain_focus(id)]);
-        }
-        let (id, opened) = window::open(crate::main_window());
+        self.show_window(None)
+    }
+    /// `open_window` for a click that came with an xdg-activation token: a
+    /// tray click on Plasma, or a desktop notification's.
+    pub fn show_window(&mut self, token: Option<String>) -> Task<Msg> {
+        let Some(id) = self.tray.window else {
+            let opened = self.open_new_window();
+            return match (token, self.tray.window) {
+                // The token makes sure the new window gets the focus too.
+                (Some(token), Some(id)) => opened.chain(raise(id, Some(token), false)),
+                _ => opened,
+            };
+        };
+        raise(id, token, !self.focused)
+    }
+    fn open_new_window(&mut self) -> Task<Msg> {
+        let (id, opened) = window::open(settings(self.tray.place));
         self.tray.window = Some(id);
         // The new window's timeline starts at the newest messages, so the
         // reading position follows; a message opened in context keeps its place.
@@ -610,6 +737,58 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(one.summary(), "1 mention");
+    }
+
+    #[test]
+    fn the_window_opens_again_where_it_closed() {
+        let first = settings(None);
+        assert_eq!(first.size, crate::main_window().size);
+        assert!(matches!(first.position, window::Position::Default));
+        assert!(!first.maximized);
+        // X11 and Windows say where it was; Wayland doesn't.
+        let x11 = Place {
+            size: Size::new(900., 640.),
+            position: Some(Point::new(300., 40.)),
+            maximized: false,
+        };
+        let wayland = Place {
+            position: None,
+            ..x11
+        };
+        let s = settings(Some(x11));
+        assert_eq!(s.size, x11.size);
+        assert!(matches!(s.position, window::Position::Specific(p) if p == Point::new(300., 40.)));
+        assert!(matches!(
+            settings(Some(wayland)).position,
+            window::Position::Default
+        ));
+        // Maximised, it comes back maximised over the size and place it had.
+        let full = Place {
+            size: Size::new(1920., 1050.),
+            position: Some(Point::new(0., 0.)),
+            maximized: true,
+        };
+        let kept = Place::remember(Some(x11), full);
+        assert_eq!(
+            kept,
+            Place {
+                maximized: true,
+                ..x11
+            }
+        );
+        let s = settings(Some(kept));
+        assert!(s.maximized);
+        assert_eq!(s.size, x11.size);
+        // Maximised from the start: the default size beneath.
+        let first = Place::remember(None, full);
+        assert!(first.maximized && first.position.is_none());
+        assert_eq!(first.size, crate::main_window().size);
+        // Restored again, it keeps where it is now.
+        let moved = Place {
+            position: Some(Point::new(10., 20.)),
+            ..x11
+        };
+        assert_eq!(Place::remember(Some(kept), moved), moved);
     }
 
     #[test]

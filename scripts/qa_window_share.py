@@ -509,6 +509,40 @@ def popout_closes(sender,wid,user):
     from qa_room_layout import pattern_box
     wait_for("the stage plays the share again",lambda:(b:=pattern_box(kde.capture().crop((282,60,1180,700)),SECOND)) and b[2]-b[0]>500,20)
 
+def popout_tray(sender,popout,user):
+    """The tray (N6) with a popout playing. A click on the icon in Plasma's
+    panel while the popout has the focus raises the main window where it is
+    (Plasma's xdg-activation token); the popout plays on while the main
+    window is closed to the tray and opened again, and the reopened window
+    still shows the tile as popped out."""
+    from qa_tray import click_icon
+    kde=sender.kde
+    def active():return kde.command("kdotool","getactivewindow",check=False).stdout.strip()
+    place=geometry(kde,sender.win)
+    kde.command("kdotool","windowactivate",popout)
+    wait_for("the popout focused",lambda:active()==popout,10)
+    click_icon(kde,lambda:active()==sender.win,"the tray icon raising the main window")
+    assert kde.window("^Untethered")==sender.win and geometry(kde,sender.win)==place,(sender.win,kde.window("^Untethered"),geometry(kde,sender.win),place)
+    assert popout_window(kde)==popout
+    wait_for("the popout keeps playing",lambda:still_moving(kde,SECOND,POP_CONTENT),12)
+    kde.command("kdotool","windowclose",sender.win)
+    wait_for("the main window closed to the tray",lambda:not kde.window("^Untethered"),10)
+    assert sender.kde.native.poll() is None and popout_window(kde)==popout
+    wait_for("the popout plays with the main window in the tray",lambda:still_moving(kde,SECOND,POP_CONTENT),12)
+    win=click_icon(kde,lambda:active() if active()==kde.window("^Untethered") else None,
+                   "the tray icon opening the main window again")
+    reopened=geometry(kde,win)
+    assert reopened[2:]==place[2:],(reopened,place)
+    # Wayland left its place to KWin: put it back for the steps after this.
+    sender.win=win
+    kde.position(win,*place)
+    sender.layout.wait(f"popped-screen:{user}")
+    assert popout_window(kde)==popout
+    wait_for("the popout still playing",lambda:still_moving(kde,SECOND,POP_CONTENT),12)
+    print("Tray with a popout playing: the icon raised the main window in place from behind the focused popout; "
+          f"closed to the tray, the popout played on; the icon opened it again at its size {place[2]}x{place[3]}, "
+          "the tile still popped out and playing.",flush=True)
+
 def watch(desk,user,name="watch-stream"):
     desk.close_popups(f"{name}:{user}")
     desk.press(*desk.layout.wait(f"{name}:{user}",timeout=15))
@@ -626,6 +660,7 @@ def window_share(stack,desks,secret,original,publications,users):
           "window returned the tile to the stage, playing.",flush=True)
     popout=pop_out(sender,alice)
     wait_for("the popout shows the share again",lambda:in_box(kde,SECOND,POP_CONTENT),15)
+    popout_tray(sender,popout,alice)
     # (5) Stop streaming; the popout closes with the share.
     sender.click("stop")
     wait_for("screen track unpublished",lambda:not video(),12)
