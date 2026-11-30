@@ -129,6 +129,10 @@ fn heading(title: &str) -> El<'_> {
         .into()
 }
 
+// The thumbnail is 32 px. Leave the remaining space for the shortcode,
+// including when the settings window is at its minimum width.
+const PACK_IMAGE_COLUMN: u32 = 40;
+
 /// One choice of a segmented control.
 fn segment(label: &'static str, chosen: bool, on: Option<Msg>) -> El<'static> {
     button(text(label).size(13).font(BOLD))
@@ -715,7 +719,7 @@ impl App {
                     .size(12)
                     .font(BOLD)
                     .color(pal().text_muted)
-                    .width(64),
+                    .width(PACK_IMAGE_COLUMN),
                 text("NAME")
                     .size(12)
                     .font(BOLD)
@@ -762,16 +766,18 @@ impl App {
                 .on_submit(msg(Input::SaveRename(editor)))
                 .size(15)
                 .padding([6, 8])
-                .width(240)
+                .width(Fill)
                 .style(input_style)
                 .into(),
             None if editable => with_tip(
                 button(
                     text(format!(":{}:", img.shortcode))
                         .size(15)
+                        .wrapping(text::Wrapping::Glyph)
                         .color(pal().text_normal),
                 )
                 .padding([6, 8])
+                .width(Fill)
                 .on_press(msg(Input::Rename(at.clone(), img.shortcode.clone())))
                 .style(|_, s| button::Style {
                     background: (s == button::Status::Hovered).then(|| pal().bg_tertiary.into()),
@@ -784,6 +790,7 @@ impl App {
             None => container(
                 text(format!(":{}:", img.shortcode))
                     .size(15)
+                    .wrapping(text::Wrapping::Glyph)
                     .color(pal().text_normal),
             )
             .padding([6, 8])
@@ -828,8 +835,10 @@ impl App {
             Space::new().width(32).into()
         };
         row![
-            container(picture).width(64),
-            container(name).width(Fill),
+            container(picture).width(PACK_IMAGE_COLUMN),
+            // Isolate the name's redraw from the thumbnail and usage
+            // controls; tiny-skia can otherwise repaint only half the text.
+            super::zoom::layered(container(name).width(Fill)),
             container(usage_control).width(190),
             container(delete).width(32),
         ]

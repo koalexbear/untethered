@@ -22,9 +22,10 @@ Settings from Workshop's server menu and must:
   preview nor the channel list's header spills past its box, on the
   tiny-skia renderer too (`--tiny-skia`);
 - rename general and change its topic from the Channels tab;
-- create the space's emoji pack, upload :blobwave: (green) into it, and
-  find it in the emoji picker; offer it as a sticker too, and find it in the
-  sticker picker; rename it :wave:, and find that in `:` autocomplete;
+- create the space's emoji pack, upload :blobwave: (green) into it, read its
+  full name at normal and minimum window width, and find it in the emoji
+  picker; offer it as a sticker too; rename it :wave: and check the picker
+  tooltip and `:` autocomplete;
   delete it, and find the picker without it, each change read back from the
   pack's state event;
 - count crafts' :duck: on its Channels card before crafts was ever opened
@@ -429,8 +430,28 @@ def look(tmp, shots, rooms, state, media, pictures, tiny_skia=False):
         image = wait_for(":blobwave: in the pack", lambda: (pack() or {}).get("blobwave"), 30)
         assert image["usage"] == ["emoticon"] and image["url"].startswith("mxc://"), image
         assert (image["info"]["w"], image["info"]["h"]) == (64, 64), image
+
+        def blob_name(rect):
+            # Read the name on the image's row, not the ":blobwave: added"
+            # notice above it. Limit OCR to the NAME column: letters painted
+            # underneath USE AS are not readable as part of the name.
+            points = blobs(GREEN, rect)
+            header = exact("use", rect)
+            if not points or not header:
+                return None
+            x, y = points[0]
+            return exact("blobwave", (x + 17, y - 15, header[0] - 20, y + 15))
+
         try:
-            wait_for(":blobwave: listed", lambda: exact("blobwave", PAGE) and blobs(GREEN, PAGE), 20)
+            wait_for(":blobwave: listed", lambda: blob_name(PAGE), 20)
+            kde.command("kdotool", "windowsize", client, "760", "900")
+            wait_for("minimum width", lambda: "Geometry: 760x900" in
+                     kde.command("kdotool", "getwindowgeometry", client).stdout, 10)
+            try:
+                wait_for("full :blobwave: at minimum width", lambda: blob_name((250, 40, 760, 900)), 10)
+            finally:
+                shot("emoji-narrow")
+                kde.position(client, *WINDOW)
         finally:
             shot("emoji-uploaded")
         print("Matrix: Create Emoji Pack wrote m.room.image_pack; :blobwave: went into it as an emoticon",
@@ -473,7 +494,7 @@ def look(tmp, shots, rooms, state, media, pictures, tiny_skia=False):
 
         open_settings()
         tab("emoji")
-        tap(kde, *wait_for(":blobwave:'s name", lambda: exact("blobwave", PAGE), 15))
+        tap(kde, *wait_for(":blobwave:'s name", lambda: blob_name(PAGE), 15))
         time.sleep(0.5)
         kde.select_all()
         kde.type("wave")
@@ -481,6 +502,11 @@ def look(tmp, shots, rooms, state, media, pictures, tiny_skia=False):
         wait_for(":wave: renamed", lambda: set(pack() or {}) == {"wave"}, 20)
         assert pack()["wave"]["url"] == image["url"], pack()
         to_lobby()
+        tap(kde, *emoji_button)
+        x, y = wait_for("renamed emoji in picker", lambda: blobs(GREEN, (330, 200, 1180, 840)), 20)[0]
+        kde.actions("pointer", [{"type": "pointerMove", "x": x, "y": y}])
+        wait_for("renamed :wave: tooltip", lambda: exact("wave", WINDOW), 15)
+        chord(ESCAPE)
         tap(kde, *toolbar.composer())
         kde.type(":wav")
         try:

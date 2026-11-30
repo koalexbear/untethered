@@ -261,9 +261,7 @@ crashed a client on a camera's layer switch, is turned off.
 - The tiny-skia renderer ignores a picture's own clip (iced_tiny_skia
   0.14), so a picture that covers its box is drawn in a layer of the box
   (`view/zoom.rs`): galleries, the viewer's strip, profile banners and a
-  space's banner (Server Settings, the channel list's header) are. On
-  tiny-skia an emoji's name field in a pack editor shows only part of the
-  name (`:blobv` for `:blobwave:`).
+  space's banner (Server Settings, the channel list's header) are.
 - Video plays on Linux, where it depends on the system's GStreamer codecs,
   and in the browser. On Windows it plays through Media Foundation, checked
   only under Wine so far (P4): Windows itself, the MSVC build and the
