@@ -1,5 +1,23 @@
 {
- "claims": {},
+ "claims": {
+  "viewer-context-menu": {
+   "branch": "claude/viewer-context-menu",
+   "claimed": "2026-11-30T11:16:16Z",
+   "notes": [],
+   "owner": "viewer-context-menu",
+   "paths": [
+    "rust-client/src/context_menu.rs",
+    "rust-client/src/view/context_menu.rs",
+    "rust-client/src/view/viewer.rs",
+    "rust-client/src/viewer.rs",
+    "scripts/qa_context_menus.py"
+   ],
+   "status": "working",
+   "title": "Right-click menu for the media shown in the viewer",
+   "updated": "2026-11-30T11:16:16Z",
+   "worktree": ".claude/worktrees/viewer-context-menu"
+  }
+ },
  "done": [
   {
    "branch": "main",

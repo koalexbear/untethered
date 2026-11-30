@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| viewer-context-menu | Right-click menu for the media shown in the viewer | viewer-context-menu | `claude/viewer-context-menu` | working | 2026-11-30T11:16:16Z | `rust-client/src/context_menu.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/viewer.rs`, `rust-client/src/viewer.rs`, `scripts/qa_context_menus.py` |
 
 ## Done
 
