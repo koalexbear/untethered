@@ -944,6 +944,12 @@ struct Screen {
     size: Option<(i32, i32)>,
     settings: ShareSettings,
 }
+#[derive(Clone, Copy)]
+enum ReaderTarget {
+    Screen(u32),
+    Camera,
+    NativeCamera,
+}
 pub(super) struct Capture {
     route: CameraChoice,
     screen: Option<Screen>,
@@ -966,8 +972,15 @@ impl Capture {
             VideoInput::Window => {
                 let (fd, node, lease, size, restore) = Self::screen(source.restore).await?;
                 let quality = source.share.quality();
-                let mut capture =
-                    Self::reader(fd, Some(node), source.route, quality, quality.fit(size)).await?;
+                let mut capture = Self::reader(
+                    fd,
+                    ReaderTarget::Screen(node),
+                    source.route,
+                    quality,
+                    quality.fit(size),
+                )?
+                .first_frame()
+                .await?;
                 capture.screen = Some(Screen {
                     lease,
                     node,
@@ -977,11 +990,7 @@ impl Capture {
                 capture.restore = restore;
                 Ok(capture)
             }
-            VideoInput::Camera => {
-                let quality = Quality::CAMERA;
-                let size = (quality.width & !1, quality.height & !1);
-                Self::reader(camera_remote().await?, None, source.route, quality, size).await
-            }
+            VideoInput::Camera => Self::camera(source.route, Quality::CAMERA).await,
         }
     }
     /// The same screen or window at other settings (Stream settings): a new
@@ -1008,11 +1017,12 @@ impl Capture {
         let quality = settings.quality();
         let mut capture = Self::reader(
             fd,
-            Some(screen.node),
+            ReaderTarget::Screen(screen.node),
             self.route.clone(),
             quality,
             quality.fit(size),
-        )
+        )?
+        .first_frame()
         .await?;
         capture.screen = Some(Screen {
             size,
@@ -1093,9 +1103,29 @@ impl Capture {
         let restore = selection.restore_token().map(str::to_owned);
         Ok((fd, node, lease, size, restore))
     }
-    async fn reader(
+    async fn camera(route: CameraChoice, quality: Quality) -> Result<Self> {
+        let portal = authorized_camera().await?;
+        let open = async |target| {
+            let fd = open_camera_fd(&portal).await?;
+            Self::reader(
+                fd,
+                target,
+                route.clone(),
+                quality,
+                (quality.width, quality.height),
+            )
+        };
+        // Prefer a mode close to the output on adjustable cameras. If the
+        // device refuses it, retry on a fresh connection to the same grant.
+        let preferred = open(ReaderTarget::Camera).await?;
+        match preferred.first_frame().await {
+            Ok(capture) => Ok(capture),
+            Err(_) => open(ReaderTarget::NativeCamera).await?.first_frame().await,
+        }
+    }
+    fn reader(
         fd: OwnedFd,
-        node: Option<u32>,
+        target: ReaderTarget,
         route: CameraChoice,
         quality: Quality,
         (width, height): (u32, u32),
@@ -1104,7 +1134,7 @@ impl Capture {
         // no inheritance of arbitrary FDs, temporary recording or shell needed.
         let mut pipeline = Command::new("gst-launch-1.0");
         pipeline.args(["-q", "pipewiresrc", "fd=0"]);
-        if let Some(node) = node {
+        if let ReaderTarget::Screen(node) = target {
             pipeline.args([format!("path={node}"), "keepalive-time=300".into()]);
         } else if let CameraChoice::Source { target, .. } = &route {
             pipeline.args([format!("target-object={target}"),"stream-properties=props,media.role=Camera,node.dont-fallback=true,node.dont-reconnect=true,node.name=untethered-camera-capture".into()]);
@@ -1117,7 +1147,7 @@ impl Capture {
         }
         let fps = quality.fps.max(1);
         pipeline.arg("do-timestamp=true");
-        if node.is_none() {
+        if matches!(target, ReaderTarget::NativeCamera) {
             // Let the camera choose a raw mode before negotiating the size
             // downstream. Otherwise pipewiresrc can ask a fixed-size V4L2
             // source for the preview/call size and fail before videoscale.
@@ -1161,23 +1191,28 @@ impl Capture {
             .kill_on_drop(true)
             .spawn()
             .map_err(|_| "Install GStreamer and its PipeWire plugin to capture video.")?;
-        let mut pipe = child.stdout.take().unwrap();
+        let pipe = child.stdout.take().unwrap();
         let layout = Layout::i420(width, height);
-        let mut pixels = vec![0; layout.size()];
-        time::timeout(SECOND * 12, pipe.read_exact(&mut pixels))
-            .await
-            .map_err(|_| "Video capture timed out.")?
-            .map_err(|_| "Could not read video from the selected source.")?;
         Ok(Self {
             route,
             screen: None,
             child,
             pipe,
             layout,
-            pixels,
+            pixels: vec![0; layout.size()],
             alive: watch::channel(()).0,
             restore: None,
         })
+    }
+    async fn first_frame(mut self) -> Result<Self> {
+        let error = match time::timeout(SECOND * 12, self.pipe.read_exact(&mut self.pixels)).await {
+            Ok(Ok(_)) => return Ok(self),
+            Ok(Err(_)) => "Could not read video from the selected source.",
+            Err(_) => "Video capture timed out.",
+        };
+        // Release the device before another reader tries a different mode.
+        let _ = self.child.kill().await;
+        Err(error)
     }
     /// Send frames until the request ends. A share whose Go Live settings
     /// change comes back to be reopened ([`Capture::reopen`]).
@@ -1335,9 +1370,7 @@ pub(crate) fn preview(target: Option<String>) -> impl futures_util::Stream<Item 
             label: String::new(),
         });
         let run = async {
-            let fd = camera_remote().await?;
-            let mut capture =
-                Capture::reader(fd, None, route, PREVIEW, (PREVIEW.width, PREVIEW.height)).await?;
+            let mut capture = Capture::camera(route, PREVIEW).await?;
             loop {
                 let frame = rgba(
                     &mut capture.layout.buffer(&capture.pixels),
@@ -1402,6 +1435,9 @@ fn negotiated_size(line: &str) -> Option<(i32, i32)> {
     Some((field("width")?, field("height")?))
 }
 pub(super) async fn camera_remote() -> Result<OwnedFd> {
+    open_camera_fd(&authorized_camera().await?).await
+}
+async fn authorized_camera() -> Result<Camera<'static>> {
     crate::app_id::portal_ready().await;
     let portal = Camera::new()
         .await
@@ -1414,6 +1450,9 @@ pub(super) async fn camera_remote() -> Result<OwnedFd> {
         return Err("No camera available.");
     }
     authorize_camera(&portal).await?;
+    Ok(portal)
+}
+async fn open_camera_fd(portal: &Camera<'_>) -> Result<OwnedFd> {
     portal
         .open_pipe_wire_remote()
         .await
