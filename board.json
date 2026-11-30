@@ -3,7 +3,13 @@
   "fix-voice-roster-blink": {
    "branch": "claude/voice-roster-blink",
    "claimed": "2026-11-30T11:34:05Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-30T11:50:44Z",
+     "by": "claude/voice-roster-blink",
+     "text": "Cause found (not the view switch): the desktop's call membership expiry is only 60 s past each 36-40 s renewal, judged by receivers against their own clock. A renewal >~20 s late (slow server, federation) or a clock that far apart drops the member until the next renewal arrives. Reproduced live with the observer's clock +30 s (LD_PRELOAD shim in new scripts/qa_voice_roster.py, --voice-roster). Fix: rtc_membership::EXPIRY_MARGIN_MS = 5 min; unit test in desktop_call/recovery.rs."
+    }
+   ],
    "owner": "voice-roster-blink",
    "paths": [
     "rust-client/src/desktop_call/recovery.rs",
