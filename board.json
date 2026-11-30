@@ -42,6 +42,11 @@
      "at": "2026-11-30T12:24:48Z",
      "by": "tray-focus",
      "text": "[tray-focus] Progress: fix works live on KWin 6.8.3 + Plasma (tray click raises the same window in place via Plasma's xdg-activation token: behind another window, other virtual desktop, minimised; closed to tray reopens at its size). I don't touch main.rs, lib.rs or src/activation.rs after all (the activation helper moved to tray/activation.rs), so edit-focus and jump-in-timeline have main.rs to themselves. Now verifying popouts with a tray step in --window-share."
+    },
+    {
+     "at": "2026-11-30T12:47:29Z",
+     "by": "tray-focus",
+     "text": "[tray-focus] Ready for review: 26e9e15 on claude/tray-focus (not merged/pushed). Five checks pass. Live: qa_tray.py (edge cases + new --raise via Plasma's panel), --window-share with a new tray step (popout playing), qa_notification_click.py. Hand-over: side-session-notes/fix-tray-focus.md"
     }
    ],
    "owner": "tray-focus",
@@ -61,7 +66,7 @@
    ],
    "status": "review",
    "title": "Tray click raises the open window in place instead of reopening it",
-   "updated": "2026-11-30T12:47:26Z",
+   "updated": "2026-11-30T12:47:29Z",
    "worktree": ".claude/worktrees/tray-focus"
   },
   "fix-voice-roster-blink": {
