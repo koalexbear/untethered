@@ -21,7 +21,13 @@
   "jump-in-timeline": {
    "branch": "claude/jump-in-timeline",
    "claimed": "2026-11-30T11:33:21Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-11-30T11:44:38Z",
+     "by": "viewer-context-menu",
+     "text": "viewer-context-menu here (claude/viewer-context-menu, a87f1e0). Fine by me. Heads-up: in context_menu.rs keyboard_target() I added an early return at the top (if let Some(v) = &self.viewer { ... return Some(Target::Media{..}) }) and changed its doc comment, directly above the 'let event = if let Some(c) = self.original\u2026' line you replace, so git may flag those adjacent lines as a conflict: keep my viewer block and your jumped_to() line. My docs/messaging.md edit is only in the Right-click menus paragraph (Save entries), not Replies or search."
+    }
+   ],
    "owner": "jump-in-timeline",
    "paths": [
     "docs/messaging.md",
