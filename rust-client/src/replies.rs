@@ -3,9 +3,8 @@
 //! timeline moves there, as Discord's does. A message that's loaded already
 //! is scrolled to at once. Otherwise older pages load until it is, with the
 //! progress and a Cancel at the bottom of the timeline; then the shown
-//! window moves to it and the timeline scrolls it into view. It stays
-//! highlighted until you jump elsewhere, leave the room or Jump to present,
-//! and you're in the room as usual: scroll either way, reply, send.
+//! window moves to it and the timeline scrolls it into view. Its highlight
+//! fades away; you're in the room as usual: scroll either way, reply, send.
 //!
 //! While older pages load, the engine looks the message up on its own (one
 //! `/context` request). A message this account can't see (sent before it
@@ -49,8 +48,9 @@ pub struct Jump {
 pub enum Stage {
     /// Loading older pages until the message is there.
     Seeking(Seeking),
-    /// Shown, and highlighted while the jump lasts.
-    Shown,
+    /// When the destination was revealed. Keep the navigation target even
+    /// after the visual highlight fades.
+    Shown(Instant),
     /// Not found; the bar says why until dismissed.
     Missing(&'static str),
 }
@@ -176,12 +176,17 @@ impl App {
             .is_some_and(|j| matches!(j.stage, Stage::Seeking(_)))
     }
 
-    /// The message the open room jumped to, while it's highlighted.
+    /// The open room's jump destination and the start of its visual cue.
+    pub fn shown_jump(&self) -> Option<(&str, Instant)> {
+        let j = self.jumping.as_ref().filter(|j| j.room == self.selected)?;
+        match j.stage {
+            Stage::Shown(at) => Some((&j.event, at)),
+            _ => None,
+        }
+    }
+
     pub fn jumped_to(&self) -> Option<&str> {
-        self.jumping
-            .as_ref()
-            .filter(|j| j.room == self.selected && j.stage == Stage::Shown)
-            .map(|j| j.event.as_str())
+        self.shown_jump().map(|(event, _)| event)
     }
 
     /// Stop a jump: its search, highlight or notice.
@@ -344,7 +349,9 @@ impl App {
         let Some(j) = &mut self.jumping else {
             return Task::none();
         };
-        j.stage = Stage::Shown;
+        if !matches!(j.stage, Stage::Shown(_)) {
+            j.stage = Stage::Shown(Instant::now());
+        }
         let event = j.event.clone();
         let Some(r) = self.live.list.get(&self.selected) else {
             return Task::none();
@@ -365,8 +372,8 @@ impl App {
             .chain(Task::done(Msg::TimelineRestored))
     }
 
-    /// Scroll the highlighted message back into view: the window opened
-    /// again from the tray (tray.rs).
+    /// Restore the jump destination when reopening from the tray without
+    /// starting a new visual cue.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn reveal_jump(&mut self) -> Option<Task<Msg>> {
         let event = self.jumped_to()?;
@@ -569,7 +576,7 @@ mod tests {
     fn a_loaded_message_is_scrolled_to_without_asking_the_homeserver() {
         let (mut app, rx) = opened(1..=300, false);
         let _ = app.update(Msg::Jump("$50".into()));
-        assert_eq!(stage(&app), Some(&Stage::Shown));
+        assert!(matches!(stage(&app), Some(Stage::Shown(_))));
         assert_eq!(app.jumped_to(), Some("$50"));
         let commands = sent(&rx);
         assert!(!commands.iter().any(|c| matches!(c, Command::Locate { .. })));
@@ -635,6 +642,23 @@ mod tests {
         // Opening another room ends the jump.
         let _ = app.update(Msg::Open("!a:h".into()));
         assert!(app.jumping.is_none());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn restoring_the_window_keeps_the_cue_time_but_a_new_jump_restarts_it() {
+        let (mut app, _) = opened(1..=300, false);
+        let _ = app.jump("$50".into());
+        let before = Instant::now() - std::time::Duration::from_secs(10);
+        app.jumping.as_mut().unwrap().stage = Stage::Shown(before);
+        let _ = app
+            .reveal_jump()
+            .expect("remember the destination after fading");
+        assert_eq!(app.shown_jump(), Some(("$50", before)));
+        let _ = app.jump("$50".into());
+        let (event, at) = app.shown_jump().unwrap();
+        assert_eq!(event, "$50");
+        assert!(at > before);
     }
 
     #[test]
@@ -750,7 +774,7 @@ mod tests {
         let _ = app.update(Msg::JumpTick);
         assert_eq!(pages(&sent(&rx)), 0);
         assert_eq!(app.live.list["!b:h"].posts().len(), 151);
-        // A highlighted message isn't cancelled, only replaced or left.
+        // A revealed destination isn't cancelled, only replaced or left.
         let _ = app.update(Msg::Jump("$250".into()));
         let _ = app.update(Msg::CancelJump);
         assert_eq!(app.jumped_to(), Some("$250"));

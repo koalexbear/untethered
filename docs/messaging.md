@@ -52,10 +52,11 @@ votes go both ways between Untethered and Element.
 **Replies:** Hover a message, click **Reply**, type your response, and send.
 The bar above the composer shows who you’re replying to; its **×** (Cancel
 reply) keeps your text. Click the quoted line above a reply to jump to the
-exact Matrix event: the timeline scrolls to it and highlights it, and you can
-scroll on either way or reply from there. If it is further back than what's
-loaded, Untethered loads older messages until it gets there, showing how far
-back it has reached; **Cancel** (or Escape) stops. A message that was deleted,
+exact Matrix event: the timeline scrolls to it and briefly highlights the row.
+The highlight fades in place; you can scroll either way or reply from there.
+If the message is further back than what's loaded, Untethered loads older
+messages until it gets there, showing how far back it has reached; **Cancel**
+(or Escape) stops. A message that was deleted,
 or sent before you joined, gets a short notice instead. **Jump to present**
 takes you back to the newest messages. Notifications, the mentions inbox,
 pins, search results and message links jump the same way.

@@ -324,8 +324,7 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                 return max(quotes,key=lambda p:p[1],default=None)
             click(locate("original link for "+body,find))
         def check_marker(marker):
-            # The room's own timeline scrolls to it, highlighted ("Original
-            # message" above it), with what came after it below.
+            # The original's text is "Beacon original", with its neighbor below.
             locate("highlighted original in its actual history",lambda ws:
                    lines(ws,"original") and lines(ws,"beacon") and
                    any(0<y-lines(ws,"beacon")[0][1]<54 for _,y in lines(ws,marker)))
