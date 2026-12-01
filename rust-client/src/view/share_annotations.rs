@@ -1,12 +1,14 @@
 //! The transparent drawing surface sits over the video, below the tile's
 //! buttons. Nothing here interacts with the application being shared.
+mod heatmap;
+mod palette;
+pub(super) use self::palette::chooser;
 use super::{El, Msg};
 use crate::{
     desktop_call::{
         ActiveCall,
-        annotations::{GRID, Mark, Mode, Packet, Position, Sheet},
+        annotations::{Appearance, Mark, Mode, Packet, Position, Sheet},
     },
-    qa_layout::tag,
     stage::StageMsg,
 };
 use iced::{
@@ -16,47 +18,12 @@ use iced::{
         canvas,
         canvas::{Path, Stroke},
         image::Handle,
-        pick_list, stack,
+        stack,
     },
     window,
 };
+use std::cell::RefCell;
 use uuid::Uuid;
-
-impl Mode {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Watch => "View only",
-            Self::Click => "Click ping",
-            Self::Heatmap => "Click heatmap",
-            Self::Laser => "Laser pointer",
-            Self::Pen => "Draw",
-            Self::Off => "Off for me",
-        }
-    }
-}
-impl std::fmt::Display for Mode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.label())
-    }
-}
-
-pub(super) fn chooser(call: &ActiveCall, user: &str) -> El<'static> {
-    use Mode::*;
-    let mode = call.previews.annotation_mode();
-    let id = call.id;
-    let choices = [Watch, Click, Heatmap, Laser, Pen, Off];
-    tag(
-        format!("annotations:{user}"),
-        mode.label(),
-        "Screen annotations",
-        pick_list(choices, (mode != Watch).then_some(mode), move |mode| {
-            Msg::Stage(StageMsg::AnnotationMode(id, mode))
-        })
-        .placeholder("Annotate…")
-        .text_size(13)
-        .padding([5, 8]),
-    )
-}
 
 pub(super) fn overlay(
     video: El<'static>,
@@ -75,6 +42,7 @@ pub(super) fn overlay(
     let layer = Layer {
         id: call.id,
         mode,
+        appearance: call.annotation_appearance,
         sheet,
         interactive,
         source: Size::new(*width as f32, *height as f32),
@@ -85,6 +53,7 @@ pub(super) fn overlay(
 struct Layer {
     id: Uuid,
     mode: Mode,
+    appearance: Appearance,
     sheet: Sheet,
     source: Size,
     interactive: bool,
@@ -111,21 +80,28 @@ fn normalize(rect: Rectangle, point: Point) -> Option<Position> {
 }
 
 struct Drag {
+    stroke: Option<u64>,
     track: String,
     mode: Mode,
     last: Position,
     sent: Instant,
 }
+#[derive(Default)]
+struct State {
+    drag: Option<Drag>,
+    heat: RefCell<heatmap::Cache>,
+}
 impl Layer {
     fn input(&self) -> bool {
         self.interactive && !matches!(self.mode, Mode::Watch | Mode::Off)
     }
-    fn send(&self, mark: Mark) -> canvas::Action<Msg> {
+    fn send(&self, mark: Mark, stroke: Option<u64>) -> canvas::Action<Msg> {
         canvas::Action::publish(Msg::Stage(StageMsg::Annotate(
             self.id,
             Packet {
                 track: self.sheet.track.clone(),
                 mark,
+                stroke,
             },
         )))
         .and_capture()
@@ -140,14 +116,15 @@ impl Layer {
 }
 
 impl canvas::Program<Msg> for Layer {
-    type State = Option<Drag>;
+    type State = State;
     fn update(
         &self,
-        drag: &mut Self::State,
+        state: &mut Self::State,
         event: &Event,
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> Option<canvas::Action<Msg>> {
+        let drag = &mut state.drag;
         if drag
             .as_ref()
             .is_some_and(|d| d.track != self.sheet.track || d.mode != self.mode || !self.input())
@@ -157,8 +134,18 @@ impl canvas::Program<Msg> for Layer {
         if let Event::Window(window::Event::RedrawRequested(now)) = event {
             let mut marks = self.sheet.marks.lock().unwrap();
             marks.expire(*now);
-            return (!marks.recent.is_empty())
-                .then(|| canvas::Action::request_redraw_at(*now + Duration::from_millis(32)));
+            let interval = if !marks.recent.is_empty() {
+                Duration::from_millis(32)
+            } else if self.appearance.heatmap
+                && marks.clicks.back().is_some_and(|c| {
+                    now.saturating_duration_since(c.at) < self.appearance.history.duration()
+                })
+            {
+                heatmap::TICK
+            } else {
+                return None;
+            };
+            return Some(canvas::Action::request_redraw_at(*now + interval));
         }
         if !self.input() {
             return None;
@@ -167,16 +154,18 @@ impl canvas::Program<Msg> for Layer {
         match event {
             Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
                 let at = point()?;
-                if matches!(self.mode, Mode::Click | Mode::Heatmap) {
-                    return Some(self.send(Mark::Click(at)));
+                if self.mode == Mode::Click {
+                    return Some(self.send(Mark::Click(at), None));
                 }
+                let stroke = (self.mode == Mode::Pen).then(|| Uuid::new_v4().as_u64_pair().1);
                 *drag = Some(Drag {
+                    stroke,
                     track: self.sheet.track.clone(),
                     mode: self.mode,
                     last: at,
                     sent: Instant::now(),
                 });
-                Some(self.send(self.segment(at, at)))
+                Some(self.send(self.segment(at, at), stroke))
             }
             Event::Mouse(mouse::Event::CursorMoved { .. }) => {
                 let active = drag.as_mut()?;
@@ -188,12 +177,17 @@ impl canvas::Program<Msg> for Layer {
                     return Some(canvas::Action::capture());
                 }
                 active.sent = Instant::now();
-                Some(self.send(self.segment(std::mem::replace(&mut active.last, at), at)))
+                Some(self.send(
+                    self.segment(std::mem::replace(&mut active.last, at), at),
+                    active.stroke,
+                ))
             }
             Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
                 let active = drag.take()?;
                 Some(match point() {
-                    Some(at) if at != active.last => self.send(self.segment(active.last, at)),
+                    Some(at) if at != active.last => {
+                        self.send(self.segment(active.last, at), active.stroke)
+                    }
                     _ => canvas::Action::capture(),
                 })
             }
@@ -218,7 +212,7 @@ impl canvas::Program<Msg> for Layer {
     }
     fn draw(
         &self,
-        _: &Self::State,
+        state: &Self::State,
         renderer: &Renderer,
         _: &Theme,
         bounds: Rectangle,
@@ -226,11 +220,26 @@ impl canvas::Program<Msg> for Layer {
     ) -> Vec<canvas::Geometry> {
         let now = Instant::now();
         let marks = self.sheet.marks.lock().unwrap();
-        if marks.recent.is_empty() && (self.mode != Mode::Heatmap || marks.heat.is_empty()) {
+        if marks.recent.is_empty() && (!self.appearance.heatmap || marks.clicks.is_empty()) {
             return Vec::new();
         }
         let rect = image_rect(self.source, Rectangle::with_size(bounds.size()));
         let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let opacity = f32::from(self.appearance.opacity()) / 100.;
+        if self.appearance.heatmap
+            && let Some(image) = state.heat.borrow_mut().image(
+                &self.sheet.track,
+                self.source,
+                self.appearance.history,
+                &marks.clicks,
+                now,
+            )
+        {
+            frame.draw_image(
+                rect,
+                iced::advanced::image::Image::new(image.clone()).opacity(opacity),
+            );
+        }
         frame.with_clip(rect, |frame| {
             let point = |[x, y]: Position| {
                 Point::new(
@@ -238,26 +247,10 @@ impl canvas::Program<Msg> for Layer {
                     rect.y + rect.height * f32::from(y) / 65535.,
                 )
             };
-            if self.mode == Mode::Heatmap {
-                for (&(x, y), &count) in &marks.heat {
-                    let center = Point::new(
-                        rect.x + (f32::from(x) + 0.5) * rect.width / GRID as f32,
-                        rect.y + (f32::from(y) + 0.5) * rect.height / GRID as f32,
-                    );
-                    let heat = ((count as f32).log2() / 4.).min(1.);
-                    let radius = (rect.width.min(rect.height) * 0.034).max(5.) * (1. + heat);
-                    for (scale, alpha) in [(1., 0.18), (0.7, 0.32), (0.4, 0.62)] {
-                        frame.fill(
-                            &Path::circle(center, radius * scale),
-                            Color::from_rgba(1., 0.8 - heat * 0.7, 0.06, alpha),
-                        );
-                    }
-                }
-            }
             for m in &marks.recent {
                 let age = now.saturating_duration_since(m.at).as_secs_f32();
                 let life = m.mark.lifetime().as_secs_f32();
-                let alpha = ((life - age) / life.min(1.4)).clamp(0., 1.);
+                let alpha = opacity * ((life - age) / life.min(1.4)).clamp(0., 1.);
                 if alpha == 0. {
                     continue;
                 }
@@ -271,12 +264,23 @@ impl canvas::Program<Msg> for Layer {
                 let outline = Color::from_rgba(0.06, 0.05, 0.1, alpha * 0.85);
                 match m.mark {
                     Mark::Click(at) => {
+                        if !self.appearance.rings {
+                            continue;
+                        }
                         let at = point(at);
-                        let ring = Path::circle(at, 7. + age * 10.);
+                        let ring = Path::circle(
+                            at,
+                            if self.appearance.reduced_motion {
+                                9.
+                            } else {
+                                7. + age * 10.
+                            },
+                        );
                         frame.stroke(&ring, Stroke::default().with_width(5.).with_color(outline));
                         frame.stroke(&ring, Stroke::default().with_width(3.).with_color(color));
                         frame.fill(&Path::circle(at, 2.5), color);
                     }
+                    Mark::ClearMine | Mark::ClearAll | Mark::UndoStroke(_) => (),
                     Mark::Pen(a, b) | Mark::Laser(a, b) => {
                         let (a, b) = (point(a), point(b));
                         if a == b {

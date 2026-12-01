@@ -198,6 +198,7 @@ pub struct Camera {
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Choices {
+    pub annotation_appearance: desktop_call::annotations::Appearance,
     pub annotations_off: bool,
     #[serde(skip_serializing_if = "PeerVoices::is_empty")]
     pub peer_voices: PeerVoices,
@@ -312,6 +313,7 @@ impl std::hash::Hash for TestRun {
 /// saved from there.
 #[derive(Default)]
 pub struct Settings {
+    pub annotation_appearance: desktop_call::annotations::Appearance,
     pub annotations_off: bool,
     pub peer_voices: PeerVoices,
     pub voice: Voice,
@@ -343,6 +345,7 @@ impl App {
         self.local_audio.mic = saved.choices.input_device.clone();
         self.local_audio.speaker = saved.choices.output_device.clone();
         self.voice = Settings {
+            annotation_appearance: saved.choices.annotation_appearance,
             annotations_off: saved.choices.annotations_off,
             peer_voices: saved.choices.peer_voices.clone(),
             voice: saved.voice,
@@ -361,6 +364,7 @@ impl App {
         Saved {
             voice: self.voice.voice,
             choices: Choices {
+                annotation_appearance: self.voice.annotation_appearance,
                 annotations_off: self.voice.annotations_off,
                 peer_voices: self.voice.peer_voices.clone(),
                 input_device: self.local_audio.mic.clone(),
@@ -765,6 +769,11 @@ mod tests {
                 ..Voice::default()
             },
             choices: Choices {
+                annotation_appearance: desktop_call::annotations::Appearance {
+                    heatmap: true,
+                    opacity: 40,
+                    ..Default::default()
+                },
                 annotations_off: true,
                 peer_voices: PeerVoices::from([(
                     "@bo:x".into(),

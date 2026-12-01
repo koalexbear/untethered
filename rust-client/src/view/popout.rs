@@ -146,10 +146,9 @@ impl App {
                     5.
                 )),
                 Space::new().width(Fill),
-                column![tools]
-                    .extend(sheet.map(|_| super::share_annotations::chooser(call, &p.user)))
-                    .align_x(iced::alignment::Horizontal::Right)
-                    .spacing(4),
+                tools.extend(
+                    sheet.map(|s| super::share_annotations::chooser(call, &p.user, &s, me))
+                ),
             ]
             .align_y(Center),
         )

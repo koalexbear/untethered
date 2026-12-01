@@ -569,12 +569,19 @@ def annotations(desks, alice):
         watch(peer, alice)
     sender.open_stage()
     control = f"annotations:{alice}"
-    modes = ["View only", "Click ping", "Click heatmap", "Laser pointer", "Draw", "Off for me"]
-    def choose(desk, mode):
-        desk.press(*desk.layout.wait(control))
-        left, top, right, bottom = desk.layout.box(desk.layout.get(control))
-        desk.press(int((left+right)/2), int(bottom + (modes.index(mode)+0.5)*(bottom-top)))
-        wait_for(f"{desk.i}: {mode} selected", lambda: desk.layout.state(control) == mode, 5)
+    def open_panel(desk):
+        if not desk.layout.get("annotation-panel"):
+            desk.press(*desk.layout.wait(control))
+            desk.layout.wait("annotation-panel")
+    def action(desk, name):
+        open_panel(desk)
+        desk.press(*desk.layout.wait("annotation-"+name))
+    def close_panel(desk):
+        desk.press(*desk.layout.wait("annotation-close"))
+        wait_for("annotation panel closed", lambda: not desk.layout.get("annotation-panel"))
+    def choose(desk, name):
+        action(desk, name)
+        wait_for("tool selected and ready to draw", lambda: not desk.layout.get("annotation-panel"))
 
     geometry = {}
     for desk in desks:
@@ -592,16 +599,30 @@ def annotations(desks, alice):
         return sum(max(abs(v-b) for v,b in zip(pixel, FIRST[0])) > 42
                    for pixel in crop.convert("RGB").getdata()) >= 12
 
-    left, right = (-0.32, 0), (-0.14, 0)
-    choose(sender, "Click heatmap")
+    left, right = (-0.28, 0), (-0.24, 0)
+    action(sender, "heat")
+    action(sender, "10s")
+    action(sender, "motion")
+    sender.layout.wait("annotation-motion","on")
+    action(sender, "rings")
+    sender.layout.wait("annotation-rings","off")
+    evidence([sender], "annotations-palette")
+    close_panel(sender)
     for desk, pos in [(bruno, left), (clara, right)]:
-        choose(desk, "Click ping")
-        desk.press(*point(desk, *pos))
+        choose(desk, "ping")
+        for _ in range(3):
+            desk.press(*point(desk, *pos))
     time.sleep(2)  # Only the heatmap remains, not the original click pings.
     assert all(marked(sender, p) for p in (left, right)), "heatmap missing a viewer's click"
+    assert marked(sender, (-0.26, 0), radius=3), "nearby clicks didn't blend"
     evidence(desks, "annotations-heatmap")
-    choose(clara, "Off for me")
-    choose(bruno, "Draw")
+    wait_for("old clicks leave the ten-second window", lambda: not marked(sender, (-0.26,0)), 12)
+    action(sender, "60s")
+    close_panel(sender)
+    assert marked(sender, (-0.26, 0)), "longer history didn't recover recent clicks"
+    action(clara, "enabled")
+    close_panel(clara)
+    choose(bruno, "draw")
     def stroke(y):
         a = point(bruno, -0.36, y)
         b = point(bruno, -0.16, y)
@@ -611,14 +632,27 @@ def annotations(desks, alice):
     midway = (-0.26, -0.09)
     wait_for("sharer sees viewer's drawing", lambda: marked(sender, midway), 8)
     assert not marked(clara, midway), "opted-out viewer sees a drawing"
-    choose(clara, "View only")
-    choose(bruno, "Laser pointer")
+    stroke(-0.15)
+    second = (-0.26, -0.15)
+    wait_for("second drawing is visible", lambda: marked(sender, second), 5)
+    action(bruno, "undo")
+    close_panel(bruno)
+    wait_for("undo removed just the latest stroke", lambda: not marked(sender, second), 5)
+    assert marked(sender, midway), "undo also erased the previous stroke"
+    action(clara, "enabled")
+    close_panel(clara)
+    choose(bruno, "laser")
     stroke(0.08)
     laser = (-0.26, 0.08)
     wait_for("other viewer sees laser line", lambda: marked(clara, laser), 1.6)
     wait_for("laser fades from the same pixels", lambda: not marked(clara, laser), 4)
     assert not marked(clara, midway), "drawing received while off reappeared"
-    choose(clara, "Click heatmap")
+    action(bruno, "clear-mine")
+    close_panel(bruno)
+    wait_for("viewer cleaned their drawing on the sharer's screen", lambda: not marked(sender, midway), 4)
+    action(clara, "heat")
+    close_panel(clara)
+    choose(sender, "ping")
     wid = pop_out(sender, alice)
     box = wait_for("video in the pop-out", lambda: in_box(sender.kde, FIRST, POP_CONTENT), 10)
     x, y, w, h = POP_CONTENT
@@ -627,10 +661,20 @@ def annotations(desks, alice):
     sender.press(int(x+w/2 + target[0]*width), int(y+h/2 + target[1]*width))
     wait_for("click from the pop-out on viewer's heatmap", lambda: marked(clara, target), 5)
     sender.kde.command("kdotool", "windowclose", wid)
-    wait_for("share returned to stage", lambda: not popout_window(sender.kde))
+    wait_for("share returned to stage", lambda: not popout_window(sender.kde)
+             and not sender.layout.get(f"popped-screen:{alice}") and not sender.layout.get(f"popout-view-screen:{alice}"))
+    sender.kde.command("kdotool", "windowactivate", sender.win)
+    assert marked(sender, target), "pop-out click missing from sharer's stage"
+    action(sender, "clear-view")
+    close_panel(sender)
+    assert not marked(sender, target) and marked(clara, target), "local clear affected another participant"
+    action(sender, "clear-all")
+    close_panel(sender)
+    wait_for("sharer cleared viewer's heat", lambda: not marked(clara, target), 5)
     print("Both viewers' clicks on sharer's heatmap; remote drawing visible to the sharer "
           "and hidden for the opted-out viewer; laser visible after opting back in, then faded; "
-          "click from the sharer's pop-out arrived on the viewer's heatmap.", flush=True)
+          "click from the sharer's pop-out arrived on the viewer's heatmap. Rolling heat expired; "
+          "local, author and sharer cleanup had their intended scopes.", flush=True)
 
 def window_share(stack,desks,secret,original,publications,users):
     sender,*peers=desks

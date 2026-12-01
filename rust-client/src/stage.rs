@@ -5,7 +5,7 @@
 //! opening) gives them back. The stage itself is `view/call_stage.rs`.
 //! Popped-out streams (calls plan C5) are `popout.rs`; their windows go full
 //! screen the same way.
-use crate::desktop_call::annotations::{Mode, Packet};
+use crate::desktop_call::annotations::{Appearance, Mode, Packet};
 use crate::{App, Msg};
 use iced::{Point, Size, Task, window};
 
@@ -40,6 +40,9 @@ pub struct Restore {
 #[derive(Clone, Debug)]
 pub enum StageMsg {
     AnnotationMode(uuid::Uuid, Mode),
+    AnnotationPanel(uuid::Uuid, Option<String>),
+    AnnotationAppearance(uuid::Uuid, Appearance),
+    ClearAnnotationView(uuid::Uuid, String),
     Annotate(uuid::Uuid, Packet),
     HideNoVideo(bool),
     /// Enter full screen, focusing this tile's track first, or leave it.
@@ -51,12 +54,39 @@ pub enum StageMsg {
 impl App {
     pub fn stage(&mut self, msg: StageMsg) -> Task<Msg> {
         match msg {
+            StageMsg::AnnotationPanel(id, track) => {
+                if let Some(call) = self.call.as_mut().filter(|c| c.id == id) {
+                    call.annotation_panel = track;
+                }
+                Task::none()
+            }
+            StageMsg::AnnotationAppearance(id, appearance) => {
+                if let Some(call) = self
+                    .call
+                    .as_mut()
+                    .filter(|c| c.id == id && !c.cancel.is_closed())
+                {
+                    call.annotation_appearance = appearance;
+                    self.voice.annotation_appearance = appearance;
+                    return self.save_voice();
+                }
+                Task::none()
+            }
+            StageMsg::ClearAnnotationView(id, track) => {
+                if let Some(call) = self.call.as_ref().filter(|c| c.id == id) {
+                    call.previews.clear_view(&track);
+                }
+                Task::none()
+            }
             StageMsg::AnnotationMode(id, mode) => {
                 if let Some(call) = self
                     .call
-                    .as_ref()
+                    .as_mut()
                     .filter(|c| c.id == id && !c.cancel.is_closed())
                 {
+                    if mode != Mode::Off && call.previews.annotation_mode() != Mode::Off {
+                        call.annotation_panel = None;
+                    }
                     call.previews.set_annotation_mode(mode);
                     self.voice.annotations_off = mode == Mode::Off;
                     return self.save_voice();
@@ -70,9 +100,20 @@ impl App {
                     .filter(|c| c.id == id && !c.cancel.is_closed())
                     && call.previews.record(&packet, &self.matrix_id, true)
                 {
-                    let _ = call
+                    let clear = packet.mark.is_clear();
+                    if let Err(async_channel::TrySendError::Full(queued)) = call
                         .annotation_tx
-                        .try_send((std::time::Instant::now(), packet));
+                        .try_send((std::time::Instant::now(), packet))
+                        && clear
+                    {
+                        // Drawing samples may be dropped under load; make room
+                        // for an explicit cleanup without blocking the window.
+                        let tx = call.annotation_tx.clone();
+                        return Task::future(async move {
+                            let _ = tx.send(queued).await;
+                        })
+                        .discard();
+                    }
                 }
                 Task::none()
             }

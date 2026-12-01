@@ -276,6 +276,9 @@ pub struct ActiveCall {
     pub video_status: [room_video::Status; 2],
     pub previews: Previews,
     pub(crate) annotation_tx: Sender<(std::time::Instant, annotations::Packet)>,
+    pub(crate) annotation_appearance: annotations::Appearance,
+    /// Publication whose annotation palette is open, including in a pop-out.
+    pub(crate) annotation_panel: Option<String>,
     pub preview_hidden: bool,
     pub app_note: String,
     pub stage_open: bool,
@@ -530,6 +533,8 @@ impl crate::App {
                 video_status: Default::default(),
                 previews,
                 annotation_tx,
+                annotation_appearance: self.voice.annotation_appearance,
+                annotation_panel: None,
                 preview_hidden: false,
                 app_note: String::new(),
                 stage_open: false,

@@ -332,11 +332,11 @@ struct Wall {
     popped: BTreeSet<String>,
 }
 impl Wall {
-    fn sheet(&self, track: &str) -> Option<&super::annotations::Sheet> {
+    fn annotation_sheet(&self, track: &str) -> Option<(&str, &annotations::Sheet)> {
         self.feeds
             .values()
-            .filter_map(|f| f.sheet.as_ref())
-            .find(|s| s.track == track)
+            .filter_map(|f| Some((f.user.as_str(), f.sheet.as_ref()?)))
+            .find(|(_, s)| s.track == track)
     }
     /// What's on screen: the last view's tiles and the popped-out feeds.
     fn sight(&self) -> Sight {
@@ -393,15 +393,36 @@ impl Previews {
         {
             return false;
         }
-        let Some(sheet) = wall.sheet(&packet.track) else {
+        let Some((publisher, sheet)) = wall.annotation_sheet(&packet.track) else {
             return false;
         };
-        sheet.record(packet.mark, user);
+        // Only the publisher can clear other people's marks. A local feed's
+        // user is empty; remote senders come from authenticated call membership.
+        let from_publisher = if local {
+            publisher.is_empty()
+        } else {
+            !publisher.is_empty() && publisher == user
+        };
+        if packet.mark == annotations::Mark::ClearAll && !from_publisher {
+            return false;
+        }
+        sheet.record(packet, user, local);
         true
+    }
+    pub(crate) fn clear_view(&self, track: &str) {
+        let wall = self.wall.lock().unwrap();
+        if let Some((_, sheet)) = wall.annotation_sheet(track) {
+            *sheet.marks.lock().unwrap() = Default::default();
+        }
     }
     pub(super) fn can_send(&self, packet: &super::annotations::Packet) -> bool {
         let wall = self.wall.lock().unwrap();
-        wall.annotation_mode.accepts(packet.mark) && wall.sheet(&packet.track).is_some()
+        (packet.mark.is_clear() || wall.annotation_mode.accepts(packet.mark))
+            && wall
+                .annotation_sheet(&packet.track)
+                .is_some_and(|(publisher, _)| {
+                    packet.mark != annotations::Mark::ClearAll || publisher.is_empty()
+                })
     }
     fn local_publication(&self, sid: String) {
         let mut wall = self.wall.lock().unwrap();
@@ -1887,12 +1908,13 @@ mod tests {
         let mut packet = Packet {
             track: "TR_ours".into(),
             mark: Mark::Click([65535, 0]),
+            stroke: None,
         };
         let payload = serde_json::to_vec(&packet).unwrap();
         assert!(receive(&views, "@first:x", &payload));
         assert!(receive(&views, "@second:x", &payload));
         let own = views.sheet(&local).unwrap();
-        assert_eq!(own.marks.lock().unwrap().heat.get(&(47, 0)), Some(&2));
+        assert_eq!(own.marks.lock().unwrap().clicks.len(), 2);
         assert!(
             views
                 .sheet("TR_theirs")
@@ -1900,7 +1922,7 @@ mod tests {
                 .marks
                 .lock()
                 .unwrap()
-                .heat
+                .clicks
                 .is_empty()
         );
         assert!(!views.can_send(&packet)); // view only
@@ -1909,8 +1931,8 @@ mod tests {
         views.set_annotation_mode(Mode::Off);
         assert!(!receive(&views, "@first:x", &payload));
         assert!(!views.record(&packet, "@me:x", true));
-        assert!(own.marks.lock().unwrap().heat.is_empty());
-        views.set_annotation_mode(Mode::Heatmap);
+        assert!(own.marks.lock().unwrap().clicks.is_empty());
+        views.set_annotation_mode(Mode::Click);
         views.local_publication("TR_republished".into());
         assert!(!receive(&views, "@first:x", &payload));
         for track in ["TR_cam", &local, "unknown"] {
@@ -1924,6 +1946,61 @@ mod tests {
             "@first:x",
             br#"{"track":"TR_republished","mark":{"click":[65536,-1]}}"#
         ));
+    }
+
+    #[test]
+    fn cleanup_is_scoped_to_the_publication_and_authenticated_sender() {
+        use annotations::{Mark, Mode, Packet, receive};
+        let views = Previews::default();
+        let frame = || Handle::from_rgba(1, 1, vec![0; 4]);
+        views.frame("TR_a", "@alice:x", VideoInput::Window, frame());
+        views.frame("TR_b", "@bruno:x", VideoInput::Window, frame());
+        views.set_annotation_mode(Mode::Pen);
+        let a = views.sheet("TR_a").unwrap();
+        let deliver = |track: &str, user, mark, stroke| {
+            let packet = Packet {
+                track: track.into(),
+                mark,
+                stroke,
+            };
+            receive(&views, user, &serde_json::to_vec(&packet).unwrap())
+        };
+        let pen = Mark::Pen([0, 0], [100, 100]);
+        for user in ["@bruno:x", "@clara:x"] {
+            assert!(deliver("TR_a", user, Mark::Click([500, 500]), None));
+            for stroke in [1, 2, 2] {
+                assert!(deliver("TR_a", user, pen, Some(stroke)));
+            }
+        }
+        assert!(deliver("TR_b", "@bruno:x", Mark::Click([500, 500]), None));
+        assert!(deliver("TR_a", "@bruno:x", Mark::UndoStroke(2), None));
+        assert_eq!(a.marks.lock().unwrap().recent.len(), 6);
+        assert!(deliver("TR_a", "@bruno:x", Mark::ClearMine, None));
+        assert_eq!(a.marks.lock().unwrap().clicks.len(), 1);
+        assert!(!deliver("TR_a", "@bruno:x", Mark::ClearAll, None));
+        assert!(!views.record(
+            &Packet {
+                track: "TR_a".into(),
+                mark: Mark::ClearAll,
+                stroke: None
+            },
+            "@me:x",
+            true
+        ));
+        assert!(deliver("TR_a", "@alice:x", Mark::ClearAll, None));
+        assert!(a.marks.lock().unwrap().recent.is_empty());
+        assert!(a.marks.lock().unwrap().clicks.is_empty());
+        assert_eq!(
+            views
+                .sheet("TR_b")
+                .unwrap()
+                .marks
+                .lock()
+                .unwrap()
+                .clicks
+                .len(),
+            1
+        );
     }
 
     #[test]

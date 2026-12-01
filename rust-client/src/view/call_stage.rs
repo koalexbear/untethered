@@ -340,14 +340,14 @@ fn toolbar(c: &Card, call: &ActiveCall, tools: &Tools) -> El<'static> {
 }
 
 fn toolbar_at_corner(c: &Card, call: &ActiveCall, bar: Row<'static, Msg>) -> El<'static> {
-    let controls = column![tag(format!("tools-{}:{}", c.kind(), c.user), "", "", bar)]
-        .extend(
-            (c.live && c.popped.is_none() && c.feed.as_ref().is_some_and(|f| f.sheet.is_some()))
-                .then(|| super::share_annotations::chooser(call, &c.user)),
-        )
-        .spacing(4)
-        .align_x(iced::alignment::Horizontal::Right);
-    container(controls)
+    let sheet = c
+        .feed
+        .as_ref()
+        .filter(|_| c.popped.is_none())
+        .and_then(|f| f.sheet.as_ref());
+    let bar =
+        bar.extend(sheet.map(|s| super::share_annotations::chooser(call, &c.user, s, c.local)));
+    container(tag(format!("tools-{}:{}", c.kind(), c.user), "", "", bar))
         .width(Fill)
         .height(Fill)
         .padding(8)

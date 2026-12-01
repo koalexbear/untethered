@@ -4,14 +4,58 @@ use super::Previews;
 use livekit::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::VecDeque,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 pub(super) const TOPIC: &str = "io.untethered.screen.annotations.v1";
 const MAX_MARKS: usize = 1024;
-pub(crate) const GRID: u32 = 48;
+const MAX_CLICKS: usize = 2048;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub(crate) enum History {
+    Short,
+    #[default]
+    Normal,
+    Long,
+}
+impl History {
+    pub(crate) fn duration(self) -> Duration {
+        Duration::from_secs(match self {
+            Self::Short => 10,
+            Self::Normal => 30,
+            Self::Long => 60,
+        })
+    }
+}
+
+/// Personal display preferences; never transmitted to other participants.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct Appearance {
+    pub heatmap: bool,
+    pub history: History,
+    pub opacity: u8,
+    pub rings: bool,
+    pub reduced_motion: bool,
+}
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            heatmap: false,
+            history: History::Normal,
+            opacity: 85,
+            rings: true,
+            reduced_motion: false,
+        }
+    }
+}
+impl Appearance {
+    pub(crate) fn opacity(self) -> u8 {
+        self.opacity.clamp(20, 100)
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -19,7 +63,6 @@ pub(crate) enum Mode {
     #[default]
     Watch,
     Click,
-    Heatmap,
     Laser,
     Pen,
 }
@@ -27,10 +70,10 @@ impl Mode {
     pub(crate) fn accepts(self, mark: Mark) -> bool {
         matches!(
             (self, mark),
-            (Self::Click | Self::Heatmap, Mark::Click(_))
+            (Self::Click, Mark::Click(_))
                 | (Self::Laser, Mark::Laser(..))
                 | (Self::Pen, Mark::Pen(..))
-        )
+        ) || (self != Self::Off && mark.is_clear())
     }
 }
 
@@ -42,13 +85,20 @@ pub(crate) enum Mark {
     Click(Position),
     Laser(Position, Position),
     Pen(Position, Position),
+    UndoStroke(u64),
+    ClearMine,
+    ClearAll,
 }
 impl Mark {
+    pub(crate) fn is_clear(self) -> bool {
+        matches!(self, Self::ClearAll | Self::ClearMine | Self::UndoStroke(_))
+    }
     pub(crate) fn lifetime(self) -> Duration {
         Duration::from_millis(match self {
             Self::Click(_) => 1400,
             Self::Laser(..) => 1800,
             Self::Pen(..) => 30_000,
+            Self::ClearAll | Self::ClearMine | Self::UndoStroke(_) => 0,
         })
     }
 }
@@ -57,33 +107,86 @@ impl Mark {
 pub(crate) struct Packet {
     pub track: String,
     pub mark: Mark,
+    /// One drag of the pen. Older clients draw these segments normally.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stroke: Option<u64>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct Timed {
     pub at: Instant,
     pub mark: Mark,
     pub color: u8,
+    author: Arc<str>,
+    stroke: Option<u64>,
+    local: bool,
+}
+
+#[derive(Clone)]
+pub(crate) struct Click {
+    pub at: Instant,
+    pub point: Position,
+    author: Arc<str>,
 }
 
 #[derive(Default)]
 pub(crate) struct Marks {
     pub recent: VecDeque<Timed>,
-    /// Click counts since we started watching, across all contributing peers.
-    pub heat: BTreeMap<(u16, u16), u32>,
+    pub clicks: VecDeque<Click>,
 }
 impl Marks {
     pub(crate) fn expire(&mut self, now: Instant) {
         self.recent
             .retain(|m| now.saturating_duration_since(m.at) < m.mark.lifetime());
+        while self
+            .clicks
+            .front()
+            .is_some_and(|c| now.saturating_duration_since(c.at) >= History::Long.duration())
+        {
+            self.clicks.pop_front();
+        }
     }
-    fn add(&mut self, mark: Mark, user: &str, now: Instant) {
-        if let Mark::Click([x, y]) = mark {
-            let cell = |v| (u32::from(v) * GRID / 65536) as u16;
-            let count = self.heat.entry((cell(x), cell(y))).or_default();
-            *count = count.saturating_add(1);
+    pub(crate) fn last_local_stroke(&self) -> Option<u64> {
+        self.recent
+            .iter()
+            .rev()
+            .filter(|m| m.local && matches!(m.mark, Mark::Pen(..)))
+            .find_map(|m| m.stroke)
+    }
+    fn add(&mut self, packet: &Packet, user: &str, local: bool, now: Instant) {
+        let mark = packet.mark;
+        match mark {
+            Mark::UndoStroke(id) => {
+                self.recent.retain(|m| {
+                    !(m.author.as_ref() == user
+                        && m.stroke == Some(id)
+                        && matches!(m.mark, Mark::Pen(..)))
+                });
+                return;
+            }
+            Mark::ClearMine => {
+                self.recent.retain(|m| &*m.author != user);
+                self.clicks.retain(|c| &*c.author != user);
+                return;
+            }
+            Mark::ClearAll => {
+                *self = Self::default();
+                return;
+            }
+            _ => {}
         }
         self.expire(now);
+        let author: Arc<str> = user.into();
+        if let Mark::Click(point) = mark {
+            if self.clicks.len() == MAX_CLICKS {
+                self.clicks.pop_front();
+            }
+            self.clicks.push_back(Click {
+                at: now,
+                point,
+                author: author.clone(),
+            });
+        }
         if self.recent.len() == MAX_MARKS {
             self.recent.pop_front();
         }
@@ -94,6 +197,9 @@ impl Marks {
             at: now,
             mark,
             color,
+            author,
+            local,
+            stroke: packet.stroke,
         });
     }
 }
@@ -110,8 +216,11 @@ impl Sheet {
             marks: Default::default(),
         }
     }
-    pub(super) fn record(&self, mark: Mark, user: &str) {
-        self.marks.lock().unwrap().add(mark, user, Instant::now());
+    pub(super) fn record(&self, packet: &Packet, user: &str, local: bool) {
+        self.marks
+            .lock()
+            .unwrap()
+            .add(packet, user, local, Instant::now());
     }
 }
 
@@ -130,7 +239,10 @@ pub(super) async fn publish(
     (at, packet): (Instant, Packet),
     to: Vec<ParticipantIdentity>,
 ) {
-    if to.is_empty() || at.elapsed() > Duration::from_millis(400) || !previews.can_send(&packet) {
+    if to.is_empty()
+        || (!packet.mark.is_clear() && at.elapsed() > Duration::from_millis(400))
+        || !previews.can_send(&packet)
+    {
         return;
     }
     // The SDK uses the index of the last key installed, possibly a peer's.
