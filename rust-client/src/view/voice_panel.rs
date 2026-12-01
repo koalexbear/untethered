@@ -25,9 +25,9 @@ use crate::palette::pal;
 use crate::{
     App,
     call_devices::Port,
-    call_settings::{Change, Event, Noise},
+    call_settings::{Change, Event, Noise, PeerVoiceChange},
     desktop_call::{
-        ActiveCall, Connection, Encoder, GoLiveMsg, Quality, TalkGate, VideoInput, VoiceMenu,
+        ActiveCall, Connection, Encoder, GoLiveMsg, Peer, Quality, TalkGate, VideoInput, VoiceMenu,
     },
     qa_layout::tag,
 };
@@ -707,13 +707,16 @@ impl App {
                 tag("voice-settings-page", "", "", page),
             ]
             .spacing(4),
-            text("Each person's volume: right-click them in the call.")
-                .size(12)
-                .color(pal().text_secondary),
         ]
         .spacing(10)
         .width(Fill);
         if let Some(call) = call {
+            if let Some(peer) = call.peer.as_deref() {
+                body = body.push(self.dm_peer_settings(call, peer));
+            } else {
+                body = body.push(text("Right-click a participant for volume, noise suppression and automatic gain.")
+                    .size(12).color(pal().text_secondary));
+            }
             body = body.push(self.share_settings(call));
         }
         let scrollbar = scrollable::Scrollbar::new()
@@ -748,6 +751,48 @@ impl App {
                 ..surface(pal().bg_floating, 8.)
             }),
         )
+    }
+
+    fn dm_peer_settings(&self, call: &ActiveCall, peer: &str) -> El<'static> {
+        let settings = call.audio.borrow().peer_voice(peer);
+        let id = call.id;
+        let who = peer.to_owned();
+        let change = move |setting| Msg::Participant(id, who.clone(), Peer::Voice(setting));
+        let mut choices = row![].spacing(3);
+        for (name, noise) in Noise::CHOICES {
+            let selected = settings.noise == noise;
+            let pick = super::server_settings::segment(
+                name,
+                selected,
+                Some(change(PeerVoiceChange::Noise(noise))),
+            );
+            choices = choices.push(tag(
+                format!("dm-noise-{}", name.to_ascii_lowercase()),
+                if selected { "on" } else { "off" },
+                "",
+                pick,
+            ));
+        }
+        column![
+            label("INCOMING VOICE"),
+            text(format!("Only changes how you hear {}.", self.someone(peer)))
+                .size(12)
+                .color(pal().text_secondary),
+            text("Noise suppression").size(13),
+            choices,
+            tag(
+                "dm-automatic-gain",
+                if settings.automatic_gain { "on" } else { "off" },
+                "",
+                checkbox(settings.automatic_gain)
+                    .label("Automatic gain")
+                    .size(16)
+                    .text_size(13)
+                    .on_toggle(move |on| change(PeerVoiceChange::AutomaticGain(on)))
+            ),
+        ]
+        .spacing(5)
+        .into()
     }
 
     /// Whether shared audio plays. The sound you send with your own share

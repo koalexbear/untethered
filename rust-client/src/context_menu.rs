@@ -708,22 +708,18 @@ impl App {
                 ..item(Entry::UserVolume, None)
             },
             Item {
-                choices: [
-                    ("Off", Noise::Off),
-                    ("Standard", Noise::Standard),
-                    ("Strong", Noise::Strong),
-                ]
-                .into_iter()
-                .map(|(label, noise)| Choice {
-                    label,
-                    selected: voice.noise == noise,
-                    msg: Msg::Participant(
-                        id,
-                        user.to_owned(),
-                        Peer::Voice(PeerVoiceChange::Noise(noise)),
-                    ),
-                })
-                .collect(),
+                choices: Noise::CHOICES
+                    .into_iter()
+                    .map(|(label, noise)| Choice {
+                        label,
+                        selected: voice.noise == noise,
+                        msg: Msg::Participant(
+                            id,
+                            user.to_owned(),
+                            Peer::Voice(PeerVoiceChange::Noise(noise)),
+                        ),
+                    })
+                    .collect(),
                 ..item(Entry::NoiseSuppression, None)
             },
             Item {
@@ -781,6 +777,17 @@ impl App {
             Entry::Notifications,
             self.verified.then(|| act(Event::Alerts(room.to_owned()))),
         ));
+        // A direct call has no participant rows underneath its DM in the
+        // sidebar. The conversation row is where people right-click instead.
+        #[cfg(target_os = "linux")]
+        if let Some(peer) = self
+            .call
+            .as_ref()
+            .filter(|c| c.room == room)
+            .and_then(|c| c.peer.as_deref())
+        {
+            items.extend(self.call_items(peer));
+        }
         items.push(item(
             if r.link_previews {
                 Entry::HideLinkPreviews
