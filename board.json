@@ -6,6 +6,7 @@
    "notes": [],
    "owner": "jump-highlight",
    "paths": [
+    "docs/messaging.md",
     "rust-client/src/main.rs",
     "rust-client/src/palette.rs",
     "rust-client/src/replies.rs",
@@ -20,7 +21,7 @@
    ],
    "status": "working",
    "title": "Brief fading highlight without a label when jumping to a timeline message",
-   "updated": "2026-12-01T09:04:21Z",
+   "updated": "2026-12-01T09:09:11Z",
    "worktree": ".opencode/worktrees/jump-highlight"
   },
   "threads-timeline": {
