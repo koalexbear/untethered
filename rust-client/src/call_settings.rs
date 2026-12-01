@@ -198,6 +198,7 @@ pub struct Camera {
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Choices {
+    pub annotations_off: bool,
     #[serde(skip_serializing_if = "PeerVoices::is_empty")]
     pub peer_voices: PeerVoices,
     /// PulseAudio device names; None follows the system default.
@@ -311,6 +312,7 @@ impl std::hash::Hash for TestRun {
 /// saved from there.
 #[derive(Default)]
 pub struct Settings {
+    pub annotations_off: bool,
     pub peer_voices: PeerVoices,
     pub voice: Voice,
     pub push_to_talk: bool,
@@ -341,6 +343,7 @@ impl App {
         self.local_audio.mic = saved.choices.input_device.clone();
         self.local_audio.speaker = saved.choices.output_device.clone();
         self.voice = Settings {
+            annotations_off: saved.choices.annotations_off,
             peer_voices: saved.choices.peer_voices.clone(),
             voice: saved.voice,
             push_to_talk: saved.choices.push_to_talk,
@@ -358,6 +361,7 @@ impl App {
         Saved {
             voice: self.voice.voice,
             choices: Choices {
+                annotations_off: self.voice.annotations_off,
                 peer_voices: self.voice.peer_voices.clone(),
                 input_device: self.local_audio.mic.clone(),
                 output_device: self.local_audio.speaker.clone(),
@@ -761,6 +765,7 @@ mod tests {
                 ..Voice::default()
             },
             choices: Choices {
+                annotations_off: true,
                 peer_voices: PeerVoices::from([(
                     "@bo:x".into(),
                     PeerVoice {

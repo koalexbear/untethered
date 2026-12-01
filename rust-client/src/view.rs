@@ -31,6 +31,8 @@ mod polls;
 /// A popped-out stream's window (calls plan C5).
 #[cfg(target_os = "linux")]
 mod popout;
+#[cfg(target_os = "linux")]
+mod share_annotations;
 mod switcher;
 mod zoom;
 pub(crate) use link_preview::image_source as link_preview_image;

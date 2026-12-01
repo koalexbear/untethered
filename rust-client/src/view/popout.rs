@@ -45,8 +45,13 @@ impl App {
             (_, VideoInput::Camera) => person.to_owned(),
         };
         let user = feed_user(&p.user, &self.matrix_id);
-        let body: El = if call.previews.newest(user, p.source).is_some() {
-            video_frame::live(call.previews.clone(), user.to_owned(), p.source).into()
+        let newest = call.previews.newest(user, p.source);
+        let sheet = newest
+            .as_ref()
+            .and_then(|(sid, _)| call.previews.sheet(sid));
+        let body: El = if let Some((_, frame)) = newest {
+            let video = video_frame::live(call.previews.clone(), user.to_owned(), p.source).into();
+            super::share_annotations::overlay(video, call, sheet.clone(), &frame, true)
         } else {
             // Between tracks (Stream settings starting the share over).
             let url = room.and_then(|r| {
@@ -141,7 +146,10 @@ impl App {
                     5.
                 )),
                 Space::new().width(Fill),
-                tools,
+                column![tools]
+                    .extend(sheet.map(|_| super::share_annotations::chooser(call, &p.user)))
+                    .align_x(iced::alignment::Horizontal::Right)
+                    .spacing(4),
             ]
             .align_y(Center),
         )

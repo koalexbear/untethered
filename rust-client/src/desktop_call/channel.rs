@@ -669,6 +669,10 @@ async fn live<S: CallSignal>(
         }
         tokio::select! {
             changed=mode.changed()=>{changed.map_err(|_|ENDED)?;}
+            Ok(mark)=views.annotation_rx.recv()=>if online {
+                let recipients = keys.members.keys().cloned().map(Into::into).collect();
+                annotations::publish(&views.previews, lk, &keys.outbound, mark, recipients).await;
+            },
             update=share.next()=>share.update(update,lk,keys.outbound.index,events,w.room,&mode).await?,
             ended=sound.ended()=>sound.finish(ended,lk,events,w.room).await?,
             update=camera.next()=>camera.update(update,lk,keys.outbound.index,events,w.room,&mode).await?,
@@ -744,6 +748,10 @@ async fn live<S: CallSignal>(
                 Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})=>{
                     if topic.as_deref()==Some(roster::STATE_TOPIC) && keys.members.contains_key(p.identity().as_str()) {
                         deafened.receive(p.identity().as_str(),&payload);
+                    } else if online && topic.as_deref()==Some(annotations::TOPIC)
+                        && let Some(member) = keys.members.get(p.identity().as_str())
+                        && annotations::receive(&views.previews, &member.user, &payload) {
+                        let _ = events.try_send(json!({"command":"voice_redraw"}));
                     }
                 }
                 Some(RoomEvent::Disconnected{..})|None=>return Ok(Lost::Media),

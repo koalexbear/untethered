@@ -559,6 +559,79 @@ def watch(desk,user,name="watch-stream"):
     desk.close_popups(f"{name}:{user}")
     desk.press(*desk.layout.wait(f"{name}:{user}",timeout=15))
 
+def annotations(desks, alice):
+    """RTC_QA_ANNOTATIONS=1 --window-share: two viewers mark a third client's
+    real share. Check pixels over the solid left field, at corresponding
+    positions on differently sized stages, without relying on packet logs."""
+    from qa_room_layout import pattern_box
+    sender, bruno, clara = desks
+    for peer in (bruno, clara):
+        watch(peer, alice)
+    sender.open_stage()
+    control = f"annotations:{alice}"
+    modes = ["View only", "Click ping", "Click heatmap", "Laser pointer", "Draw", "Off for me"]
+    def choose(desk, mode):
+        desk.press(*desk.layout.wait(control))
+        left, top, right, bottom = desk.layout.box(desk.layout.get(control))
+        desk.press(int((left+right)/2), int(bottom + (modes.index(mode)+0.5)*(bottom-top)))
+        wait_for(f"{desk.i}: {mode} selected", lambda: desk.layout.state(control) == mode, 5)
+
+    geometry = {}
+    for desk in desks:
+        desk.layout.wait(control, timeout=20)
+        cx, cy = desk.layout.wait(f"stage-screen:{alice}")
+        box = wait_for("pattern on stage", lambda: pattern_box(desk.shot(), FIRST), 15)
+        geometry[desk] = (cx, cy, box[2]-box[0])
+
+    def point(desk, x, y):
+        cx, cy, width = geometry[desk]
+        return int(cx + x*width), int(cy + y*width)
+    def marked(desk, pos, radius=18):
+        x, y = point(desk, *pos)
+        crop = desk.shot().crop((x-radius, y-radius, x+radius, y+radius))
+        return sum(max(abs(v-b) for v,b in zip(pixel, FIRST[0])) > 42
+                   for pixel in crop.convert("RGB").getdata()) >= 12
+
+    left, right = (-0.32, 0), (-0.14, 0)
+    choose(sender, "Click heatmap")
+    for desk, pos in [(bruno, left), (clara, right)]:
+        choose(desk, "Click ping")
+        desk.press(*point(desk, *pos))
+    time.sleep(2)  # Only the heatmap remains, not the original click pings.
+    assert all(marked(sender, p) for p in (left, right)), "heatmap missing a viewer's click"
+    evidence(desks, "annotations-heatmap")
+    choose(clara, "Off for me")
+    choose(bruno, "Draw")
+    def stroke(y):
+        a = point(bruno, -0.36, y)
+        b = point(bruno, -0.16, y)
+        bruno.cmd("xdotool", "mousemove", *map(str,a), "mousedown", "1",
+                  "sleep", "0.12", "mousemove", *map(str,b), "sleep", "0.12", "mouseup", "1")
+    stroke(-0.09)
+    midway = (-0.26, -0.09)
+    wait_for("sharer sees viewer's drawing", lambda: marked(sender, midway), 8)
+    assert not marked(clara, midway), "opted-out viewer sees a drawing"
+    choose(clara, "View only")
+    choose(bruno, "Laser pointer")
+    stroke(0.08)
+    laser = (-0.26, 0.08)
+    wait_for("other viewer sees laser line", lambda: marked(clara, laser), 1.6)
+    wait_for("laser fades from the same pixels", lambda: not marked(clara, laser), 4)
+    assert not marked(clara, midway), "drawing received while off reappeared"
+    choose(clara, "Click heatmap")
+    wid = pop_out(sender, alice)
+    box = wait_for("video in the pop-out", lambda: in_box(sender.kde, FIRST, POP_CONTENT), 10)
+    x, y, w, h = POP_CONTENT
+    width = box[2]-box[0]
+    target = (-0.24, 0.13)
+    sender.press(int(x+w/2 + target[0]*width), int(y+h/2 + target[1]*width))
+    wait_for("click from the pop-out on viewer's heatmap", lambda: marked(clara, target), 5)
+    sender.kde.command("kdotool", "windowclose", wid)
+    wait_for("share returned to stage", lambda: not popout_window(sender.kde))
+    print("Both viewers' clicks on sharer's heatmap; remote drawing visible to the sharer "
+          "and hidden for the opted-out viewer; laser visible after opting back in, then faded; "
+          "click from the sharer's pop-out arrived on the viewer's heatmap.", flush=True)
+
 def window_share(stack,desks,secret,original,publications,users):
     sender,*peers=desks
     bruno,clara=peers
@@ -585,6 +658,15 @@ def window_share(stack,desks,secret,original,publications,users):
     choose_window(sender)
     share=wait_for("GCM screen publication",video,25)
     assert len(share)==1 and share[0][1]["source"]=="SCREEN_SHARE" and share[0][1]["encryption"]=="GCM",share
+    if os.getenv("RTC_QA_ANNOTATIONS"):
+        try:
+            annotations(desks, alice)
+            sender.click("stop")
+            wait_for("annotated share unpublished", lambda: not video(), 10)
+        except Exception:
+            evidence(desks, "annotations-failed")
+            raise
+        return
     during=pw_nodes(kde,True);capture_nodes=set(during)-set(before)
     assert capture_nodes, "expected a new capture source or PipeWire reader"
     # KWin's screencast stream is an output node; our GStreamer reader an input.

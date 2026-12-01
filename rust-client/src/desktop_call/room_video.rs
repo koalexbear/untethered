@@ -290,6 +290,7 @@ pub(crate) struct Feed {
     pub sid: String,
     pub user: String,
     pub source: VideoInput,
+    pub sheet: Option<super::annotations::Sheet>,
     /// The newest frame decoded or captured.
     frame: Handle,
     /// The newest frame already on the GPU: the one tiles draw. iced uploads
@@ -312,6 +313,10 @@ impl Feed {
 #[derive(Default)]
 struct Wall {
     feeds: BTreeMap<String, Feed>,
+    annotation_mode: super::annotations::Mode,
+    /// Local tiles keep their UI identity across LiveKit reconnects, but
+    /// annotations on the wire always identify a specific publication.
+    local_screen: Option<String>,
     focus: Option<String>,
     /// The tiles the view being built draws, and the layer each needs.
     drawing: Option<BTreeMap<String, Layer>>,
@@ -327,6 +332,12 @@ struct Wall {
     popped: BTreeSet<String>,
 }
 impl Wall {
+    fn sheet(&self, track: &str) -> Option<&super::annotations::Sheet> {
+        self.feeds
+            .values()
+            .filter_map(|f| f.sheet.as_ref())
+            .find(|s| s.track == track)
+    }
     /// What's on screen: the last view's tiles and the popped-out feeds.
     fn sight(&self) -> Sight {
         self.feeds
@@ -358,6 +369,54 @@ impl Default for Previews {
     }
 }
 impl Previews {
+    pub(crate) fn annotation_mode(&self) -> super::annotations::Mode {
+        self.wall.lock().unwrap().annotation_mode
+    }
+    pub(crate) fn set_annotation_mode(&self, mode: super::annotations::Mode) {
+        let mut wall = self.wall.lock().unwrap();
+        wall.annotation_mode = mode;
+        if mode == super::annotations::Mode::Off {
+            for sheet in wall.feeds.values().filter_map(|f| f.sheet.as_ref()) {
+                *sheet.marks.lock().unwrap() = Default::default();
+            }
+        }
+    }
+    pub(crate) fn record(
+        &self,
+        packet: &super::annotations::Packet,
+        user: &str,
+        local: bool,
+    ) -> bool {
+        let wall = self.wall.lock().unwrap();
+        if wall.annotation_mode == super::annotations::Mode::Off
+            || local && !wall.annotation_mode.accepts(packet.mark)
+        {
+            return false;
+        }
+        let Some(sheet) = wall.sheet(&packet.track) else {
+            return false;
+        };
+        sheet.record(packet.mark, user);
+        true
+    }
+    pub(super) fn can_send(&self, packet: &super::annotations::Packet) -> bool {
+        let wall = self.wall.lock().unwrap();
+        wall.annotation_mode.accepts(packet.mark) && wall.sheet(&packet.track).is_some()
+    }
+    fn local_publication(&self, sid: String) {
+        let mut wall = self.wall.lock().unwrap();
+        if let Some(feed) = wall
+            .feeds
+            .values_mut()
+            .find(|f| f.source == VideoInput::Window && f.user.is_empty())
+        {
+            feed.sheet = Some(super::annotations::Sheet::new(sid.clone()));
+        }
+        wall.local_screen = Some(sid);
+    }
+    pub(crate) fn sheet(&self, feed: &str) -> Option<super::annotations::Sheet> {
+        self.wall.lock().unwrap().feeds.get(feed)?.sheet.clone()
+    }
     pub fn remote_share(&self) -> bool {
         self.wall
             .lock()
@@ -518,26 +577,42 @@ impl Previews {
     /// Keep a feed's newest frame. True when the UI should look at it now:
     /// while an upload is out, its answer picks up the newest frame instead,
     /// so a steady stream costs the UI one update per frame, not two. A
-    /// popout window reads a popped-out feed's frames itself: none.
+    /// popout reads frames itself; only its annotation layout needs to know
+    /// when the dimensions of the shared image change.
     fn frame(&self, sid: &str, user: &str, source: VideoInput, frame: Handle) -> bool {
         let mut wall = self.wall.lock().unwrap();
         let popped = wall.popped.contains(sid);
         if let Some(feed) = wall.feeds.get_mut(sid) {
+            let resized = popped
+                && source == VideoInput::Window
+                && matches!((&feed.frame, &frame),
+                (Handle::Rgba { width: w, height: h, .. }, Handle::Rgba { width, height, .. }) if w != width || h != height);
             feed.frame = frame;
-            !popped
-                && feed
-                    .uploading
-                    .is_none_or(|(_, since)| since.elapsed() >= UPLOAD_PATIENCE)
+            resized
+                || !popped
+                    && feed
+                        .uploading
+                        .is_none_or(|(_, since)| since.elapsed() >= UPLOAD_PATIENCE)
         } else {
             if source == VideoInput::Window {
                 wall.focus = Some(sid.into());
             }
+            let sheet = if source != VideoInput::Window {
+                None
+            } else if user.is_empty() {
+                wall.local_screen
+                    .clone()
+                    .map(super::annotations::Sheet::new)
+            } else {
+                Some(super::annotations::Sheet::new(sid.to_owned()))
+            };
             wall.feeds.insert(
                 sid.into(),
                 Feed {
                     sid: sid.into(),
                     user: user.into(),
                     source,
+                    sheet,
                     frame,
                     shown: None,
                     uploading: None,
@@ -1537,6 +1612,11 @@ impl Publisher {
     pub(super) fn rebind(&mut self, previous: &TrackSid, now: &LocalTrackPublication) {
         if self.published.as_ref() == Some(previous) {
             self.published = Some(now.sid());
+            if self.input == VideoInput::Window
+                && let Some(views) = &self.local_preview
+            {
+                views.local_publication(now.sid().to_string());
+            }
         }
     }
     pub(super) async fn next(&mut self) -> Update {
@@ -1637,10 +1717,15 @@ impl Publisher {
                             if fc.key_index() != i32::from(index) {
                                 return Err("Could not encrypt video.");
                             }
-                            let preview = self.local_preview.clone().map(|views| Tile {
-                                sid: format!("local-{}", self.input.name()),
-                                views,
-                                events: events.clone(),
+                            let preview = self.local_preview.clone().map(|views| {
+                                if self.input == VideoInput::Window {
+                                    views.local_publication(p.sid().to_string());
+                                }
+                                Tile {
+                                    sid: format!("local-{}", self.input.name()),
+                                    views,
+                                    events: events.clone(),
+                                }
                             });
                             self.capture_lifetime = Some(cap.alive.subscribe());
                             let mode = mode.clone();
@@ -1788,6 +1873,58 @@ pub(super) async fn trace_video_stats(lk: &Room) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn annotations_follow_publications_and_respect_local_opt_out() {
+        use annotations::{Mark, Mode, Packet, receive};
+        let views = Previews::default();
+        let frame = || Handle::from_rgba(1, 1, vec![0; 4]);
+        views.local_publication("TR_ours".into());
+        let local = format!("local-{}", VideoInput::Window.name());
+        views.frame(&local, "", VideoInput::Window, frame());
+        views.frame("TR_theirs", "@them:x", VideoInput::Window, frame());
+        views.frame("TR_cam", "@them:x", VideoInput::Camera, frame());
+        let mut packet = Packet {
+            track: "TR_ours".into(),
+            mark: Mark::Click([65535, 0]),
+        };
+        let payload = serde_json::to_vec(&packet).unwrap();
+        assert!(receive(&views, "@first:x", &payload));
+        assert!(receive(&views, "@second:x", &payload));
+        let own = views.sheet(&local).unwrap();
+        assert_eq!(own.marks.lock().unwrap().heat.get(&(47, 0)), Some(&2));
+        assert!(
+            views
+                .sheet("TR_theirs")
+                .unwrap()
+                .marks
+                .lock()
+                .unwrap()
+                .heat
+                .is_empty()
+        );
+        assert!(!views.can_send(&packet)); // view only
+        views.set_annotation_mode(Mode::Click);
+        assert!(views.can_send(&packet));
+        views.set_annotation_mode(Mode::Off);
+        assert!(!receive(&views, "@first:x", &payload));
+        assert!(!views.record(&packet, "@me:x", true));
+        assert!(own.marks.lock().unwrap().heat.is_empty());
+        views.set_annotation_mode(Mode::Heatmap);
+        views.local_publication("TR_republished".into());
+        assert!(!receive(&views, "@first:x", &payload));
+        for track in ["TR_cam", &local, "unknown"] {
+            packet.track = track.into();
+            assert!(!views.record(&packet, "@me:x", true));
+        }
+        packet.track = "TR_republished".into();
+        assert!(views.record(&packet, "@me:x", true));
+        assert!(!receive(
+            &views,
+            "@first:x",
+            br#"{"track":"TR_republished","mark":{"click":[65536,-1]}}"#
+        ));
+    }
 
     #[test]
     fn tiles_swap_only_to_uploaded_frames() {

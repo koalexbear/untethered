@@ -143,7 +143,7 @@ pub(super) fn kind(live: bool) -> &'static str {
 /// (see [`toolbar`]).
 fn card(
     c: &Card,
-    id: uuid::Uuid,
+    call: &ActiveCall,
     small: bool,
     selectable: bool,
     tools: Option<El<'static>>,
@@ -152,7 +152,7 @@ fn card(
         format!("stage-{}:{}", c.kind(), c.user),
         if c.speaking { "speaking" } else { "" },
         "",
-        tile(c, id, small, selectable, tools),
+        tile(c, call, small, selectable, tools),
     )
 }
 /// Watch Stream, under the picture on someone's share nobody here watches.
@@ -243,7 +243,8 @@ fn tool_stop_style() -> (Color, Color, f32) {
 /// `volume-<kind>:`, `focus-<kind>:` (state on while focused),
 /// `popout-<kind>:` and `fullscreen-<kind>:` (state on in full screen) with
 /// the tile's kind and user ID.
-fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
+fn toolbar(c: &Card, call: &ActiveCall, tools: &Tools) -> El<'static> {
+    let id = call.id;
     let kind = c.kind();
     let mut bar = row![].spacing(4);
     if c.live && c.local {
@@ -304,7 +305,7 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
         ));
     }
     if c.popped.is_some() {
-        return toolbar_at_corner(kind, c, bar);
+        return toolbar_at_corner(c, call, bar);
     }
     if c.feed.is_some() {
         bar = bar.push(tool(
@@ -335,11 +336,18 @@ fn toolbar(c: &Card, id: uuid::Uuid, tools: &Tools) -> El<'static> {
             c.sid().cloned(),
         ))),
     ));
-    toolbar_at_corner(kind, c, bar)
+    toolbar_at_corner(c, call, bar)
 }
 
-fn toolbar_at_corner(kind: &str, c: &Card, bar: Row<'static, Msg>) -> El<'static> {
-    container(tag(format!("tools-{kind}:{}", c.user), "", "", bar))
+fn toolbar_at_corner(c: &Card, call: &ActiveCall, bar: Row<'static, Msg>) -> El<'static> {
+    let controls = column![tag(format!("tools-{}:{}", c.kind(), c.user), "", "", bar)]
+        .extend(
+            (c.live && c.popped.is_none() && c.feed.as_ref().is_some_and(|f| f.sheet.is_some()))
+                .then(|| super::share_annotations::chooser(call, &c.user)),
+        )
+        .spacing(4)
+        .align_x(iced::alignment::Horizontal::Right);
+    container(controls)
         .width(Fill)
         .height(Fill)
         .padding(8)
@@ -403,16 +411,25 @@ fn badge_mark(name: String, glyph: Icon, tip: &'static str, small: bool) -> El<'
 
 fn tile(
     c: &Card,
-    id: uuid::Uuid,
+    call: &ActiveCall,
     small: bool,
     selectable: bool,
     tools: Option<El<'static>>,
 ) -> El<'static> {
+    let id = call.id;
     let watch = c.share.as_ref().filter(|_| c.feed.is_none());
     let body: El = if let Some(window) = c.popped {
         popped_out(c, window, small)
-    } else if let Some(frame) = c.feed.as_ref().and_then(Feed::picture) {
-        video_frame::frame(frame.clone()).into()
+    } else if let Some(f) = &c.feed
+        && let Some(frame) = f.picture()
+    {
+        super::share_annotations::overlay(
+            video_frame::frame(frame.clone()).into(),
+            call,
+            f.sheet.clone(),
+            frame,
+            !small,
+        )
     } else {
         let mut middle = column![face(
             &c.person,
@@ -744,9 +761,9 @@ pub(super) fn view<'a>(
         fullscreen: full,
         room: call.room.clone(),
     };
-    let card = |c: &Card, id, small, selectable, tools: Option<Tools>| {
-        let tools = tools.map(|t| toolbar(c, id, &t));
-        menu(card(c, id, small, selectable, tools), &c.user, place(c))
+    let card = |c: &Card, small, selectable, tools: Option<Tools>| {
+        let tools = tools.map(|t| toolbar(c, call, &t));
+        menu(card(c, call, small, selectable, tools), &c.user, place(c))
     };
     let (pinned, selected) = select(call, &cards, focus.as_ref());
     let content: El = if cards.is_empty() {
@@ -806,7 +823,7 @@ pub(super) fn view<'a>(
         // other person, a share), there's nothing to unfocus.
         let focused = pinned.is_some().then_some(true);
         stage = stage.push(
-            container(card(active, call.id, false, false, Some(tools(focused))))
+            container(card(active, false, false, Some(tools(focused))))
                 .width(Fill)
                 .height(Fill),
         );
@@ -827,7 +844,7 @@ pub(super) fn view<'a>(
                 }
             }
             let strip = Row::with_children(thumbs.into_iter().map(|c| {
-                container(card(c, call.id, true, true, None))
+                container(card(c, true, true, None))
                     .width(THUMB_W)
                     .height(94)
                     .into()
@@ -856,7 +873,7 @@ pub(super) fn view<'a>(
             let mut cells = Row::with_children(
                 chunk
                     .iter()
-                    .map(|c| card(c, call.id, false, true, Some(tools(Some(false))))),
+                    .map(|c| card(c, false, true, Some(tools(Some(false))))),
             )
             .spacing(8);
             for _ in chunk.len()..cols {
@@ -1023,13 +1040,19 @@ pub(super) fn popover(
     let frame = feed
         .as_ref()
         .filter(|_| !call.preview_hidden)
-        .and_then(|f| f.picture().cloned());
-    let preview: El<'static> = if let Some(frame) = frame {
+        .and_then(|f| Some((f, f.picture()?)));
+    let preview: El<'static> = if let Some((feed, frame)) = frame {
         column![
-            container(video_frame::frame(frame))
-                .width(Fill)
-                .height(56)
-                .style(|_| surface(pal().bg_tertiary, 5.)),
+            container(super::share_annotations::overlay(
+                video_frame::frame(frame.clone()).into(),
+                call,
+                feed.sheet.clone(),
+                frame,
+                false
+            ))
+            .width(Fill)
+            .height(56)
+            .style(|_| surface(pal().bg_tertiary, 5.)),
             hint
         ]
         .spacing(4)

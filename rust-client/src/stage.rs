@@ -5,6 +5,7 @@
 //! opening) gives them back. The stage itself is `view/call_stage.rs`.
 //! Popped-out streams (calls plan C5) are `popout.rs`; their windows go full
 //! screen the same way.
+use crate::desktop_call::annotations::{Mode, Packet};
 use crate::{App, Msg};
 use iced::{Point, Size, Task, window};
 
@@ -38,6 +39,8 @@ pub struct Restore {
 
 #[derive(Clone, Debug)]
 pub enum StageMsg {
+    AnnotationMode(uuid::Uuid, Mode),
+    Annotate(uuid::Uuid, Packet),
     HideNoVideo(bool),
     /// Enter full screen, focusing this tile's track first, or leave it.
     Fullscreen(bool, Option<String>),
@@ -48,6 +51,31 @@ pub enum StageMsg {
 impl App {
     pub fn stage(&mut self, msg: StageMsg) -> Task<Msg> {
         match msg {
+            StageMsg::AnnotationMode(id, mode) => {
+                if let Some(call) = self
+                    .call
+                    .as_ref()
+                    .filter(|c| c.id == id && !c.cancel.is_closed())
+                {
+                    call.previews.set_annotation_mode(mode);
+                    self.voice.annotations_off = mode == Mode::Off;
+                    return self.save_voice();
+                }
+                Task::none()
+            }
+            StageMsg::Annotate(id, packet) => {
+                if let Some(call) = self
+                    .call
+                    .as_ref()
+                    .filter(|c| c.id == id && !c.cancel.is_closed())
+                    && call.previews.record(&packet, &self.matrix_id, true)
+                {
+                    let _ = call
+                        .annotation_tx
+                        .try_send((std::time::Instant::now(), packet));
+                }
+                Task::none()
+            }
             StageMsg::HideNoVideo(hide) => {
                 self.stage.hide_no_video = hide;
                 Task::none()

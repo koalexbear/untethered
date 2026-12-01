@@ -28,6 +28,7 @@ use tokio::{
 use untethered_iced::rtc_keys::{self, EVENT as KEY, SenderKey};
 use untethered_iced::rtc_membership::{CallKey, CallSignal, CallUpdate, EVENT_TYPE, Membership};
 use url::Url;
+pub(crate) mod annotations;
 mod audio;
 mod cameras;
 mod channel;
@@ -274,6 +275,7 @@ pub struct ActiveCall {
     pub speaker_error: bool,
     pub video_status: [room_video::Status; 2],
     pub previews: Previews,
+    pub(crate) annotation_tx: Sender<(std::time::Instant, annotations::Packet)>,
     pub preview_hidden: bool,
     pub app_note: String,
     pub stage_open: bool,
@@ -316,6 +318,7 @@ pub enum Scrolled {
 }
 struct GroupViews {
     previews: Previews,
+    annotation_rx: Receiver<(std::time::Instant, annotations::Packet)>,
     roster: watch::Sender<Roster>,
     level: watch::Sender<InputLevel>,
     connection: watch::Sender<Connection>,
@@ -483,6 +486,10 @@ impl crate::App {
             ..AudioMode::default()
         });
         let previews = Previews::default();
+        if self.voice.annotations_off {
+            previews.set_annotation_mode(annotations::Mode::Off);
+        }
+        let (annotation_tx, annotation_rx) = async_channel::bounded(12);
         let (people, roster) = watch::channel(Roster::new());
         let (level, input) = watch::channel(InputLevel::default());
         let (link, connection) = watch::channel(Connection::default());
@@ -491,6 +498,7 @@ impl crate::App {
             audio: mode,
             views: GroupViews {
                 previews: previews.clone(),
+                annotation_rx,
                 roster: people,
                 level,
                 connection: link,
@@ -521,6 +529,7 @@ impl crate::App {
                 speaker_error: false,
                 video_status: Default::default(),
                 previews,
+                annotation_tx,
                 preview_hidden: false,
                 app_note: String::new(),
                 stage_open: false,
@@ -1106,6 +1115,7 @@ pub async fn run_with<S: CallSignal>(
                         mode: audio,
                         video,
                         previews: views.previews,
+                        annotation_rx: views.annotation_rx,
                         roster: views.roster,
                         level: views.level,
                         connection: views.connection,
@@ -1143,6 +1153,7 @@ struct DmMedia<'a> {
     mode: watch::Receiver<AudioMode>,
     video: bool,
     previews: Previews,
+    annotation_rx: Receiver<(std::time::Instant, annotations::Packet)>,
     /// The other person's camera and screen share, for the stage's
     /// Watch Stream tile once you stop watching.
     roster: watch::Sender<Roster>,
@@ -1573,6 +1584,12 @@ async fn talk<S: CallSignal>(
             let _ = events.send(json!({"command":"voice_redraw"})).await;
         }
         let interrupted = tokio::select! {
+            Ok(mark)=dm.annotation_rx.recv()=>{
+                if rtc_up && connected && recovering.is_none() && away.is_none() {
+                    annotations::publish(previews, lk, &keys.key, mark, vec![peer_id.clone().into()]).await;
+                }
+                false
+            }
             changed=mode.changed()=>{changed.map_err(|_|ENDED)?;false}
             changed=sight.changed()=>{changed.map_err(|_|ENDED)?;false}
             _=viewer.settled()=>{viewer.repeat(lk);false}
@@ -1640,6 +1657,13 @@ async fn talk<S: CallSignal>(
                 _=>return Err("Audio device stopped.")
             },
             event=rtc.recv()=>match event {
+                Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})
+                    if topic.as_deref()==Some(annotations::TOPIC) && p.identity().0==peer_id && recovering.is_none()=>{
+                    if annotations::receive(previews, dm_peer, &payload) {
+                        let _ = events.try_send(json!({"command":"voice_redraw"}));
+                    }
+                    false
+                }
                 Some(RoomEvent::Reconnecting)=>{rtc_up=false;true}
                 Some(RoomEvent::Reconnected)=>{
                     // A restart republished our tracks with cryptors at index 0.
