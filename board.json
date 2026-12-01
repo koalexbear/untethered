@@ -13,6 +13,11 @@
      "at": "2026-12-01T08:39:21Z",
      "by": "video-playback-flicker",
      "text": "Playback flicker fix needs only the #[cfg] immediately before mod video_frame in rust-client/src/view.rs (enable the existing frame widget for Windows as well as Linux); no timeline or viewer model edits."
+    },
+    {
+     "at": "2026-12-01T08:39:23Z",
+     "by": "video-playback-flicker",
+     "text": "[video-playback-flicker] shares rust-client/src/view.rs: One cfg attribute on mod video_frame in view.rs; the playback rendering changes are in view/video_frame.rs, view/players.rs and view/viewer.rs."
     }
    ],
    "owner": "codex-threads",
@@ -37,6 +42,24 @@
    "title": "Collapse threads in the chat timeline (#8)",
    "updated": "2026-12-01T08:04:41Z",
    "worktree": "../../untethered/.dev/threads-timeline-worktree"
+  },
+  "video-playback-flicker": {
+   "branch": "video-playback-flicker",
+   "claimed": "2026-12-01T08:39:23Z",
+   "notes": [],
+   "owner": "video-playback-flicker",
+   "paths": [
+    "rust-client/src/player.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/players.rs",
+    "rust-client/src/view/video_frame.rs",
+    "rust-client/src/view/viewer.rs",
+    "scripts/qa_phase4.py"
+   ],
+   "status": "working",
+   "title": "Keep decoded video visible while the next texture uploads in the inline player and viewer",
+   "updated": "2026-12-01T08:39:23Z",
+   "worktree": ".opencode/worktrees/video-playback-flicker"
   }
  },
  "done": [
