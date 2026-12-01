@@ -38,7 +38,7 @@ use matrix_sdk_ui::{
     eyeball_im::{Vector, VectorDiff},
     timeline::{
         EventSendState, EventTimelineItem, MsgLikeKind, RoomExt, TimelineDetails,
-        TimelineEventItemId, TimelineItem, TimelineItemContent,
+        TimelineEventItemId, TimelineFocus, TimelineItem, TimelineItemContent,
     },
 };
 use std::{
@@ -208,6 +208,9 @@ impl Timelines {
         // Stable-name polls aren't the SDK's; let their events in (polls.rs).
         let timeline = Arc::new(
             room.timeline_builder()
+                .with_focus(TimelineFocus::Live {
+                    hide_threaded_events: true,
+                })
                 .event_filter(super::polls::event_filter)
                 .build()
                 .await
@@ -1317,6 +1320,10 @@ fn message(
         delivery,
         edited,
         reply_to,
+        thread_replies: content
+            .thread_summary
+            .as_ref()
+            .map(|summary| summary.num_replies),
         reactions,
         text,
         editable: item.is_editable(),
@@ -1354,6 +1361,7 @@ mod tests {
             delivery: Delivery::Sent,
             edited: false,
             reply_to: None,
+            thread_replies: None,
             reactions: Vec::new(),
             text: true,
             editable: false,

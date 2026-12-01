@@ -151,6 +151,7 @@ mod tests {
             delivery: Delivery::Sent,
             edited: false,
             reply_to: None,
+            thread_replies: None,
             reactions: Vec::new(),
             text: true,
             editable: sender == "@you:h",

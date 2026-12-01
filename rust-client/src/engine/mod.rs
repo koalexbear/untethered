@@ -1032,6 +1032,9 @@ pub struct Message {
     pub delivery: Delivery,
     pub edited: bool,
     pub reply_to: Option<Reply>,
+    /// Number of replies to this thread root, when known.
+    #[serde(default)]
+    pub thread_replies: Option<u32>,
     /// (key, count, includes ours), in first-seen order.
     pub reactions: Vec<(String, u64, bool)>,
     /// An `m.text` message (only those can be edited here).

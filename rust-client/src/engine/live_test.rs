@@ -584,6 +584,40 @@ async fn matrix_sdk_pins_and_threads() {
         text_editor::Edit::Paste(Arc::new(reply.into())),
     ))));
     run(&mut peer, &peer_events, Action::Send).await;
+    wait2(
+        &mut owner,
+        &owner_events,
+        &mut peer,
+        &peer_events,
+        "thread count in both room timelines",
+        |a, b| {
+            [a, b].iter().all(|app| {
+                app.live.list[room]
+                    .by_id(root)
+                    .is_some_and(|post| post.thread_replies == Some(1))
+            })
+        },
+    )
+    .await;
+    for app in [&owner, &peer] {
+        assert!(!app.live.list[room].posts().any(|post| post.body == reply));
+    }
+
+    let ordinary_reply = "Reply in the room timeline";
+    let _ = peer.update(Msg::Reply(root.into()));
+    peer.editor = text_editor::Content::with_text(ordinary_reply);
+    let _ = peer.update(Msg::Send);
+    wait(
+        &mut owner,
+        &owner_events,
+        "ordinary reply stays in the room",
+        |app| {
+            app.live.list[room]
+                .posts()
+                .any(|post| post.body == ordinary_reply && post.reply.as_deref() == Some(root))
+        },
+    )
+    .await;
 
     let photos = tempfile::tempdir_in(&base).unwrap();
     let path = photos.path().join("thread-photo.png");
@@ -596,6 +630,8 @@ async fn matrix_sdk_pins_and_threads() {
         format!("thread-image:{}", peer.seq),
         vec![crate::media::LocalFile::from_path(path).unwrap()],
     ));
+    assert!(peer.image_editor.is_some());
+    let _ = peer.update(Msg::ImageEdit(crate::image_editor::Input::Original));
     let _ = peer.update(Msg::Discussion(Action::ToggleEmoji));
     let _ = peer.update(Msg::Discussion(Action::Emoji("🧶".into())));
     run(&mut peer, &peer_events, Action::Send).await;

@@ -106,6 +106,7 @@ pub struct Post {
     pub revision: Option<std::sync::Arc<crate::edits::Revision>>,
     pub event_id: Option<String>,
     pub reply: Option<String>,
+    pub thread_replies: Option<u32>,
     pub media: Option<crate::media::Media>,
     /// A poll's question, answers and votes (polls.rs).
     pub poll: Option<crate::polls::Poll>,
@@ -365,6 +366,7 @@ impl Room {
             revision: None,
             event_id,
             reply,
+            thread_replies: None,
             media,
             poll: None,
             emote: !redacted && content["msgtype"] == "m.emote",

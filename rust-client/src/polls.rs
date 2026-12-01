@@ -540,6 +540,7 @@ mod tests {
                 delivery: Delivery::Sent,
                 edited: poll.edited,
                 reply_to: None,
+                thread_replies: None,
                 reactions: Vec::new(),
                 text: false,
                 editable: false,

@@ -469,6 +469,7 @@ pub(crate) mod tests {
             delivery: crate::engine::Delivery::Sent,
             edited: false,
             reply_to: None,
+            thread_replies: None,
             reactions: Vec::new(),
             text: false,
             editable: false,

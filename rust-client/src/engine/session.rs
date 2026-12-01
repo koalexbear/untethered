@@ -13,7 +13,7 @@
 //! wiping an old store never waits on a connection that is still closing.
 use super::{Failure, rt};
 use matrix_sdk::{
-    Client, ClientBuilder,
+    Client, ClientBuilder, ThreadingSupport,
     authentication::{
         matrix::MatrixSession,
         oauth::{ClientId, OAuthSession, UserSession},
@@ -45,6 +45,9 @@ fn settings() -> EncryptionSettings {
 fn configured(builder: ClientBuilder) -> ClientBuilder {
     builder
         .with_encryption_settings(settings())
+        .with_threading_support(ThreadingSupport::Enabled {
+            with_subscriptions: false,
+        })
         // OAuth 2.0 (MAS) sessions expire quickly; the SDK refreshes them and
         // `save_tokens` persists the new pair.
         .handle_refresh_tokens()

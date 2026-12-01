@@ -2829,6 +2829,24 @@ impl App {
             {
                 message = message.push(previews);
             }
+            if let (Some(id), Some(count)) = (&p.event_id, p.thread_replies)
+                && p.from.is_none()
+                && count > 0
+            {
+                use discussions::{Action, Panel};
+
+                let label = if count == 1 {
+                    "1 thread reply".into()
+                } else {
+                    format!("{count} thread replies")
+                };
+                message = message.push(
+                    button(text(label).size(12))
+                        .padding([3, 0])
+                        .style(plain(pal().text_link, pal().text_link_hover))
+                        .on_press(Msg::Discussion(Action::Open(Panel::Replies(id.clone())))),
+                );
+            }
             if let Some(bar) = reaction_bar::view(self, p) {
                 message = message.push(bar);
             }
