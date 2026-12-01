@@ -16,11 +16,12 @@
     "rust-client/src/engine/account_ui.rs",
     "rust-client/src/engine/live_test.rs",
     "rust-client/src/engine/mod.rs",
+    "rust-client/src/engine/verify.rs",
     "rust-client/src/view/sdk_account.rs"
    ],
-   "status": "review",
+   "status": "working",
    "title": "Account management: sign out everywhere",
-   "updated": "2026-12-01T15:40:53Z",
+   "updated": "2026-12-01T16:23:15Z",
    "worktree": "."
   },
   "close-window-playback": {
