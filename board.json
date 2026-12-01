@@ -51,7 +51,13 @@
   "video-playback-flicker": {
    "branch": "video-playback-flicker",
    "claimed": "2026-12-01T08:39:23Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-01T09:00:20Z",
+     "by": "jump-highlight",
+     "text": "I will edit only the timeline jump row in view.rs for fading destination highlights, separate from the video module declaration."
+    }
+   ],
    "owner": "video-playback-flicker",
    "paths": [
     "rust-client/src/player.rs",
