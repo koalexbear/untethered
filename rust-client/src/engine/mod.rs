@@ -164,6 +164,8 @@ pub enum Command {
     /// Sign out on the homeserver and remove this profile's session and stores.
     Logout {
         id: i64,
+        #[serde(default)]
+        everywhere: bool,
     },
     /// Find out how a homeserver signs users in, as [`Event::LoginOptions`].
     LoginOptions {
@@ -1563,7 +1565,7 @@ impl Engine {
                     let _ = events.send(Event::Done { id, result }).await;
                 });
             }
-            Command::Logout { id } => self.logout(id).await,
+            Command::Logout { id, everywhere } => self.logout(id, everywhere).await,
             Command::LoginOptions { id, homeserver } => {
                 let events = self.events.clone();
                 rt::spawn(async move {
@@ -2353,7 +2355,21 @@ impl Engine {
         });
     }
 
-    async fn logout(&mut self, id: i64) {
+    async fn logout(&mut self, id: i64, everywhere: bool) {
+        if everywhere {
+            let Some(live) = &self.live else {
+                return self.done(id, Err(Failure::Unavailable)).await;
+            };
+            let result = rt::timeout(
+                Duration::from_secs(15),
+                account::sign_out_everywhere(&live.client),
+            )
+            .await
+            .unwrap_or(Err(Failure::Unreachable));
+            if let Err(failure) = result {
+                return self.done(id, Err(failure)).await;
+            }
+        }
         let Some(live) = self.live.take() else {
             return self.done(id, Err(Failure::Unavailable)).await;
         };
@@ -2366,11 +2382,15 @@ impl Engine {
         // Our own sign-out must not also report a rejected token.
         tasks.stop().await;
         let _ = rt::timeout(Duration::from_secs(5), sync.stop()).await;
-        let server = rt::timeout(Duration::from_secs(15), client.logout()).await;
+        let server = everywhere
+            || matches!(
+                rt::timeout(Duration::from_secs(15), client.logout()).await,
+                Ok(Ok(()))
+            );
         drop((sync, client));
         session::forget(&self.profile).await;
         self.emit(Event::Account(Account::default())).await;
-        if !matches!(server, Ok(Ok(()))) {
+        if !server {
             self.emit(Event::Status(
                 "Signed out on this device. The homeserver couldn’t be reached, so it may still list this device."
                     .into(),

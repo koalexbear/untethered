@@ -213,13 +213,18 @@ async fn watch(me: Weak<Verifier>, request: VerificationRequest) {
                     )
                     .await;
                 verifier.publish(Stage::Starting).await;
-                // The device that asked starts the emoji comparison.
+                // The peer can start SAS too. Keep watching the request so
+                // the SDK can switch to the winning start if both do.
                 if request.we_started()
-                    && let Ok(Some(sas)) = request.start_sas().await
+                    && matches!(request.state(), VerificationRequestState::Ready { .. })
+                    && request.start_sas().await.is_err()
                 {
-                    verifier.current.lock().await.sas = Some(sas.clone());
-                    drop(verifier);
-                    return watch_sas(me, sas).await;
+                    let _ = request.cancel().await;
+                    return verifier
+                        .publish(Stage::Cancelled(
+                            "Couldn’t start emoji verification. Try again on both devices.".into(),
+                        ))
+                        .await;
                 }
             }
             VerificationRequestState::Transitioned { verification, .. } => {
@@ -232,12 +237,17 @@ async fn watch(me: Weak<Verifier>, request: VerificationRequest) {
                         ))
                         .await;
                 };
-                if !sas.we_started() {
-                    let _ = sas.accept().await;
-                }
                 verifier.current.lock().await.sas = Some(sas.clone());
                 drop(verifier);
-                return watch_sas(me, sas.clone()).await;
+                tokio::select! {
+                    biased;
+                    next = changes.next() => {
+                        let Some(next) = next else { return };
+                        state = next;
+                        continue;
+                    }
+                    () = watch_sas(me.clone(), sas.clone()) => return,
+                }
             }
             VerificationRequestState::Done => return verifier.publish(Stage::Done).await,
             VerificationRequestState::Cancelled(info) => {
@@ -255,6 +265,19 @@ async fn watch(me: Weak<Verifier>, request: VerificationRequest) {
 }
 
 async fn watch_sas(me: Weak<Verifier>, sas: SasVerification) {
+    // The request initiator and the SAS initiator can be different devices.
+    // Accept is a no-op unless this SAS instance received a start.
+    if sas.accept().await.is_err() {
+        if let Some(verifier) = me.upgrade() {
+            let _ = sas.cancel().await;
+            verifier
+                .publish(Stage::Cancelled(
+                    "Couldn’t accept emoji verification. Try again on both devices.".into(),
+                ))
+                .await;
+        }
+        return;
+    }
     let mut changes = sas.changes();
     let mut state = sas.state();
     loop {

@@ -22,6 +22,12 @@ pub enum Job {
     BrowserLogin,
 }
 
+#[derive(Clone, Copy)]
+pub enum SignOutScope {
+    ThisDevice,
+    Everywhere,
+}
+
 #[derive(Default)]
 pub struct AccountUi {
     /// The account has cross-signing keys another device can verify against.
@@ -37,7 +43,7 @@ pub struct AccountUi {
     /// Account password for actions that need it; cleared after each.
     pub password: String,
     pub resetting: bool,
-    pub signing_out: bool,
+    pub signing_out: Option<SignOutScope>,
     /// Sign-in options and the homeserver (as typed) they belong to.
     pub options: Option<(String, LoginOptions)>,
     options_failed: Option<String>,
@@ -73,7 +79,7 @@ pub enum Action {
     RefreshDevices,
     AskRemove(Option<String>),
     RemoveDevice,
-    AskSignOut(bool),
+    AskSignOut(Option<SignOutScope>),
     SignOut,
     LoginOptions,
     BrowserLogin(BrowserMethod),
@@ -191,8 +197,13 @@ impl App {
                 }
             }
             Action::AskSignOut(open) => self.sdk_ui.signing_out = open,
-            Action::SignOut if self.logged_in && self.sdk_ui.signing_out => {
-                self.job(Job::Logout, |id| Command::Logout { id })
+            Action::SignOut if self.logged_in => {
+                if let Some(scope) = self.sdk_ui.signing_out {
+                    self.job(Job::Logout, |id| Command::Logout {
+                        id,
+                        everywhere: matches!(scope, SignOutScope::Everywhere),
+                    });
+                }
             }
             Action::LoginOptions if !self.logged_in => match account::homeserver(&self.server) {
                 Some(url) => {
@@ -327,7 +338,10 @@ impl App {
             (Job::DeleteDevice(_), Err(f)) => {
                 ui.note = password(f, "Couldn’t sign that device out.").into()
             }
-            (Job::Logout, _) => ui.signing_out = false,
+            (Job::Logout, Ok(())) => ui.signing_out = None,
+            (Job::Logout, Err(f)) => {
+                ui.note = password(f, "The homeserver didn’t confirm the sign-out.").into()
+            }
             (Job::LoginOptions(_), Ok(())) => {}
             (Job::LoginOptions(server), Err(_)) => {
                 if account::homeserver(&self.server).as_ref() == Some(&server) {

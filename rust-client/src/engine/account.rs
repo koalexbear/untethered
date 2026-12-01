@@ -118,6 +118,22 @@ pub async fn reset_encryption(client: &Client, secret: &str) -> Result<String, F
         .map_err(|_| Failure::Failed)
 }
 
+pub async fn sign_out_everywhere(client: &Client) -> Result<(), Failure> {
+    use matrix_sdk::ruma::api::client::session::logout_all::v3::Request;
+
+    client
+        .send(Request::new())
+        .await
+        .map(|_| ())
+        .map_err(|error| {
+            if error.as_client_api_error().is_some() {
+                Failure::Failed
+            } else {
+                Failure::Unreachable
+            }
+        })
+}
+
 pub async fn devices(client: &Client) -> Result<Vec<DeviceInfo>, Failure> {
     let user = client.user_id().ok_or(Failure::Unavailable)?.to_owned();
     let own = client.device_id().map(ToOwned::to_owned);

@@ -1464,7 +1464,9 @@ async fn matrix_sdk_account_flows() {
     }
 
     // Sign out removes the session, the stores and the keyring entry.
-    let _ = d.update(Msg::Sdk(Action::AskSignOut(true)));
+    let _ = d.update(Msg::Sdk(Action::AskSignOut(Some(
+        super::account_ui::SignOutScope::ThisDevice,
+    ))));
     let _ = d.update(Msg::Sdk(Action::SignOut));
     wait(&mut d, &rd, "signed out", |d| {
         !d.logged_in && d.sdk_ui.jobs.is_empty()
@@ -1496,6 +1498,16 @@ async fn matrix_sdk_account_flows() {
     })
     .await;
     println!("matrix-sdk: the earlier device reports itself unverified after the reset");
+    let _ = e.update(Msg::Sdk(Action::AskSignOut(Some(
+        super::account_ui::SignOutScope::Everywhere,
+    ))));
+    let _ = e.update(Msg::Sdk(Action::SignOut));
+    wait2(&mut e, &re, &mut c, &rc, "signed out everywhere", |a, b| {
+        !a.logged_in && !b.logged_in
+    })
+    .await;
+    assert!(saved_session(&base.join("e")).is_none());
+    assert!(saved_session(&base.join("c")).is_none());
     stop(e, ee).await;
     stop(c, ec).await;
 

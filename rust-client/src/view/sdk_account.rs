@@ -482,28 +482,52 @@ impl App {
                 .color(MUTED),
         ]
         .spacing(6);
-        leave = if ui.signing_out {
+        use crate::engine::account_ui::SignOutScope;
+        leave = if let Some(scope) = ui.signing_out {
+            let busy = ui.busy(&Job::Logout);
+            let confirm = match scope {
+                SignOutScope::ThisDevice => "Sign out of this device",
+                SignOutScope::Everywhere => {
+                    leave = leave.push(
+                        text("This signs you out on all devices, including this one.")
+                            .size(14)
+                            .color(MUTED),
+                    );
+                    "Sign out everywhere"
+                }
+            };
             leave.push(
                 row![
-                    small("Cancel", secondary, Some(sdk(Action::AskSignOut(false)))),
                     small(
-                        if ui.busy(&Job::Logout) {
-                            "Signing out…"
-                        } else {
-                            "Sign out of this device"
-                        },
+                        "Cancel",
+                        secondary,
+                        (!busy).then(|| sdk(Action::AskSignOut(None)))
+                    ),
+                    small(
+                        if busy { "Signing out…" } else { confirm },
                         danger,
-                        (!ui.busy(&Job::Logout)).then(|| sdk(Action::SignOut)),
+                        (!busy && self.connected).then(|| sdk(Action::SignOut))
                     ),
                 ]
                 .spacing(8),
             )
         } else {
-            leave.push(small(
-                "Sign out",
-                danger,
-                Some(sdk(Action::AskSignOut(true))),
-            ))
+            leave.push(
+                row![
+                    small(
+                        "Sign out",
+                        danger,
+                        Some(sdk(Action::AskSignOut(Some(SignOutScope::ThisDevice))))
+                    ),
+                    small(
+                        "Sign out everywhere",
+                        danger,
+                        self.connected
+                            .then(|| sdk(Action::AskSignOut(Some(SignOutScope::Everywhere))))
+                    ),
+                ]
+                .spacing(8),
+            )
         };
         let mut page = column![
             group("ENCRYPTION", column![recovery]),
