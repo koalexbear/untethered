@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| S2 | Account management: sign out everywhere | codex-account | `main` | working | 2026-12-01T16:23:15Z | `rust-client/src/engine/account.rs`, `rust-client/src/engine/account_ui.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/verify.rs`, `rust-client/src/view/sdk_account.rs` |
+| S2 | Account management: sign out everywhere | codex-account | `main` | review | 2026-12-01T16:25:59Z | `rust-client/src/engine/account.rs`, `rust-client/src/engine/account_ui.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/verify.rs`, `rust-client/src/view/sdk_account.rs` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
 
 ## Done
