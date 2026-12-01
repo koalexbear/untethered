@@ -28,6 +28,11 @@
      "at": "2026-12-01T09:00:22Z",
      "by": "jump-highlight",
      "text": "[jump-highlight] shares rust-client/src/replies.rs, rust-client/src/view.rs: Only the shown-jump timestamp and target-row appearance; no changes to thread logic or video code."
+    },
+    {
+     "at": "2026-12-01T10:00:56Z",
+     "by": "close-window-playback",
+     "text": "Playback lifetime fix only: in viewer.rs I will change native video loading/cleanup, and in engine/mod.rs only the native Transfer::Fetch arm. No gallery navigation, room selection, or timeline changes."
     }
    ],
    "owner": "codex-threads",
