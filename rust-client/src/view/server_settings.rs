@@ -134,7 +134,7 @@ fn heading(title: &str) -> El<'_> {
 const PACK_IMAGE_COLUMN: u32 = 40;
 
 /// One choice of a segmented control.
-fn segment(label: &'static str, chosen: bool, on: Option<Msg>) -> El<'static> {
+pub(super) fn segment(label: &'static str, chosen: bool, on: Option<Msg>) -> El<'static> {
     button(text(label).size(13).font(BOLD))
         .padding([4, 10])
         .on_press_maybe(on)

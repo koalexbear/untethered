@@ -121,6 +121,7 @@ pub struct AudioMode {
     // Receiver-local gain, keyed by Matrix user rather than a device/track
     // SID. Replacement microphones inherit the same setting for this call.
     volumes: std::collections::BTreeMap<String, u8>,
+    peer_voices: crate::call_settings::PeerVoices,
     /// The users whose camera we don't receive (Disable Video, calls plan U3).
     cameras_off: std::collections::BTreeSet<String>,
     pub video: [Option<uuid::Uuid>; 2],
@@ -136,6 +137,9 @@ pub struct AudioMode {
     pub watching: Watching,
 }
 impl AudioMode {
+    pub(super) fn peer_voice(&self, user: &str) -> crate::call_settings::PeerVoice {
+        self.peer_voices.get(user).copied().unwrap_or_default()
+    }
     pub(super) fn volume(&self, user: &str) -> u8 {
         self.volumes.get(user).copied().unwrap_or(100)
     }
@@ -459,6 +463,7 @@ impl crate::App {
             // Push to talk is the input mode for every call, as on Discord.
             talk: TalkGate::from_ptt(self.push_to_talk()),
             voice: self.voice.voice,
+            peer_voices: self.voice.peer_voices.clone(),
             camera: CameraChoice::saved(self.voice.camera.as_ref()),
             // DMs watch the other person's screen share; voice rooms wait
             // for Watch Stream, as on Discord.

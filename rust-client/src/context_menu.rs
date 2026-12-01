@@ -174,6 +174,10 @@ pub enum Entry {
     /// slider, mute for yourself only, and not receiving their camera.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     UserVolume,
+    #[cfg(target_os = "linux")]
+    NoiseSuppression,
+    #[cfg(target_os = "linux")]
+    AutomaticGain,
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     LocalMute,
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -219,6 +223,10 @@ impl Entry {
             Self::Mention => "Mention",
             Self::Message => "Message",
             Self::UserVolume => "User Volume",
+            #[cfg(target_os = "linux")]
+            Self::NoiseSuppression => "Noise Suppression",
+            #[cfg(target_os = "linux")]
+            Self::AutomaticGain => "Automatic Gain",
             Self::LocalMute => "Mute",
             Self::DisableVideo => "Disable Video",
             // Both open the member card, where a reason goes with the action.
@@ -276,6 +284,8 @@ impl Entry {
             Self::Notifications => 1,
             Self::ShowLinkPreviews | Self::HideLinkPreviews => 1,
             Self::UserVolume | Self::LocalMute | Self::DisableVideo => 4,
+            #[cfg(target_os = "linux")]
+            Self::NoiseSuppression | Self::AutomaticGain => 4,
             Self::Block | Self::Unblock => 2,
             Self::Report | Self::CopyUserId | Self::CopyLink => 2,
             Self::Delete | Self::LeaveChannel | Self::LeaveConversation => 3,
@@ -313,6 +323,15 @@ pub struct Item {
     pub check: Option<bool>,
     /// A slider in place of the button (User Volume).
     pub slider: Option<Slider>,
+    /// Mutually exclusive choices, adjustable without closing the menu.
+    pub choices: Vec<Choice>,
+}
+
+#[derive(Clone)]
+pub struct Choice {
+    pub label: &'static str,
+    pub selected: bool,
+    pub msg: Msg,
 }
 fn item(entry: Entry, msg: Option<Msg>) -> Item {
     Item {
@@ -320,6 +339,7 @@ fn item(entry: Entry, msg: Option<Msg>) -> Item {
         msg,
         check: None,
         slider: None,
+        choices: Vec::new(),
     }
 }
 
@@ -649,6 +669,7 @@ impl App {
     /// unless they're in your running call.
     #[cfg(target_os = "linux")]
     fn call_items(&self, user: &str) -> Vec<Item> {
+        use crate::call_settings::{Noise, PeerVoiceChange};
         use crate::desktop_call::Peer;
         let Some(call) = self.call.as_ref().filter(|c| !c.cancel.is_closed()) else {
             return Vec::new();
@@ -667,9 +688,13 @@ impl App {
             return Vec::new();
         }
         let id = call.id;
-        let (volume, camera_off) = {
+        let (volume, camera_off, voice) = {
             let mode = call.audio.borrow();
-            (mode.volume(user), mode.camera_off(user))
+            (
+                mode.volume(user),
+                mode.camera_off(user),
+                mode.peer_voice(user),
+            )
         };
         let who = user.to_owned();
         let peer = |action| Some(Msg::Participant(id, user.to_owned(), action));
@@ -681,6 +706,34 @@ impl App {
                     change: std::rc::Rc::new(move |v| Msg::PeerVolume(id, who.clone(), v)),
                 }),
                 ..item(Entry::UserVolume, None)
+            },
+            Item {
+                choices: [
+                    ("Off", Noise::Off),
+                    ("Standard", Noise::Standard),
+                    ("Strong", Noise::Strong),
+                ]
+                .into_iter()
+                .map(|(label, noise)| Choice {
+                    label,
+                    selected: voice.noise == noise,
+                    msg: Msg::Participant(
+                        id,
+                        user.to_owned(),
+                        Peer::Voice(PeerVoiceChange::Noise(noise)),
+                    ),
+                })
+                .collect(),
+                ..item(Entry::NoiseSuppression, None)
+            },
+            Item {
+                check: Some(voice.automatic_gain),
+                ..item(
+                    Entry::AutomaticGain,
+                    peer(Peer::Voice(PeerVoiceChange::AutomaticGain(
+                        !voice.automatic_gain,
+                    ))),
+                )
             },
             Item {
                 check: Some(volume == 0),

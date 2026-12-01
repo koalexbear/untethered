@@ -84,11 +84,29 @@ pub enum Suppressor {
 }
 
 /// Noise suppression's three choices on the Voice & Video page.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Noise {
+    #[default]
     Off,
     Standard,
     Strong,
+}
+
+/// Processing applied only to the microphone we hear from one Matrix user.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PeerVoice {
+    pub noise: Noise,
+    pub automatic_gain: bool,
+}
+
+pub type PeerVoices = std::collections::BTreeMap<String, PeerVoice>;
+
+#[derive(Clone, Copy, Debug)]
+pub enum PeerVoiceChange {
+    Noise(Noise),
+    AutomaticGain(bool),
 }
 
 /// What the voice-activity gate compares each 10 ms of processed microphone
@@ -173,6 +191,8 @@ pub struct Camera {
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Choices {
+    #[serde(skip_serializing_if = "PeerVoices::is_empty")]
+    pub peer_voices: PeerVoices,
     /// PulseAudio device names; None follows the system default.
     pub input_device: Option<String>,
     pub output_device: Option<String>,
@@ -284,6 +304,7 @@ impl std::hash::Hash for TestRun {
 /// saved from there.
 #[derive(Default)]
 pub struct Settings {
+    pub peer_voices: PeerVoices,
     pub voice: Voice,
     pub push_to_talk: bool,
     pub talk_key: Option<String>,
@@ -313,6 +334,7 @@ impl App {
         self.local_audio.mic = saved.choices.input_device.clone();
         self.local_audio.speaker = saved.choices.output_device.clone();
         self.voice = Settings {
+            peer_voices: saved.choices.peer_voices.clone(),
             voice: saved.voice,
             push_to_talk: saved.choices.push_to_talk,
             talk_key: saved.choices.talk_key.clone(),
@@ -329,6 +351,7 @@ impl App {
         Saved {
             voice: self.voice.voice,
             choices: Choices {
+                peer_voices: self.voice.peer_voices.clone(),
                 input_device: self.local_audio.mic.clone(),
                 output_device: self.local_audio.speaker.clone(),
                 push_to_talk: self.voice.push_to_talk,
@@ -731,6 +754,13 @@ mod tests {
                 ..Voice::default()
             },
             choices: Choices {
+                peer_voices: PeerVoices::from([(
+                    "@bo:x".into(),
+                    PeerVoice {
+                        noise: Noise::Strong,
+                        automatic_gain: true,
+                    },
+                )]),
                 input_device: Some("QAMicB.monitor".into()),
                 output_device: Some("QASpeakerB".into()),
                 push_to_talk: true,

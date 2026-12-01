@@ -8,7 +8,7 @@
 //! the speaker route changes. The frame that reached the speaker is handed to
 //! the far-end tap, the echo canceller's reference.
 use super::{AudioMode, DeviceNotices, Port, Result};
-use crate::call_devices::Catalog;
+use crate::{call_devices::Catalog, call_settings::PeerVoice};
 use futures_util::{StreamExt, future::BoxFuture};
 use livekit::{prelude::*, webrtc::audio_stream::native::NativeAudioStream};
 use std::{
@@ -246,6 +246,13 @@ fn gain(mode: &AudioMode, kind: Kind, user: Option<&str>) -> u8 {
         user.map_or(100, |u| mode.volume(u))
     }
 }
+fn voice_settings(mode: &AudioMode, kind: Kind, user: Option<&str>) -> PeerVoice {
+    if kind == Kind::Voice && gain(mode, kind, user) != 0 {
+        user.map(|u| mode.peer_voice(u)).unwrap_or_default()
+    } else {
+        PeerVoice::default()
+    }
+}
 /// Hard clip: an overdriven peak flattens instead of wrapping around.
 fn clip(sample: i32) -> i16 {
     sample.clamp(i16::MIN.into(), i16::MAX.into()) as i16
@@ -266,6 +273,7 @@ impl Shared {
 /// One call's playback. Dropping it stops the mixer and closes the output.
 pub(super) struct Mixer {
     shared: Arc<Shared>,
+    mode: watch::Receiver<AudioMode>,
     task: tokio::task::AbortHandle,
 }
 impl Drop for Mixer {
@@ -284,8 +292,8 @@ impl Mixer {
             added: Notify::new(),
             far_end: Mutex::default(),
         });
-        let task = tokio::spawn(run(shared.clone(), io, mode, notices)).abort_handle();
-        Self { shared, task }
+        let task = tokio::spawn(run(shared.clone(), io, mode.clone(), notices)).abort_handle();
+        Self { shared, mode, task }
     }
     /// Register a source now; it plays until the returned handle is dropped.
     pub(super) fn add(&self, kind: Kind, user: Option<String>) -> Source {
@@ -312,11 +320,14 @@ impl Mixer {
         kind: Kind,
         user: Option<String>,
     ) -> impl Future<Output = Result<()>> + Send + 'static {
-        let source = self.add(kind, user);
+        let source = self.add(kind, user.clone());
+        let mode = self.mode.clone();
         async move {
+            let mut voice = super::voice::IncomingVoice::default();
             let mut stream = NativeAudioStream::new(track.rtc_track(), RATE as i32, 1);
             while let Some(frame) = stream.next().await {
-                source.push(&frame.data);
+                let settings = voice_settings(&mode.borrow(), kind, user.as_deref());
+                voice.push(settings, &frame.data, |samples| source.push(samples));
             }
             Ok(())
         }
@@ -497,6 +508,26 @@ mod tests {
         let out = mixed(&mut sources, &mode);
         // (8_000 + 1_000) / 2, and a clipped sum halved before clipping.
         assert_eq!(out[..2], [4_500, i16::MAX]);
+    }
+
+    #[test]
+    fn incoming_filters_only_run_for_that_users_audible_microphone() {
+        let mut mode = mode();
+        let settings = PeerVoice {
+            noise: crate::call_settings::Noise::Strong,
+            automatic_gain: true,
+        };
+        mode.peer_voices.insert("@b:x".into(), settings);
+        let off = PeerVoice::default();
+        assert_eq!(voice_settings(&mode, Kind::Voice, Some("@b:x")), settings);
+        assert_eq!(voice_settings(&mode, Kind::Share, Some("@b:x")), off);
+        assert_eq!(voice_settings(&mode, Kind::Voice, Some("@c:x")), off);
+        assert_eq!(voice_settings(&mode, Kind::Voice, None), off);
+        mode.deafened = true;
+        assert_eq!(voice_settings(&mode, Kind::Voice, Some("@b:x")), off);
+        mode.deafened = false;
+        mode.set_volume("@b:x".into(), 0);
+        assert_eq!(voice_settings(&mode, Kind::Voice, Some("@b:x")), off);
     }
 
     #[test]
