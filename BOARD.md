@@ -5,10 +5,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| peer-voice-processing | Per-participant listener-side noise suppression and automatic gain for Linux calls | peer-voice-processing | `peer-voice-processing` | review | 2026-12-01T10:32:22Z | `rust-client/src/call_settings.rs`, `rust-client/src/context_menu.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/audio.rs`, `rust-client/src/desktop_call/roster.rs`, `rust-client/src/desktop_call/voice.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/server_settings.rs`, `scripts/qa_room_volume.py` |
 
 ## Done
 
+- 2026-12-01 **peer-voice-processing** Per-participant listener-side noise suppression and automatic gain for Linux calls (peer-voice-processing): merged as a548d45 and verified on origin/main
 - 2026-12-01 **threads-timeline** Collapse threads in the chat timeline (#8) (codex-threads): Landed as 82a3630e59dc686173d5be1eb963f537dea67ea1; issue #8 and roadmap updated. Rust tests, Clippy, Windows, WebAssembly, Synapse, and desktop QA passed.
 - 2026-12-01 **jump-highlight** Brief fading highlight without a label when jumping to a timeline message (jump-highlight): merged as 182ee7f and pushed to main
 - 2026-12-01 **video-playback-flicker** Keep decoded video visible while the next texture uploads in the inline player and viewer (video-playback-flicker): merged as 5ec27c3 and pushed to main
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **m9-moderator-end** M9 follow-up: honor moderator endings for stable-name polls (opencode/sign-in-and-account): released: Withdrawn at user request; no code changes.
 - 2026-11-29 **S2** Account: session verification, sign-out everywhere and recovery health (opencode/sign-in-and-account): released: Withdrawn at user request; no code changes.
 - 2026-11-29 **J5** Sign-in everywhere: MAS sign-in and registration on desktop and Chromium (opencode/sign-in-and-account): released: Duplicate claim: J5 already has an owner. No code changes.
-- 2026-11-29 **web-search-index** Browser test for encrypted search indexing (web-search-index): merged as d8ea716 (via branch overnight), pushed to main

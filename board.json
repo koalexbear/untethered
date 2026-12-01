@@ -19,27 +19,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "peer-voice-processing": {
-   "branch": "peer-voice-processing",
-   "claimed": "2026-12-01T10:24:08Z",
-   "notes": [],
-   "owner": "peer-voice-processing",
-   "paths": [
-    "rust-client/src/call_settings.rs",
-    "rust-client/src/context_menu.rs",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/audio.rs",
-    "rust-client/src/desktop_call/roster.rs",
-    "rust-client/src/desktop_call/voice.rs",
-    "rust-client/src/view/context_menu.rs",
-    "rust-client/src/view/server_settings.rs",
-    "scripts/qa_room_volume.py"
-   ],
-   "status": "review",
-   "title": "Per-participant listener-side noise suppression and automatic gain for Linux calls",
-   "updated": "2026-12-01T10:32:22Z",
-   "worktree": ".opencode/worktrees/peer-voice-processing"
   }
  },
  "done": [
@@ -1077,6 +1056,15 @@
    "owner": "codex-threads",
    "result": "Landed as 82a3630e59dc686173d5be1eb963f537dea67ea1; issue #8 and roadmap updated. Rust tests, Clippy, Windows, WebAssembly, Synapse, and desktop QA passed.",
    "title": "Collapse threads in the chat timeline (#8)"
+  },
+  {
+   "branch": "peer-voice-processing",
+   "claimed": "2026-12-01T10:24:08Z",
+   "finished": "2026-12-01T10:56:42Z",
+   "id": "peer-voice-processing",
+   "owner": "peer-voice-processing",
+   "result": "merged as a548d45 and verified on origin/main",
+   "title": "Per-participant listener-side noise suppression and automatic gain for Linux calls"
   }
  ]
 }
