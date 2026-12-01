@@ -19,6 +19,25 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "peer-voice-processing": {
+   "branch": "peer-voice-processing",
+   "claimed": "2026-12-01T10:24:08Z",
+   "notes": [],
+   "owner": "peer-voice-processing",
+   "paths": [
+    "rust-client/src/call_settings.rs",
+    "rust-client/src/context_menu.rs",
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/audio.rs",
+    "rust-client/src/desktop_call/roster.rs",
+    "rust-client/src/desktop_call/voice.rs",
+    "scripts/qa_room_volume.py"
+   ],
+   "status": "working",
+   "title": "Per-participant listener-side noise suppression and automatic gain for Linux calls",
+   "updated": "2026-12-01T10:24:08Z",
+   "worktree": ".opencode/worktrees/peer-voice-processing"
   }
  },
  "done": [
