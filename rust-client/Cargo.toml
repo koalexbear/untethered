@@ -60,6 +60,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 keyring-core = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
 # Use the notification server's activation token on Iced's Wayland surface.
 wayland-client = { version = "0.31", features = ["system"] }
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }

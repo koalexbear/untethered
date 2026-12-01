@@ -378,10 +378,6 @@ impl App {
         Task::batch([window, start, Task::run(rx, Msg::Tray), launched])
     }
     pub fn tray_event(&mut self, event: Event) -> Task<Msg> {
-        let task = self.handle_tray(event);
-        Task::batch([task, self.sync_tray()])
-    }
-    fn handle_tray(&mut self, event: Event) -> Task<Msg> {
         match event {
             Event::Started(link) => {
                 self.tray.host = if link.is_some() {
@@ -582,6 +578,10 @@ impl App {
             Task::none()
         };
         let now = self.tray_snapshot();
+        #[cfg(target_os = "linux")]
+        if let Some(tx) = &self.control_state {
+            self.publish_control(tx, &now);
+        }
         let Some(link) = &self.tray.link else {
             return show;
         };
@@ -591,7 +591,7 @@ impl App {
         self.tray.shown = Some(now.clone());
         Task::batch([show, link.show(now)])
     }
-    fn tray_snapshot(&self) -> Snapshot {
+    pub(super) fn tray_snapshot(&self) -> Snapshot {
         #[cfg(target_os = "linux")]
         let (call, ringing, dnd) = {
             let name = |room: &str| {

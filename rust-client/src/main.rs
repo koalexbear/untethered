@@ -50,6 +50,8 @@ mod joining;
 mod jumbo;
 mod keybinds;
 mod link_previews;
+#[cfg(target_os = "linux")]
+mod local_control;
 mod media;
 mod mentions;
 mod moderation;
@@ -134,6 +136,8 @@ enum Field {
 }
 #[derive(Clone)]
 enum Msg {
+    #[cfg(target_os = "linux")]
+    LocalControl(local_control::Request),
     ImageEdit(image_editor::Input),
     Discussion(view::discussions::Action),
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
@@ -623,6 +627,8 @@ enum Request {
     Voice(String),
 }
 struct App {
+    #[cfg(target_os = "linux")]
+    control_state: Option<tokio::sync::watch::Sender<local_control::Snapshot>>,
     image_editor: Option<image_editor::Editor>,
     setup: Option<community::Form>,
     read_sharing: reading::Sharing,
@@ -838,6 +844,13 @@ impl App {
             app.load_voice();
         }
         app.shortcuts.keys = keybinds::Keybinds::load();
+        // Only the owner of the instance lock may advertise this profile's API.
+        #[cfg(target_os = "linux")]
+        let task = if launches.is_some() {
+            Task::batch([task, app.start_local_control()])
+        } else {
+            task
+        };
         // The window, unless this is a start at sign-in, and the tray icon.
         #[cfg(not(target_arch = "wasm32"))]
         let task = Task::batch([task, app.boot_tray(launches)]);
@@ -845,6 +858,8 @@ impl App {
     }
     fn new(commands: Sender<backend::Command>) -> Self {
         Self {
+            #[cfg(target_os = "linux")]
+            control_state: None,
             image_editor: None,
             setup: None,
             read_sharing: Default::default(),
@@ -1277,7 +1292,7 @@ impl App {
         // Popped-out streams that ended close (popout.rs).
         #[cfg(target_os = "linux")]
         let task = self.keep_popouts(task);
-        task
+        Task::batch([task, self.sync_tray()])
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         if matches!(
@@ -1294,6 +1309,8 @@ impl App {
             self.server_menu = false;
         }
         match msg {
+            #[cfg(target_os = "linux")]
+            Msg::LocalControl(request) => return self.control_request(request),
             Msg::ImageEdit(input) => return self.edit_image(input),
             Msg::Escape | Msg::FreeEscape if self.image_editor.is_some() => {
                 return self.edit_image(image_editor::Input::Cancel);
@@ -2518,8 +2535,6 @@ impl App {
         let task = Task::batch([task, self.ring_tasks(), self.play_sounds()]);
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         let task = Task::batch([task, self.send_alerts()]);
-        #[cfg(not(target_arch = "wasm32"))]
-        let task = Task::batch([task, self.sync_tray()]);
         task
     }
     /// Quit: end the call first (its last frame stops the engine), then stop
