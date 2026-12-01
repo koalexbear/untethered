@@ -19,6 +19,23 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "dm-peer-audio": {
+   "branch": "dm-peer-audio",
+   "claimed": "2026-12-01T11:17:45Z",
+   "notes": [],
+   "owner": "dm-peer-audio",
+   "paths": [
+    "rust-client/src/call_settings.rs",
+    "rust-client/src/context_menu.rs",
+    "rust-client/src/view/call_stage.rs",
+    "rust-client/src/view/voice_panel.rs",
+    "scripts/qa_desktop_dm.py"
+   ],
+   "status": "working",
+   "title": "Expose the other caller\u2019s audio controls in direct-call settings and the DM sidebar",
+   "updated": "2026-12-01T11:17:45Z",
+   "worktree": ".opencode/worktrees/dm-peer-audio"
   }
  },
  "done": [
