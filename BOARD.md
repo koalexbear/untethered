@@ -6,10 +6,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | jump-highlight | Brief fading highlight without a label when jumping to a timeline message | jump-highlight | `jump-highlight` | review | 2026-12-01T09:14:35Z | `docs/messaging.md`, `rust-client/src/main.rs`, `rust-client/src/palette.rs`, `rust-client/src/replies.rs`, `rust-client/src/view.rs`, `rust-client/src/view/hover.rs`, `rust-client/src/view/jump.rs`, `scripts/qa_jump.py`, `scripts/qa_mentions_inbox.py`, `scripts/qa_notification_click.py`, `scripts/qa_replies.py`, `scripts/qa_room_search.py` |
 | threads-timeline | Collapse threads in the chat timeline (#8) | codex-threads | `codex/threads-timeline` | review | 2026-12-01T08:04:41Z | `rust-client/src/composer.rs`, `rust-client/src/dms.rs`, `rust-client/src/engine/app.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/messaging.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/timeline.rs`, `rust-client/src/places.rs`, `rust-client/src/polls.rs`, `rust-client/src/replies.rs`, `rust-client/src/rooms.rs`, `rust-client/src/rooms/engine.rs`, `rust-client/src/view.rs`, `rust-client/src/viewer.rs` |
-| video-playback-flicker | Keep decoded video visible while the next texture uploads in the inline player and viewer | video-playback-flicker | `video-playback-flicker` | review | 2026-12-01T08:57:43Z | `rust-client/src/player.rs`, `rust-client/src/view.rs`, `rust-client/src/view/players.rs`, `rust-client/src/view/video_frame.rs`, `rust-client/src/view/viewer.rs`, `scripts/qa_phase4.py` |
 
 ## Done
 
+- 2026-12-01 **video-playback-flicker** Keep decoded video visible while the next texture uploads in the inline player and viewer (video-playback-flicker): merged as 5ec27c3 and pushed to main
 - 2026-11-30 **animated-crop** Play and trim animations in the crop editor with encoded upload size feedback (animated-crop): merged as 31d9c4a and pushed to main
 - 2026-11-30 **visual-image-crop** Direct image crop selection with a live output preview (visual-image-crop): merged as 17613e4 and pushed to main
 - 2026-11-30 **share-window-resize** Keep live window shares working across resize and window state changes (share-window-resize): merged as 99cec83 and pushed to main
@@ -39,4 +39,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **web-search-index** Browser test for encrypted search indexing (web-search-index): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **themes** App themes: Dark, Light, Ash, Onyx (themes): merged as d8ea716 (via branch overnight), pushed to main
 - 2026-11-29 **rnnoise** Strong noise suppression (RNNoise) (rnnoise): merged as d8ea716 (via branch overnight), pushed to main
-- 2026-11-29 **msc-drafts** MSC drafts for Untethered's own formats (msc-drafts): merged as d8ea716 (via branch overnight), pushed to main

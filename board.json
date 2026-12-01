@@ -76,35 +76,6 @@
    "title": "Collapse threads in the chat timeline (#8)",
    "updated": "2026-12-01T08:04:41Z",
    "worktree": "../../untethered/.dev/threads-timeline-worktree"
-  },
-  "video-playback-flicker": {
-   "branch": "video-playback-flicker",
-   "claimed": "2026-12-01T08:39:23Z",
-   "notes": [
-    {
-     "at": "2026-12-01T09:00:20Z",
-     "by": "jump-highlight",
-     "text": "I will edit only the timeline jump row in view.rs for fading destination highlights, separate from the video module declaration."
-    },
-    {
-     "at": "2026-12-01T09:00:22Z",
-     "by": "jump-highlight",
-     "text": "[jump-highlight] shares rust-client/src/view.rs: Only the shown-jump timestamp and target-row appearance; no changes to thread logic or video code."
-    }
-   ],
-   "owner": "video-playback-flicker",
-   "paths": [
-    "rust-client/src/player.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/players.rs",
-    "rust-client/src/view/video_frame.rs",
-    "rust-client/src/view/viewer.rs",
-    "scripts/qa_phase4.py"
-   ],
-   "status": "review",
-   "title": "Keep decoded video visible while the next texture uploads in the inline player and viewer",
-   "updated": "2026-12-01T08:57:43Z",
-   "worktree": ".opencode/worktrees/video-playback-flicker"
   }
  },
  "done": [
@@ -1115,6 +1086,15 @@
    "owner": "animated-crop",
    "result": "merged as 31d9c4a and pushed to main",
    "title": "Play and trim animations in the crop editor with encoded upload size feedback"
+  },
+  {
+   "branch": "video-playback-flicker",
+   "claimed": "2026-12-01T08:39:23Z",
+   "finished": "2026-12-01T09:21:38Z",
+   "id": "video-playback-flicker",
+   "owner": "video-playback-flicker",
+   "result": "merged as 5ec27c3 and pushed to main",
+   "title": "Keep decoded video visible while the next texture uploads in the inline player and viewer"
   }
  ]
 }
