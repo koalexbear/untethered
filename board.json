@@ -3,7 +3,13 @@
   "S2": {
    "branch": "main",
    "claimed": "2026-12-01T15:36:35Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-01T15:40:53Z",
+     "by": "codex-account",
+     "text": "Sign out everywhere is implemented on Alex\u2019s local main. Verified both sessions sign out and both local stores are cleared in the Synapse account fixture. Source changes are local for review."
+    }
+   ],
    "owner": "codex-account",
    "paths": [
     "rust-client/src/engine/account.rs",
@@ -12,9 +18,9 @@
     "rust-client/src/engine/mod.rs",
     "rust-client/src/view/sdk_account.rs"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Account management: sign out everywhere",
-   "updated": "2026-12-01T15:36:35Z",
+   "updated": "2026-12-01T15:40:53Z",
    "worktree": "."
   },
   "close-window-playback": {
