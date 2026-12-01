@@ -1,5 +1,25 @@
 {
  "claims": {
+  "close-window-playback": {
+   "branch": "close-window-playback",
+   "claimed": "2026-12-01T10:00:59Z",
+   "notes": [],
+   "owner": "close-window-playback",
+   "paths": [
+    "rust-client/src/backend/mod.rs",
+    "rust-client/src/engine/mod.rs",
+    "rust-client/src/inline_player.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/player.rs",
+    "rust-client/src/tray.rs",
+    "rust-client/src/viewer.rs",
+    "scripts/qa_phase4.py"
+   ],
+   "status": "working",
+   "title": "Release native video playback and in-flight media when closing the window",
+   "updated": "2026-12-01T10:00:59Z",
+   "worktree": ".opencode/worktrees/close-window-playback"
+  },
   "threads-timeline": {
    "branch": "codex/threads-timeline",
    "claimed": "2026-12-01T07:55:36Z",
@@ -33,6 +53,11 @@
      "at": "2026-12-01T10:00:56Z",
      "by": "close-window-playback",
      "text": "Playback lifetime fix only: in viewer.rs I will change native video loading/cleanup, and in engine/mod.rs only the native Transfer::Fetch arm. No gallery navigation, room selection, or timeline changes."
+    },
+    {
+     "at": "2026-12-01T10:00:59Z",
+     "by": "close-window-playback",
+     "text": "[close-window-playback] shares rust-client/src/engine/mod.rs, rust-client/src/viewer.rs: Native viewer video loading and the desktop Fetch arm only; independent of thread navigation."
     }
    ],
    "owner": "codex-threads",
