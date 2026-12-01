@@ -1,34 +1,5 @@
 {
  "claims": {
-  "S2": {
-   "branch": "main",
-   "claimed": "2026-12-01T15:36:35Z",
-   "notes": [
-    {
-     "at": "2026-12-01T15:40:53Z",
-     "by": "codex-account",
-     "text": "Sign out everywhere is implemented on Alex\u2019s local main. Verified both sessions sign out and both local stores are cleared in the Synapse account fixture. Source changes are local for review."
-    },
-    {
-     "at": "2026-12-01T16:25:59Z",
-     "by": "codex-account",
-     "text": "Alex confirmed SSO sign out everywhere. Fixed the local verification watcher to follow a replacement emoji flow after competing starts. Two Untethered devices completed emoji verification on Synapse. Phone interoperability awaits retest."
-    }
-   ],
-   "owner": "codex-account",
-   "paths": [
-    "rust-client/src/engine/account.rs",
-    "rust-client/src/engine/account_ui.rs",
-    "rust-client/src/engine/live_test.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/verify.rs",
-    "rust-client/src/view/sdk_account.rs"
-   ],
-   "status": "review",
-   "title": "Account management: sign out everywhere",
-   "updated": "2026-12-01T16:25:59Z",
-   "worktree": "."
-  },
   "close-window-playback": {
    "branch": "close-window-playback",
    "claimed": "2026-12-01T10:00:59Z",
@@ -1114,6 +1085,15 @@
    "owner": "dm-peer-audio",
    "result": "merged as 46e5490 and verified on origin/main",
    "title": "Expose the other caller\u2019s audio controls in direct-call settings and the DM sidebar"
+  },
+  {
+   "branch": "main",
+   "claimed": "2026-12-01T15:36:35Z",
+   "finished": "2026-12-01T16:33:17Z",
+   "id": "S2",
+   "owner": "codex-account",
+   "result": "Landed as 3ce474380718f40f8458f540b4e442f813ea49c6. Alex verified sign-out everywhere with SSO and laptop verification from phone. Synapse, desktop confirmation and cancel, Rust tests, Clippy, Windows and WebAssembly passed.",
+   "title": "Account management: sign out everywhere"
   }
  ]
 }
