@@ -5,10 +5,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| share-annotations | Screen share click pings, heatmaps and fading drawing tools with a personal opt-out | share-annotations | `share-annotations` | review | 2026-12-01T21:55:28Z | `rust-client/src/call_settings.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/annotations.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/desktop_call/room_video.rs`, `rust-client/src/stage.rs`, `rust-client/src/view.rs`, `rust-client/src/view/call_stage.rs`, `rust-client/src/view/popout.rs`, `rust-client/src/view/share_annotations.rs`, `scripts/qa_window_share.py` |
 
 ## Done
 
+- 2026-12-01 **share-annotations** Screen share click pings, heatmaps and fading drawing tools with a personal opt-out (share-annotations): Fast-forwarded main to aaec614 and verified on origin/main. Three-client and direct-call annotation QA, Rust tests, formatting, Clippy, Windows and WebAssembly checks passed.
 - 2026-12-01 **S2** Account management: sign out everywhere (codex-account): Landed as 3ce474380718f40f8458f540b4e442f813ea49c6. Alex verified sign-out everywhere with SSO and laptop verification from phone. Synapse, desktop confirmation and cancel, Rust tests, Clippy, Windows and WebAssembly passed.
 - 2026-12-01 **dm-peer-audio** Expose the other caller’s audio controls in direct-call settings and the DM sidebar (dm-peer-audio): merged as 46e5490 and verified on origin/main
 - 2026-12-01 **peer-voice-processing** Per-participant listener-side noise suppression and automatic gain for Linux calls (peer-voice-processing): merged as a548d45 and verified on origin/main
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **fix-sso-server-switch** Restore SSO discovery when switching homeservers (codex-j5): merged as 627b9dbc931a0ea31291f2bf95299b73568f8323; regression test and 462 Rust tests passed before rebase
 - 2026-11-29 **web-animated-images** P1/M11 browser follow-up: animate GIFs and WebP emoji while visible (opencode/web-animated-images): merged as 11b007b and pushed to main; Chromium GIF and WebP play, pause off screen and resume
 - 2026-11-29 **m9-moderator-end** M9 follow-up: recognize authorized moderator end events for stable-name polls (opencode/m9-moderator-end): merged as ba768ce and pushed to main; live Synapse poll fixture passed
-- 2026-11-29 **m9-moderator-end** M9 follow-up: honor moderator endings for stable-name polls (opencode/sign-in-and-account): released: Withdrawn at user request; no code changes.
