@@ -14,10 +14,10 @@ null sink, must:
 - P1: barely use the CPU while the GIF is scrolled away, then play it once
   it's on screen (both colours show) and use the CPU for it; play Mira's
   profile picture beside her message;
-- P2: play the video in place on a click, in its poster's space (the
-  viewer stays shut), with its controls over it: shown when the pointer
-  moves over it, hidden a moment after it stops; and play the tone in its
-  card, whose time moves on and jumps when the seek bar is clicked;
+- P2: play the video in place on a click, in its poster's space, with
+  controls that appear when the pointer moves and hide when it rests.
+  Large frames must keep moving without flashing blank both here and
+  after expanding into the viewer. The tone's card plays and seeks;
 - P5: send a video dropped from Dolphin with its width, height, duration
   and a poster thumbnail (the frame Element shows), which decodes.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
@@ -47,6 +47,7 @@ from qa_media_previews import homeserver, interop, tap  # noqa: E402
 WINDOW = (0, 0, 1180, 900)
 FEED = (330, 80, 1180, 820)
 RED, BLUE, GREEN, YELLOW, MAGENTA = (220, 30, 30), (30, 60, 220), (40, 200, 60), (240, 220, 30), (225, 30, 190)
+VIDEO_BG = (15, 147, 134)
 PAGE_UP, PAGE_DOWN, ENTER = "\ue00e", "\ue00f", "\ue007"
 
 
@@ -79,9 +80,11 @@ def main():
         gst("videotestsrc", "num-buffers=60", "pattern=ball", "!", "video/x-raw,width=320,height=240,framerate=30/1",
             "!", "videoconvert", "!", "openh264enc", "!", "h264parse", "!", "mp4mux", "!", "filesink",
             f"location={clip}")
-        # Long enough to watch its controls hide while it plays.
+        # A nonblack background distinguishes a picture from an empty player.
+        # Each decoded frame exceeds iced's 2 MiB asynchronous upload threshold.
         long = tmp / "long.mp4"
-        gst("videotestsrc", "num-buffers=600", "pattern=ball", "!", "video/x-raw,width=320,height=240,framerate=30/1",
+        gst("videotestsrc", "num-buffers=600", "pattern=ball", "background-color=0xff0f9386",
+            "!", "video/x-raw,width=1024,height=768,framerate=30/1",
             "!", "videoconvert", "!", "openh264enc", "!", "h264parse", "!", "mp4mux", "!", "filesink",
             f"location={long}")
         tone = tmp / "tone.ogg"
@@ -118,7 +121,7 @@ def main():
         # Not clip.mp4, which P5 looks for among the newest messages.
         say(hdr, {"msgtype": "m.video", "body": "long.mp4", "url": upload(hdr, long.read_bytes(), "long.mp4",
                                                                         "video/mp4"),
-                  "info": {"w": 320, "h": 240, "duration": 20000, "mimetype": "video/mp4",
+                   "info": {"w": 1024, "h": 768, "duration": 20000, "mimetype": "video/mp4",
                            "size": long.stat().st_size,
                            "thumbnail_url": upload(hdr, poster.getvalue(), "poster.jpg", "image/jpeg"),
                            "thumbnail_info": {"w": 320, "h": 240, "mimetype": "image/jpeg",
@@ -251,16 +254,27 @@ def look(tmp, shots, files, sent_video, media):
         poster = wait_for("the video's poster", lambda: find(MAGENTA), 20)
         vx, vy = (poster[0] + poster[2]) // 2, (poster[1] + poster[3]) // 2
         tap(kde, vx, vy)
-        black = (0, 0, 0)
 
         def frame():
-            """The playing video's box: its black picture, the poster gone."""
-            return not find(MAGENTA) and find(black, slack=25)
+            """The playing video's box, the poster gone."""
+            return not find(MAGENTA) and find(VIDEO_BG, slack=25)
+
+        def steady_video(label, bounds):
+            # The white ball can cover one point; the rest of the picture
+            # must never flash to the player's background between uploads.
+            left, top, right, bottom = bounds
+            x, y = (left + right) // 2, (top + bottom) // 2
+            pictures = set()
+            for _ in range(16):
+                im = kde.capture().convert("RGB")
+                assert any(near(im.getpixel((x + dx, y + dy)), VIDEO_BG, 25)
+                           for dx in (-55, 55) for dy in (-35, 35)), f"{label} flashed blank"
+                pictures.add(im.crop((left + 4, top + 4, right - 4, bottom - 4)).resize((64, 48)).tobytes())
+            assert len(pictures) >= 3, f"{label} did not advance"
 
         def video_clock():
             """The time in the bar over the video, while it shows."""
-            box = find(black, slack=25)
-            return box and any(re.match(r"\d:\d\d", w) for w, _, _ in words((box[0], box[3] - 44, box[2], box[3] + 4)))
+            return any(re.match(r"\d:\d\d", w) for w, _, _ in words((poster[0], poster[3] - 44, poster[2], poster[3] + 4)))
 
         def peek(dx):
             kde.actions("pointer", [{"type": "pointerMove", "x": vx + dx, "y": vy}])
@@ -268,7 +282,8 @@ def look(tmp, shots, files, sent_video, media):
             box = wait_for("the video playing in place", frame, 30)
         finally:
             shot("video-playing")
-        assert all(abs(a - b) <= 8 for a, b in zip(box, poster)), (box, poster)
+        # While visible the control bar shades the bottom of the picture.
+        assert all(abs(box[i] - poster[i]) <= 8 for i in (0, 1, 2)), (box, poster)
         assert "of" not in {w.lower() for w, _, _ in words((0, 840, 1180, 900))}, "the viewer opened"
         peek(12)
         try:
@@ -276,12 +291,20 @@ def look(tmp, shots, files, sent_video, media):
         finally:
             shot("video-controls")
         wait_for("its controls hiding while the pointer rests", lambda: not video_clock(), 8)
+        steady_video("inline video", poster)
         shot("video-bare")
         peek(-12)
         wait_for("its controls back when the pointer moves", video_clock, 5)
         print(f"UI: a click played the video in place in its poster's {box[2] - box[0]}x{box[3] - box[1]} px, the "
               "viewer stayed shut, and its controls showed over it when the pointer moved and hid when it rested",
-              flush=True)
+               flush=True)
+
+        tap(kde, poster[2] - 18, poster[3] - 18)  # Expand from the inline control bar.
+        wait_for("viewer playing the large video", lambda: containing("long.mp4", (200, 835, 980, 900)), 10)
+        viewer_box = wait_for("video visible in the viewer", lambda: find(VIDEO_BG, WINDOW, slack=25), 10)
+        steady_video("viewer video", viewer_box)
+        kde.keys(("Down", "\ue00c"), ("Up", "\ue00c"))
+        wait_for("returned to the video poster", lambda: find(MAGENTA), 10)
 
         # P2: the tone plays in its card, and the seek bar jumps.
         card = wait_for("the tone's card", lambda: containing("tone.ogg"), 10)

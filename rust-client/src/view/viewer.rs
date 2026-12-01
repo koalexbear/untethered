@@ -237,12 +237,13 @@ fn video_stage<'a>(app: &'a App, v: &'a Viewer, media: &'a Media, room: Size) ->
             item(
                 app,
                 v,
-                mouse_area(
-                    image(frame.clone())
-                        .width(size.0)
-                        .height(size.1)
-                        .content_fit(iced::ContentFit::Fill)
-                )
+                mouse_area(super::video_frame::playback(
+                    player,
+                    frame,
+                    media.preview.as_ref().and_then(|p| app.inline.ready(p)),
+                    size,
+                    0.,
+                ))
                 .on_press(Msg::PlayerControl(Control::Toggle))
             ),
             controls

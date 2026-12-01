@@ -61,7 +61,7 @@ mod tray;
 mod typing;
 mod upgrades;
 pub(crate) mod user_settings;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 mod video_frame;
 mod viewer;
 mod voice_message;
