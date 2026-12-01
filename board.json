@@ -30,6 +30,29 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "share-annotations": {
+   "branch": "share-annotations",
+   "claimed": "2026-12-01T21:39:27Z",
+   "notes": [],
+   "owner": "share-annotations",
+   "paths": [
+    "rust-client/src/call_settings.rs",
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/annotations.rs",
+    "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/desktop_call/room_video.rs",
+    "rust-client/src/stage.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/call_stage.rs",
+    "rust-client/src/view/popout.rs",
+    "rust-client/src/view/share_annotations.rs",
+    "scripts/qa_window_share.py"
+   ],
+   "status": "working",
+   "title": "Screen share click pings, heatmaps and fading drawing tools with a personal opt-out",
+   "updated": "2026-12-01T21:39:27Z",
+   "worktree": ".opencode/worktrees/share-annotations"
   }
  },
  "done": [
