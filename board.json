@@ -49,9 +49,9 @@
     "rust-client/src/view/share_annotations.rs",
     "scripts/qa_window_share.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Screen share click pings, heatmaps and fading drawing tools with a personal opt-out",
-   "updated": "2026-12-01T21:54:42Z",
+   "updated": "2026-12-01T21:55:28Z",
    "worktree": ".opencode/worktrees/share-annotations"
   }
  },
