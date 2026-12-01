@@ -56,9 +56,9 @@
     "rust-client/src/view/viewer.rs",
     "scripts/qa_phase4.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Keep decoded video visible while the next texture uploads in the inline player and viewer",
-   "updated": "2026-12-01T08:39:23Z",
+   "updated": "2026-12-01T08:57:43Z",
    "worktree": ".opencode/worktrees/video-playback-flicker"
   }
  },
