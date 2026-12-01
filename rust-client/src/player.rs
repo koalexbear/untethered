@@ -99,6 +99,11 @@ impl Player {
         iced::Subscription::run_with(self.feed.clone(), |feed| feed.events.clone())
     }
 
+    /// Also identifies this playback's retained picture in the window.
+    pub fn id(&self) -> u64 {
+        self.feed.id
+    }
+
     /// Read the position and duration, as frames arrive.
     pub fn poll(&mut self) {
         if let Some(t) = self.pipeline.position() {

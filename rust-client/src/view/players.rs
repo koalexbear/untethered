@@ -233,14 +233,19 @@ impl App {
         let playing = self.inline_playing(Some(event))?;
         let player = playing.player.as_ref();
         let (w, h) = size;
-        let picture: El = match player.and_then(|p| p.frame.as_ref()).or(poster) {
-            Some(frame) => image(frame.clone())
+        let picture: El = if let Some(p) = player
+            && let Some(frame) = &p.frame
+        {
+            super::video_frame::playback(p, frame, poster, size, 8.)
+        } else if let Some(frame) = poster {
+            image(frame.clone())
                 .width(w)
                 .height(h)
                 .content_fit(ContentFit::Contain)
                 .border_radius(8)
-                .into(),
-            None => Space::new().width(w).height(h).into(),
+                .into()
+        } else {
+            Space::new().width(w).height(h).into()
         };
         let mut picture = mouse_area(container(picture).style(|_| surface(Color::BLACK, 8.)));
         if player.is_some() {

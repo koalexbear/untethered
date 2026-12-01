@@ -1,16 +1,16 @@
-//! A call video frame drawn from this window's own GPU memory (calls plan
-//! C5). iced keeps an image cache per window, and `image::allocate` uploads
-//! to the first window only, so a frame the call uploaded
-//! (`App::upload_video`) may not be on this window's GPU: drawn as it is, a
-//! large one shows nothing until its upload ends (2 MiB or more go to a
-//! worker), once per video frame, a flicker. This keeps drawing the newest
+//! A video frame drawn from this window's own GPU memory. File playback
+//! supplies a fresh RGBA handle each frame; iced uploads pictures of 2 MiB
+//! or more on a worker and shows nothing until the upload ends. Call tiles
+//! can have the same issue in a second window (calls plan C5), since
+//! `App::upload_video` only uploads to the first. Keep drawing the newest
 //! frame this window has while the next one uploads, one at a time, asking
 //! again after a second without an answer. Where the frame is on this GPU
 //! already (the main window, first opened), it shows at once.
 //!
-//! A popout window (view/popout.rs) reads its feed's newest frame itself at
-//! each redraw ([`live`]), so its video needs no app update per frame and
+//! A Linux popout (view/popout.rs) reads its feed's newest frame itself at
+//! each redraw, so its video needs no app update per frame and
 //! no window's view is rebuilt for it.
+#[cfg(target_os = "linux")]
 use crate::desktop_call::{Previews, VideoInput};
 use iced::{
     ContentFit, Element, Event, Length, Rectangle, Rotation, Size,
@@ -32,14 +32,17 @@ use std::sync::{Arc, Mutex};
 const PATIENCE: Duration = Duration::from_secs(1);
 /// How often a popout looks for a new frame: a share's fastest rate (60
 /// fps, Go Live), a camera's (30).
+#[cfg(target_os = "linux")]
 const POLL_SHARE: Duration = Duration::from_millis(16);
+#[cfg(target_os = "linux")]
 const POLL_CAMERA: Duration = Duration::from_millis(33);
 
 enum Source {
-    /// The frame the view picked: a stage tile's.
+    /// The frame the view picked, from a file or a call.
     Frame(Handle),
     /// The feed's newest frame at each redraw: a popout's. `user` is empty
     /// for your own.
+    #[cfg(target_os = "linux")]
     Live {
         previews: Previews,
         user: String,
@@ -49,16 +52,44 @@ enum Source {
 
 pub(super) struct VideoFrame {
     source: Source,
+    player: Option<u64>,
+    poster: Option<Handle>,
+    radius: border::Radius,
 }
 
 /// A stage tile's frame, filling its space (as `ContentFit::Contain`).
+#[cfg(target_os = "linux")]
 pub(super) fn frame(handle: Handle) -> VideoFrame {
     VideoFrame {
         source: Source::Frame(handle),
+        player: None,
+        poster: None,
+        radius: border::Radius::default(),
     }
 }
 
+/// Inline and viewer playback retain their own last uploaded frame. Keep
+/// the same bounds as the poster, which can still show during the first upload.
+pub(super) fn playback(
+    player: &crate::player::Player,
+    handle: &Handle,
+    poster: Option<&Handle>,
+    size: (f32, f32),
+    radius: f32,
+) -> super::El<'static> {
+    iced::widget::container(VideoFrame {
+        source: Source::Frame(handle.clone()),
+        player: Some(player.id()),
+        poster: poster.cloned(),
+        radius: radius.into(),
+    })
+    .width(size.0)
+    .height(size.1)
+    .into()
+}
+
 /// `user`'s feed from `input` (your own with an empty `user`), as it plays.
+#[cfg(target_os = "linux")]
 pub(super) fn live(previews: Previews, user: String, input: VideoInput) -> VideoFrame {
     VideoFrame {
         source: Source::Live {
@@ -66,6 +97,9 @@ pub(super) fn live(previews: Previews, user: String, input: VideoInput) -> Video
             user,
             input,
         },
+        player: None,
+        poster: None,
+        radius: border::Radius::default(),
     }
 }
 
@@ -78,20 +112,20 @@ struct Shown {
     /// The frame being uploaded, and since when.
     asked: Option<(Id, Instant)>,
     /// A popout's redraws and new frames, for the call fixtures.
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, target_os = "linux"))]
     probe: Option<Probe>,
 }
 
 /// With `UNTETHERED_QA_VIDEO_STATS=1` (debug builds), a popout logs how
 /// often it redraws and how many new frames it showed, every 4 s.
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, target_os = "linux"))]
 struct Probe {
     since: Instant,
     redraws: u32,
     asked: u32,
     shown: u32,
 }
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, target_os = "linux"))]
 impl Probe {
     fn enabled() -> bool {
         std::env::var("UNTETHERED_QA_VIDEO_STATS").as_deref() == Ok("1")
@@ -120,12 +154,24 @@ impl Probe {
         }
     }
 }
-type State = Arc<Mutex<Shown>>;
+struct State {
+    player: Option<u64>,
+    shown: Arc<Mutex<Shown>>,
+}
+impl State {
+    fn new(player: Option<u64>) -> Self {
+        Self {
+            player,
+            shown: Arc::default(),
+        }
+    }
+}
 
 impl VideoFrame {
     fn wanted(&self) -> Option<Handle> {
         match &self.source {
             Source::Frame(handle) => Some(handle.clone()),
+            #[cfg(target_os = "linux")]
             Source::Live {
                 previews,
                 user,
@@ -155,7 +201,7 @@ fn answer(shown: &mut Shown, id: Id, result: Result<Allocation, iced::advanced::
         && (current || shown.ready.is_none())
     {
         shown.ready = Some(frame);
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, target_os = "linux"))]
         if let Some(p) = &mut shown.probe {
             p.shown += 1;
         }
@@ -168,7 +214,15 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(State::default())
+        tree::State::new(State::new(self.player))
+    }
+
+    fn diff(&self, tree: &mut Tree) {
+        // The same layout slot can start a different file. Its first draw
+        // and any late callback from the previous player must stay separate.
+        if tree.state.downcast_ref::<State>().player != self.player {
+            tree.state = tree::State::new(State::new(self.player));
+        }
     }
 
     fn size(&self) -> Size<Length> {
@@ -188,18 +242,23 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
         &mut self,
         tree: &mut Tree,
         event: &Event,
-        _: Layout<'_>,
+        layout: Layout<'_>,
         _: mouse::Cursor,
         _: &iced::Renderer,
         _: &mut dyn Clipboard,
         shell: &mut Shell<'_, Message>,
-        _: &Rectangle,
+        viewport: &Rectangle,
     ) {
         let Event::Window(window::Event::RedrawRequested(now)) = event else {
             return;
         };
+        if !viewport.intersects(&layout.bounds()) {
+            return;
+        }
+        let state = &tree.state.downcast_ref::<State>().shown;
         match &self.source {
             // Nothing tells a popout a frame came: it looks again soon.
+            #[cfg(target_os = "linux")]
             Source::Live { input, .. } => {
                 let poll = match input {
                     VideoInput::Window => POLL_SHARE,
@@ -207,15 +266,12 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
                 };
                 shell.request_redraw_at(window::RedrawRequest::At(*now + poll));
                 #[cfg(debug_assertions)]
-                Probe::redraw(
-                    &mut tree.state.downcast_ref::<State>().lock().unwrap().probe,
-                    *now,
-                );
+                Probe::redraw(&mut state.lock().unwrap().probe, *now);
             }
             // An upload out (or about to be asked) answers in a later
             // frame: draw again until the newest frame shows.
             Source::Frame(handle) => {
-                let shown = tree.state.downcast_ref::<State>().lock().unwrap();
+                let shown = state.lock().unwrap();
                 if shown.asked.is_some() || should_ask(&shown, handle.id(), *now) {
                     shell.request_redraw();
                 }
@@ -231,10 +287,13 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
         _: &renderer::Style,
         layout: Layout<'_>,
         _: mouse::Cursor,
-        _: &Rectangle,
+        viewport: &Rectangle,
     ) {
         use iced::advanced::Renderer as _;
-        let state = tree.state.downcast_ref::<State>();
+        if !viewport.intersects(&layout.bounds()) {
+            return;
+        }
+        let state = &tree.state.downcast_ref::<State>().shown;
         if let Some(want) = self.wanted() {
             let id = want.id();
             let now = Instant::now();
@@ -243,7 +302,7 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
                 let ask = should_ask(&shown, id, now);
                 if ask {
                     shown.asked = Some((id, now));
-                    #[cfg(debug_assertions)]
+                    #[cfg(all(debug_assertions, target_os = "linux"))]
                     if let Some(p) = &mut shown.probe {
                         p.asked += 1;
                     }
@@ -261,13 +320,17 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
         // Unlocked too: measuring the frame hands the renderer's finished
         // uploads to their callbacks, this one's among them.
         let ready = state.lock().unwrap().ready.clone();
-        if let Some(frame) = &ready {
+        if let Some(handle) = ready
+            .as_ref()
+            .map(Allocation::handle)
+            .or(self.poster.as_ref())
+        {
             iced::widget::image::draw(
                 renderer,
                 layout,
-                frame.handle(),
+                handle,
                 None,
-                border::Radius::default(),
+                self.radius,
                 ContentFit::Contain,
                 FilterMethod::Linear,
                 Rotation::default(),
@@ -323,5 +386,33 @@ mod tests {
         answer(&mut shown, b.id(), Ok(allocation(&b)));
         assert_eq!(shown.ready.as_ref().map(|r| r.handle().id()), Some(c.id()));
         assert!(shown.asked.is_none());
+    }
+
+    #[test]
+    fn a_reused_player_slot_never_displays_the_previous_files_upload() {
+        let frame = rgba(1);
+        let old = State::new(Some(1));
+        old.shown.lock().unwrap().asked = Some((frame.id(), Instant::now()));
+        let pending = Arc::clone(&old.shown);
+        let mut tree = Tree {
+            tag: tree::Tag::of::<State>(),
+            state: tree::State::new(old),
+            children: Vec::new(),
+        };
+        let replacement = VideoFrame {
+            source: Source::Frame(rgba(2)),
+            player: Some(2),
+            radius: border::Radius::default(),
+            poster: None,
+        };
+        <VideoFrame as Widget<(), iced::Theme, iced::Renderer>>::diff(&replacement, &mut tree);
+        answer(
+            &mut pending.lock().unwrap(),
+            frame.id(),
+            Ok(allocation(&frame)),
+        );
+        let current = tree.state.downcast_ref::<State>();
+        assert_eq!(current.player, Some(2));
+        assert!(current.shown.lock().unwrap().ready.is_none());
     }
 }
