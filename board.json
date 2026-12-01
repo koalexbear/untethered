@@ -1,9 +1,37 @@
 {
  "claims": {
+  "S2": {
+   "branch": "main",
+   "claimed": "2026-12-01T15:36:35Z",
+   "notes": [],
+   "owner": "codex-account",
+   "paths": [
+    "rust-client/src/engine/account.rs",
+    "rust-client/src/engine/account_ui.rs",
+    "rust-client/src/engine/live_test.rs",
+    "rust-client/src/engine/mod.rs",
+    "rust-client/src/view/sdk_account.rs"
+   ],
+   "status": "working",
+   "title": "Account management: sign out everywhere",
+   "updated": "2026-12-01T15:36:35Z",
+   "worktree": "."
+  },
   "close-window-playback": {
    "branch": "close-window-playback",
    "claimed": "2026-12-01T10:00:59Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-01T15:36:35Z",
+     "by": "codex-account",
+     "text": "S2 on local main will touch only the account Logout command and handler in engine/mod.rs. No playback, transfer or shutdown changes."
+    },
+    {
+     "at": "2026-12-01T15:36:35Z",
+     "by": "codex-account",
+     "text": "[S2] shares rust-client/src/engine/mod.rs: Only account Logout command and handler in engine/mod.rs"
+    }
+   ],
    "owner": "close-window-playback",
    "paths": [
     "rust-client/src/backend/mod.rs",
