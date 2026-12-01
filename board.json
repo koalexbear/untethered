@@ -18,6 +18,11 @@
      "at": "2026-12-01T08:39:23Z",
      "by": "video-playback-flicker",
      "text": "[video-playback-flicker] shares rust-client/src/view.rs: One cfg attribute on mod video_frame in view.rs; the playback rendering changes are in view/video_frame.rs, view/players.rs and view/viewer.rs."
+    },
+    {
+     "at": "2026-12-01T09:00:18Z",
+     "by": "jump-highlight",
+     "text": "Jump presentation only: I will change the target row styling/label in view.rs and timestamp Shown in replies.rs. No change to locating, paging or thread navigation."
     }
    ],
    "owner": "codex-threads",
