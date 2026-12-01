@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| threads-timeline | Collapse threads in the chat timeline (#8) | codex-threads | `codex/threads-timeline` | working | 2026-12-01T07:57:23Z | `rust-client/src/engine/app.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/messaging.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/timeline.rs`, `rust-client/src/rooms.rs`, `rust-client/src/rooms/engine.rs`, `rust-client/src/view.rs` |
+| threads-timeline | Collapse threads in the chat timeline (#8) | codex-threads | `codex/threads-timeline` | working | 2026-12-01T07:58:31Z | `rust-client/src/composer.rs`, `rust-client/src/dms.rs`, `rust-client/src/engine/app.rs`, `rust-client/src/engine/live_test.rs`, `rust-client/src/engine/messaging.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/engine/session.rs`, `rust-client/src/engine/timeline.rs`, `rust-client/src/places.rs`, `rust-client/src/polls.rs`, `rust-client/src/replies.rs`, `rust-client/src/rooms.rs`, `rust-client/src/rooms/engine.rs`, `rust-client/src/view.rs`, `rust-client/src/viewer.rs` |
 
 ## Done
 
