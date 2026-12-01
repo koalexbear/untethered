@@ -8,6 +8,11 @@
      "at": "2026-12-01T08:04:41Z",
      "by": "codex-threads",
      "text": "Local commit 83430432 is ready for manual review. Rust tests, live Synapse discussions regression, clippy, Windows, and WebAssembly checks passed."
+    },
+    {
+     "at": "2026-12-01T08:39:21Z",
+     "by": "video-playback-flicker",
+     "text": "Playback flicker fix needs only the #[cfg] immediately before mod video_frame in rust-client/src/view.rs (enable the existing frame widget for Windows as well as Linux); no timeline or viewer model edits."
     }
    ],
    "owner": "codex-threads",
