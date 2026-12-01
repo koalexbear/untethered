@@ -3,7 +3,13 @@
   "threads-timeline": {
    "branch": "codex/threads-timeline",
    "claimed": "2026-12-01T07:55:36Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-01T08:04:41Z",
+     "by": "codex-threads",
+     "text": "Local commit 83430432 is ready for manual review. Rust tests, live Synapse discussions regression, clippy, Windows, and WebAssembly checks passed."
+    }
+   ],
    "owner": "codex-threads",
    "paths": [
     "rust-client/src/composer.rs",
@@ -22,9 +28,9 @@
     "rust-client/src/view.rs",
     "rust-client/src/viewer.rs"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Collapse threads in the chat timeline (#8)",
-   "updated": "2026-12-01T07:58:31Z",
+   "updated": "2026-12-01T08:04:41Z",
    "worktree": "../../untethered/.dev/threads-timeline-worktree"
   }
  },
