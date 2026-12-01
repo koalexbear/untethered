@@ -149,7 +149,8 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
     def start_client():
         # Again after a quit, on the same profile (qa_voice_settings).
         nonlocal client,win
-        client=stack.enter_context(child([*prefix,root/"rust-client/target/debug/untethered-iced"],env,**logs))
+        binary=os.environ.get("UNTETHERED_QA_UI_CLIENT") or root/"rust-client/target/debug/untethered-iced"
+        client=stack.enter_context(child([*prefix,binary],env,**logs))
         win=wait_for("desktop verified DM",window,40).splitlines()[0]
         cmd("xdotool","windowmove",win,"0","0",check=True)
         cmd("xdotool","windowsize",win,"1180","760",check=True)
@@ -322,6 +323,33 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
                 assert set(roster())=={alice,bob}
                 print("Switched the desktop to Sidechat during mute; DM call bar remained active.",flush=True)
             audio_controls(widget,click,lambda:speakers[0],streams,secret,sockets,alice,bob,change_room,evidence)
+            # The dock still controls this DM peer while Sidechat is open.
+            press(layout.wait("voice-settings-open", "off"))
+            layout.wait("dm-noise-off", "on")
+            def fresh_level(check):
+                mark = len(levels[0])
+                def steady():
+                    if len(levels[0]) - mark < 12:
+                        return None
+                    last = levels[0][-12:]
+                    return median(last) if all(check(v) for v in last) else None
+                return wait_for("the peer's 960 Hz at the desktop speaker", steady, 15)
+            raw = fresh_level(lambda v: v > 200)
+            press(layout.wait("dm-noise-strong"))
+            layout.wait("dm-noise-strong", "on")
+            # Continuous test tones resemble steady noise to the suppressor.
+            filtered = fresh_level(lambda v: v < raw / 2)
+            press(layout.wait("dm-automatic-gain", "off"))
+            layout.wait("dm-automatic-gain", "on")
+            evidence("dm-incoming-voice")
+            keys("Escape")
+            wait_for("voice settings closed", lambda: not layout.get("voice-settings"), 6)
+            x,y=wait_for("the active DM in the sidebar",lambda:sidebar_room("media-proof"))
+            cmd("xdotool","mousemove","--window",win,str(x),str(y),"click","3",check=True)
+            layout.wait("menu-noise-suppression-strong", "on")
+            layout.wait("menu-automatic-gain", "on")
+            keys("Escape")
+            wait_for("DM sidebar menu closed", lambda: not layout.get("context-menu"), 6)
             def peer_volume(old,new,reset=False):
                 # Element's User Volume is in its right-click menu (calls plan
                 # U3), here from its tile on the stage, which the Voice
@@ -337,7 +365,10 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
                         break
                     except RuntimeError:
                         if attempt==2:raise
-                if old==100 and not reset:evidence("dm-user-menu")
+                if old==100 and not reset:
+                    evidence("dm-user-menu")
+                    layout.wait("menu-noise-suppression-off", "on")
+                    layout.wait("menu-automatic-gain", "off")
                 def at(percent):
                     return f"{percent}%" in layout.text("menu-user-volume").split() and layout.find("menu-user-volume-slider")
                 x,y=wait_for(f"Element's local volume at {old}%",lambda:at(old),8)
@@ -347,7 +378,19 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
                 wait_for(f"Element's local volume at {new}%",lambda:at(new),8)
                 cmd("xdotool","windowfocus",win,"key","Escape",check=True)
                 wait_for("Element's menu closed",lambda:not layout.get("context-menu"),6)
+            press(layout.wait("voice-settings-open", "off"))
+            press(layout.wait("dm-noise-off"))
+            layout.wait("dm-noise-off", "on")
+            press(layout.wait("dm-automatic-gain", "on"))
+            layout.wait("dm-automatic-gain", "off")
+            restored = fresh_level(lambda v: v > .75 * raw)
+            print(f"Direct call, Element's 960 Hz at the speaker: {raw:.0f} before Strong, "
+                  f"{filtered:.0f} with Strong, {restored:.0f} after turning processing off.", flush=True)
+            keys("Escape")
+            wait_for("voice settings closed", lambda: not layout.get("voice-settings"), 6)
             dm_volume(peer_volume,levels[0],streams)
+            print("Direct call: the Voice Settings gear changed the other caller’s noise suppression and automatic gain; "
+                  "the DM sidebar and stage menus reflected the same settings.", flush=True)
             # Return to the DM so the final assertion checks its Voice call button.
             x,y=wait_for("original DM sidebar entry",lambda:sidebar_room("media-proof"))
             cmd("xdotool","mousemove","--window",win,str(x),str(y),"click","1",check=True)

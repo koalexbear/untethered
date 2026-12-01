@@ -92,6 +92,13 @@ pub enum Noise {
     Standard,
     Strong,
 }
+impl Noise {
+    pub const CHOICES: [(&'static str, Self); 3] = [
+        ("Off", Self::Off),
+        ("Standard", Self::Standard),
+        ("Strong", Self::Strong),
+    ];
+}
 
 /// Processing applied only to the microphone we hear from one Matrix user.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]

@@ -572,9 +572,7 @@ fn cards(
     let mut out = Vec::new();
     let mut users = room.voice_users();
     users.insert(me);
-    if !call.group
-        && let Some(peer) = room.dm_peer.as_deref()
-    {
+    if let Some(peer) = call.peer.as_deref() {
         users.insert(peer);
     }
     for f in &feeds {
