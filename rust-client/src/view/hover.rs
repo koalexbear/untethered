@@ -1,10 +1,13 @@
 //! Hover behavior for timeline rows.
+use crate::palette::pal;
 use iced::{
     Background, Color, Element, Event, Length, Rectangle, Renderer, Size, Theme, Vector,
     advanced::{
         Clipboard, Layout, Shell, Widget, layout, mouse, overlay, renderer,
         widget::{self, Operation, Tree, operation, tree},
     },
+    time::{Duration, Instant},
+    window::RedrawRequest,
 };
 
 /// A message row: highlighted while hovered, with an optional `layer` drawn
@@ -16,7 +19,8 @@ pub(super) struct Row<'a, Message> {
     base: Element<'a, Message>,
     layer: Element<'a, Message>,
     float: Element<'a, Message>,
-    background: Color,
+    mentioned: bool,
+    jumped_at: Option<Instant>,
     inset: f32,
 }
 
@@ -53,18 +57,58 @@ const LIFT: f32 = 16.;
 /// The toolbar's usual distance from the row's right edge.
 pub(super) const INSET: f32 = 16.;
 
+const HOLD: Duration = Duration::from_millis(450);
+const FADE: Duration = Duration::from_millis(1200);
+
+/// Opacity and the next repaint for the jump cue. No timer or application
+/// update is needed once it disappears or while the row is off screen.
+fn jump_cue(start: Instant, now: Instant) -> Option<(f32, RedrawRequest)> {
+    let age = now.saturating_duration_since(start);
+    if age < HOLD {
+        Some((1., RedrawRequest::At(start + HOLD)))
+    } else if age < HOLD + FADE {
+        let fraction = (age - HOLD).as_secs_f32() / FADE.as_secs_f32();
+        Some((1. - fraction, RedrawRequest::NextFrame))
+    } else {
+        None
+    }
+}
+
+fn highlight(renderer: &mut Renderer, bounds: Rectangle, background: Color, bar: Color) {
+    use iced::advanced::Renderer as _;
+    renderer.fill_quad(
+        renderer::Quad {
+            bounds,
+            ..Default::default()
+        },
+        background,
+    );
+    renderer.fill_quad(
+        renderer::Quad {
+            bounds: Rectangle {
+                width: 2.,
+                ..bounds
+            },
+            ..Default::default()
+        },
+        bar,
+    );
+}
+
 pub(super) fn row<'a, Message: 'a>(
     base: impl Into<Element<'a, Message>>,
     layer: impl Into<Element<'a, Message>>,
     float: Option<Element<'a, Message>>,
-    background: Color,
+    mentioned: bool,
+    jumped_at: Option<Instant>,
     inset: f32,
 ) -> Element<'a, Message> {
     Element::new(Row {
         base: base.into(),
         layer: layer.into(),
         float: float.unwrap_or_else(|| iced::widget::Space::new().into()),
-        background,
+        mentioned,
+        jumped_at,
         inset,
     })
 }
@@ -140,7 +184,18 @@ impl<Message> Widget<Message, Theme, Renderer> for Row<'_, Message> {
                     bounds,
                     ..Default::default()
                 },
-                Background::Color(self.background),
+                Background::Color(pal().row_hover),
+            );
+        }
+        if self.mentioned {
+            highlight(renderer, bounds, pal().highlight_bg, pal().highlight_bar);
+        }
+        if let Some((opacity, _)) = self.jumped_at.and_then(|at| jump_cue(at, Instant::now())) {
+            highlight(
+                renderer,
+                bounds,
+                pal().jump_bg.scale_alpha(opacity),
+                pal().jump_bar.scale_alpha(opacity),
             );
         }
         self.base.as_widget().draw(
@@ -177,6 +232,13 @@ impl<Message> Widget<Message, Theme, Renderer> for Row<'_, Message> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
+        if let Some(at) = self.jumped_at
+            && let Event::Window(iced::window::Event::RedrawRequested(now)) = event
+            && layout.bounds().intersects(viewport)
+            && let Some((_, next)) = jump_cue(at, *now)
+        {
+            shell.request_redraw_at(next);
+        }
         let float = layout.children().nth(2).unwrap().bounds();
         let state = tree.state.downcast_mut::<RowState>();
         let was = state.active();
@@ -456,5 +518,24 @@ impl Operation for Translated<'_> {
         state: &mut dyn std::any::Any,
     ) {
         self.inner.custom(id, bounds + self.by, state);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jump_cue_holds_then_fades_without_requesting_more_frames() {
+        let start = Instant::now();
+        assert_eq!(
+            jump_cue(start, start),
+            Some((1., RedrawRequest::At(start + HOLD)))
+        );
+        assert_eq!(
+            jump_cue(start, start + HOLD + FADE / 2),
+            Some((0.5, RedrawRequest::NextFrame))
+        );
+        assert_eq!(jump_cue(start, start + HOLD + FADE), None);
     }
 }

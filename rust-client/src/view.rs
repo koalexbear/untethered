@@ -2580,7 +2580,8 @@ impl App {
         let history = r;
         let timeline = self.timeline_range(history);
         // The message jumped to, highlighted (replies.rs).
-        let jumped = self.jumped_to();
+        let shown_jump = self.shown_jump();
+        let jumped = shown_jump.map(|(event, _)| event);
         let edge = |label: &'static str, msg: Option<Msg>| {
             container(
                 button(text(label).size(13).font(BOLD))
@@ -2853,27 +2854,7 @@ impl App {
                     );
                 }
             }
-            let target = jumped.is_some() && jumped == p.event_id.as_deref();
             let mut block = Column::new().spacing(2);
-            if target {
-                block = block.push(
-                    text(
-                        if self
-                            .search
-                            .iter()
-                            .chain(&self.kept_search)
-                            .any(|s| s.hits.iter().any(|h| Some(&h.id) == p.event_id.as_ref()))
-                        {
-                            "Search match"
-                        } else {
-                            "Original message"
-                        },
-                    )
-                    .size(12)
-                    .color(pal().text_jump)
-                    .font(BOLD),
-                );
-            }
             if let Some(quoted) = &p.reply {
                 block = block.push(self.reply_reference(r, history, quoted));
             }
@@ -2894,39 +2875,25 @@ impl App {
             block = block.push(layout.block);
             let mentioned = crate::rooms::items(&p.mentions["user_ids"])
                 .any(|u| u.as_str() == Some(self.matrix_id.as_str()));
-            let (tint, bar) = if target {
-                (Some(pal().jump_bg), pal().jump_bar)
-            } else if mentioned {
-                (Some(pal().highlight_bg), pal().highlight_bar)
-            } else {
-                (None, Color::TRANSPARENT)
-            };
-            let body = container(
-                row![
-                    container(Space::new())
-                        .width(2)
-                        .height(Fill)
-                        .style(move |_| surface(bar, 0.)),
-                    container(block).width(Fill).padding(Padding {
-                        top: 2.,
-                        bottom: 2.,
-                        left: 14.,
-                        right: self.row_margin(),
-                    }),
-                    self.receipt_column(
-                        r,
-                        &seen,
-                        p.event_id.as_deref().map(|e| (e, p.sender.as_str())),
-                        p.event_id.as_deref(),
-                    )
-                ]
-                .height(Length::Shrink),
-            )
-            .width(Fill)
-            .style(move |_| container::Style {
-                background: tint.map(Into::into),
-                ..Default::default()
-            });
+            let jumped_at = shown_jump
+                .filter(|(event, _)| Some(*event) == p.event_id.as_deref())
+                .map(|(_, at)| at);
+            let body = row![
+                container(block).width(Fill).padding(Padding {
+                    top: 2.,
+                    bottom: 2.,
+                    left: 16.,
+                    right: self.row_margin(),
+                }),
+                self.receipt_column(
+                    r,
+                    &seen,
+                    p.event_id.as_deref().map(|e| (e, p.sender.as_str())),
+                    p.event_id.as_deref(),
+                )
+            ]
+            .height(Length::Shrink)
+            .width(Fill);
             let gutter = layout.gutter;
             let tools = editing.is_none().then(|| self.message_tools(p)).flatten();
             prev = Some((p.sender.as_str(), p.time, p.day));
@@ -2940,7 +2907,14 @@ impl App {
                     p,
                     self.reaction_popover(
                         p,
-                        hover::row(body, gutter, tools, pal().row_hover, self.toolbar_inset()),
+                        hover::row(
+                            body,
+                            gutter,
+                            tools,
+                            mentioned,
+                            jumped_at,
+                            self.toolbar_inset(),
+                        ),
                     ),
                 ))
                 .width(Fill)

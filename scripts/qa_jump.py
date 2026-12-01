@@ -12,8 +12,8 @@ private KWin session (as qa_kwin.py needs) must:
 - on a click on the first reply's quoted line, load older pages with a
   "Finding the message…" bar, which Escape (like its Cancel) stops, leaving
   the timeline at its newest (unless the pages all loaded first);
-- clicked again, scroll the timeline itself to entry 5, highlighted as the
-  original message, with Jump to present and the composer: no separate view,
+- clicked again, scroll the timeline itself to entry 5, briefly highlighted
+  without a label, with Jump to present and the composer: no separate view,
   no "Preceding messages" or "Back to …";
 - scroll on from there, down past what the old view showed and up to the
   room's first entries;
@@ -118,13 +118,6 @@ def look(tmp, shots):
             return next(((x, y) for w, x, y in (seen if seen is not None else words(rect))
                          if part in w.lower()), None)
 
-        def highlighted(seen=None):
-            """The "Original message" label over the message jumped to (the
-            replies' quoted lines say "View original")."""
-            seen = words() if seen is None else seen
-            return next(((x, y) for w, x, y in seen if w.lower() == "original"
-                         and not any(v.lower() == "view" and abs(vy - y) < 6 for v, _, vy in seen)), None)
-
         def word(part, seen=None):
             """A whole word: "old" isn't in "older messages"."""
             return next(((x, y) for w, x, y in (seen if seen is not None else words())
@@ -153,13 +146,13 @@ def look(tmp, shots):
             return line[0] if line else (x + 40, y - 46)
 
         try:
-            steps(kde, shot, words, containing, word, highlighted, entries, median, quote_of, read, wait_for)
+            steps(kde, shot, words, containing, word, entries, median, quote_of, read, wait_for)
         except BaseException:
             shot("failed")
             raise
 
 
-def steps(kde, shot, words, containing, word, highlighted, entries, median, quote_of, read, wait_for):
+def steps(kde, shot, words, containing, word, entries, median, quote_of, read, wait_for):
         tap(kde, *wait_for("history", lambda: containing("history", SIDEBAR), 30))
         wait_for("history open at its newest", lambda: word("old") and word("lost"), 30)
         shot("opened")
@@ -179,7 +172,7 @@ def steps(kde, shot, words, containing, word, highlighted, entries, median, quot
                   "Cancel shows", flush=True)
         time.sleep(4)
         ws = words()
-        if word("old", seen=ws) and not containing("finding", seen=ws) and not highlighted(ws):
+        if word("old", seen=ws) and not containing("finding", seen=ws):
             print("UI: Escape stopped the search, leaving the timeline at its newest", flush=True)
             shot("cancelled")
             tap(kde, *wait_for("the old reply's quote", lambda: quote_of("old"), 10))
@@ -190,18 +183,18 @@ def steps(kde, shot, words, containing, word, highlighted, entries, median, quot
         def jumped():
             ws = words()
             shown = entries(ws)
-            return (TARGET in shown and median(shown) < 100 and highlighted(ws)
+            return (TARGET in shown and median(shown) < 100
                     and containing("present", seen=ws)) and ws
         try:
-            ws = wait_for("the timeline at entry 5, highlighted", jumped, 240)
+            ws = wait_for("the timeline at entry 5", jumped, 240)
         finally:
             shot("jumped")
         print(f"UI: shown {time.monotonic() - clicked:.1f} s after the click", flush=True)
-        for gone in ("preceding", "back to"):
+        for gone in ("preceding", "back to", "original"):
             assert not any(gone in w.lower() for w, _, _ in ws), f"{gone!r} is showing"
         # The composer's grey placeholder doesn't read; the line under it does.
         assert word("mark", seen=ws) and word("unread", seen=ws), "the composer is there"
-        print(f"UI: the room's own timeline scrolled to entry {TARGET}, highlighted as the original message, "
+        print(f"UI: the room's own timeline scrolled to entry {TARGET} without a destination label, "
               "with Jump to present and the composer; no Preceding messages or Back to …", flush=True)
 
         # It's the room's timeline: it scrolls on either way.
@@ -224,11 +217,33 @@ def steps(kde, shot, words, containing, word, highlighted, entries, median, quot
 
         tap(kde, *wait_for("Jump to present", lambda: containing("present"), 10))
         try:
-            wait_for("the newest messages", lambda: word("old") and not highlighted()
+            wait_for("the newest messages", lambda: word("old")
                      and (median(entries()) or 0) > COUNT - 100, 30)
         finally:
             shot("present")
         print("UI: Jump to present went back to the newest messages, the highlight gone", flush=True)
+
+        # Repeat the jump now the destination is loaded. Track the accent stripe
+        # on the actual window without OCR (which could outlast the animation).
+        tap(kde, *wait_for("loaded original's quote", lambda: quote_of("old"), 10))
+        def stripe():
+            im = kde.capture()
+            for x in range(310, 331):
+                for y in range(ROWS[1]+6, ROWS[3]-6, 4):
+                    if all(im.getpixel((x, yy))[2] - im.getpixel((x, yy))[0] > 100
+                           for yy in (y - 5, y, y + 5)):
+                        return x, y
+        x, y = wait_for("jump highlight stripe", stripe, 15)
+        values = []
+        end = time.monotonic() + 2.1
+        while time.monotonic() < end:
+            red, _, blue = kde.capture().getpixel((x, y))[:3]
+            values.append(blue - red)
+        assert values[-1] < 20 and any(22 < v < 100 for v in values), values
+        assert TARGET in entries(), "fading moved away from the destination"
+        print("UI: the jump stripe faded through intermediate colours and disappeared in place.", flush=True)
+        tap(kde, *wait_for("Jump to present again", lambda: containing("present"), 10))
+        wait_for("back at replies", lambda: word("lost"), 10)
 
         tap(kde, *wait_for("the lost reply's quote", lambda: quote_of("lost"), 10))
         try:

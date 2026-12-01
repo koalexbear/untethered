@@ -136,8 +136,8 @@ def check_room_search(tmp,hs,page,room,native,hdr,http,messages,restart,words,lo
         # The small grey "(edited)" after the text needs its own reading.
         at=point(ws,w)
         return at and any(v=="edited" for v,_,_ in line_words(ui.image(),*at))
-    locate("exact edited reply highlighted in the timeline",lambda ws:edited(ws,"launch")
-           and point(ws,"beacon") and point(ws,"briefing") and point(ws,"match"))
+    locate("exact edited reply in the timeline",lambda ws:edited(ws,"launch")
+           and point(ws,"beacon") and point(ws,"briefing") and not panel(ws))
     # A reply the timeline already holds is scrolled to; otherwise the client
     # looks it up while it loads older pages: the base, not the edit.
     contexts=[p for p in paths if "/context/" in p]
@@ -146,5 +146,5 @@ def check_room_search(tmp,hs,page,room,native,hdr,http,messages,restart,words,lo
     print(f"Search result {how}; the timeline showed 'Saffron comet launch' and 'Context beacon'.",flush=True)
     tap("search")
     click(locate("retained search results",result))
-    locate("reopened result in the timeline",lambda ws:point(ws,"launch") and point(ws,"match") and point(ws,"beacon"))
+    locate("reopened result in the timeline",lambda ws:point(ws,"launch") and point(ws,"beacon") and not panel(ws))
     print("Search opened again on the same result, which jumped to it again.",flush=True)

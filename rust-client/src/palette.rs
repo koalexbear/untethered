@@ -212,8 +212,6 @@ pub struct Palette {
     pub text_danger_soft: Color,
     /// "Connected" in a voice channel's header.
     pub text_positive: Color,
-    /// "Search match" or "Original message" over a jumped-to message.
-    pub text_jump: Color,
     /// "PREVIEW" in the signed-out banner.
     pub text_preview: Color,
 
@@ -419,7 +417,6 @@ pub const DARK: Palette = Palette {
     text_danger: color!(0xfa777c),
     text_danger_soft: color!(0xffa5ad),
     text_positive: color!(0x9be8b6),
-    text_jump: color!(0xa8b1ff),
     text_preview: color!(0xb7bcff),
 
     icon: color!(0xb5bac1),
@@ -563,7 +560,6 @@ pub const LIGHT: Palette = Palette {
     text_danger: color!(0xc42b31),
     text_danger_soft: color!(0xc42b31),
     text_positive: color!(0x13703c),
-    text_jump: color!(0x4752c4),
     text_preview: color!(0x3b45b5),
 
     icon: color!(0x4e5058),

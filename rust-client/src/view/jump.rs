@@ -30,7 +30,7 @@ impl App {
     pub(super) fn jump_bar<'a>(&'a self, r: &'a Room) -> Option<El<'a>> {
         let j = self.jumping.as_ref().filter(|j| j.room == self.selected)?;
         let (caption, action, progress) = match &j.stage {
-            Stage::Shown => return None,
+            Stage::Shown(_) => return None,
             Stage::Missing(why) => ((*why).to_owned(), "Dismiss", None),
             Stage::Seeking(s) => {
                 let oldest = r.posts().next().map(|p| p.time);

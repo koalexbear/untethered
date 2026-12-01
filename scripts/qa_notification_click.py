@@ -59,10 +59,7 @@ def check(tmp, stack):
             return target if target and kde.command("kdotool", "getactivewindow").stdout.strip() == target else None
         target = wait_for("notified room in the active window", active, 20)
         kde.position(target, 0, 0, 1180, 880)
-        # The room's own timeline at the message, highlighted ("Original
-        # message" above it).
-        wait_for("target message highlighted", lambda: word((312, 40, 1180, 840), body)
-                 and word((312, 40, 1180, 840), "original"), 20)
+        wait_for("target message in the timeline", lambda: word((312, 40, 1180, 840), body), 20)
         return target
 
     win = send_and_click("Tangerine")

@@ -105,10 +105,8 @@ def check_inbox(hs,peer,one,hdr,http,restart,locate,click,paths,search):
                                    (two,"violet","jade",ids["base"])]:
         hits=locate("inbox before target selection",entries)
         paths.clear();click(hits[(room,w)])
-        # The room's own timeline scrolls to it, highlighted ("Original
-        # message" above it), with the next message below.
-        locate("highlighted target and correct neighbor",lambda ws:points(ws,"original")
-               and points(ws,w) and points(ws,neighbor))
+        # The room's own timeline scrolls to it, with the next message below.
+        locate("jump target and correct neighbor",lambda ws:points(ws,w) and points(ws,neighbor))
         # The engine's timeline, built from the event cache, may hold the
         # message already: then it's scrolled to (replies.rs). Otherwise the
         # one /context (the lookup while older pages load) is for it, the
