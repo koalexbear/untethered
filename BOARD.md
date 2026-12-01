@@ -5,7 +5,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| peer-voice-processing | Per-participant listener-side noise suppression and automatic gain for Linux calls | peer-voice-processing | `peer-voice-processing` | working | 2026-12-01T10:26:52Z | `rust-client/src/call_settings.rs`, `rust-client/src/context_menu.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/audio.rs`, `rust-client/src/desktop_call/roster.rs`, `rust-client/src/desktop_call/voice.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/server_settings.rs`, `scripts/qa_room_volume.py` |
+| peer-voice-processing | Per-participant listener-side noise suppression and automatic gain for Linux calls | peer-voice-processing | `peer-voice-processing` | review | 2026-12-01T10:32:22Z | `rust-client/src/call_settings.rs`, `rust-client/src/context_menu.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/audio.rs`, `rust-client/src/desktop_call/roster.rs`, `rust-client/src/desktop_call/voice.rs`, `rust-client/src/view/context_menu.rs`, `rust-client/src/view/server_settings.rs`, `scripts/qa_room_volume.py` |
 
 ## Done
 

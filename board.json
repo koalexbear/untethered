@@ -36,9 +36,9 @@
     "rust-client/src/view/server_settings.rs",
     "scripts/qa_room_volume.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Per-participant listener-side noise suppression and automatic gain for Linux calls",
-   "updated": "2026-12-01T10:26:52Z",
+   "updated": "2026-12-01T10:32:22Z",
    "worktree": ".opencode/worktrees/peer-voice-processing"
   }
  },
