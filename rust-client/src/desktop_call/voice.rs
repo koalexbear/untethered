@@ -12,7 +12,7 @@
 //! gate's decision is also the local Speaking state, without waiting for the
 //! SFU's audio levels to come back.
 use super::audio::{Frame, RATE, SAMPLES};
-use crate::call_settings::{Noise, Sensitivity, Voice as Settings};
+use crate::call_settings::{Noise, PeerVoice, Sensitivity, Voice as Settings};
 use livekit::webrtc::native::apm::AudioProcessingModule;
 use nnnoiseless::DenoiseState;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -114,7 +114,7 @@ struct Apm {
     /// far-end reference.
     module: Option<AudioProcessingModule>,
     /// Strong noise suppression.
-    rnnoise: Option<Rnnoise>,
+    rnnoise: Option<Box<Rnnoise>>,
     /// With Strong noise suppression, a second libwebrtc module after
     /// RNNoise: its suppressor, and gain control when that's on.
     after: Option<AudioProcessingModule>,
@@ -123,8 +123,7 @@ impl Apm {
     /// libwebrtc fixes a module's settings when it is built, so a change
     /// builds a new chain; the echo canceller converges again in a second
     /// or two.
-    fn configure(&mut self, settings: &Settings) {
-        let config = Config::of(settings);
+    fn configure(&mut self, config: Option<Config>) {
         if config == self.config {
             return;
         }
@@ -135,7 +134,7 @@ impl Apm {
             Some(c) if c.noise == Noise::Strong => (
                 // RNNoise high-passes its input itself.
                 c.echo.then(|| apm(true, false, true, false)),
-                Some(Rnnoise::new()),
+                Some(Box::new(Rnnoise::new())),
                 Some(apm(false, c.gain, false, true)),
             ),
             Some(c) => (
@@ -144,6 +143,64 @@ impl Apm {
                 None,
             ),
         };
+    }
+
+    fn process(&mut self, frame: &mut Frame) {
+        if let Some(module) = &mut self.module {
+            if self.config.is_some_and(|c| c.echo) {
+                let _ = module.set_stream_delay_ms(STREAM_DELAY_MS);
+            }
+            let _ = module.process_stream(frame, RATE as i32, 1);
+        }
+        if let Some(rnnoise) = &mut self.rnnoise {
+            rnnoise.process(frame);
+        }
+        if let Some(after) = &mut self.after {
+            let _ = after.process_stream(frame, RATE as i32, 1);
+        }
+    }
+}
+
+/// One incoming microphone's filter history. Run on its receive task before
+/// the jitter ring, outside the shared mixer lock. The decoder can deliver
+/// samples in different-sized batches; the filters require exactly 10 ms.
+#[derive(Default)]
+pub(super) struct IncomingVoice {
+    apm: Apm,
+    pending: Vec<i16>,
+}
+
+impl IncomingVoice {
+    pub(super) fn push(
+        &mut self,
+        settings: PeerVoice,
+        samples: &[i16],
+        mut play: impl FnMut(&[i16]),
+    ) {
+        if settings == PeerVoice::default() {
+            self.apm.configure(None);
+            if !self.pending.is_empty() {
+                play(&self.pending);
+                self.pending.clear();
+            }
+            play(samples);
+            return;
+        }
+        self.apm.configure(Some(Config {
+            echo: false,
+            gain: settings.automatic_gain,
+            noise: settings.noise,
+        }));
+        self.pending.extend_from_slice(samples);
+        let (frames, _) = self.pending.as_chunks_mut::<SAMPLES>();
+        let ready = frames.len() * SAMPLES;
+        for frame in frames {
+            self.apm.process(frame);
+        }
+        if ready > 0 {
+            play(&self.pending[..ready]);
+            self.pending.drain(..ready);
+        }
     }
 }
 
@@ -223,17 +280,8 @@ impl Voice {
     /// Run one microphone frame through processing in place.
     fn process(&self, frame: &mut Frame, settings: &Settings) {
         let mut apm = self.apm();
-        apm.configure(settings);
-        if let Some(module) = &mut apm.module {
-            let _ = module.set_stream_delay_ms(STREAM_DELAY_MS);
-            let _ = module.process_stream(frame, RATE as i32, 1);
-        }
-        if let Some(rnnoise) = &mut apm.rnnoise {
-            rnnoise.process(frame);
-        }
-        if let Some(after) = &mut apm.after {
-            let _ = after.process_stream(frame, RATE as i32, 1);
-        }
+        apm.configure(Config::of(settings));
+        apm.process(frame);
     }
     /// Start a capture: the gate starts closed, its noise floor afresh.
     pub(super) fn capture(&self) -> Capture {
@@ -855,7 +903,7 @@ mod tests {
     fn strong_splits_the_chain_around_rnnoise() {
         let chain = |s: &Settings| {
             let mut apm = Apm::default();
-            apm.configure(s);
+            apm.configure(Config::of(s));
             (
                 apm.module.is_some(),
                 apm.rnnoise.is_some(),
@@ -874,14 +922,38 @@ mod tests {
         assert_eq!(chain(&strong(false, false)), (false, true, true));
         // A change of choice builds a new chain; the same one keeps it.
         let mut apm = Apm::default();
-        apm.configure(&settings(true, true, true));
-        apm.configure(&strong(true, true));
+        apm.configure(Config::of(&settings(true, true, true)));
+        apm.configure(Config::of(&strong(true, true)));
         assert!(apm.rnnoise.is_some() && apm.after.is_some());
         apm.rnnoise.as_mut().unwrap().started = true;
-        apm.configure(&strong(true, true));
+        apm.configure(Config::of(&strong(true, true)));
         assert!(apm.rnnoise.as_ref().unwrap().started, "kept");
-        apm.configure(&settings(true, true, true));
+        apm.configure(Config::of(&settings(true, true, true)));
         assert!(apm.rnnoise.is_none() && apm.after.is_none());
+    }
+
+    #[test]
+    fn incoming_gain_processes_split_frames_and_off_passes_every_sample() {
+        let gain = PeerVoice {
+            automatic_gain: true,
+            ..Default::default()
+        };
+        let input: Vec<_> = (0..100)
+            .flat_map(|i| voiced(410., 1200., i * SAMPLES))
+            .collect();
+        let mut voice = IncomingVoice::default();
+        let mut output = Vec::new();
+        for batch in input.chunks(257) {
+            voice.push(gain, batch, |processed| output.extend_from_slice(processed));
+        }
+        assert_eq!(output.len(), input.len());
+        assert!(amplitude(&output, 410.) > amplitude(&input, 410.) * 1.2);
+        output.clear();
+        voice.push(gain, &[1, 2], |_| panic!("incomplete frame"));
+        voice.push(PeerVoice::default(), &[3, 4], |s| {
+            output.extend_from_slice(s)
+        });
+        assert_eq!(output, [1, 2, 3, 4]);
     }
 
     /// What each chain, and RNNoise alone, costs per 10 ms frame, as a share
@@ -920,6 +992,23 @@ mod tests {
             rnnoise.process(&mut frame.clone());
         }
         report("RNNoise alone", started);
+        let mut incoming = std::array::from_fn::<_, 4, _>(|_| IncomingVoice::default());
+        let strong = PeerVoice {
+            noise: crate::call_settings::Noise::Strong,
+            automatic_gain: true,
+        };
+        let started = std::time::Instant::now();
+        for frame in &frames {
+            for voice in &mut incoming {
+                voice.push(strong, frame, |samples| {
+                    std::hint::black_box(samples);
+                });
+            }
+        }
+        report(
+            "Four incoming microphones, Strong + automatic gain, combined",
+            started,
+        );
     }
 
     #[test]

@@ -1,4 +1,6 @@
 """Measure local mixer changes at all three clients' actual speaker monitors."""
+import json
+from pathlib import Path
 from statistics import median
 
 from qa_native_paste import wait_for
@@ -93,3 +95,73 @@ def check_volume(desks,users):
     set_gain("bruno",0,100,reset=True)
     measure(100,100)
     print("User Volume from each participant's menu: slider, ctrl-click reset, and Mute with its volume given back.",flush=True)
+
+    # A steady tone looks like noise to the suppressor. Only the path from
+    # Bruno to Alice should get quieter, even though all three are talking.
+    alice.user_menu(users[1])
+    assert layout.state("menu-noise-suppression-off") == "on"
+    assert layout.state("menu-automatic-gain") == "off"
+    for level in ("standard", "strong"):
+        control = "menu-noise-suppression-" + level
+        alice.press(*layout.find(control))
+        wait_for(level + " selected", lambda: layout.state(control) == "on", 5)
+        fresh()
+        def isolated():
+            windows = [list(d.windows) for d in desks]
+            if not all(len(w) == 12 for w in windows):
+                return None
+            heard = levels(windows)
+            for listener in range(3):
+                for talker in range(3):
+                    if listener == talker:
+                        continue
+                    ratio = heard[listener][talker] / reference[listener][talker]
+                    if (listener, talker) == (0, 1):
+                        if ratio >= .5:
+                            return None
+                    elif not .94 < ratio < 1.06:
+                        return None
+            return heard
+        heard = wait_for(level + " filtering only Bruno at Alice's speaker", isolated, 15)
+        print(f"{level}: Alice heard Bruno at {heard[0][1]:.0f} (was {reference[0][1]:.0f}); "
+              "the other five audio paths stayed within 6%.", flush=True)
+    alice.press(*layout.find("menu-automatic-gain"))
+    wait_for("menu closed", lambda: not layout.get("context-menu"), 6)
+    alice.user_menu(users[2])
+    assert layout.state("menu-noise-suppression-off") == "on" and layout.state("menu-automatic-gain") == "off"
+    alice.user_menu(users[1])
+    assert layout.state("menu-noise-suppression-strong") == "on" and layout.state("menu-automatic-gain") == "on"
+    saved = Path(alice.env["UNTETHERED_PROFILE"]) / "voice.json"
+    def saved_peers():
+        return json.loads(saved.read_text()).get("peer_voices", {})
+    wait_for("Bruno's settings saved locally", lambda: saved_peers() == {
+        users[1]: {"noise": "strong", "automatic_gain": True}}, 6)
+    alice.press(*layout.find("menu-noise-suppression-off"))
+    wait_for("suppression off again", lambda: layout.state("menu-noise-suppression-off") == "on", 5)
+    alice.press(*layout.find("menu-automatic-gain"))
+    wait_for("menu closed", lambda: not layout.get("context-menu"), 6)
+    wait_for("default settings cleared from the profile", lambda: not saved_peers(), 6)
+    measure(100,100)
+
+    # Give Bruno a quiet input. Clara hears it raw while Alice switches AGC
+    # on: compare the same publication at the two real speakers.
+    from qa_voice_processing import pcm, tone
+    bruno, clara = desks[1:]
+    bruno.tone = pcm(tone(670, 700))
+    def received(desk):
+        windows = list(desk.windows)
+        return median(w[1] for w in windows) if len(windows) == 12 else 0
+    wait_for("both listeners hearing quiet Bruno", lambda: all(600 < received(d) < 800 for d in (alice, clara)), 12)
+    alice.user_menu(users[1])
+    alice.press(*layout.find("menu-automatic-gain"))
+    fresh()
+    def louder_here():
+        boosted, raw = received(alice), received(clara)
+        return (boosted, raw) if 600 < raw < 800 and boosted > 1.4 * raw else None
+    boosted, raw = wait_for("gain lifting Bruno only at Alice", louder_here, 12)
+    print(f"Automatic gain on quiet Bruno: {boosted:.0f} at Alice versus {raw:.0f} at Clara.", flush=True)
+    alice.user_menu(users[1])
+    alice.press(*layout.find("menu-automatic-gain"))
+    wait_for("both listeners back at Bruno's quiet level", lambda: all(600 < received(d) < 800 for d in (alice, clara)), 12)
+    bruno.tone = 1
+    measure(100,100)

@@ -136,6 +136,7 @@ pub(super) fn device(p: &RemoteParticipant, speaking: bool, deafened: &Deafened)
 /// What a participant's menu or row asks of the call, besides their volume.
 #[derive(Clone, Debug)]
 pub enum Peer {
+    Voice(crate::call_settings::PeerVoiceChange),
     /// Mute them for yourself only: their volume goes to 0, and unmuting
     /// gives back the one they had.
     Mute(bool),
@@ -187,6 +188,22 @@ impl crate::App {
             return iced::Task::none();
         };
         match action {
+            Peer::Voice(change) => {
+                use crate::call_settings::PeerVoiceChange;
+                call.audio.send_modify(|mode| {
+                    let settings = mode.peer_voices.entry(user.clone()).or_default();
+                    match change {
+                        PeerVoiceChange::Noise(noise) => settings.noise = noise,
+                        PeerVoiceChange::AutomaticGain(on) => settings.automatic_gain = on,
+                    }
+                    if *settings == Default::default() {
+                        mode.peer_voices.remove(&user);
+                    }
+                });
+                let updated = call.audio.borrow().peer_voices.clone();
+                self.voice.peer_voices = updated;
+                return self.save_voice();
+            }
             Peer::Mute(mute) => {
                 let now = call.audio.borrow().volume(&user);
                 let next = if mute {

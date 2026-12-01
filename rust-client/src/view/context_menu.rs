@@ -432,6 +432,7 @@ impl Popup<'_> {
             msg,
             check,
             slider,
+            choices,
         } in items
         {
             if group.is_some_and(|g| g != e.group()) {
@@ -439,6 +440,30 @@ impl Popup<'_> {
                 rows.push(RowKeys::Skip);
             }
             group = Some(e.group());
+            if let Some(selected) = choices.iter().position(|choice| choice.selected) {
+                rows.push(RowKeys::Adjust {
+                    less: Box::new(choices[selected.saturating_sub(1)].msg.clone()),
+                    more: Box::new(choices[(selected + 1).min(choices.len() - 1)].msg.clone()),
+                });
+                let mut buttons = row![].spacing(2);
+                for choice in choices {
+                    let name = format!("{}-{}", qa_name(e), choice.label.to_ascii_lowercase());
+                    let button = super::server_settings::segment(
+                        choice.label,
+                        choice.selected,
+                        Some(choice.msg),
+                    );
+                    buttons = buttons.push(tag(
+                        name,
+                        if choice.selected { "on" } else { "off" },
+                        "",
+                        button,
+                    ));
+                }
+                let body = column![text(e.label()).size(14), buttons].spacing(4);
+                list = list.push(container(body).padding([7, 8]));
+                continue;
+            }
             if let Some(s) = slider {
                 list = list.push(slider_row(e, &s));
                 rows.push(RowKeys::Adjust {
