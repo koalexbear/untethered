@@ -19,69 +19,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "threads-timeline": {
-   "branch": "codex/threads-timeline",
-   "claimed": "2026-12-01T07:55:36Z",
-   "notes": [
-    {
-     "at": "2026-12-01T08:04:41Z",
-     "by": "codex-threads",
-     "text": "Local commit 83430432 is ready for manual review. Rust tests, live Synapse discussions regression, clippy, Windows, and WebAssembly checks passed."
-    },
-    {
-     "at": "2026-12-01T08:39:21Z",
-     "by": "video-playback-flicker",
-     "text": "Playback flicker fix needs only the #[cfg] immediately before mod video_frame in rust-client/src/view.rs (enable the existing frame widget for Windows as well as Linux); no timeline or viewer model edits."
-    },
-    {
-     "at": "2026-12-01T08:39:23Z",
-     "by": "video-playback-flicker",
-     "text": "[video-playback-flicker] shares rust-client/src/view.rs: One cfg attribute on mod video_frame in view.rs; the playback rendering changes are in view/video_frame.rs, view/players.rs and view/viewer.rs."
-    },
-    {
-     "at": "2026-12-01T09:00:18Z",
-     "by": "jump-highlight",
-     "text": "Jump presentation only: I will change the target row styling/label in view.rs and timestamp Shown in replies.rs. No change to locating, paging or thread navigation."
-    },
-    {
-     "at": "2026-12-01T09:00:22Z",
-     "by": "jump-highlight",
-     "text": "[jump-highlight] shares rust-client/src/replies.rs, rust-client/src/view.rs: Only the shown-jump timestamp and target-row appearance; no changes to thread logic or video code."
-    },
-    {
-     "at": "2026-12-01T10:00:56Z",
-     "by": "close-window-playback",
-     "text": "Playback lifetime fix only: in viewer.rs I will change native video loading/cleanup, and in engine/mod.rs only the native Transfer::Fetch arm. No gallery navigation, room selection, or timeline changes."
-    },
-    {
-     "at": "2026-12-01T10:00:59Z",
-     "by": "close-window-playback",
-     "text": "[close-window-playback] shares rust-client/src/engine/mod.rs, rust-client/src/viewer.rs: Native viewer video loading and the desktop Fetch arm only; independent of thread navigation."
-    }
-   ],
-   "owner": "codex-threads",
-   "paths": [
-    "rust-client/src/composer.rs",
-    "rust-client/src/dms.rs",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/live_test.rs",
-    "rust-client/src/engine/messaging.rs",
-    "rust-client/src/engine/mod.rs",
-    "rust-client/src/engine/session.rs",
-    "rust-client/src/engine/timeline.rs",
-    "rust-client/src/places.rs",
-    "rust-client/src/polls.rs",
-    "rust-client/src/replies.rs",
-    "rust-client/src/rooms.rs",
-    "rust-client/src/rooms/engine.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/viewer.rs"
-   ],
-   "status": "review",
-   "title": "Collapse threads in the chat timeline (#8)",
-   "updated": "2026-12-01T08:04:41Z",
-   "worktree": "../../untethered/.dev/threads-timeline-worktree"
   }
  },
  "done": [
@@ -1110,6 +1047,15 @@
    "owner": "jump-highlight",
    "result": "merged as 182ee7f and pushed to main",
    "title": "Brief fading highlight without a label when jumping to a timeline message"
+  },
+  {
+   "branch": "codex/threads-timeline",
+   "claimed": "2026-12-01T07:55:36Z",
+   "finished": "2026-12-01T10:22:58Z",
+   "id": "threads-timeline",
+   "owner": "codex-threads",
+   "result": "Landed as 82a3630e59dc686173d5be1eb963f537dea67ea1; issue #8 and roadmap updated. Rust tests, Clippy, Windows, WebAssembly, Synapse, and desktop QA passed.",
+   "title": "Collapse threads in the chat timeline (#8)"
   }
  ]
 }
