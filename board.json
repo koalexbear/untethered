@@ -19,9 +19,9 @@
     "scripts/qa_replies.py",
     "scripts/qa_room_search.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Brief fading highlight without a label when jumping to a timeline message",
-   "updated": "2026-12-01T09:09:11Z",
+   "updated": "2026-12-01T09:14:35Z",
    "worktree": ".opencode/worktrees/jump-highlight"
   },
   "threads-timeline": {
