@@ -1,5 +1,25 @@
 {
- "claims": {},
+ "claims": {
+  "threads-timeline": {
+   "branch": "codex/threads-timeline",
+   "claimed": "2026-12-01T07:55:36Z",
+   "notes": [],
+   "owner": "codex-threads",
+   "paths": [
+    "rust-client/src/engine/live_test.rs",
+    "rust-client/src/engine/messaging.rs",
+    "rust-client/src/engine/mod.rs",
+    "rust-client/src/engine/timeline.rs",
+    "rust-client/src/rooms.rs",
+    "rust-client/src/rooms/engine.rs",
+    "rust-client/src/view.rs"
+   ],
+   "status": "working",
+   "title": "Collapse threads in the chat timeline (#8)",
+   "updated": "2026-12-01T07:55:36Z",
+   "worktree": "../../untethered/.dev/threads-timeline-worktree"
+  }
+ },
  "done": [
   {
    "branch": "main",
