@@ -1,5 +1,22 @@
 {
  "claims": {
+  "jump-highlight": {
+   "branch": "jump-highlight",
+   "claimed": "2026-12-01T09:00:22Z",
+   "notes": [],
+   "owner": "jump-highlight",
+   "paths": [
+    "rust-client/src/main.rs",
+    "rust-client/src/palette.rs",
+    "rust-client/src/replies.rs",
+    "rust-client/src/view.rs",
+    "scripts/qa_jump.py"
+   ],
+   "status": "working",
+   "title": "Brief fading highlight without a label when jumping to a timeline message",
+   "updated": "2026-12-01T09:00:22Z",
+   "worktree": ".opencode/worktrees/jump-highlight"
+  },
   "threads-timeline": {
    "branch": "codex/threads-timeline",
    "claimed": "2026-12-01T07:55:36Z",
@@ -23,6 +40,11 @@
      "at": "2026-12-01T09:00:18Z",
      "by": "jump-highlight",
      "text": "Jump presentation only: I will change the target row styling/label in view.rs and timestamp Shown in replies.rs. No change to locating, paging or thread navigation."
+    },
+    {
+     "at": "2026-12-01T09:00:22Z",
+     "by": "jump-highlight",
+     "text": "[jump-highlight] shares rust-client/src/replies.rs, rust-client/src/view.rs: Only the shown-jump timestamp and target-row appearance; no changes to thread logic or video code."
     }
    ],
    "owner": "codex-threads",
@@ -56,6 +78,11 @@
      "at": "2026-12-01T09:00:20Z",
      "by": "jump-highlight",
      "text": "I will edit only the timeline jump row in view.rs for fading destination highlights, separate from the video module declaration."
+    },
+    {
+     "at": "2026-12-01T09:00:22Z",
+     "by": "jump-highlight",
+     "text": "[jump-highlight] shares rust-client/src/view.rs: Only the shown-jump timestamp and target-row appearance; no changes to thread logic or video code."
     }
    ],
    "owner": "video-playback-flicker",
