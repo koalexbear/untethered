@@ -19,23 +19,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "dm-peer-audio": {
-   "branch": "dm-peer-audio",
-   "claimed": "2026-12-01T11:17:45Z",
-   "notes": [],
-   "owner": "dm-peer-audio",
-   "paths": [
-    "rust-client/src/call_settings.rs",
-    "rust-client/src/context_menu.rs",
-    "rust-client/src/view/call_stage.rs",
-    "rust-client/src/view/voice_panel.rs",
-    "scripts/qa_desktop_dm.py"
-   ],
-   "status": "review",
-   "title": "Expose the other caller\u2019s audio controls in direct-call settings and the DM sidebar",
-   "updated": "2026-12-01T11:21:23Z",
-   "worktree": ".opencode/worktrees/dm-peer-audio"
   }
  },
  "done": [
@@ -1082,6 +1065,15 @@
    "owner": "peer-voice-processing",
    "result": "merged as a548d45 and verified on origin/main",
    "title": "Per-participant listener-side noise suppression and automatic gain for Linux calls"
+  },
+  {
+   "branch": "dm-peer-audio",
+   "claimed": "2026-12-01T11:17:45Z",
+   "finished": "2026-12-01T12:18:12Z",
+   "id": "dm-peer-audio",
+   "owner": "dm-peer-audio",
+   "result": "merged as 46e5490 and verified on origin/main",
+   "title": "Expose the other caller\u2019s audio controls in direct-call settings and the DM sidebar"
   }
  ]
 }
