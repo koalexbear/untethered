@@ -5,10 +5,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| voice-chat-dock | Explicit voice-room text chat and docked chat alongside calls | voice-chat-dock | `voice-chat-dock` | review | 2026-12-03T19:25:03Z | `rust-client/src/desktop_call.rs`, `rust-client/src/main.rs`, `rust-client/src/stage.rs`, `rust-client/src/view.rs`, `rust-client/src/view/call_stage.rs`, `scripts/qa_dm_video.py`, `scripts/qa_group_call.py`, `scripts/qa_layout.py`, `scripts/qa_room_camera.py`, `scripts/qa_voice_room.py` |
 
 ## Done
 
+- 2026-12-03 **voice-chat-dock** Explicit voice-room text chat and docked chat alongside calls (voice-chat-dock): Merged as 10586ff and verified on origin/main. Voice-room, group-DM and direct-video QA passed; 601 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.
 - 2026-12-01 **annotation-comfort** Time-windowed density heatmap, annotation palette and cleanup controls (annotation-comfort): Merged as 3288a64 and verified on origin/main. Three-client annotation QA passed; 600 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.
 - 2026-12-01 **share-annotations** Screen share click pings, heatmaps and fading drawing tools with a personal opt-out (share-annotations): Fast-forwarded main to aaec614 and verified on origin/main. Three-client and direct-call annotation QA, Rust tests, formatting, Clippy, Windows and WebAssembly checks passed.
 - 2026-12-01 **S2** Account management: sign out everywhere (codex-account): Landed as 3ce474380718f40f8458f540b4e442f813ea49c6. Alex verified sign-out everywhere with SSO and laptop verification from phone. Synapse, desktop confirmation and cancel, Rust tests, Clippy, Windows and WebAssembly passed.
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **s5-web-push** S5: closed-tab Chromium notifications via Matrix WebPush (opencode/s5-web-push): merged as 97bfe6b and pushed to main; Synapse pusher registration/removal, Chromium closed-tab notification and click-through verified with local transport; public relay not verified
 - 2026-11-29 **m10-web-voice** Record and send Ogg Opus voice messages in Chromium (opencode/m10-web-voice): merged as eb6290f and pushed to main; encrypted Chromium Ogg Opus recording played with waveform and duration in Element Web; cancellation released the mic and sent nothing
 - 2026-11-29 **fix-sso-server-switch** Restore SSO discovery when switching homeservers (codex-j5): merged as 627b9dbc931a0ea31291f2bf95299b73568f8323; regression test and 462 Rust tests passed before rebase
-- 2026-11-29 **web-animated-images** P1/M11 browser follow-up: animate GIFs and WebP emoji while visible (opencode/web-animated-images): merged as 11b007b and pushed to main; Chromium GIF and WebP play, pause off screen and resume

@@ -40,28 +40,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "voice-chat-dock": {
-   "branch": "voice-chat-dock",
-   "claimed": "2026-12-03T19:14:43Z",
-   "notes": [],
-   "owner": "voice-chat-dock",
-   "paths": [
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/stage.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/call_stage.rs",
-    "scripts/qa_dm_video.py",
-    "scripts/qa_group_call.py",
-    "scripts/qa_layout.py",
-    "scripts/qa_room_camera.py",
-    "scripts/qa_voice_room.py"
-   ],
-   "status": "review",
-   "title": "Explicit voice-room text chat and docked chat alongside calls",
-   "updated": "2026-12-03T19:25:03Z",
-   "worktree": ".opencode/worktrees/voice-chat-dock"
   }
  },
  "done": [
@@ -1144,6 +1122,15 @@
    "owner": "annotation-comfort",
    "result": "Merged as 3288a64 and verified on origin/main. Three-client annotation QA passed; 600 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.",
    "title": "Time-windowed density heatmap, annotation palette and cleanup controls"
+  },
+  {
+   "branch": "voice-chat-dock",
+   "claimed": "2026-12-03T19:14:43Z",
+   "finished": "2026-12-03T21:46:49Z",
+   "id": "voice-chat-dock",
+   "owner": "voice-chat-dock",
+   "result": "Merged as 10586ff and verified on origin/main. Voice-room, group-DM and direct-video QA passed; 601 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.",
+   "title": "Explicit voice-room text chat and docked chat alongside calls"
   }
  ]
 }
