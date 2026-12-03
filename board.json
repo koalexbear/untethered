@@ -58,9 +58,9 @@
     "scripts/qa_room_camera.py",
     "scripts/qa_voice_room.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Explicit voice-room text chat and docked chat alongside calls",
-   "updated": "2026-12-03T19:22:48Z",
+   "updated": "2026-12-03T19:25:03Z",
    "worktree": ".opencode/worktrees/voice-chat-dock"
   }
  },
