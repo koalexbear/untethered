@@ -1075,6 +1075,7 @@ impl App {
     fn minimize_call(&mut self) {
         if let Some(call) = &mut self.call {
             call.stage_open = false;
+            call.chat_docked = false;
             call.theater = false;
         }
     }
@@ -1696,8 +1697,7 @@ impl App {
                     && c.stage_open
                 {
                     if chat {
-                        c.stage_open = false;
-                        c.theater = false;
+                        self.minimize_call();
                     } else {
                         c.theater = !c.theater;
                     }

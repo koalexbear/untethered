@@ -69,7 +69,9 @@ The call's controls (calls plan U1, U2, U3, U4, U6):
                     "windowed" or "fullscreen"), popout-volume-<kind>: (tip
                     "User Volume 100%") with popout-volume-slider-<kind>:,
                     popout-fullscreen-<kind>: (on/off), popout-return-<kind>:
-  stage header      (U6) stage-chat (Open Chat), stage-hide-no-video (on/off),
+  room text chat    voice-chat:<room ID> opens a voice channel without joining;
+                    chat-dock, dock-close, dock-expand (full chat)
+  stage header      (U6) stage-chat (chat dock on/off; bar-chat in full screen), stage-hide-no-video (on/off),
                     stage-theater (on/off), stage-fullscreen; stage-grid (Back
                     to grid, in a voice room's focus view)
   control bar       (U6) stage-bar, under the tiles (over them in full

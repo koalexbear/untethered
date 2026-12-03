@@ -491,6 +491,22 @@ def check_theater(desks,users):
     alice.click("exit")
     alice.layout.wait("stage-theater","off",12)
     alice.click("chat")
+    alice.layout.wait("stage-chat","on")
+    assert alice.layout.get("bar-disconnect") and alice.layout.get(f"stage-tile:{users[1]}")
+    evidence(desks,"voice-room-chat-dock")
+    alice.cmd("xdotool","windowsize",alice.win,"760","600")
+    wait_for("narrow window makes room for chat",lambda:not alice.layout.get("call-room")
+             and alice.layout.get("dock-close") and alice.layout.get("bar-disconnect"),8)
+    dock=alice.layout.get("chat-dock")
+    bar=alice.layout.get("stage-bar")
+    assert bar["x"]>=0 and bar["x"]+bar["w"]<=dock["x"] and dock["x"]+dock["w"]<=761
+    alice.press(*alice.layout.wait("dock-close"))
+    alice.layout.wait("stage-chat","off")
+    alice.click("chat")
+    alice.layout.wait("stage-chat","on")
+    alice.cmd("xdotool","windowsize",alice.win,"1180","760")
+    alice.layout.wait("call-room")  # the wide layout has restored the sidebar
+    alice.press(*alice.layout.wait("dock-expand"))
     wait_for("back to the docked call",lambda:alice.layout.find("call-room") and not alice.layout.get("stage-theater"),12)
     print("Theater: the call-room link opened the stage; in Theater the control bar sat at the bottom centre with no "
           "sidebar panel over the stage, Mute/Unmute there silenced and restored Alice at both peers, and MicOff "
@@ -619,6 +635,14 @@ def test_group(tmp,hs,name,root,backend,seed,http,secret,*,share=False,camera=Fa
             # Plain --voice-room: Clara mutes in her user panel before she
             # joins (calls plan U1), and unmutes once all three are in.
             join_muted=not (share or camera or ptt or layout or reconnect or processing)
+            if join_muted:
+                # Open just the voice channel's text, from outside its timeline.
+                alice=desks[0]
+                alice.click("mentions")
+                wait_for("left the voice room timeline",lambda:not alice.layout.get("ptt-header"),8)
+                alice.press(*alice.layout.wait(f"voice-chat:{room}"))
+                alice.layout.wait("ptt-header")
+                assert members()==[] and not alice.layout.get("call-room")
             for i,d in enumerate(desks):
                 if i==2 and join_muted:
                     d.click("mute")

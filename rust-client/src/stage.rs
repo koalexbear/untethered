@@ -15,6 +15,8 @@ use iced::{Point, Size, Task, window};
 pub struct StageView {
     /// Only the tiles with video: cameras and screen shares.
     pub hide_no_video: bool,
+    /// At narrow window widths the chat dock takes the sidebar's space.
+    pub compact: bool,
     pub fullscreen: Option<Fullscreen>,
     /// The streams popped out into windows of their own (popout.rs).
     pub popouts: Vec<crate::popout::Popout>,
@@ -45,6 +47,8 @@ pub enum StageMsg {
     ClearAnnotationView(uuid::Uuid, String),
     Annotate(uuid::Uuid, Packet),
     HideNoVideo(bool),
+    ChatDock(uuid::Uuid, bool),
+    Compact(bool),
     /// Enter full screen, focusing this tile's track first, or leave it.
     Fullscreen(bool, Option<String>),
     /// The window's geometry before full screen.
@@ -54,6 +58,21 @@ pub enum StageMsg {
 impl App {
     pub fn stage(&mut self, msg: StageMsg) -> Task<Msg> {
         match msg {
+            StageMsg::Compact(compact) => {
+                self.stage.compact = compact;
+                Task::none()
+            }
+            StageMsg::ChatDock(id, open) => {
+                if self.stage_shown()
+                    && let Some(call) = self.call.as_mut().filter(|c| c.id == id)
+                {
+                    call.chat_docked = open;
+                    if open {
+                        return iced::widget::operation::focus("composer");
+                    }
+                }
+                Task::none()
+            }
             StageMsg::AnnotationPanel(id, track) => {
                 if let Some(call) = self.call.as_mut().filter(|c| c.id == id) {
                     call.annotation_panel = track;
@@ -284,6 +303,30 @@ pub(crate) mod tests {
         let _ = app.step(Msg::CallLayout(id, true));
         assert!(!app.stage_shown());
         assert!(app.stage.fullscreen.is_none());
+    }
+
+    #[test]
+    fn dock_follows_the_call_and_keeps_the_room_draft() {
+        let (mut app, _backend) = in_call();
+        let id = app.call.as_ref().unwrap().id;
+        app.editor = iced::widget::text_editor::Content::with_text("in progress");
+        let _ = app.update(Msg::CallLayout(id, false)); // Theater
+        let _ = app.stage(StageMsg::ChatDock(id, true));
+        assert!(app.stage_shown());
+        assert!(
+            app.call
+                .as_ref()
+                .is_some_and(|c| c.chat_docked && c.theater)
+        );
+        let _ = app.stage(StageMsg::ChatDock(uuid::Uuid::new_v4(), false));
+        assert!(app.call.as_ref().unwrap().chat_docked);
+        // The channel's text-only action minimizes the call without leaving it.
+        let _ = app.update(Msg::Open("!lounge".into()));
+        assert!(!app.stage_shown());
+        let _ = app.stage(StageMsg::ChatDock(id, true));
+        let call = app.call.as_ref().unwrap();
+        assert!(!call.chat_docked && !call.theater && !call.cancel.is_closed());
+        assert_eq!(app.editor.text(), "in progress");
     }
 
     #[test]

@@ -131,14 +131,14 @@ def check_video(stack,tmp,root,backend,room,users,secret,sidechat,share=False):
         for d in desks:d.windows.clear()
         wait_for("fresh 410/670 Hz audio after navigation",audio,12)
         assert tracks()==before and [readers(d) for d in desks]==jobs
-    def navigate(label,done):
-        def visit():
-            if done():return True
-            a.click(label)
-            try:return wait_for(label+" applied",done,2)
-            except RuntimeError:return False
-        wait_for(label+" navigation",visit)
-    navigate("chat",lambda:compact(1))
+    a.click("chat")
+    a.layout.wait("stage-chat","on")
+    show[1](0)
+    wait_for("fresh peer video beside the DM chat",lambda:box(0,0))
+    fresh()
+    a.press(*a.layout.wait("dock-expand"))
+    show[1](1)
+    wait_for("full chat with compact peer video",lambda:compact(1))
     expand(a)
     def title(name):
         return name in a.kde.command("kdotool","getwindowname",a.win).stdout

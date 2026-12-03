@@ -282,6 +282,8 @@ pub struct ActiveCall {
     pub preview_hidden: bool,
     pub app_note: String,
     pub stage_open: bool,
+    /// Show this call's room timeline beside its stage.
+    pub chat_docked: bool,
     pub theater: bool,
     /// Each participant of a voice room's call: speaking, muted, deafened,
     /// camera and screen (roster.rs).
@@ -538,6 +540,7 @@ impl crate::App {
                 preview_hidden: false,
                 app_note: String::new(),
                 stage_open: false,
+                chat_docked: false,
                 theater: false,
                 roster,
                 unmute_to: Default::default(),

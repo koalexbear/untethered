@@ -119,8 +119,9 @@ def check_layers(sender,peers,secret,palettes,show):
     bruno.click("grid")
     if stats:
         expect("back in the grid, Bruno's tile takes 640x360 again",lambda:receiving(bruno,lambda w:w==640))
-    # Open chat collapses the stage: the dock previews the camera, small.
+    # Expand the docked chat: the stage collapses to a small camera preview.
     bruno.click("chat")
+    bruno.press(*bruno.layout.wait("dock-expand"))
     wait_for("Bruno's stage collapsed to the dock",lambda:not bruno.layout.get("stage-theater"),10)
     if stats:
         expect("Bruno's dock preview takes the 320x180 layer",lambda:receiving(bruno,lambda w:w<=320))

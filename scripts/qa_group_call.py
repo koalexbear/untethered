@@ -172,6 +172,15 @@ def test_group_dm(tmp, hs, name, root, backend, seed, http, secret):
             assert "group" in words and "call" in words, sorted(words)
             evidence(desks, "group-dm-pair")
             alice.click("chat")
+            alice.layout.wait("stage-chat", "on")
+            assert alice.layout.get(f"stage-tile:{users[1]}") and alice.layout.get("bar-disconnect")
+            alice.cmd("xdotool", "windowfocus", alice.win, "type", "Greetings from the dock")
+            alice.cmd("xdotool", "key", "Return")
+            wait_for("Bruno reads Alice's docked message", lambda: "greetings" in {
+                w for w, _, _ in bruno.words()}, 20)
+            assert publications(2) == pair
+            evidence(desks, "group-dm-chat-dock")
+            alice.press(*alice.layout.wait("dock-expand"))
             wait_for("Alice back in the chat", lambda: alice.layout.find("call-room")
                      and not alice.layout.get(f"stage-tile:{users[1]}"), 12)
             print(f"Pair: Alice heard {TONES[1]} Hz and Bruno {TONES[0]} Hz (12 consecutive 100 ms windows), two GCM "

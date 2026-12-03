@@ -997,7 +997,20 @@ pub(super) fn control_bar(
             (pal().hang_up, Color::WHITE, BAR),
             active.then_some(Msg::EndCall),
         ))
-        .push(Space::new().width(4))
+        .extend(fullscreen.then(|| {
+            tool(
+                "bar-chat".into(),
+                if call.chat_docked { "on" } else { "off" },
+                if call.chat_docked {
+                    "Close Chat Dock"
+                } else {
+                    "Open Chat Dock"
+                },
+                Icon::Chat,
+                (pal().stage_button, pal().icon, BAR),
+                active.then_some(Msg::Stage(StageMsg::ChatDock(call.id, !call.chat_docked))),
+            )
+        }))
         .push(tool(
             "bar-fullscreen".into(),
             if fullscreen { "on" } else { "off" },

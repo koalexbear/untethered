@@ -1252,9 +1252,21 @@ impl App {
             String::new(),
             None,
         );
-        row![container(pill(if unread { 8. } else { 0. })).width(8), link]
-            .align_y(Center)
-            .into()
+        let mut channel = row![container(pill(if unread { 8. } else { 0. })).width(8), link];
+        if r.voice {
+            let chat = icon_button(
+                Icon::Chat,
+                "Open Text Chat",
+                false,
+                Some(Msg::Open(id.clone())),
+                tooltip::Position::Right,
+            );
+            #[cfg(target_os = "linux")]
+            let chat =
+                crate::qa_layout::tag(format!("voice-chat:{id}"), "", "Open Text Chat", chat);
+            channel = channel.push(chat);
+        }
+        channel.align_y(Center).into()
     }
     /// A category's heading, with a **+** that does `create` (and says
     /// what in its tooltip).
@@ -1577,11 +1589,15 @@ impl App {
             Space::new().width(Fill),
             header_button(
                 "stage-chat",
-                "",
+                if c.chat_docked { "on" } else { "off" },
                 Icon::Chat,
-                "Open Chat",
-                false,
-                Msg::CallLayout(c.id, true),
+                if c.chat_docked {
+                    "Close Chat Dock"
+                } else {
+                    "Open Chat Dock"
+                },
+                c.chat_docked,
+                Msg::Stage(StageMsg::ChatDock(c.id, !c.chat_docked)),
             ),
             header_button(
                 "stage-hide-no-video",
@@ -1644,7 +1660,8 @@ impl App {
         let bar = call_stage::control_bar(c, muted, deafened, fullscreen);
         // The sidebar's Voice Connected panel holds the Go Live sheet when
         // it shows; otherwise the bar does, the sheet above it.
-        let sidebar = !c.theater && !fullscreen;
+        const DOCK_WIDTH: f32 = 360.;
+        let sidebar = !(c.theater || fullscreen || c.chat_docked && self.stage.compact);
         let bar: El = if sidebar {
             bar
         } else {
@@ -1658,20 +1675,65 @@ impl App {
             )
         };
         let stage = call_stage::view(c, r, &self.matrix_id, &ctx, &menu, bar);
-        let panel: El = if fullscreen {
-            stage
-        } else {
-            column![container(header).padding([10, 16]).width(Fill), stage].into()
-        };
+        let mut content = row![container(stage).width(Fill).height(Fill)];
+        if c.chat_docked {
+            let dock_header = row![
+                icon(Icon::Chat, 18., pal().icon),
+                text("Text chat").font(BOLD).size(16).width(Fill),
+                header_button(
+                    "dock-expand",
+                    "",
+                    Icon::Expand,
+                    "Open Full Chat",
+                    false,
+                    Msg::CallLayout(c.id, true)
+                ),
+                header_button(
+                    "dock-close",
+                    "",
+                    Icon::Close,
+                    "Close Chat Dock",
+                    false,
+                    Msg::Stage(StageMsg::ChatDock(c.id, false))
+                ),
+            ]
+            .align_y(Center)
+            .spacing(6);
+            let chat = discussions::view(self).unwrap_or_else(|| {
+                if let Some(search) = &self.search {
+                    self.search_view(search, r)
+                } else {
+                    self.conversation(r)
+                }
+            });
+            let dock = container(column![
+                container(dock_header)
+                    .padding([0, 12])
+                    .center_y(42)
+                    .width(Fill),
+                line_rule(pal().divider_header),
+                Column::new().extend(self.chat_status()),
+                chat
+            ])
+            .width(DOCK_WIDTH)
+            .height(Fill)
+            .style(|_| surface(pal().bg_primary, 0.));
+            content = content.push(crate::qa_layout::tag("chat-dock", "", "", dock));
+        }
+        let header = Column::new()
+            .extend((!fullscreen).then(|| container(header).padding([10, 16]).width(Fill).into()));
+        let panel = column![header, content];
         let panel = container(panel)
             .style(|_| surface(pal().stage_bg, 0.))
             .width(Fill)
             .height(Fill);
-        if sidebar {
-            row![rail.into(), side.into(), panel].height(Fill).into()
-        } else {
-            panel.into()
-        }
+        let navigation = Row::new()
+            .extend(sidebar.then(|| rail.into()))
+            .extend(sidebar.then(|| side.into()));
+        iced::widget::sensor(row![navigation, panel].height(Fill))
+            // 312 for navigation; leave the stage room for its control bar.
+            .on_resize(|size| Msg::Stage(StageMsg::Compact(size.width < 312. + DOCK_WIDTH + 420.)))
+            .into()
     }
     fn screen(&self) -> El<'_> {
         if self.account || self.logged_in && !self.verified {
@@ -2496,11 +2558,7 @@ impl App {
             }
             chat = chat.push(card(settings));
         }
-        if !self.status.is_empty() && !self.status.starts_with("Starting") {
-            chat = chat.push(
-                container(text(&self.status).size(13).color(pal().text_warning)).padding([5, 16]),
-            );
-        }
+        chat = chat.extend(self.chat_status());
         let body: El = if let Some(s) = &self.search
             && let Some(r) = room
         {
@@ -2577,6 +2635,15 @@ impl App {
         .height(Fill)
         .into()
     }
+    /// Room feedback, including send failures, in both full and docked chat.
+    fn chat_status(&self) -> Option<El<'_>> {
+        (!self.status.is_empty() && !self.status.starts_with("Starting")).then(|| {
+            container(text(&self.status).size(13).color(pal().text_warning))
+                .padding([5, 16])
+                .into()
+        })
+    }
+
     fn conversation<'a>(&'a self, r: &'a Room) -> El<'a> {
         let mut feed = Column::new().padding([16, 0]).spacing(0);
         let history = r;
