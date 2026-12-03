@@ -18,6 +18,11 @@
      "at": "2026-12-03T19:14:33Z",
      "by": "voice-chat-dock",
      "text": "Voice chat dock: touching only room navigation and call layout handling in main.rs, separate from shutdown/media changes."
+    },
+    {
+     "at": "2026-12-03T19:14:43Z",
+     "by": "voice-chat-dock",
+     "text": "[voice-chat-dock] shares rust-client/src/main.rs: main.rs: only room navigation and call layout handling."
     }
    ],
    "owner": "close-window-playback",
@@ -35,6 +40,24 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "voice-chat-dock": {
+   "branch": "voice-chat-dock",
+   "claimed": "2026-12-03T19:14:43Z",
+   "notes": [],
+   "owner": "voice-chat-dock",
+   "paths": [
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/stage.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/call_stage.rs",
+    "scripts/qa_voice_room.py"
+   ],
+   "status": "working",
+   "title": "Explicit voice-room text chat and docked chat alongside calls",
+   "updated": "2026-12-03T19:14:43Z",
+   "worktree": ".opencode/worktrees/voice-chat-dock"
   }
  },
  "done": [
