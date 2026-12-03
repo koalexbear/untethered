@@ -13,6 +13,11 @@
      "at": "2026-12-01T15:36:35Z",
      "by": "codex-account",
      "text": "[S2] shares rust-client/src/engine/mod.rs: Only account Logout command and handler in engine/mod.rs"
+    },
+    {
+     "at": "2026-12-03T19:14:33Z",
+     "by": "voice-chat-dock",
+     "text": "Voice chat dock: touching only room navigation and call layout handling in main.rs, separate from shutdown/media changes."
     }
    ],
    "owner": "close-window-playback",
