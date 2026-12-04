@@ -70,8 +70,10 @@ internal class ProjectionSize(
             try {
                 capturer.changeCaptureFormat(size.first, size.second, quality.maxFps)
                 lastSize = size
-            } catch (_: IllegalStateException) {
-                /* Projection stopped while the display changed. */
+            } catch (_: RuntimeException) {
+                // WebRTC throws RuntimeException when onStop has disposed its
+                // capturer before Android dispatches a queued size notification.
+                close()
             }
         }
     }
