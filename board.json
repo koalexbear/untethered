@@ -98,6 +98,11 @@
      "at": "2026-12-04T13:36:12Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -154,6 +159,11 @@
      "at": "2026-12-04T13:36:14Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -246,6 +256,11 @@
      "at": "2026-12-04T13:36:16Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -330,6 +345,11 @@
      "at": "2026-12-04T13:36:18Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -402,6 +422,11 @@
      "at": "2026-12-04T13:36:21Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -466,6 +491,11 @@
      "at": "2026-12-04T13:36:23Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -519,6 +549,11 @@
      "at": "2026-12-04T13:36:25Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -563,6 +598,11 @@
      "at": "2026-12-04T13:36:27Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -601,6 +641,11 @@
      "at": "2026-12-04T13:36:30Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -622,6 +667,11 @@
      "at": "2026-12-04T13:36:33Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -634,6 +684,21 @@
    "status": "review",
    "title": "Android appearance, profiles, privacy and alert settings",
    "updated": "2026-12-04T13:36:33Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-11": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T13:36:35Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Android account registration, recovery and sessions",
+   "updated": "2026-12-04T13:36:35Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -744,6 +809,11 @@
      "at": "2026-12-04T13:36:10Z",
      "by": "android-chat-prototype",
      "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    },
+    {
+     "at": "2026-12-04T13:36:35Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-11] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android work on this branch: OAuth registration, account recovery and session management."
     }
    ],
    "owner": "android-chat-prototype",
