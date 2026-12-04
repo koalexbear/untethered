@@ -4,7 +4,6 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| AND-10 | Android appearance, profiles, privacy and alert settings | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:56Z | `android/build.gradle.kts`, `android/src/main/java/chat/untethered/android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-11 | Android account registration, recovery and sessions | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:58Z | `android/src/main/java/chat/untethered/android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-12 | Manage Android rooms, channel permissions and moderation | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:13:00Z | `android/src/main/java/chat/untethered/android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-13 | Android image packs, stickers and community appearance | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:13:03Z | `android/src/main/java/chat/untethered/android`, `docs/android-roadmap.md`, `docs/android.md` |
@@ -15,6 +14,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 ## Done
 
+- 2026-12-04 **AND-10** Android appearance, profiles, privacy and alert settings (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-09** Android media transfers, photo editing, playback and voice messages (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-08** Android private message search and mentions (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-07** Android threads, pins and polls (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
@@ -44,4 +44,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-30 **fix-nvenc-streaming** Use NVENC for high-resolution screen shares with negotiated H.264 support (fix-nvenc-streaming): merged as bc91621 and pushed to main
 - 2026-11-30 **receipt-tip** Receipt pictures' Seen by hover clear of the message toolbar (main-session): merged as 512b970 and pushed to main
 - 2026-11-30 **read-avatars** Read receipts as profile pictures (Element style), a choice beside Seen by (read-avatars): merged as 66eedf6 and pushed to main
-- 2026-11-30 **fix-voice-roster-blink** Voice channel participants vanish and come back without anyone leaving (voice-roster-blink): merged as 006dfba and pushed to main
