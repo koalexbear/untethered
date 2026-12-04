@@ -870,7 +870,13 @@
   "AND-12": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T13:50:32Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T14:07:11Z",
+     "by": "android-chat-prototype",
+     "text": "AND-13: image packs, custom emoji/stickers and account/space appearance on the Android branch."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/src/main/java/chat/untethered/android",
@@ -879,7 +885,7 @@
    ],
    "status": "review",
    "title": "Manage Android rooms, channel permissions and moderation",
-   "updated": "2026-12-04T14:04:04Z",
+   "updated": "2026-12-04T14:07:11Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
