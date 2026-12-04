@@ -1,66 +1,5 @@
 {
  "claims": {
-  "AND-11": {
-   "branch": "android-chat-prototype",
-   "claimed": "2026-12-04T13:36:35Z",
-   "notes": [
-    {
-     "at": "2026-12-04T13:50:30Z",
-     "by": "android-chat-prototype",
-     "text": "AND-12: Android room creation, permissions and moderation in room/space settings and message actions."
-    },
-    {
-     "at": "2026-12-04T13:50:32Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-12] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android roadmap on same branch; editor and permission checks scoped to room administration."
-    },
-    {
-     "at": "2026-12-04T14:07:09Z",
-     "by": "android-chat-prototype",
-     "text": "AND-13: image packs, custom emoji/stickers and account/space appearance on the Android branch."
-    },
-    {
-     "at": "2026-12-04T14:07:15Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-13] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android roadmap on same branch, using Matrix pack and profile formats."
-    },
-    {
-     "at": "2026-12-04T14:21:18Z",
-     "by": "android-chat-prototype",
-     "text": "AND-14 and AND-16: Android call lifecycle, MatrixRTC media and screen sharing in the existing Android branch."
-    },
-    {
-     "at": "2026-12-04T14:21:24Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-14] shares android, docs/android-roadmap.md, docs/android.md: Existing Android branch: voice/call service and call controls."
-    },
-    {
-     "at": "2026-12-04T14:21:28Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-16] shares android, docs/android-roadmap.md, docs/android.md: Integrating screen projection into the AND-14 call in the same branch."
-    },
-    {
-     "at": "2026-12-04T15:12:58Z",
-     "by": "android-chat-prototype",
-     "text": "AND-15: continuing group/quiet voice, participant controls and native Android/Linux interop on this branch."
-    },
-    {
-     "at": "2026-12-04T15:13:11Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-15] shares android, docs/android-roadmap.md, docs/android.md: Same Android branch, extending current MatrixRTC controls for AND-15 and testing with the native Linux peer."
-    }
-   ],
-   "owner": "android-chat-prototype",
-   "paths": [
-    "android/src/main/java/chat/untethered/android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Android account registration, recovery and sessions",
-   "updated": "2026-12-04T15:12:58Z",
-   "worktree": ".opencode/worktrees/android-chat-prototype"
-  },
   "AND-12": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T13:50:32Z",
@@ -1512,6 +1451,15 @@
    "owner": "android-chat-prototype",
    "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
    "title": "Android appearance, profiles, privacy and alert settings"
+  },
+  {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T13:36:35Z",
+   "finished": "2026-12-04T16:42:47Z",
+   "id": "AND-11",
+   "owner": "android-chat-prototype",
+   "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
+   "title": "Android account registration, recovery and sessions"
   }
  ]
 }
