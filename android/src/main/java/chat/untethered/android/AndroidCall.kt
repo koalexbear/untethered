@@ -17,6 +17,7 @@ import io.livekit.android.e2ee.E2EEOptions
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.collect
 import io.livekit.android.room.Room as MediaRoom
+import io.livekit.android.room.participant.Participant
 import io.livekit.android.room.track.*
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import java.nio.ByteBuffer
@@ -128,6 +129,20 @@ internal class AndroidCall(
     private var controls: CoroutineScope? = null
     private val devices = Mutex()
     private val ready = mutableSetOf<String>()
+    var localMarks by mutableStateOf<MarkSheet?>(null)
+        private set
+
+    var watchedMarks by mutableStateOf<MarkSheet?>(null)
+        private set
+
+    private data class PendingMark(
+        val sheet: MarkSheet,
+        val packet: MarkPacket,
+        val recipients: List<String>,
+        val time: Long,
+    )
+
+    private val pendingMarks = kotlinx.coroutines.channels.Channel<PendingMark>(64)
     private val inbox = ArrayDeque<Pair<Long, ToDeviceMessage>>()
     private var failure: String? = null
 
@@ -285,8 +300,43 @@ internal class AndroidCall(
                 )
             media = lk
             controls?.launch {
+                for ((sheet, packet, recipients, time) in pendingMarks) {
+                    if (!currentSheet(lk, sheet) || sheet.mode == MarkMode.Off) continue
+                    if (
+                        SystemClock.elapsedRealtime() - time > 400 &&
+                            (packet.mark is ShareMark.Click || packet.mark is ShareMark.Line)
+                    )
+                        continue
+                    val to = recipients.filter { admitted(lk, it) }
+                    if (
+                        to.isNotEmpty() &&
+                            withTimeoutOrNull(1000) { lk.publishMark(packet, to) } != true
+                    )
+                        controlError = "Couldn’t send the screen annotation."
+                }
+            }
+            controls?.launch {
                 lk.events.collect { event ->
                     when (event) {
+                        is RoomEvent.DataReceived -> {
+                            // The outer identity selected the decryption key. Rust
+                            // senders may omit the deprecated inner participant SID.
+                            val author = event.participantIdentity
+                            if (
+                                event.topic == MARK_TOPIC &&
+                                    event.encryptionType == LivekitModels.Encryption.Type.GCM &&
+                                    admitted(lk, author)
+                            ) {
+                                val packet = MarkPacket.decode(event.data)
+                                val sheet =
+                                    if (packet?.track == localMarks?.sid) localMarks
+                                    else watchedMarks
+                                if (packet != null && sheet != null && currentSheet(lk, sheet))
+                                    sheet.record(packet, author)
+                            }
+                        }
+                        is RoomEvent.TrackUnpublished,
+                        is RoomEvent.ParticipantDisconnected -> refreshTracks(lk)
                         is RoomEvent.ConnectionQualityChanged ->
                             if (event.participant === lk.localParticipant)
                                 quality = event.quality.name.lowercase()
@@ -384,6 +434,9 @@ internal class AndroidCall(
             }
         } finally {
             live = false
+            pendingMarks.cancel()
+            localMarks = null
+            watchedMarks = null
             controls = null
             withContext(NonCancellable) {
                 controlJob.cancelAndJoin()
@@ -495,6 +548,14 @@ internal class AndroidCall(
             }
         }
         if (offered.none { it.sid == watching }) watching = null
+        val watched = offered.find { it.sid == watching && it.video != null }
+        if (watched?.sid != watchedMarks?.sid)
+            watchedMarks = watched?.let { MarkSheet(it.sid, it.owner) }
+        val local = lk.localParticipant
+        val localSid =
+            if (sharing) local.getTrackPublication(Track.Source.SCREEN_SHARE)?.sid else null
+        if (localSid != localMarks?.sid)
+            localMarks = localSid?.let { sid -> local.identity?.let { MarkSheet(sid, it.value) } }
         screens = offered
         people =
             lk.remoteParticipants.values
@@ -685,7 +746,47 @@ internal class AndroidCall(
         )
     }
 
+    private fun admitted(room: MediaRoom, identity: String) =
+        live &&
+            room.state == MediaRoom.State.CONNECTED &&
+            identity in ready &&
+            Participant.Identity(identity) in room.remoteParticipants
+
+    private fun currentSheet(room: MediaRoom, sheet: MarkSheet): Boolean {
+        if (!live || room.state != MediaRoom.State.CONNECTED) return false
+        val peer =
+            if (sheet === localMarks && sharing) room.localParticipant
+            else if (
+                sheet === watchedMarks && watching == sheet.sid && admitted(room, sheet.publisher)
+            )
+                room.remoteParticipants[Participant.Identity(sheet.publisher)]
+            else null
+        val pub = peer?.trackPublications?.get(sheet.sid)
+        return pub?.source == Track.Source.SCREEN_SHARE &&
+            pub.track != null &&
+            pub.encryptionType == LivekitModels.Encryption.Type.GCM
+    }
+
+    fun mark(sheet: MarkSheet, mark: ShareMark, stroke: ULong? = null) {
+        val room = media ?: return
+        val author = room.localParticipant.identity?.value ?: return
+        if (!currentSheet(room, sheet)) return
+        if (
+            mark is ShareMark.Click && sheet.mode != MarkMode.Point ||
+                mark is ShareMark.Line &&
+                    sheet.mode != (if (mark.laser) MarkMode.Laser else MarkMode.Pen)
+        )
+            return
+        val packet = MarkPacket(sheet.sid, mark, stroke)
+        val now = SystemClock.elapsedRealtime()
+        if (!sheet.record(packet, author, now)) return
+        val to = ready.filter { admitted(room, it) }
+        if (to.isNotEmpty() && pendingMarks.trySend(PendingMark(sheet, packet, to, now)).isFailure)
+            controlError = "Screen annotations are sending too quickly."
+    }
+
     fun watch(sid: String?) {
+        if (watching != sid) watchedMarks = null
         watching = sid
         media?.let(::refreshTracks)
     }
@@ -728,6 +829,7 @@ internal class AndroidCall(
                                 scope.launch {
                                     if (screenGeneration == generation) {
                                         sharing = false
+                                        localMarks = null
                                         stopPlayback()
                                         projectionSize?.close()
                                         projectionSize = null
@@ -744,6 +846,7 @@ internal class AndroidCall(
                                 .getTrackPublication(Track.Source.SCREEN_SHARE)
                                 ?.track as? LocalVideoTrack
                     sharing = track != null
+                    refreshTracks(lk)
                     if (track != null) {
                         shareQuality = quality
                         projectionSize = ProjectionSize.follow(app, track, quality)

@@ -91,6 +91,7 @@ internal fun CallControls(chat: ChatModel) {
         var details by rememberSaveable(call.token) { mutableStateOf(false) }
         var participants by rememberSaveable(call.token) { mutableStateOf(false) }
         var settings by rememberSaveable(call.token) { mutableStateOf(false) }
+        var preview by rememberSaveable(call.token) { mutableStateOf<String?>(null) }
         var cameraRequest by rememberSaveable { mutableStateOf<String?>(null) }
         val cameraPermission =
             rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed
@@ -113,14 +114,14 @@ internal fun CallControls(chat: ChatModel) {
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_START) call.visibleCameras(receiveCameras)
                 if (event == Lifecycle.Event.ON_STOP) {
-                    call.watch(null)
+                    if ((context as? Activity)?.isChangingConfigurations != true) call.watch(null)
                     call.visibleCameras(false)
                 }
             }
             owner?.lifecycle?.addObserver(observer)
             onDispose {
                 owner?.lifecycle?.removeObserver(observer)
-                call.watch(null)
+                if ((context as? Activity)?.isChangingConfigurations != true) call.watch(null)
                 call.visibleCameras(false)
             }
         }
@@ -149,6 +150,10 @@ internal fun CallControls(chat: ChatModel) {
                     ) {
                         Text(if (call.sharing) "Stop sharing" else "Share screen")
                     }
+                    if (call.localMarks != null)
+                        TextButton(onClick = { preview = call.localMarks?.sid }) {
+                            Text("Your share")
+                        }
                     TextButton(onClick = { details = !details }) { Text("Call details") }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -213,6 +218,27 @@ internal fun CallControls(chat: ChatModel) {
                             else ""
                     )
                 if (participants) CallPeople(call)
+                val localSheet = call.localMarks
+                val room = call.media
+                val localVideo =
+                    room?.localParticipant?.getTrackPublication(Track.Source.SCREEN_SHARE)?.track
+                        as? VideoTrack
+                if (
+                    room != null &&
+                        localSheet != null &&
+                        localVideo != null &&
+                        preview == localSheet.sid
+                )
+                    ShareViewer(
+                        call,
+                        room,
+                        localSheet,
+                        localVideo,
+                        "Your shared screen",
+                        "Close preview",
+                    ) {
+                        preview = null
+                    }
                 if (routing) {
                     val bluetooth =
                         rememberLauncherForActivityResult(
@@ -257,8 +283,18 @@ internal fun CallControls(chat: ChatModel) {
                     val media = call.media
                     if (call.watching == screen.sid && video == null)
                         Text("Waiting for screen video…")
-                    if (call.watching == screen.sid && video != null && media != null)
-                        CallVideo(media, video, "Shared screen from ${screen.owner}")
+                    val sheet = call.watchedMarks
+                    if (sheet?.sid == screen.sid && video != null && media != null)
+                        ShareViewer(
+                            call,
+                            media,
+                            sheet,
+                            video,
+                            "Shared screen from ${screen.owner}",
+                            "Stop watching",
+                        ) {
+                            call.watch(null)
+                        }
                 }
             }
         }

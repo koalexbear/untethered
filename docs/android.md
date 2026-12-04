@@ -44,6 +44,10 @@ Tap the call bar to mute, deafen, select an audio route, or open **Call details*
 
 **Share screen** lets you choose capture quality before Android’s consent picker opens. Playback audio is off by default. On Android 10 or later you can include eligible media or game audio from the device; it is mixed into your microphone for everyone in the call, even people who aren't watching. Muting or deafening mutes both. Apps can prohibit playback capture. **Stop sharing** ends the projection and playback capture while voice continues. **Watch screen** and **Stop watching** control reception of another participant’s screen and any separate screen-audio track they publish.
 
+In **Watch screen**, or **Your share** while presenting, the **Marks** menu starts in **Watch** (view only). Choose **Point** to tap a spot, **Laser** for a short trail, or **Pen** to draw a line that lasts 30 seconds. Touches in the black margins are ignored. **Undo stroke** removes your last line; **Clear mine** removes all your marks on that share. The presenter can **Clear all**. **Off** hides annotations on this device. The marks travel encrypted to other admitted Untethered devices in the call. They are drawn over the video in the viewer, not sent as taps to the shared app or saved in Matrix history.
+
+To mark a single app you’re sharing from the phone, keep it beside Untethered in Android split screen. If you switch completely away from the captured app, Android can supply a black picture to both the preview and viewers.
+
 To check an update with two disposable accounts, place a call in each direction and decline one incoming ring before answering the next. Share a single test app with visibly changing content, leave Untethered in the background, and check the changes on the receiving client. Then reverse the share and check that **Stop watching** removes the picture without ending voice. Use separate test installs when testing on a phone that already holds an account.
 
 ## Notifications when the app is closed
