@@ -13,6 +13,11 @@
      "at": "2026-12-04T11:43:29Z",
      "by": "android-chat-prototype",
      "text": "[AND-02] shares android/src/main/java/chat/untethered/android/MainActivity.kt, android/src/main/java/chat/untethered/android/MatrixPush.kt, docs/android-roadmap.md, docs/android.md: Same owner/branch: push only, with non-overlapping changes to media UI."
+    },
+    {
+     "at": "2026-12-04T11:50:15Z",
+     "by": "android-chat-prototype",
+     "text": "Android message actions next: extending the row menu and typed timeline presentation around the tested media card."
     }
    ],
    "owner": "android-chat-prototype",
@@ -23,7 +28,7 @@
    ],
    "status": "review",
    "title": "Open and save received Matrix media on Android",
-   "updated": "2026-12-04T11:45:21Z",
+   "updated": "2026-12-04T11:50:15Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-02": {
