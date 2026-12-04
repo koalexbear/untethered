@@ -172,9 +172,9 @@
     "android/src/main/java/chat/untethered/android/MainActivity.kt",
     "android/src/main/java/chat/untethered/android/ReadingPosition.kt"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android event navigation and reading position",
-   "updated": "2026-12-04T12:19:52Z",
+   "updated": "2026-12-04T12:29:43Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
