@@ -398,7 +398,13 @@
   "AND-08": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T12:41:47Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T12:54:06Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/src/main/java/chat/untethered/android/Account.kt",
@@ -409,7 +415,7 @@
    ],
    "status": "review",
    "title": "Android private message search and mentions",
-   "updated": "2026-12-04T12:53:46Z",
+   "updated": "2026-12-04T12:54:06Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
