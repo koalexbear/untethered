@@ -1,98 +1,5 @@
 {
  "claims": {
-  "AND-08": {
-   "branch": "android-chat-prototype",
-   "claimed": "2026-12-04T12:41:47Z",
-   "notes": [
-    {
-     "at": "2026-12-04T12:54:06Z",
-     "by": "android-chat-prototype",
-     "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
-    },
-    {
-     "at": "2026-12-04T12:54:08Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
-    },
-    {
-     "at": "2026-12-04T13:16:27Z",
-     "by": "android-chat-prototype",
-     "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
-    },
-    {
-     "at": "2026-12-04T13:16:33Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
-    },
-    {
-     "at": "2026-12-04T13:36:27Z",
-     "by": "android-chat-prototype",
-     "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
-    },
-    {
-     "at": "2026-12-04T13:36:35Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
-    },
-    {
-     "at": "2026-12-04T13:50:24Z",
-     "by": "android-chat-prototype",
-     "text": "AND-12: Android room creation, permissions and moderation in room/space settings and message actions."
-    },
-    {
-     "at": "2026-12-04T13:50:32Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-12] shares android/src/main/java/chat/untethered/android: Continuing Android roadmap on same branch; editor and permission checks scoped to room administration."
-    },
-    {
-     "at": "2026-12-04T14:07:02Z",
-     "by": "android-chat-prototype",
-     "text": "AND-13: image packs, custom emoji/stickers and account/space appearance on the Android branch."
-    },
-    {
-     "at": "2026-12-04T14:07:15Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-13] shares android/src/main/java/chat/untethered/android: Continuing Android roadmap on same branch, using Matrix pack and profile formats."
-    },
-    {
-     "at": "2026-12-04T14:21:12Z",
-     "by": "android-chat-prototype",
-     "text": "AND-14 and AND-16: Android call lifecycle, MatrixRTC media and screen sharing in the existing Android branch."
-    },
-    {
-     "at": "2026-12-04T14:21:24Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-14] shares android: Existing Android branch: voice/call service and call controls."
-    },
-    {
-     "at": "2026-12-04T14:21:28Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-16] shares android: Integrating screen projection into the AND-14 call in the same branch."
-    },
-    {
-     "at": "2026-12-04T15:12:52Z",
-     "by": "android-chat-prototype",
-     "text": "AND-15: continuing group/quiet voice, participant controls and native Android/Linux interop on this branch."
-    },
-    {
-     "at": "2026-12-04T15:13:11Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-15] shares android: Same Android branch, extending current MatrixRTC controls for AND-15 and testing with the native Linux peer."
-    }
-   ],
-   "owner": "android-chat-prototype",
-   "paths": [
-    "android/src/main/java/chat/untethered/android/Account.kt",
-    "android/src/main/java/chat/untethered/android/ChatModel.kt",
-    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
-    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
-    "android/src/main/java/chat/untethered/android/MessageSearch.kt"
-   ],
-   "status": "review",
-   "title": "Android private message search and mentions",
-   "updated": "2026-12-04T15:12:52Z",
-   "worktree": ".opencode/worktrees/android-chat-prototype"
-  },
   "AND-09": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T12:54:08Z",
@@ -1736,6 +1643,15 @@
    "owner": "android-chat-prototype",
    "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
    "title": "Android threads, pins and polls"
+  },
+  {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T12:41:47Z",
+   "finished": "2026-12-04T16:42:39Z",
+   "id": "AND-08",
+   "owner": "android-chat-prototype",
+   "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
+   "title": "Android private message search and mentions"
   }
  ]
 }
