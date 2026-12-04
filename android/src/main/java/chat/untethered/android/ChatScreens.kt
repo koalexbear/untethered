@@ -100,6 +100,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var searching by rememberSaveable { mutableStateOf(false) }
     var discover by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf(false) }
+    var messages by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val visible = remember(chat.channels, filter, query) { chat.channels.filter {
         it.name.contains(query.trim(), ignoreCase = true) && when (filter) {
@@ -132,8 +133,10 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 Icon(Icons.Default.AccountCircle, "Account", tint = Muted, modifier = Modifier.size(28.dp))
             }
         }
-        if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
-            label = { Text("Search rooms") }, singleLine = true)
+        if (searching) {
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search rooms") }, singleLine = true)
+            TextButton(onClick = { messages = true }) { Text("Search messages and mentions") }
+        }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InboxFilter.entries.forEach { option ->
@@ -161,7 +164,9 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             else -> "No joined rooms yet."
         }, color = Muted)
     } else key(filter, query) {
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+        val state = rememberLazyListState()
+        TrackScroll(chat, state)
+        LazyColumn(Modifier.weight(1f), state = state, contentPadding = PaddingValues(bottom = 12.dp)) {
             items(chat.invitations, key = { it.id }) { invite ->
                 Column(Modifier.fillMaxWidth().background(Chat).padding(12.dp)) {
                     Kicker(if (invite.space) "SPACE INVITE" else if (invite.direct) "DM INVITE" else "ROOM INVITE", BrandText)
@@ -177,6 +182,14 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
     if (discover) FindConversation(chat) { discover = false }
+    if (messages) SearchMessages(chat) { messages = false }
+}
+
+@Composable internal fun TrackScroll(chat: ChatModel, list: LazyListState) {
+    LaunchedEffect(chat, list) {
+        try { snapshotFlow { list.isScrollInProgress }.collect(chat::listScrolling) }
+        finally { chat.listScrolling(false) }
+    }
 }
 
 @Composable private fun RoomRow(chat: ChatModel, room: Channel) {
@@ -226,6 +239,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var selectionEnd by rememberSaveable { mutableStateOf<String?>(null) }
     var leave by remember { mutableStateOf(false) }
     var discussions by rememberSaveable { mutableStateOf(false) }
+    var searchMessages by rememberSaveable { mutableStateOf(false) }
     val selected = remember(selectionStart, selectionEnd, chat.lines) {
         if (selectionStart == null) emptyList() else {
             val a = chat.lines.indexOfFirst { it.id == selectionStart }
@@ -250,6 +264,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     }
     BackHandler {
         if (selectionStart != null) { selectionStart = null; selectionEnd = null }
+        else if (chat.fromSearch) { chat.fromSearch = false; searchMessages = true }
         else if (chat.threadRoot != null) chat.closeThread() else if (chat.returnToReading) chat.returnFromJump() else chat.back()
     }
     Row(Modifier.fillMaxWidth().background(Side).padding(end = 16.dp, top = 5.dp, bottom = 5.dp),
@@ -263,9 +278,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             Text(if (chat.threadRoot != null) "Thread" else if (current.direct) "Direct message" else if (current.voice) "Voice channel chat" else "Text channel", color = Muted, fontSize = 12.sp)
         }
         if (chat.threadRoot == null) IconButton(onClick = { discussions = true }) { Icon(Icons.Default.MoreVert, "Room discussions") }
+        IconButton(onClick = { searchMessages = true }) { Icon(Icons.Default.Search, "Search messages") }
         TextButton(onClick = { leave = true }) { Text("Leave") }
     }
     if (discussions) Discussions(chat, current) { discussions = false }
+    if (searchMessages) SearchMessages(chat) { searchMessages = false }
     if (leave) AlertDialog(onDismissRequest = { leave = false }, title = { Text("Leave ${current.name}?") },
         text = { Text("You may need another invitation to rejoin.") },
         confirmButton = { TextButton(onClick = { leave = false; chat.leaveChannel(room.id) }) { Text("Leave room") } },
@@ -279,6 +296,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         TextButton(onClick = { selectionStart = null; selectionEnd = null }) { Text("Cancel") }
     }
     val list = rememberLazyListState()
+    TrackScroll(chat, list)
     var highlighted by remember(room.id) { mutableStateOf<String?>(null) }
     val fade = remember(room.id) { Animatable(0f) }
     val scrollTarget = chat.scrollTarget

@@ -109,6 +109,11 @@ class Account(private val app: Application) {
             ClientBuilder().serverNameOrHomeserverUrl(server)
                 .threadsEnabled(true, false)
                 .sqliteStore(SqliteStoreBuilder(data.path, cache.path).key(key))
+                .withSearchIndexStore(File(data, "search").path, Base64.encodeToString(
+                    javax.crypto.Mac.getInstance("HmacSHA256").apply {
+                        init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
+                    }.doFinal("Untethered local search".toByteArray()), Base64.NO_WRAP))
+                .enableAutomaticBackPagination(true)
                 .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.NONE)
                 .setSessionDelegate(sessionDelegate(id))
                 .autoEnableCrossSigning(false).autoEnableBackups(false).build()

@@ -200,7 +200,9 @@ internal class Spaces(private val client: Client) {
         TextButton(onClick = switch) { Text("Switch space") }
     }
     if (error.isNotBlank()) TextButton(onClick = { refresh++ }) { Text("$error Retry") }
-    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 12.dp)) {
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    TrackScroll(chat, list)
+    LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 12.dp)) {
         sections.forEach { section ->
             for (voice in listOf(false, true)) {
                 val edges = section.edges.filter { (known[it.child]?.voice == true) == voice }

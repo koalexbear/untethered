@@ -33,6 +33,15 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal val invitations by derivedStateOf { places.filter { it.invited } }
     internal var navigation by mutableStateOf<RoomNavigation?>(null); private set
     internal var spaces by mutableStateOf<Spaces?>(null); private set
+    internal var localSearch by mutableStateOf<LocalSearch?>(null); private set
+    internal var lastSearchQuery = ""
+    internal var lastSearchScope: String? = null
+    internal var lastSearchMentions = false
+    internal var fromSearch by mutableStateOf(false)
+    internal var indexEnabled by mutableStateOf(false); private set
+    private var backfill: TaskHandle? = null
+    private var resumeBackfill: Job? = null
+    private var scrolling = false
     internal var spaceRevision by mutableIntStateOf(0); private set
     internal var link by mutableStateOf<RoomAddress?>(null); private set
     internal var activeSpace by mutableStateOf<String?>(null); private set
@@ -203,9 +212,14 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         client = c
         navigation = RoomNavigation(c)
         spaces = Spaces(c)
+        localSearch = LocalSearch(c)
         val stored = ReadingPlaces(getApplication(), checkNotNull(account.profile))
         readingPlaces = stored
         viewModelScope.launch {
+            val enabled = stored.load("indexOlder") == "true"
+            if (client !== c) return@launch
+            indexEnabled = enabled
+            scheduleBackfill()
             val last = stored.load("lastRoom")
             if (client === c && room == null && pendingRoom == null && link == null && last != null) goTo(last)
         }
@@ -318,8 +332,34 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    internal fun indexHistory(enabled: Boolean) {
+        indexEnabled = enabled
+        readingPlaces?.store("indexOlder", enabled.toString())
+        scheduleBackfill()
+    }
+
+    internal fun listScrolling(value: Boolean) {
+        if (scrolling != value) {
+            scrolling = value
+            scheduleBackfill()
+        }
+    }
+
+    private fun scheduleBackfill() {
+        resumeBackfill?.cancel()
+        if (!foreground || scrolling || !indexEnabled) {
+            backfill?.cancel(); backfill?.close(); backfill = null
+        } else if (backfill == null) {
+            resumeBackfill = viewModelScope.launch {
+                kotlinx.coroutines.delay(1200)
+                backfill = client?.runSearchBackfill(uniffi.matrix_sdk.SearchBackfillStrategy.FOREGROUND)
+            }
+        }
+    }
+
     fun visibility(visible: Boolean) {
         foreground = visible
+        scheduleBackfill()
         if (visible) {
             emojiVerification?.listen()
             syncIfVisible()
@@ -888,6 +928,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         link = null
         navigation = null
         spaces = null
+        localSearch = null
+        lastSearchQuery = ""; lastSearchScope = null; lastSearchMentions = false; fromSearch = false
+        indexEnabled = false
+        scheduleBackfill()
         avatars.evictAll()
         receivedInitialSync = false
         loadingRooms = true
@@ -897,6 +941,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         closeTimeline()
         readingPlaces?.close()
+        backfill?.cancel(); backfill?.close()
         drafts?.close()
         stopSync()
         emojiVerification?.close()

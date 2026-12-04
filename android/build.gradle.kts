@@ -1,7 +1,29 @@
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application") version "8.12.0"
     id("org.jetbrains.kotlin.android") version "2.1.20"
     id("org.jetbrains.kotlin.plugin.compose") version "2.1.20"
+}
+
+// Preserve the verifier's CA revocation-list policy. Only local preview/debug
+// variants additionally allow the same adb-reverse loopback URLs as the Rust SDK.
+val verifierAar by configurations.creating { isTransitive = false }
+dependencies { verifierAar("org.rustls:rustls-platform-verifier:0.2.0@aar") }
+val loopbackResources = layout.buildDirectory.dir("generated/loopback/res")
+val generateLoopbackPolicy = tasks.register("generateLoopbackPolicy") {
+    inputs.files(verifierAar)
+    outputs.dir(loopbackResources)
+    doLast {
+        val xml = ZipFile(verifierAar.singleFile).use { zip ->
+            zip.getInputStream(zip.getEntry("res/xml/network_security_config.xml")).bufferedReader().use { it.readText() }
+        }
+        val output = loopbackResources.get().file("xml/network_security_config.xml").asFile
+        output.parentFile.mkdirs()
+        output.writeText(xml.replace("</network-security-config>", """
+            <domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain><domain>localhost</domain></domain-config>
+            </network-security-config>""".trimIndent()))
+    }
 }
 
 android {
@@ -27,6 +49,11 @@ android {
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    for (variant in listOf("debug", "preview")) {
+        sourceSets.getByName(variant).res.srcDir(files(loopbackResources).builtBy(generateLoopbackPolicy))
+        val capitalized = variant.replaceFirstChar(Char::uppercase)
+        tasks.matching { it.name == "pre${capitalized}Build" }.configureEach { dependsOn(generateLoopbackPolicy) }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

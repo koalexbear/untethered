@@ -30,7 +30,7 @@ private fun ProfileDetails.name(sender: String): String {
     else ready?.displayName ?: sender.removePrefix("@").substringBefore(':')
 }
 
-private fun TimelineItemContent.messageText(): String? = when (val kind = (this as? TimelineItemContent.MsgLike)?.content?.kind) {
+internal fun TimelineItemContent.messageText(): String? = when (val kind = (this as? TimelineItemContent.MsgLike)?.content?.kind) {
     is MsgLikeKind.Message -> kind.content.body
     is MsgLikeKind.Sticker -> kind.body
     is MsgLikeKind.Poll -> kind.question
