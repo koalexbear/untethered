@@ -1,5 +1,20 @@
 {
  "claims": {
+  "android-share-marks": {
+   "branch": "android-share-marks",
+   "claimed": "2026-12-04T18:36:11Z",
+   "notes": [],
+   "owner": "android-share-marks",
+   "paths": [
+    "android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Android interoperable touch annotations on screen shares (AND-16 follow-up)",
+   "updated": "2026-12-04T18:36:11Z",
+   "worktree": ".opencode/worktrees/android-share-marks"
+  },
   "browser-docker": {
    "branch": "codex/browser-docker",
    "claimed": "2026-12-04T16:59:26Z",
