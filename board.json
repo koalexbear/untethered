@@ -1,5 +1,20 @@
 {
  "claims": {
+  "AND-01": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T11:35:28Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Open and save received Matrix media on Android",
+   "updated": "2026-12-04T11:35:28Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
   "android-chat-prototype": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T09:25:36Z",
@@ -8,6 +23,11 @@
      "at": "2026-12-04T11:35:26Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-01 in the existing Android worktree: media presentation, viewer, SAF save and Pixel acceptance."
+    },
+    {
+     "at": "2026-12-04T11:35:28Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-01] shares android, docs/android-roadmap.md, docs/android.md: Continuing my Android prototype branch with received media and acceptance evidence."
     }
    ],
    "owner": "android-chat-prototype",
