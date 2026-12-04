@@ -1,20 +1,5 @@
 {
  "claims": {
-  "android-parity-finish": {
-   "branch": "android-parity-finish",
-   "claimed": "2026-12-04T19:45:43Z",
-   "notes": [],
-   "owner": "android-parity-finish",
-   "paths": [
-    "android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade",
-   "updated": "2026-12-04T20:26:46Z",
-   "worktree": ".opencode/worktrees/android-parity-finish"
-  },
   "browser-docker": {
    "branch": "codex/browser-docker",
    "claimed": "2026-12-04T16:59:26Z",
@@ -1377,6 +1362,15 @@
    "owner": "android-share-marks",
    "result": "Merged into origin/main as e6a2506; Android preview 0.1-dev.13.",
    "title": "Android interoperable touch annotations on screen shares (AND-16 follow-up)"
+  },
+  {
+   "branch": "android-parity-finish",
+   "claimed": "2026-12-04T19:45:43Z",
+   "finished": "2026-12-04T22:06:58Z",
+   "id": "android-parity-finish",
+   "owner": "android-parity-finish",
+   "result": "Merged into origin/main as b45a44d; Android preview 0.1-dev.14.",
+   "title": "Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade"
   }
  ]
 }
