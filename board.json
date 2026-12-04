@@ -37,6 +37,11 @@
      "at": "2026-12-03T19:14:43Z",
      "by": "voice-chat-dock",
      "text": "[voice-chat-dock] shares rust-client/src/main.rs: main.rs: only room navigation and call layout handling."
+    },
+    {
+     "at": "2026-12-04T10:08:59Z",
+     "by": "desktop-panic-backtraces",
+     "text": "Panic diagnostics: adding initialization only at the start of main() in main.rs, separate from shutdown/media handling."
     }
    ],
    "owner": "close-window-playback",
