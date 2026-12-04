@@ -18,7 +18,7 @@ Open **Untethered** in the launcher. To sideload instead, `./gradlew assembleDeb
 
 1. Enter your homeserver and choose **Continue in browser**, or use password sign-in on servers that offer it. Return to Untethered after sign-in. If Android killed the app *during* browser sign-in, start the sign-in flow again.
 2. Open **Account → Verify with another device**. Accept the request on an already verified device signed in to the same Matrix account. Compare all seven emoji in order and choose **They match** on both devices only if they agree. If you don’t have another verified device, choose **Use recovery key instead**. The session and SDK store key are protected by Android Keystore.
-3. Open an existing joined room or DM, type a message, and tap **Send**. Android Back returns to the room list. This first version supports text; calls, attachments, invites, and creating rooms are not included.
+3. Use **All rooms**, **DMs**, **Unread**, or room search to find a conversation. The list shows the latest message and highlights mentions. Open a room, type a message, and tap **Send**. Tap a message and choose **Reply** to quote it, or use **+** to pick a file and add an optional caption. Android Back returns to the list. Calls, attachment viewing, invites, and creating rooms are not included.
 
 ## Notifications when the app is closed
 

@@ -3,25 +3,32 @@ package chat.untethered.android
 import android.app.Application
 import android.app.NotificationManager
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.matrix.rustcomponents.sdk.*
 import java.util.UUID
-
-data class Channel(val id: String, val name: String)
-data class ChatLine(val author: String, val text: String, val failed: Boolean)
 
 private class SignInFailure(val reason: String) : Exception()
 
 class ChatModel(app: Application) : AndroidViewModel(app) {
     val account = (app as Untethered).account
     var user by mutableStateOf<String?>(null); private set
-    var channels by mutableStateOf(emptyList<Channel>()); private set
-    var room by mutableStateOf<Channel?>(null); private set
-    var lines by mutableStateOf(emptyList<ChatLine>()); private set
+    internal var channels by mutableStateOf(emptyList<Channel>()); private set
+    private var receivedInitialSync = false
+    internal var room by mutableStateOf<Channel?>(null); private set
+    internal var lines by mutableStateOf(emptyList<ChatLine>()); private set
+    internal var loadingConversation by mutableStateOf(false); private set
+    var loadingRooms by mutableStateOf(true); private set
+    private val refreshLock = Mutex()
+    private val avatars = LruCache<String, Bitmap>(160)
     var busy by mutableStateOf(false); private set
     var status by mutableStateOf("")
     var verified by mutableStateOf(false); private set
@@ -49,6 +56,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             try { job() }
             catch (e: CancellationException) { throw e }
             catch (e: SignInFailure) { status = e.reason }
+            catch (_: FileTooLarge) { status = "This file exceeds your homeserver’s upload limit." }
             catch (_: Exception) { status = error }
             finally { busy = false }
         }
@@ -157,12 +165,36 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         syncIfVisible()
     }
 
-    private fun refreshRooms(c: Client) {
+    private fun refreshRooms(c: Client, changed: Set<String>? = null) {
         emojiVerification?.listen()
-        channels = c.rooms().mapNotNull { r ->
-            r.use { if (it.membership() == Membership.JOINED && !it.isSpace())
-                Channel(it.id(), it.displayName() ?: it.id()) else null }
-        }.sortedBy { it.name.lowercase() }
+        viewModelScope.launch {
+            refreshLock.withLock {
+                if (client !== c) return@withLock
+                val old = channels.associateBy { it.id }
+                val result = matrixIo {
+                    val rows = if (changed == null) mutableMapOf() else old.toMutableMap().apply { keys.removeAll(changed) }
+                    val rooms = if (changed == null) c.rooms() else changed.mapNotNull { c.getRoom(it) }
+                    for (r in rooms) r.use {
+                        val id = it.id()
+                        val row = try { it.channel() }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) {
+                            if (it.membership() == Membership.JOINED && !it.isSpace()) old[id] ?: Channel(id, it.displayName() ?: id)
+                            else null
+                        }
+                        if (row == null) rows.remove(id) else rows[id] = row
+                    }
+                    rows.values.sortedWith(compareByDescending<Channel> { it.time }.thenBy { it.name.lowercase() }.thenBy { it.id })
+                }
+                if (client !== c) return@withLock
+                channels = result
+                loadingRooms = result.isEmpty() && !receivedInitialSync
+                openPendingRoom()
+            }
+        }
+    }
+
+    private fun openPendingRoom() {
         channels.find { it.id == pendingRoom }?.let {
             pendingRoom = null
             open(it)
@@ -182,7 +214,13 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         if (!foreground || sync != null) return
         sync = c.syncV2(SyncSettingsV2(), object : SyncListenerV2 {
             override fun onUpdate(response: SyncResponseV2) {
-                viewModelScope.launch { if (client === c && foreground) refreshRooms(c) }
+                val updated = (response.rooms.joined + response.rooms.left).toSet()
+                viewModelScope.launch {
+                    if (client === c && foreground) {
+                        receivedInitialSync = true
+                        if (updated.isNotEmpty() || pendingRoom != null || loadingRooms) refreshRooms(c, updated)
+                    }
+                }
             }
         })
     }
@@ -203,13 +241,14 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     fun openNotification(id: String) {
         if (room?.id == id) return
         pendingRoom = id
-        client?.let(::refreshRooms)
+        openPendingRoom()
     }
 
-    fun open(target: Channel) {
+    internal fun open(target: Channel) {
         getApplication<Application>().getSystemService(NotificationManager::class.java).cancel(target.id, 1)
         back()
         room = target
+        loadingConversation = true
         viewModelScope.launch {
             try {
                 val t = client?.getRoom(target.id)?.use { r -> matrixIo { r.timeline() } } ?: return@launch
@@ -230,17 +269,62 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 matrixIo { t.paginateBackwards(30u) }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (room === target) status = "Couldn’t load this conversation." }
+            finally { if (room === target) loadingConversation = false }
         }
     }
 
-    fun send(text: String, sent: () -> Unit) = action("Message could not be queued.") {
+    internal fun send(text: String, replyTo: String?, file: PickedFile?, sent: () -> Unit) = action("Couldn’t send. Your draft is still here.") {
         val current = checkNotNull(timeline)
-        matrixIo { current.send(messageEventContentFromMarkdown(text)).close() }
+        val c = checkNotNull(client)
+        matrixIo {
+            if (file != null) {
+                val app = getApplication<Application>()
+                file.send(app.contentResolver, app.cacheDir, c.getMaxMediaUploadSize(), current, text, replyTo)
+            } else messageEventContentFromMarkdown(text).use { msg ->
+                if (replyTo == null) current.send(msg).close() else current.sendReply(msg, replyTo).close()
+            }
+        }
         if (timeline === current) sent()
+    }
+
+    suspend fun avatar(url: String): Bitmap? {
+        val c = client ?: return null
+        avatars.get(url)?.let { return it }
+        val bitmap = try {
+            matrixIo {
+                val bytes = MediaSource.fromUrl(url).use { c.getMediaThumbnail(it, 96u, 96u) }
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                opts.inJustDecodeBounds = false
+                opts.inSampleSize = 1
+                while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 192) opts.inSampleSize *= 2
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        if (client !== c) return null
+        bitmap?.let { avatars.put(url, it) }
+        return bitmap
+    }
+
+    fun readThrough(eventId: String) {
+        val t = timeline ?: return
+        val c = client ?: return
+        val id = room?.id ?: return
+        viewModelScope.launch {
+            try {
+                val marked = channels.find { it.id == id }?.markedUnread == true
+                matrixIo {
+                    t.sendReadReceipt(ReceiptType.READ_PRIVATE, eventId)
+                    if (marked) c.getRoom(id)?.use { it.setUnreadFlag(false) }
+                }
+                if (client === c) refreshRooms(c, setOf(id))
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Retry when revisiting. */ }
+        }
     }
 
     fun back() {
         room = null
+        loadingConversation = false
         listener?.cancel()
         listener?.close()
         listener = null
@@ -264,6 +348,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         verified = false
         pendingRoom = null
         channels = emptyList()
+        avatars.evictAll()
+        receivedInitialSync = false
+        loadingRooms = true
         if (id != null) MatrixPush.forget(getApplication(), id)
     }
 
@@ -287,19 +374,6 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             client.urlForOauth(config, null, null, null, null).use { it.loginUrl() }
         }
     }
-}
-
-private fun TimelineItem.line(): ChatLine? = use {
-    val event = it.asEvent() ?: return null
-    try {
-        val kind = (event.content as? TimelineItemContent.MsgLike)?.content?.kind ?: return null
-        val body = when (kind) {
-            is MsgLikeKind.Message -> kind.content.body
-            is MsgLikeKind.UnableToDecrypt -> "Waiting for encryption keys…"
-            else -> return null
-        }
-        ChatLine(event.sender, body, event.localSendState is EventSendState.SendingFailed)
-    } finally { event.destroy() }
 }
 
 // Keep a slot for virtual and non-message items: SDK indexes include them.

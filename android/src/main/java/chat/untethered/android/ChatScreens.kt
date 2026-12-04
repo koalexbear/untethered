@@ -1,0 +1,299 @@
+package chat.untethered.android
+
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.CancellationException
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+// Desktop Dark, from rust-client/src/palette.rs. Keep distinct surfaces for navigation, chat and input.
+internal val Rail = Color(0xff1e1f22)
+internal val Side = Color(0xff2b2d31)
+internal val Chat = Color(0xff313338)
+internal val Input = Color(0xff383a40)
+internal val Accent = Color(0xff5865f2)
+internal val BrandText = Color(0xffb7bcff)
+internal val Strong = Color(0xfff2f3f5)
+internal val Normal = Color(0xffdbdee1)
+internal val Muted = Color(0xffb5bac1)
+private val Rule = Color(0xff45474e)
+private val hues = listOf(0xff5865a1, 0xff337a79, 0xff95613d, 0xff865b89, 0xff536bab).map { Color(it) }
+internal val chatColors = darkColorScheme(primary = BrandText, onPrimary = Rail, primaryContainer = Accent,
+    onPrimaryContainer = Color.White, surface = Chat, background = Rail, surfaceVariant = Input,
+    surfaceContainerHigh = Side, onSurface = Normal, onSurfaceVariant = Muted, outline = Muted, outlineVariant = Rule)
+
+@Composable internal fun Kicker(text: String, color: Color = Muted) {
+    Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+}
+
+@Composable private fun Face(chat: ChatModel, name: String, url: String?, size: Dp, channel: Boolean = false) {
+    val bitmap by produceState<android.graphics.Bitmap?>(null, chat.user, url) {
+        value = null
+        if (url != null) value = chat.avatar(url)
+    }
+    val hash = remember(name) { name.toByteArray().sumOf { it.toInt() and 255 } }
+    val initials = remember(name) { name.trim().split(Regex("\\s+")).take(2)
+        .joinToString("") { it.codePoints().findFirst().orElse(-1).let { cp ->
+            if (cp < 0) "" else String(Character.toChars(cp))
+        } }.uppercase(Locale.getDefault()) }
+    Box(Modifier.size(size).clip(if (channel) RoundedCornerShape(12.dp) else CircleShape)
+        .background(if (channel) Input else hues[hash % hues.size]).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center) {
+        val image = bitmap
+        if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text(if (channel) "#" else initials, color = if (channel) Muted else Color.White,
+            fontSize = (size.value * if (channel) .60f else .39f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+private val clockFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+private val dayFormat = DateTimeFormatter.ofPattern("EEE, MMM d")
+private fun localTime(time: Long) = Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())
+private fun dayLabel(day: LocalDate): String = when (day) {
+    LocalDate.now() -> "Today"
+    LocalDate.now().minusDays(1) -> "Yesterday"
+    else -> day.format(if (day.year == LocalDate.now().year) dayFormat else DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+}
+
+private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DMs"), Unread("Unread") }
+
+@Composable internal fun ColumnScope.Inbox(chat: ChatModel, account: () -> Unit) {
+    var filter by rememberSaveable { mutableStateOf(InboxFilter.All) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val visible = remember(chat.channels, filter, query) { chat.channels.filter {
+        it.name.contains(query.trim(), ignoreCase = true) && when (filter) {
+            InboxFilter.All -> true
+            InboxFilter.Direct -> it.direct
+            InboxFilter.Unread -> it.hasUnread
+        }
+    } }
+    BackHandler(searching) { searching = false; query = "" }
+    Column(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.untethered), null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Kicker("UNTETHERED", BrandText)
+                Text("Rooms", color = Strong, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            }
+            IconButton(onClick = { searching = !searching; query = "" }) {
+                Icon(if (searching) Icons.Default.Close else Icons.Default.Search, if (searching) "Close search" else "Search rooms")
+            }
+            IconButton(onClick = account) {
+                Icon(Icons.Default.AccountCircle, "Account", tint = Muted, modifier = Modifier.size(28.dp))
+            }
+        }
+        if (searching) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+            label = { Text("Search rooms") }, singleLine = true)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InboxFilter.entries.forEach { option ->
+                val selected = filter == option
+                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab) { filter = option }
+                    .semantics { this.selected = selected }, contentAlignment = Alignment.Center) {
+                    Text(option.label, Modifier.background(if (selected) Accent else Side, RoundedCornerShape(9.dp))
+                        .padding(horizontal = 15.dp, vertical = 7.dp), color = if (selected) Color.White else Muted,
+                        fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 5.dp),
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Kicker(when (filter) { InboxFilter.All -> "CONVERSATIONS"; InboxFilter.Direct -> "DIRECT MESSAGES"; InboxFilter.Unread -> "UNREAD" })
+        if (visible.isNotEmpty()) Kicker("${visible.size}")
+    }
+    if (visible.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(when {
+            chat.loadingRooms -> "Loading your rooms…"
+            query.isNotBlank() -> "No rooms match “${query.trim()}”."
+            filter == InboxFilter.Unread -> "You’re all caught up."
+            filter == InboxFilter.Direct -> "No direct messages yet."
+            else -> "No joined rooms yet."
+        }, color = Muted)
+    } else key(filter, query) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+            items(visible, key = { it.id }) { channel -> RoomRow(chat, channel) }
+        }
+    }
+}
+
+@Composable private fun RoomRow(chat: ChatModel, room: Channel) {
+    Row(Modifier.fillMaxWidth().clickable { chat.open(room) }.padding(start = 6.dp, end = 16.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(10.dp)) {
+            if (room.hasUnread) Box(Modifier.size(5.dp).background(Strong, CircleShape))
+        }
+        Face(chat, room.name, room.avatar, 44.dp, channel = !room.direct)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(room.name, color = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontSize = 16.sp, fontWeight = if (room.hasUnread) FontWeight.Bold else FontWeight.Medium)
+            Text(room.preview.ifBlank { if (room.direct) "Direct message" else "Room" },
+                color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (room.time > 0) {
+                val stamp = localTime(room.time)
+                Text(if (stamp.toLocalDate() == LocalDate.now()) stamp.format(clockFormat) else dayLabel(stamp.toLocalDate()),
+                    fontSize = 11.sp, color = Muted)
+            }
+            if (room.hasUnread) {
+                val count = if (room.mentions > 0u) room.mentions else room.unread
+                val label = when { count > 99u -> "99+"; count > 0u -> "$count"; else -> "•" }
+                Text(label, Modifier.background(if (room.mentions > 0u) Color(0xffb62941) else Input, CircleShape)
+                    .padding(horizontal = 7.dp).semantics { contentDescription = if (room.mentions > 0u) "$count mentions" else "Unread: $label" },
+                    color = Strong, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable internal fun ColumnScope.Conversation(chat: ChatModel) {
+    val room = chat.room ?: return
+    val current = chat.channels.firstOrNull { it.id == room.id } ?: room
+    var draft by rememberSaveable { mutableStateOf("") }
+    var replyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var uri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val context = LocalContext.current
+    val picked by produceState<PickedFile?>(null, uri) {
+        value = null
+        val source = uri ?: return@produceState
+        try { value = matrixIo { PickedFile.inspect(context.contentResolver, source) } }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { chat.status = "Couldn’t open that file. Choose it again."; uri = null }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) uri = it }
+    BackHandler { chat.back() }
+    Row(Modifier.fillMaxWidth().background(Side).padding(end = 16.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = chat::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to rooms") }
+        Face(chat, current.name, current.avatar, 36.dp, !current.direct)
+        Column(Modifier.padding(start = 10.dp)) {
+            Text(current.name, color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (current.direct) "Direct message" else "Text channel", color = Muted, fontSize = 12.sp)
+        }
+    }
+    val list = rememberLazyListState()
+    val newest = chat.lines.lastOrNull { it.eventId != null }?.eventId
+    val atBottom by remember { derivedStateOf { !list.canScrollBackward } }
+    LaunchedEffect(room.id, newest, atBottom) { if (atBottom && newest != null) chat.readThrough(newest) }
+    if (chat.lines.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(if (chat.loadingConversation) "Loading messages…" else "No messages to show", color = Muted)
+    } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
+        contentPadding = PaddingValues(vertical = 10.dp)) {
+        val lines = chat.lines
+        items(lines.size, key = { lines[lines.lastIndex - it].id }) { index ->
+            val i = lines.lastIndex - index
+            // A reverse-layout list reverses sibling placeables too; keep the date above its message.
+            Column { MessageRow(chat, lines[i], lines.getOrNull(i - 1)) { replyId = lines[i].eventId } }
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        val target = chat.lines.find { replyId != null && it.eventId == replyId }
+        if (replyId != null) ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { replyId = null }
+        if (uri != null) ComposerNote("Attachment", picked?.name ?: "Opening file…", "Remove attachment") { uri = null }
+        Row(Modifier.fillMaxWidth().background(Input, RoundedCornerShape(16.dp)), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(enabled = !chat.busy, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
+            BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(vertical = 12.dp)
+                .semantics { contentDescription = "Message" }, maxLines = 5,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Strong), cursorBrush = SolidColor(BrandText),
+                decorationBox = { field -> Box {
+                    if (draft.isEmpty()) Text(if (uri != null) "Add a caption" else "Message ${if (current.direct) "" else "#"}${current.name}",
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
+                    field()
+                } })
+            val ready = !chat.busy && (if (uri == null) draft.isNotBlank() else picked != null)
+            IconButton(enabled = ready, onClick = {
+                val text = draft; val file = picked; val reply = replyId
+                chat.send(text, reply, file) {
+                    if (draft == text) draft = ""
+                    if (replyId == reply) replyId = null
+                    if (uri == file?.uri) uri = null
+                }
+            }) {
+                Box(Modifier.size(32.dp).background(if (ready) Accent else Side, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.AutoMirrored.Filled.Send, "Send", Modifier.size(18.dp), tint = if (ready) Color.White else Muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun ComposerNote(title: String, detail: String, action: String, remove: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = BrandText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = remove) { Icon(Icons.Default.Close, action, Modifier.size(18.dp)) }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, reply: () -> Unit) {
+    val stamp = localTime(line.time)
+    val newDay = previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate()
+    val header = newDay || line.quote != null || previous?.sender != line.sender || line.time - previous.time > 300_000
+    var menu by remember { mutableStateOf(false) }
+    if (newDay) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        HorizontalDivider(Modifier.weight(1f), color = Rule)
+        Kicker(dayLabel(stamp.toLocalDate()))
+        HorizontalDivider(Modifier.weight(1f), color = Rule)
+    }
+    Row(Modifier.fillMaxWidth().then(if (line.canReply) Modifier.combinedClickable(
+        onLongClickLabel = "Reply", onLongClick = { menu = true }, onClick = { menu = true }) else Modifier)
+        .padding(start = 14.dp, end = 16.dp, top = if (header) 8.dp else 1.dp, bottom = 2.dp)) {
+        if (header) Face(chat, line.name, line.avatar, 36.dp) else Spacer(Modifier.width(36.dp))
+        Column(Modifier.padding(start = 10.dp)) {
+            if (line.quote != null) Text("↳  ${line.quote.name}  ·  ${line.quote.body}", color = Muted,
+                fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (header) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(line.name, Modifier.weight(1f, fill = false), color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stamp.format(clockFormat), color = Muted, fontSize = 11.sp)
+            }
+            if (line.fileName != null) {
+                Row(Modifier.background(Side, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Kicker("FILE", BrandText)
+                    Text(line.fileName, color = Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (line.fileName != line.text) Text(line.text, style = MaterialTheme.typography.bodyLarge, color = Normal)
+            if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Reply") }, onClick = { menu = false; reply() })
+            }
+        }
+    }
+}

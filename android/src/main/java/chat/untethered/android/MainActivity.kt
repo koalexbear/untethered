@@ -12,14 +12,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -35,16 +41,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null || intent.action == MatrixPush.OPEN_ROOM) receive(intent)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xffbcc2ff),
-                background = Color(0xff1a1b1e), surface = Color(0xff202126))) {
-                Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (chat.status.isNotEmpty()) Text(chat.status, color = MaterialTheme.colorScheme.tertiary)
-                        when {
-                            chat.user == null -> Login(chat)
-                            chat.room != null -> Conversation(chat)
-                            else -> Rooms(chat, ::enablePush)
+            MaterialTheme(colorScheme = chatColors) {
+                Surface(Modifier.fillMaxSize(), color = Rail) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+                        .background(if (chat.room == null) Side else Chat)) {
+                        if (chat.status.isNotEmpty()) Text(chat.status, Modifier.fillMaxWidth().background(Input).padding(10.dp), color = Strong)
+                        key(chat.user) {
+                            val screens = rememberSaveableStateHolder()
+                            when {
+                                chat.user == null -> Login(chat)
+                                chat.room != null -> screens.SaveableStateProvider(chat.room!!.id) { Conversation(chat) }
+                                else -> screens.SaveableStateProvider("inbox") { Rooms(chat, ::enablePush) }
+                            }
                         }
                     }
                 }
@@ -98,29 +106,35 @@ class MainActivity : ComponentActivity() {
     var passwordMode by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("Untethered", style = MaterialTheme.typography.headlineLarge) }
-        item { Text("Sign in to your Matrix account") }
-        item { OutlinedTextField(server, { server = it }, label = { Text("Homeserver") }, singleLine = true,
-            placeholder = { Text("matrix.org") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)) }
-        if (chat.awaitingBrowser) {
-            item { Text("Finish signing in in your browser.") }
-            item { TextButton(onClick = chat::cancelBrowser) { Text("Cancel sign-in") } }
-        } else {
-            if (passwordMode) {
-                item { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Username") }) }
-                item { OutlinedTextField(password, { password = it }, singleLine = true, label = { Text("Password") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)) }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Accent, Rail)))
+        .verticalScroll(rememberScrollState()).padding(20.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().background(Chat, RoundedCornerShape(16.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Kicker("UNTETHERED", BrandText)
+            Text("Welcome back", style = MaterialTheme.typography.headlineMedium, color = Strong, fontWeight = FontWeight.Bold)
+            Text("Sign in to your Matrix account", color = Muted)
+            OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), label = { Text("Homeserver") }, singleLine = true,
+                placeholder = { Text("matrix.org") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            if (chat.awaitingBrowser) {
+                Text("Finish signing in in your browser.")
+                TextButton(onClick = chat::cancelBrowser) { Text("Cancel sign-in") }
+            } else {
+                if (passwordMode) {
+                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") })
+                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                }
+                Button(modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Strong),
+                    enabled = !chat.busy && server.isNotBlank() && (!passwordMode || (name.isNotBlank() && password.isNotEmpty())),
+                    onClick = {
+                        if (passwordMode) { chat.login(server, name, password); password = "" }
+                        else chat.login(server, null, null)
+                    }) { Text(if (passwordMode) "Sign in" else "Continue in browser") }
+                TextButton(onClick = { passwordMode = !passwordMode }) {
+                    Text(if (passwordMode) "Use browser sign-in" else "Use password instead")
+                }
             }
-            item { Button(enabled = !chat.busy && server.isNotBlank() &&
-                (!passwordMode || (name.isNotBlank() && password.isNotEmpty())), onClick = {
-                if (passwordMode) { chat.login(server, name, password); password = "" }
-                else chat.login(server, null, null)
-            }) { Text(if (passwordMode) "Sign in" else "Continue in browser") } }
-            item { TextButton(onClick = { passwordMode = !passwordMode }) {
-                Text(if (passwordMode) "Use browser sign-in" else "Use password instead")
-            } }
         }
     }
 }
@@ -130,67 +144,37 @@ class MainActivity : ComponentActivity() {
     var key by remember { mutableStateOf("") }
     var useRecoveryKey by rememberSaveable { mutableStateOf(false) }
     BackHandler(settings) { settings = false }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(if (settings) "Account" else "Rooms", style = MaterialTheme.typography.headlineMedium)
-        TextButton(onClick = { settings = !settings }) { Text(if (settings) "Rooms" else "Account") }
+    if (!settings) {
+        Inbox(chat) { settings = true }
+        return
     }
-    if (settings) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Text(chat.user.orEmpty()) }
-            item { Text(if (chat.verified) "Device verified" else "Verify this device") }
-            if (!chat.verified) {
-                item { Button(enabled = !chat.busy, onClick = { chat.emojiVerification?.request() }) { Text("Verify with another device") } }
-                item { TextButton(onClick = { useRecoveryKey = !useRecoveryKey; key = "" }) {
-                    Text(if (useRecoveryKey) "Hide recovery key" else "Use recovery key instead")
-                } }
-                if (useRecoveryKey) {
-                    item { OutlinedTextField(key, { key = it }, singleLine = true, label = { Text("Recovery key") },
-                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)) }
-                    item { Button(enabled = key.isNotBlank() && !chat.busy, onClick = { chat.recover(key); key = "" }) { Text("Verify device") } }
-                }
-            }
-            item { TextButton(onClick = push) { Text("Enable notifications") } }
-            item {
-                val updates = remember(chat.user) { chat.account.pushVault.observe("${chat.account.profile}-push-status") }
-                val pushStatus by updates.collectAsState(initial = null)
-                pushStatus?.let { Text(it) }
-            }
-            item { TextButton(enabled = !chat.busy, onClick = chat::logout) { Text("Sign out") } }
-        }
-    } else {
-        if (chat.channels.isEmpty()) Text("No joined rooms yet.")
-        LazyColumn(Modifier.weight(1f)) {
-            items(chat.channels, key = { it.id }) { channel ->
-                TextButton(onClick = { chat.open(channel) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(channel.name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
-                }
-                HorizontalDivider()
+    Row(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Column { Kicker("UNTETHERED", BrandText); Text("Account", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Strong) }
+        TextButton(onClick = { settings = false }) { Text("Rooms") }
+    }
+    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Text(chat.user.orEmpty(), color = Strong, style = MaterialTheme.typography.titleMedium) }
+        item { Kicker("DEVICE SECURITY") }
+        item { Text(if (chat.verified) "Device verified" else "Verify this device") }
+        if (!chat.verified) {
+            item { Button(enabled = !chat.busy, onClick = { chat.emojiVerification?.request() }) { Text("Verify with another device") } }
+            item { TextButton(onClick = { useRecoveryKey = !useRecoveryKey; key = "" }) {
+                Text(if (useRecoveryKey) "Hide recovery key" else "Use recovery key instead")
+            } }
+            if (useRecoveryKey) {
+                item { OutlinedTextField(key, { key = it }, singleLine = true, label = { Text("Recovery key") },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)) }
+                item { Button(enabled = key.isNotBlank() && !chat.busy, onClick = { chat.recover(key); key = "" }) { Text("Verify device") } }
             }
         }
-    }
-}
-
-@Composable private fun ColumnScope.Conversation(chat: ChatModel) {
-    val room = chat.room ?: return
-    var draft by rememberSaveable(room.id) { mutableStateOf("") }
-    BackHandler { chat.back() }
-    TextButton(onClick = chat::back) { Text("‹  Rooms") }
-    Text(room.name, style = MaterialTheme.typography.titleLarge)
-    LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true,
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(chat.lines.asReversed()) { line ->
-            Column {
-                Text(line.author, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(line.text)
-                if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error)
-            }
+        item { HorizontalDivider(); Spacer(Modifier.height(16.dp)); Kicker("NOTIFICATIONS") }
+        item { TextButton(onClick = push) { Text("Enable notifications") } }
+        item {
+            val updates = remember(chat.user) { chat.account.pushVault.observe("${chat.account.profile}-push-status") }
+            val pushStatus by updates.collectAsState(initial = null)
+            pushStatus?.let { Text(it) }
         }
-    }
-    Row {
-        OutlinedTextField(draft, { draft = it }, Modifier.weight(1f), maxLines = 4, label = { Text("Message") })
-        TextButton(enabled = !chat.busy && draft.isNotBlank(), onClick = {
-            val text = draft
-            chat.send(text) { if (draft == text) draft = "" }
-        }) { Text("Send") }
+        item { TextButton(enabled = !chat.busy, onClick = chat::logout) { Text("Sign out") } }
     }
 }
