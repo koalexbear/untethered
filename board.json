@@ -959,6 +959,11 @@
      "at": "2026-12-04T14:07:15Z",
      "by": "android-chat-prototype",
      "text": "[AND-13] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android roadmap on same branch, using Matrix pack and profile formats."
+    },
+    {
+     "at": "2026-12-04T14:21:18Z",
+     "by": "android-chat-prototype",
+     "text": "AND-14 and AND-16: Android call lifecycle, MatrixRTC media and screen sharing in the existing Android branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -969,7 +974,7 @@
    ],
    "status": "review",
    "title": "Android account registration, recovery and sessions",
-   "updated": "2026-12-04T14:07:09Z",
+   "updated": "2026-12-04T14:21:18Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-12": {
