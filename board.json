@@ -73,6 +73,11 @@
      "at": "2026-12-04T12:41:47Z",
      "by": "android-chat-prototype",
      "text": "[AND-08] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/MessageSearch.kt: Same Android branch: search/index controls and result navigation."
+    },
+    {
+     "at": "2026-12-04T12:53:52Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -83,7 +88,7 @@
    ],
    "status": "review",
    "title": "Open and save received Matrix media on Android",
-   "updated": "2026-12-04T12:41:33Z",
+   "updated": "2026-12-04T12:53:52Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-02": {
