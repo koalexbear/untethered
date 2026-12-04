@@ -10,9 +10,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade",
-   "updated": "2026-12-04T19:45:43Z",
+   "updated": "2026-12-04T20:26:46Z",
    "worktree": ".opencode/worktrees/android-parity-finish"
   },
   "browser-docker": {
