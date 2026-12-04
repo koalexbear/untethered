@@ -34,7 +34,7 @@ import org.unifiedpush.android.connector.UnifiedPush
 class MainActivity : ComponentActivity() {
     private val chat by viewModels<ChatModel>()
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) pickDistributor() else chat.status = "Notifications are off."
+        if (allowed) pickDistributor() else chat.status = "Notifications are off. Allow notifications in Android’s app settings to receive alerts."
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,11 +92,19 @@ class MainActivity : ComponentActivity() {
 
     private fun pickDistributor() {
         val id = chat.account.profile ?: return
-        UnifiedPush.tryUseCurrentOrDefaultDistributor(this) { ok ->
-            if (ok) {
-                UnifiedPush.register(this, id, "Untethered messages")
-                chat.status = "Requested push notifications."
-            } else chat.status = "Install a Matrix-compatible UnifiedPush distributor such as ntfy, then try again."
+        val choices = UnifiedPush.getDistributors(this)
+        fun register(distributor: String) {
+            if (chat.account.profile != id) return
+            UnifiedPush.saveDistributor(this, distributor)
+            chat.account.pushVault.write("$id-push-off", null)
+            chat.account.pushVault.write("$id-push-status", "Waiting for the distributor’s endpoint…")
+            UnifiedPush.register(this, id, "Untethered messages")
+        }
+        when (choices.size) {
+            0 -> chat.status = "Install a Matrix-compatible UnifiedPush distributor such as ntfy, then try again."
+            1 -> register(choices.single())
+            else -> android.app.AlertDialog.Builder(this).setTitle("Choose push distributor")
+                .setItems(choices.toTypedArray()) { _, index -> register(choices[index]) }.show()
         }
     }
 }
@@ -170,6 +178,10 @@ class MainActivity : ComponentActivity() {
         }
         item { HorizontalDivider(); Spacer(Modifier.height(16.dp)); Kicker("NOTIFICATIONS") }
         item { TextButton(onClick = push) { Text("Enable notifications") } }
+        item {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            TextButton(onClick = { chat.account.profile?.let { MatrixPush.disable(context, it) } }) { Text("Disable notifications") }
+        }
         item {
             val updates = remember(chat.user) { chat.account.pushVault.observe("${chat.account.profile}-push-status") }
             val pushStatus by updates.collectAsState(initial = null)
