@@ -98,6 +98,34 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory rust-client/web/dist
 
 Open `http://127.0.0.1:8080`.
 
+### Run the browser client in Docker
+
+From the repository root on the VPS:
+
+```sh
+docker build -t untethered-web .
+docker run -d --name untethered-web --restart unless-stopped \
+  -p 127.0.0.1:8080:80 untethered-web
+```
+
+Open `http://127.0.0.1:8080` for local testing. For a public demo, configure your
+HTTPS reverse proxy to serve a dedicated hostname from the root path (`/`) and
+forward requests to `http://127.0.0.1:8080`. Keep that hostname stable so
+returning browsers can find their existing Matrix session and encryption keys.
+
+For example, point `demo.example.com` at the VPS and use this Caddyfile entry:
+
+```caddyfile
+demo.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+The image serves the client, including its worker and browser sign-in callback.
+The browser connects directly to the chosen Matrix homeserver, which needs
+Simplified Sliding Sync and browser-compatible CORS. Visitors can use the
+built-in preview or sign in with their own Matrix account.
+
 ## Sign in and recover history
 
 In the preview, try switching channels or sending a message (Enter sends;
