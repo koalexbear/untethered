@@ -1,41 +1,5 @@
 {
  "claims": {
-  "AND-14": {
-   "branch": "android-chat-prototype",
-   "claimed": "2026-12-04T14:21:24Z",
-   "notes": [
-    {
-     "at": "2026-12-04T14:21:26Z",
-     "by": "android-chat-prototype",
-     "text": "AND-16 will share the Android call media and controls with this claim for screen projection and remote video."
-    },
-    {
-     "at": "2026-12-04T14:21:28Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-16] shares android, docs/android-roadmap.md, docs/android.md: Integrating screen projection into the AND-14 call in the same branch."
-    },
-    {
-     "at": "2026-12-04T15:13:06Z",
-     "by": "android-chat-prototype",
-     "text": "AND-15: continuing group/quiet voice, participant controls and native Android/Linux interop on this branch."
-    },
-    {
-     "at": "2026-12-04T15:13:11Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-15] shares android, docs/android-roadmap.md, docs/android.md: Same Android branch, extending current MatrixRTC controls for AND-15 and testing with the native Linux peer."
-    }
-   ],
-   "owner": "android-chat-prototype",
-   "paths": [
-    "android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Android encrypted MatrixRTC calls and native media",
-   "updated": "2026-12-04T16:26:51Z",
-   "worktree": ".opencode/worktrees/android-chat-prototype"
-  },
   "AND-15": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T15:13:11Z",
@@ -1381,6 +1345,15 @@
    "owner": "android-chat-prototype",
    "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
    "title": "Android image packs, stickers and community appearance"
+  },
+  {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T14:21:24Z",
+   "finished": "2026-12-04T16:42:54Z",
+   "id": "AND-14",
+   "owner": "android-chat-prototype",
+   "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
+   "title": "Android encrypted MatrixRTC calls and native media"
   }
  ]
 }
