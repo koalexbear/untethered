@@ -739,7 +739,13 @@
   "AND-11": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T13:36:35Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T13:50:30Z",
+     "by": "android-chat-prototype",
+     "text": "AND-12: Android room creation, permissions and moderation in room/space settings and message actions."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/src/main/java/chat/untethered/android",
@@ -748,7 +754,7 @@
    ],
    "status": "review",
    "title": "Android account registration, recovery and sessions",
-   "updated": "2026-12-04T13:49:37Z",
+   "updated": "2026-12-04T13:50:30Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
