@@ -445,6 +445,11 @@
      "at": "2026-12-04T14:07:15Z",
      "by": "android-chat-prototype",
      "text": "[AND-13] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android roadmap on same branch, using Matrix pack and profile formats."
+    },
+    {
+     "at": "2026-12-04T14:21:03Z",
+     "by": "android-chat-prototype",
+     "text": "AND-14 and AND-16: Android call lifecycle, MatrixRTC media and screen sharing in the existing Android branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -456,7 +461,7 @@
    ],
    "status": "review",
    "title": "Android invites, joins, direct conversations and blocking",
-   "updated": "2026-12-04T14:06:54Z",
+   "updated": "2026-12-04T14:21:03Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-05": {
