@@ -58,6 +58,11 @@
      "at": "2026-12-04T12:35:14Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
+    },
+    {
+     "at": "2026-12-04T12:35:25Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-07] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/Discussions.kt, android/src/main/java/chat/untethered/android/MessageActions.kt: Same owner/Android branch: threads, pins, polls."
     }
    ],
    "owner": "android-chat-prototype",
@@ -146,6 +151,11 @@
      "at": "2026-12-04T12:35:16Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
+    },
+    {
+     "at": "2026-12-04T12:35:25Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-07] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/MessageActions.kt: Same owner/Android branch: threads, pins, polls."
     }
    ],
    "owner": "android-chat-prototype",
@@ -190,6 +200,11 @@
      "at": "2026-12-04T12:35:18Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
+    },
+    {
+     "at": "2026-12-04T12:35:25Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-07] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/Discussions.kt, android/src/main/java/chat/untethered/android/MessageActions.kt: Same owner/Android branch: threads, pins, polls."
     }
    ],
    "owner": "android-chat-prototype",
@@ -222,6 +237,11 @@
      "at": "2026-12-04T12:35:20Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
+    },
+    {
+     "at": "2026-12-04T12:35:25Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-07] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same owner/Android branch: threads, pins, polls."
     }
    ],
    "owner": "android-chat-prototype",
@@ -246,6 +266,11 @@
      "at": "2026-12-04T12:35:23Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
+    },
+    {
+     "at": "2026-12-04T12:35:25Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-07] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same owner/Android branch: threads, pins, polls."
     }
    ],
    "owner": "android-chat-prototype",
@@ -259,6 +284,24 @@
    "status": "review",
    "title": "Android spaces and ordered channel navigation",
    "updated": "2026-12-04T12:35:23Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-07": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T12:35:25Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android/Account.kt",
+    "android/src/main/java/chat/untethered/android/ChatModel.kt",
+    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
+    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
+    "android/src/main/java/chat/untethered/android/Discussions.kt",
+    "android/src/main/java/chat/untethered/android/MessageActions.kt"
+   ],
+   "status": "working",
+   "title": "Android threads, pins and polls",
+   "updated": "2026-12-04T12:35:25Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -329,6 +372,11 @@
      "at": "2026-12-04T12:35:12Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
+    },
+    {
+     "at": "2026-12-04T12:35:25Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-07] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/Discussions.kt, android/src/main/java/chat/untethered/android/MessageActions.kt: Same owner/Android branch: threads, pins, polls."
     }
    ],
    "owner": "android-chat-prototype",
