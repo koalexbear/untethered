@@ -314,7 +314,13 @@
   "AND-07": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T12:35:25Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T12:41:45Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/src/main/java/chat/untethered/android/Account.kt",
@@ -326,7 +332,7 @@
    ],
    "status": "review",
    "title": "Android threads, pins and polls",
-   "updated": "2026-12-04T12:41:28Z",
+   "updated": "2026-12-04T12:41:45Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
