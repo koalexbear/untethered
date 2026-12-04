@@ -551,6 +551,11 @@
      "at": "2026-12-04T13:16:33Z",
      "by": "android-chat-prototype",
      "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
+    },
+    {
+     "at": "2026-12-04T13:28:22Z",
+     "by": "android-chat-prototype",
+     "text": "AND-10 will increment only the emulator preview version in android/build.gradle.kts."
     }
    ],
    "owner": "android-chat-prototype",
@@ -561,7 +566,7 @@
    ],
    "status": "review",
    "title": "Android media transfers, photo editing, playback and voice messages",
-   "updated": "2026-12-04T13:16:29Z",
+   "updated": "2026-12-04T13:28:22Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-10": {
