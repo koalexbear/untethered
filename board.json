@@ -40,27 +40,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "vaapi-share-frames": {
-   "branch": "vaapi-share-frames",
-   "claimed": "2026-12-04T08:29:15Z",
-   "notes": [
-    {
-     "at": "2026-12-04T08:38:22Z",
-     "by": "vaapi-share-frames",
-     "text": "2642626: baseline failed byte comparison on padded I420 and the picture-order wrap test; patch passed both, plus periodic/requested IDR and retry checks. The host has no AMD GPU, so the reported stream still needs hardware confirmation."
-    }
-   ],
-   "owner": "vaapi-share-frames",
-   "paths": [
-    "rust-client/vendor/webrtc-sys/build.rs",
-    "rust-client/vendor/webrtc-sys/src/vaapi",
-    "scripts/qa_vaapi_frames.cpp"
-   ],
-   "status": "review",
-   "title": "Correct VA-API frame uploads and keyframe reporting for screen shares",
-   "updated": "2026-12-04T08:38:22Z",
-   "worktree": ".opencode/worktrees/vaapi-share-frames"
   }
  },
  "done": [
@@ -1152,6 +1131,15 @@
    "owner": "voice-chat-dock",
    "result": "Merged as 10586ff and verified on origin/main. Voice-room, group-DM and direct-video QA passed; 601 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.",
    "title": "Explicit voice-room text chat and docked chat alongside calls"
+  },
+  {
+   "branch": "vaapi-share-frames",
+   "claimed": "2026-12-04T08:29:15Z",
+   "finished": "2026-12-04T08:48:54Z",
+   "id": "vaapi-share-frames",
+   "owner": "vaapi-share-frames",
+   "result": "Merged as 2642626 and verified on origin/main. Frame layout, picture order and keyframe tests passed, as did 601 Rust tests, formatting, Clippy, Windows and WebAssembly. AMD hardware playback remains unverified.",
+   "title": "Correct VA-API frame uploads and keyframe reporting for screen shares"
   }
  ]
 }

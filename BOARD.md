@@ -5,10 +5,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| vaapi-share-frames | Correct VA-API frame uploads and keyframe reporting for screen shares | vaapi-share-frames | `vaapi-share-frames` | review | 2026-12-04T08:38:22Z | `rust-client/vendor/webrtc-sys/build.rs`, `rust-client/vendor/webrtc-sys/src/vaapi`, `scripts/qa_vaapi_frames.cpp` |
 
 ## Done
 
+- 2026-12-04 **vaapi-share-frames** Correct VA-API frame uploads and keyframe reporting for screen shares (vaapi-share-frames): Merged as 2642626 and verified on origin/main. Frame layout, picture order and keyframe tests passed, as did 601 Rust tests, formatting, Clippy, Windows and WebAssembly. AMD hardware playback remains unverified.
 - 2026-12-03 **voice-chat-dock** Explicit voice-room text chat and docked chat alongside calls (voice-chat-dock): Merged as 10586ff and verified on origin/main. Voice-room, group-DM and direct-video QA passed; 601 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.
 - 2026-12-01 **annotation-comfort** Time-windowed density heatmap, annotation palette and cleanup controls (annotation-comfort): Merged as 3288a64 and verified on origin/main. Three-client annotation QA passed; 600 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.
 - 2026-12-01 **share-annotations** Screen share click pings, heatmaps and fading drawing tools with a personal opt-out (share-annotations): Fast-forwarded main to aaec614 and verified on origin/main. Three-client and direct-call annotation QA, Rust tests, formatting, Clippy, Windows and WebAssembly checks passed.
@@ -38,4 +38,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **m10-windows-voice** M10: record and send voice messages on Windows (opencode/m10-windows-voice): merged as 2bf9a6f and pushed to main; Windows executable tested under Wine for cancellation, microphone release and encrypted Element playback; native Windows capture unverified
 - 2026-11-29 **s5-web-push** S5: closed-tab Chromium notifications via Matrix WebPush (opencode/s5-web-push): merged as 97bfe6b and pushed to main; Synapse pusher registration/removal, Chromium closed-tab notification and click-through verified with local transport; public relay not verified
 - 2026-11-29 **m10-web-voice** Record and send Ogg Opus voice messages in Chromium (opencode/m10-web-voice): merged as eb6290f and pushed to main; encrypted Chromium Ogg Opus recording played with waveform and duration in Element Web; cancellation released the mic and sent nothing
-- 2026-11-29 **fix-sso-server-switch** Restore SSO discovery when switching homeservers (codex-j5): merged as 627b9dbc931a0ea31291f2bf95299b73568f8323; regression test and 462 Rust tests passed before rebase
