@@ -53,7 +53,7 @@
    ],
    "status": "working",
    "title": "Correct VA-API frame uploads and keyframe reporting for screen shares",
-   "updated": "2026-12-04T08:29:15Z",
+   "updated": "2026-12-04T08:37:17Z",
    "worktree": ".opencode/worktrees/vaapi-share-frames"
   }
  },
