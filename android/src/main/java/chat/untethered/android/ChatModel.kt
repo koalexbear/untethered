@@ -77,6 +77,23 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var nonce: String? = null
     private var client: Client? = null
     internal var mediaReader by mutableStateOf<MediaReader?>(null); private set
+    internal var transfers by mutableStateOf<MediaTransfers?>(null); private set
+    internal val transferKey: String get() = room?.id?.let(::draftKey).orEmpty()
+    internal var incomingFiles by mutableStateOf(emptyList<Uri>()); private set
+    internal fun shareInto(uris: List<Uri>) { incomingFiles = uris.filter { it.scheme == "content" }.distinct().take(10) }
+    internal fun dismissShare() { incomingFiles = emptyList() }
+    internal fun importShare(target: Channel) = action("Couldn’t open the shared files.") {
+        val files = mutableListOf<Uri>()
+        try {
+            val store = checkNotNull(drafts)
+            val existing = store.load(target.id)
+            require(existing.files.size + incomingFiles.size <= 10)
+            for (file in incomingFiles) files += StagedFiles.import(getApplication(), file)
+            store.save(target.id, existing.copy(files = existing.files + files.map(Uri::toString)))
+            dismissShare()
+            open(target)
+        } catch (e: Exception) { files.forEach { StagedFiles.discard(getApplication(), it) }; throw e }
+    }
     private var foreground = false
     private var sync: Job? = null
     private var verification: TaskHandle? = null
@@ -225,6 +242,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         }
         drafts = Drafts(getApplication(), checkNotNull(account.profile))
         mediaReader = MediaReader(getApplication(), c)
+        transfers = MediaTransfers(getApplication(), c, viewModelScope)
         viewModelScope.launch { matrixIo { MediaReader.expireShares(getApplication()) } }
         user = c.userId()
         emojiVerification = EmojiVerification(c, viewModelScope).also { it.listen() }
@@ -744,18 +762,22 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun send(input: RoomDraft, file: PickedFile?, sent: () -> Unit) = action("Couldn’t send. Your draft is still here.") {
+    internal fun send(input: RoomDraft, sent: () -> Unit) = action("Couldn’t send. Your draft is still here.") {
         val current = checkNotNull(timeline)
-        val c = checkNotNull(client)
-        matrixIo {
-            if (file != null) {
-                val app = getApplication<Application>()
-                file.send(app.contentResolver, app.cacheDir, c.getMaxMediaUploadSize(), current, input.text, input.reply)
-            } else input.contents().use { msg ->
-                if (input.reply == null) current.send(msg).close() else current.sendReply(msg, input.reply).close()
+        if (input.files.isNotEmpty()) {
+            val id = checkNotNull(room).id
+            val key = transferKey
+            val store = checkNotNull(drafts)
+            transfers?.start(id, threadRoot, input) { remaining ->
+                store.save(key, remaining)
+                if (transferKey == key) { draft = remaining; typingChanged(false) }
             }
+        } else {
+            matrixIo { input.contents().use { msg ->
+                if (input.reply == null) current.send(msg).close() else current.sendReply(msg, input.reply).close()
+            } }
+            if (timeline === current) sent()
         }
-        if (timeline === current) sent()
     }
 
     internal fun reaction(id: String, emoji: String) = action("Couldn’t update the reaction.") {
@@ -905,6 +927,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         emojiVerification?.close()
         emojiVerification = null
         client = null
+        transfers?.close()
+        transfers = null
         readingPlaces?.forget(getApplication())
         readingPlaces = null
         typingPreferenceJob?.cancel()
@@ -936,11 +960,13 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         receivedInitialSync = false
         loadingRooms = true
         if (id != null) MatrixPush.forget(getApplication(), id)
+        if (id != null) matrixIo { StagedFiles.clearProfile(getApplication(), id) }
     }
 
     override fun onCleared() {
         closeTimeline()
         readingPlaces?.close()
+        transfers?.close()
         backfill?.cancel(); backfill?.close()
         drafts?.close()
         stopSync()

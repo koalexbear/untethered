@@ -48,7 +48,7 @@ private val emojiNames = mapOf("smile" to "😄", "heart" to "❤️", "thumbsup
         }) { Text(if (kind == '@') "$label ($target)" else label) } }
     }
 }
-internal data class RoomDraft(val text: String = "", val reply: String? = null, val file: String? = null,
+internal data class RoomDraft(val text: String = "", val reply: String? = null, val files: List<String> = emptyList(),
                              val pills: List<Pill> = emptyList()) {
     // Keep picked ranges through arbitrary IME replacement. Retyping literal text after
     // deleting a mention never silently restores its Matrix notification.
@@ -108,7 +108,7 @@ internal class Drafts(context: Context, profile: String) {
             val entries = synchronized(lock) { pending.toMap() }
             for ((room, draft) in entries) {
                 val json = if (draft == RoomDraft()) null else JSONObject()
-                    .put("text", draft.text).put("reply", draft.reply).put("file", draft.file)
+                    .put("text", draft.text).put("reply", draft.reply).put("files", JSONArray(draft.files))
                     .put("pills", JSONArray(draft.pills.map { JSONArray(listOf(it.start, it.token, it.target)) }))
                 vault.write(key(room), json?.toString())
                 synchronized(lock) { if (pending[room] === draft) pending.remove(room) }
@@ -123,8 +123,9 @@ internal class Drafts(context: Context, profile: String) {
         synchronized(lock) { pending[room] } ?: vault.read(key(room))?.let {
             val json = JSONObject(it)
             val array = json.getJSONArray("pills")
-            RoomDraft(json.getString("text"), if (json.isNull("reply")) null else json.getString("reply"),
-                if (json.isNull("file")) null else json.getString("file"),
+            val files = json.optJSONArray("files")?.let { list -> (0 until list.length()).map(list::getString) }
+                ?: listOfNotNull(if (json.isNull("file")) null else json.getString("file"))
+            RoomDraft(json.getString("text"), if (json.isNull("reply")) null else json.getString("reply"), files,
                 (0 until array.length()).map { i -> array.getJSONArray(i).let { p -> Pill(p.getInt(0), p.getString(1), p.getString(2)) } })
         } ?: RoomDraft()
     }

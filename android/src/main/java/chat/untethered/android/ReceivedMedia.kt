@@ -3,6 +3,8 @@ package chat.untethered.android
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.util.LruCache
 import androidx.core.content.FileProvider
@@ -19,7 +21,8 @@ import java.util.UUID
 internal data class ReceivedMedia(
     val source: String, val name: String, val mime: String?, val size: ULong?,
     val image: Boolean = false, val thumbnail: String? = null,
-    val width: ULong? = null, val height: ULong? = null
+    val width: ULong? = null, val height: ULong? = null, val animated: Boolean = false,
+    val playable: Boolean = false, val waveform: List<Float> = emptyList()
 ) {
     val safeName: String get() = name.substringAfterLast('/').substringAfterLast('\\')
         .filterNot(Char::isISOControl).trim('.').ifBlank { "Attachment" }
@@ -31,10 +34,13 @@ internal data class ReceivedMedia(
 
 internal fun MessageType.receivedMedia(): ReceivedMedia? = when (this) {
     is MessageType.Image -> content.run { ReceivedMedia(source.toJson(), filename, info?.mimetype, info?.size, true,
-        info?.thumbnailSource?.toJson(), info?.width, info?.height) }
+        info?.thumbnailSource?.toJson(), info?.width, info?.height,
+        info?.isAnimated == true || info?.mimetype in listOf("image/gif", "image/webp", "image/apng")) }
     is MessageType.File -> content.run { ReceivedMedia(source.toJson(), filename, info?.mimetype, info?.size) }
-    is MessageType.Video -> content.run { ReceivedMedia(source.toJson(), filename, info?.mimetype, info?.size) }
-    is MessageType.Audio -> content.run { ReceivedMedia(source.toJson(), filename, info?.mimetype, info?.size) }
+    is MessageType.Video -> content.run { ReceivedMedia(source.toJson(), filename, info?.mimetype, info?.size,
+        thumbnail = info?.thumbnailSource?.toJson(), width = info?.width, height = info?.height, playable = true) }
+    is MessageType.Audio -> content.run { ReceivedMedia(source.toJson(), filename, info?.mimetype, info?.size,
+        playable = true, waveform = audio?.waveform?.map { it.toFloat() / 1024f }.orEmpty()) }
     else -> null
 }
 
@@ -46,9 +52,21 @@ internal class MediaReader(private val context: Context, private val client: Cli
 
     fun cached(media: ReceivedMedia): Bitmap? = thumbnails.get(media.thumbnail ?: media.source)
 
-    private suspend fun <T> file(descriptor: String, mime: String, read: (File) -> T): T = matrixIo {
+    private suspend fun <T> file(descriptor: String, mime: String, read: suspend (File) -> T): T = matrixIo {
         MediaSource.fromJson(descriptor).use { source ->
             client.getMediaFile(source, null, mime, true, context.cacheDir.path).use { handle -> read(File(handle.path())) }
+        }
+    }
+
+    suspend fun play(media: ReceivedMedia, consume: suspend (File) -> Unit) = file(media.source, media.contentType, consume)
+    suspend fun animation(media: ReceivedMedia, show: suspend (AnimatedImageDrawable) -> Unit) {
+        require(media.size != null && media.size <= 16_777_216u)
+        file(media.source, media.contentType) { src ->
+            val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(src)) { decoder, info, _ ->
+                val scale = (512.0 / maxOf(info.size.width, info.size.height)).coerceAtMost(1.0)
+                decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+            }
+            if (drawable is AnimatedImageDrawable) show(drawable)
         }
     }
 

@@ -71,6 +71,10 @@ dependencies {
     implementation("org.rustls:rustls-platform-verifier:0.2.0")
     implementation("org.unifiedpush.android:connector:3.3.6")
     implementation("org.jsoup:jsoup:1.21.2")
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
+    implementation("androidx.media3:media3-ui:1.6.1")
+    implementation("com.github.bumptech.glide:gifdecoder:4.16.0")
+    implementation("com.squareup:gifencoder:0.10.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

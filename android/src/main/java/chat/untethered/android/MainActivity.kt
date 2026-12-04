@@ -58,6 +58,13 @@ class MainActivity : ComponentActivity() {
                 }
                 chat.emojiVerification?.let { VerificationDialog(it) }
                 chat.link?.let { RoomLinkDialog(chat, it, chat::closeRoomLink) }
+                if (chat.incomingFiles.isNotEmpty() && chat.user != null) AlertDialog(
+                    onDismissRequest = chat::dismissShare, title = { Text("Share to a conversation") },
+                    text = { LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                        items(chat.channels.size) { i -> val target = chat.channels[i]
+                            TextButton(enabled = !chat.busy, onClick = { chat.importShare(target) }) { Text(target.name) }
+                        }
+                    } }, confirmButton = { TextButton(onClick = chat::dismissShare) { Text("Cancel") } })
             }
             val url = chat.browserUrl
             LaunchedEffect(url) {
@@ -78,6 +85,16 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { chat.visibility(false); super.onStop() }
 
     private fun receive(intent: Intent) {
+        if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            val uris = buildList {
+                intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(::add) }
+                @Suppress("DEPRECATION")
+                if (intent.action == Intent.ACTION_SEND) intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let(::add)
+                else intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.let(::addAll)
+            }
+            chat.shareInto(uris)
+            return
+        }
         val uri = intent.data ?: return
         if (intent.action == Intent.ACTION_VIEW) {
             if (uri.scheme == "matrix" || uri.scheme == "https" && uri.host == "matrix.to") chat.receiveRoomLink(uri)

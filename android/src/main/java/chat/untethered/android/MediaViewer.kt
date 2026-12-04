@@ -30,8 +30,17 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-@Composable internal fun MediaCard(media: ReceivedMedia, reader: MediaReader, open: () -> Unit) {
+@Composable internal fun MediaCard(media: ReceivedMedia, reader: MediaReader, playing: Boolean, play: () -> Unit, open: () -> Unit) {
     if (!media.image) {
+        if (media.playable) {
+            if (playing) MediaPlayback(reader, media)
+            else Column {
+                if (media.thumbnail != null) Box(Modifier.fillMaxWidth().height(130.dp).clickable(onClick = play), contentAlignment = Alignment.Center) {
+                    MediaPicture(reader, media, full = false)
+                }
+                TextButton(onClick = play) { Text("Play ${media.name}") }
+            }
+        }
         Row(Modifier.clip(RoundedCornerShape(8.dp)).background(Side).clickable(onClick = open)
             .padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -46,6 +55,7 @@ import kotlinx.coroutines.launch
         .clip(RoundedCornerShape(8.dp)).background(Side).clickable(onClick = open)
         .semantics { contentDescription = "Open image ${media.name}" }, contentAlignment = Alignment.Center) {
         MediaPicture(reader, media, full = false)
+        if (media.animated) AnimatedPicture(reader, media)
     }
 }
 
@@ -91,7 +101,7 @@ import kotlinx.coroutines.launch
     }
 }
 
-@Composable internal fun MediaViewer(reader: MediaReader, media: ReceivedMedia, close: () -> Unit) {
+@Composable internal fun MediaViewer(reader: MediaReader, media: ReceivedMedia, previous: (() -> Unit)?, next: (() -> Unit)?, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
@@ -133,8 +143,13 @@ import kotlinx.coroutines.launch
                 }) { Text("Share") }
             }
             if (status.isNotEmpty()) Text(status, Modifier.padding(horizontal = 16.dp), color = Muted)
+            if (previous != null || next != null) Row {
+                TextButton(enabled = previous != null, onClick = { previous?.invoke() }) { Text("Previous") }
+                TextButton(enabled = next != null, onClick = { next?.invoke() }) { Text("Next") }
+            }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 if (media.image) MediaPicture(reader, media, full = true)
+                else if (media.playable) MediaPlayback(reader, media)
                 else Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Kicker("ATTACHMENT", BrandText)
                     Text(media.name, color = Strong)

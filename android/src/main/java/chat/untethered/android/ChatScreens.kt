@@ -240,6 +240,10 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var leave by remember { mutableStateOf(false) }
     var discussions by rememberSaveable { mutableStateOf(false) }
     var searchMessages by rememberSaveable { mutableStateOf(false) }
+    var voice by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<PickedFile?>(null) }
+    var playing by remember(room.id) { mutableStateOf<String?>(null) }
+    val upload = chat.transfers?.active?.get(chat.transferKey)
     val selected = remember(selectionStart, selectionEnd, chat.lines) {
         if (selectionStart == null) emptyList() else {
             val a = chat.lines.indexOfFirst { it.id == selectionStart }
@@ -247,19 +251,15 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             if (a < 0 || b < 0) emptyList() else chat.lines.subList(minOf(a, b), maxOf(a, b) + 1)
         }
     }
-    val uri = remember(draft.file) { draft.file?.let(Uri::parse) }
     val context = LocalContext.current
-    val picked by produceState<PickedFile?>(null, uri) {
-        value = null
-        val source = uri ?: return@produceState
-        try { value = matrixIo { PickedFile.inspect(context.contentResolver, source) } }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { chat.status = "Couldn’t open that file. Choose it again."; chat.updateDraft(chat.draft.copy(file = null)) }
-    }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
-        if (pickedUri != null && chat.room?.id == room.id) {
-            runCatching { context.contentResolver.takePersistableUriPermission(pickedUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            chat.updateDraft(chat.draft.copy(file = pickedUri.toString()))
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked ->
+        if (chat.room?.id == room.id && picked.isNotEmpty()) {
+            val combined = (chat.draft.files + picked.map(Uri::toString)).distinct()
+            if (combined.size > 10) chat.status = "Stage up to ten files at once."
+            picked.filter { it.toString() in combined.take(10) }.forEach { uri ->
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+            chat.updateDraft(chat.draft.copy(files = combined.take(10)))
         }
     }
     BackHandler {
@@ -378,8 +378,9 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                     Text("Room upgraded · earlier history is read-only", Modifier.padding(12.dp), color = BrandText)
                 if (i > 0 && chat.unreadMarker != null && lines[i - 1].eventId == chat.unreadMarker)
                     Text("New messages", Modifier.padding(start = 16.dp, top = 5.dp), color = BrandText, fontSize = 12.sp)
-                MessageRow(chat, line, lines.getOrNull(i - 1),
-                    { if (selectionStart == null) viewing = line.id else selectionEnd = line.id },
+                MessageRow(chat, line, lines.getOrNull(i - 1), playing == line.id,
+                    { playing = if (playing == line.id) null else line.id },
+                    { if (selectionStart == null) { playing = null; viewing = line.id } else selectionEnd = line.id },
                     { if (selectionStart == null) actions = line.id else selectionEnd = line.id })
             }
         }
@@ -405,23 +406,54 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             val target = remember(replyId, chat.lines) { chat.lines.find { it.eventId == replyId } }
             ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { chat.updateDraft(draft.copy(reply = null)) }
         }
-        if (uri != null) ComposerNote("Attachment", picked?.name ?: "Opening file…", "Remove attachment") { chat.updateDraft(draft.copy(file = null)) }
+        if (draft.files.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
+            draft.files.forEach { raw -> key(raw) {
+                val uri = remember(raw) { Uri.parse(raw) }
+                val file by produceState<PickedFile?>(null, uri) {
+                    try { value = matrixIo { PickedFile.inspect(context.contentResolver, uri) } }
+                    catch (e: CancellationException) { throw e } catch (_: Exception) { /* Can remove an unreadable document. */ }
+                }
+                Column(Modifier.width(180.dp).padding(4.dp)) {
+                    Text(file?.name ?: "Attachment", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (file?.mime?.startsWith("image/") == true) {
+                        val preview by produceState<android.graphics.Bitmap?>(null, uri) {
+                            value = matrixIo { runCatching { StagedFiles.image(context, uri, 200) }.getOrNull() }
+                        }
+                        preview?.let { Image(it.asImageBitmap(), "Staged preview", Modifier.height(56.dp)) }
+                    }
+                    Row {
+                        if (file?.mime?.startsWith("image/") == true) TextButton(enabled = upload == null,
+                            onClick = { editing = file }) { Text("Edit image") }
+                        TextButton(enabled = upload == null, onClick = {
+                            chat.updateDraft(chat.draft.copy(files = chat.draft.files - raw)); StagedFiles.discard(context, uri)
+                        }) { Text("Remove") }
+                    }
+                }
+            } }
+        }
+        val error = chat.transfers?.errors?.get(chat.transferKey)
+        if (upload != null) ComposerNote("Uploading ${upload.current} of ${upload.total}",
+            upload.name + (upload.percent?.let { " · $it%" } ?: ""), "Cancel upload") { chat.transfers?.cancel(chat.transferKey) }
+        else if (error != null && draft.files.isNotEmpty()) Text(error, color = Muted)
         Row(Modifier.fillMaxWidth().background(Input, RoundedCornerShape(16.dp)), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(enabled = !chat.busy && chat.composerReady, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
+            IconButton(enabled = !chat.busy && upload == null && chat.composerReady, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
             BasicTextField(fieldValue, {
                 fieldValue = it
                 chat.updateDraft(draft.replace(it.text))
             }, Modifier.weight(1f).padding(vertical = 12.dp)
-                .semantics { contentDescription = "Message" }, enabled = chat.composerReady, maxLines = 5,
+                .semantics { contentDescription = "Message" }, enabled = chat.composerReady && upload == null, maxLines = 5,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Strong), cursorBrush = SolidColor(BrandText),
                 decorationBox = { field -> Box {
-                    if (fieldValue.text.isEmpty()) Text(if (uri != null) "Add a caption" else "Message ${if (current.direct) "" else "#"}${current.name}",
+                    if (fieldValue.text.isEmpty()) Text(if (draft.files.isNotEmpty()) "Add a caption" else "Message ${if (current.direct) "" else "#"}${current.name}",
                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                     field()
                 } })
-            val ready = !chat.busy && chat.composerReady && (if (uri == null) draft.text.isNotBlank() else picked != null)
+            val ready = !chat.busy && upload == null && chat.composerReady && (draft.text.isNotBlank() || draft.files.isNotEmpty())
+            if (!ready && upload == null && draft.text.isBlank() && draft.files.isEmpty()) TextButton(enabled = chat.composerReady && !chat.busy,
+                onClick = { voice = true }) { Text("Voice") }
+            else
             IconButton(enabled = ready, onClick = {
-                chat.send(draft, picked) { if (chat.draft == draft) chat.updateDraft(RoomDraft()) }
+                chat.send(draft) { if (chat.draft == draft) chat.updateDraft(RoomDraft()) }
             }) {
                 Box(Modifier.size(32.dp).background(if (ready) Accent else Side, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.AutoMirrored.Filled.Send, "Send", Modifier.size(18.dp), tint = if (ready) Color.White else Muted)
@@ -429,10 +461,20 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             }
         }
     }
+    if (voice) RecordVoice({ uri -> chat.updateDraft(chat.draft.copy(files = listOf(uri.toString()))) }) { voice = false }
+    editing?.let { file -> ImageCrop(file, { editing = null }) { replacement ->
+        chat.updateDraft(chat.draft.copy(files = chat.draft.files.map { if (it == file.uri.toString()) replacement.toString() else it }))
+        StagedFiles.discard(context, file.uri)
+    } }
     viewing?.let { id ->
         val media = chat.lines.firstOrNull { it.id == id }?.media
         val reader = chat.mediaReader
-        if (media != null && reader != null) key(id) { MediaViewer(reader, media) { viewing = null } }
+        if (media != null && reader != null) key(id) {
+            val gallery = chat.lines.filter { it.media?.image == true || it.media?.playable == true }
+            val index = gallery.indexOfFirst { it.id == id }
+            MediaViewer(reader, media, gallery.getOrNull(index - 1)?.let { { viewing = it.id } },
+                if (index < 0) null else gallery.getOrNull(index + 1)?.let { { viewing = it.id } }) { viewing = null }
+        }
     }
     actions?.let { id -> chat.lines.find { it.id == id }?.let { line ->
         key(id) { MessageActions(chat, line, current, { actions = null },
@@ -462,7 +504,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, openMedia: () -> Unit, actions: () -> Unit) {
+@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, playing: Boolean, play: () -> Unit, openMedia: () -> Unit, actions: () -> Unit) {
     val stamp = remember(line.time) { localTime(line.time) }
     val newDay = remember(stamp, previous?.time) { previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate() }
     val header = newDay || line.quote != null || previous?.sender != line.sender || line.time - previous.time > 300_000
@@ -484,7 +526,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 Text(remember(stamp) { stamp.format(clockFormat) }, color = Muted, fontSize = 11.sp)
             }
             val reader = chat.mediaReader
-            if (line.media != null && reader != null) MediaCard(line.media, reader, openMedia)
+            if (line.media != null && reader != null) MediaCard(line.media, reader, playing, play, openMedia)
             if (line.poll != null) PollView(chat, line, line.sourceRoom != chat.room?.id || chat.viewingArchive)
             else if (line.media?.name != line.text) RichMessage(line)
             if (line.threadReplies > 0u && chat.threadRoot == null && line.eventId != null && line.sourceRoom == chat.room?.id)
