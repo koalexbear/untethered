@@ -113,9 +113,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android invites, joins, direct conversations and blocking",
-   "updated": "2026-12-04T12:09:44Z",
+   "updated": "2026-12-04T12:19:39Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
