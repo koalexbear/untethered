@@ -21,9 +21,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Open and save received Matrix media on Android",
-   "updated": "2026-12-04T11:43:25Z",
+   "updated": "2026-12-04T11:45:21Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-02": {
