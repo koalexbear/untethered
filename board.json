@@ -1325,9 +1325,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android encrypted MatrixRTC calls and native media",
-   "updated": "2026-12-04T16:21:00Z",
+   "updated": "2026-12-04T16:26:51Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-15": {
