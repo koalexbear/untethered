@@ -6,7 +6,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | android-chat-prototype | Native Android chat and session prototype | android-chat-prototype | `android-chat-prototype` | working | 2026-12-04T10:05:21Z | `android`, `docs/android.md` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| desktop-panic-backtraces | Log symbolized Linux desktop panic backtraces by default | desktop-panic-backtraces | `desktop-panic-backtraces` | working | 2026-12-04T10:09:12Z | `PKGBUILD`, `rust-client/src/main.rs`, `rust-client/src/runtime.rs` |
+| desktop-panic-backtraces | Log symbolized Linux desktop panic backtraces by default | desktop-panic-backtraces | `desktop-panic-backtraces` | review | 2026-12-04T10:12:23Z | `PKGBUILD`, `rust-client/src/main.rs`, `rust-client/src/runtime.rs` |
 
 ## Done
 

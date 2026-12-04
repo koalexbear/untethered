@@ -75,9 +75,9 @@
     "rust-client/src/main.rs",
     "rust-client/src/runtime.rs"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Log symbolized Linux desktop panic backtraces by default",
-   "updated": "2026-12-04T10:09:12Z",
+   "updated": "2026-12-04T10:12:23Z",
    "worktree": ".opencode/worktrees/desktop-panic-backtraces"
   }
  },
