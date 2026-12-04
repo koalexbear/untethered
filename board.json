@@ -28,6 +28,11 @@
      "at": "2026-12-04T12:09:38Z",
      "by": "android-chat-prototype",
      "text": "AND-04 will extend the existing Android branch with room invites, links, directory, DMs and blocking; separate from current media, push and message actions."
+    },
+    {
+     "at": "2026-12-04T12:09:44Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-04] shares android/src/main/AndroidManifest.xml, android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch; room discovery and membership only."
     }
    ],
    "owner": "android-chat-prototype",
@@ -49,6 +54,11 @@
      "at": "2026-12-04T12:09:40Z",
      "by": "android-chat-prototype",
      "text": "AND-04 will extend the existing Android branch with room invites, links, directory, DMs and blocking; separate from current media, push and message actions."
+    },
+    {
+     "at": "2026-12-04T12:09:44Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-04] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch; room discovery and membership only."
     }
    ],
    "owner": "android-chat-prototype",
@@ -71,6 +81,11 @@
      "at": "2026-12-04T12:09:42Z",
      "by": "android-chat-prototype",
      "text": "AND-04 will extend the existing Android branch with room invites, links, directory, DMs and blocking; separate from current media, push and message actions."
+    },
+    {
+     "at": "2026-12-04T12:09:44Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-04] shares android/src/main/java/chat/untethered/android: Continuing my Android branch; room discovery and membership only."
     }
    ],
    "owner": "android-chat-prototype",
@@ -85,6 +100,22 @@
    "status": "review",
    "title": "Android message actions and composition",
    "updated": "2026-12-04T12:09:42Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-04": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T12:09:44Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/chat/untethered/android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Android invites, joins, direct conversations and blocking",
+   "updated": "2026-12-04T12:09:44Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -125,6 +156,11 @@
      "at": "2026-12-04T12:09:35Z",
      "by": "android-chat-prototype",
      "text": "AND-04 will extend the existing Android branch with room invites, links, directory, DMs and blocking; separate from current media, push and message actions."
+    },
+    {
+     "at": "2026-12-04T12:09:44Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-04] shares android/src/main/AndroidManifest.xml, android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch; room discovery and membership only."
     }
    ],
    "owner": "android-chat-prototype",
