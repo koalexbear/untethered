@@ -85,17 +85,19 @@
     "experiments/rtc-audio/run_element.sh",
     "rust-client/src/context_menu.rs",
     "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/channel.rs",
     "rust-client/src/engine/rooms.rs",
     "rust-client/src/incoming.rs",
     "rust-client/src/main.rs",
     "rust-client/src/rooms.rs",
     "rust-client/src/rooms/engine.rs",
     "rust-client/src/view.rs",
-    "scripts/qa_*"
+    "scripts/qa_*",
+    "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Quiet MatrixRTC voice chats inside text channels",
-   "updated": "2026-12-04T10:55:20Z",
+   "updated": "2026-12-04T10:56:15Z",
    "worktree": ".opencode/worktrees/text-room-voice"
   }
  },
