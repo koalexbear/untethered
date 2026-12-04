@@ -79,8 +79,13 @@ internal data class RoomDraft(val text: String = "", val reply: String? = null, 
                 for (pill in active) {
                     val i = pill.start - start
                     append(escape(body.substring(previous, i)))
-                    append("<a href=\"").append(escape("https://matrix.to/#/${pill.target}")).append("\">")
-                    append(escape(pill.token)).append("</a>")
+                    if (pill.target.startsWith("mxc://")) {
+                        append("<img data-mx-emoticon src=\"").append(escape(pill.target))
+                        append("\" alt=\"").append(escape(pill.token)).append("\" height=\"32\">")
+                    } else {
+                        append("<a href=\"").append(escape("https://matrix.to/#/${pill.target}")).append("\">")
+                        append(escape(pill.token)).append("</a>")
+                    }
                     previous = i + pill.token.length
                 }
                 append(escape(body.substring(previous)))

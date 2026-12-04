@@ -202,6 +202,11 @@ internal class Spaces(private val client: Client) {
         IconButton(onClick = { settings = true }) { Icon(Icons.Default.MoreVert,"Space settings") }
     }
     if (settings) chat.preferences?.let { pref -> SpacePreferences(chat,pref,space,sections) { settings=false } }
+    val banner by produceState<String?>(null,space.id,chat.spaceRevision,settings){
+        try{value=chat.profileAppearance?.banner(space.id)}
+        catch(e:CancellationException){throw e}catch(_:Exception){value=null}
+    }
+    banner?.let { PackThumbnail(chat,it,"Space banner",Modifier.fillMaxWidth().height(76.dp)) }
     if (error.isNotBlank()) TextButton(onClick = { refresh++ }) { Text("$error Retry") }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     TrackScroll(chat, list)

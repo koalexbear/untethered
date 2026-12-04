@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
     var showBlocked by rememberSaveable { mutableStateOf(false) }
     var moreSettings by rememberSaveable { mutableStateOf(false) }
     var sessionSettings by rememberSaveable { mutableStateOf(false) }
+    var personalPack by rememberSaveable { mutableStateOf(false) }
     BackHandler(settings) { settings = false }
     if (!settings) {
         Inbox(chat) { settings = true }
@@ -190,6 +191,7 @@ class MainActivity : ComponentActivity() {
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(chat.user.orEmpty(), color = Strong, style = MaterialTheme.typography.titleMedium) }
         item { TextButton(onClick = { moreSettings = true }) { Text("Profile, appearance and privacy") } }
+        item { TextButton(onClick={personalPack=true}){Text("Personal emoji and stickers")} }
         item { Kicker("DEVICE SECURITY") }
         item { TextButton(onClick = { sessionSettings = true }) { Text("Sessions and recovery") } }
         item { Text(if (chat.verified) "Device verified" else "Verify this device") }
@@ -221,4 +223,5 @@ class MainActivity : ComponentActivity() {
     if (showBlocked) chat.navigation?.let { BlockedPeople(it) { showBlocked = false } }
     if (moreSettings) chat.preferences?.let { AccountPreferences(chat, it) { moreSettings = false } }
     if (sessionSettings) chat.security?.let { SecurityScreen(chat, it) { sessionSettings = false } }
+    if (personalPack) PackPicker(chat,null,null){personalPack=false}
 }

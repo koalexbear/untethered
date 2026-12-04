@@ -29,10 +29,13 @@ import kotlinx.coroutines.*
             awaitCancellation()
         } } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Static thumbnail remains. */ }
     }
-    val animation = drawable ?: return
+    drawable?.let { PlayAnimation(it,Modifier.fillMaxSize()) }
+}
+
+@Composable internal fun PlayAnimation(animation: AnimatedImageDrawable, modifier: Modifier) {
     val owner = LocalView.current.findViewTreeLifecycleOwner()
     AndroidView(factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-        modifier = Modifier.fillMaxSize(), update = { it.setImageDrawable(animation) })
+        modifier = modifier, update = { it.setImageDrawable(animation) })
     DisposableEffect(owner, animation) {
         val observer = LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_STOP) animation.stop()

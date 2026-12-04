@@ -26,6 +26,8 @@ import kotlin.math.roundToInt
 }
 
 @Composable internal fun SpacePreferences(chat: ChatModel, settings: Preferences, space: Channel, sections: List<SpaceSection>, close: () -> Unit) {
+    var art by rememberSaveable { mutableStateOf(false) }
+    if(art){SpaceArt(chat,space){art=false};return}
     var manage by rememberSaveable { mutableStateOf(false) }
     if (manage) { RoomAdministration(chat,space) { manage=false }; return }
     var name by rememberSaveable { mutableStateOf("") }
@@ -43,6 +45,7 @@ import kotlin.math.roundToInt
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)apply{settings.spacePicture(space.id,channels,uri)}}
     AlertDialog(onDismissRequest=close,title={Text("Space settings")},text={ Column {
         if (space.rights.manage && chat.verified) TextButton(onClick={manage=true}) { Text("Manage space") }
+        TextButton(onClick={art=true}) { Text("Space appearance") }
         Kicker("SPACE ALERTS")
         Row { for (m in listOf("default","all","quiet")) TextButton(enabled=!busy,onClick={apply{settings.setSpaceMode(space.id,m,chat.places);mode=m}}) {
             Text((if(m==mode)"✓ " else "")+m)
@@ -115,6 +118,7 @@ import kotlin.math.roundToInt
                     item { OutlinedTextField(name,{name=it},singleLine=true,label={Text("Display name")}) }
                     item { TextButton(enabled=name.isNotBlank(),onClick={apply { settings.updateName(name) }}) { Text("Save display name") } }
                     item { TextButton(onClick={picture.launch(arrayOf("image/*"))}) { Text("Change profile picture") } }
+                    item { chat.user?.let{ProfileArt(chat,it,null,true)} }
                     if (publicPresence) {
                         item { OutlinedTextField(about,{about=it},singleLine=true,label={Text("Status message")}) }
                         item { Row { listOf("online","unavailable","offline").forEach { state ->
@@ -170,6 +174,14 @@ import kotlin.math.roundToInt
                 }
             } else {
                 item { Text(selected.userId);Text(selected.suggestedRoleForPowerLevel.name.lowercase(),color=BrandText) }
+                item {
+                    val role by produceState<RoleAppearance?>(null,chat.activeSpace,selected.userId,selected.rank) {
+                        value=try { chat.activeSpace?.let { chat.profileAppearance?.roles(it)?.firstOrNull { role->role.level<=selected.rank && selected.rank<50 || role.level in 51..selected.rank && selected.rank<100 } } }
+                        catch(e:CancellationException){throw e}catch(_:Exception){null}
+                    }
+                    role?.let{Text(it.name,color=androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(it.color)))}
+                    ProfileArt(chat,selected.userId,selected.avatarUrl,false)
+                }
                 presence?.let { item { Text("${it.first}  ${it.second}") } }
                 item { TextButton(onClick={apply { chat.goTo(checkNotNull(chat.navigation).direct(listOf(selected.userId)));close() }},enabled=selected.userId!=chat.user) { Text("Message") } }
                 item { TextButton(onClick={person=null}) { Text("Back to members") } }

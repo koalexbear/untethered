@@ -28,6 +28,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal var preferences by mutableStateOf<Preferences?>(null); private set
     internal var security by mutableStateOf<AccountSecurity?>(null); private set
     internal var administration by mutableStateOf<RoomAdmin?>(null); private set
+    internal var imagePacks by mutableStateOf<ImagePacks?>(null); private set
+    internal var profileAppearance by mutableStateOf<ProfileAppearance?>(null); private set
     internal var theme by mutableStateOf(PhoneTheme.entries.find { it.name == localSettings.getString("theme","Dark") } ?: PhoneTheme.Dark); private set
     var fontSize by mutableIntStateOf(localSettings.getInt("font",16).coerceIn(12,24)); private set
     internal fun theme(value: PhoneTheme) { theme = value; localSettings.edit().putString("theme", value.name).apply() }
@@ -242,6 +244,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         preferences = Preferences(getApplication(), c)
         security = AccountSecurity(c)
         administration = RoomAdmin(getApplication(), c)
+        imagePacks = ImagePacks(getApplication(),c).also { profileAppearance=ProfileAppearance(c,it) }
         spaces = Spaces(c)
         localSearch = LocalSearch(c)
         val stored = ReadingPlaces(getApplication(), checkNotNull(account.profile))
@@ -979,6 +982,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         security?.close()
         security = null
         administration = null
+        imagePacks = null
+        profileAppearance = null
         spaces = null
         localSearch = null
         lastSearchQuery = ""; lastSearchScope = null; lastSearchMentions = false; fromSearch = false

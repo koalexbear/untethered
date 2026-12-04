@@ -9,17 +9,26 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.jsoup.nodes.TextNode
 import org.jsoup.safety.Safelist
 
-// Parsing is local. Images render as alt text and no remote resources are fetched.
+// Only explicitly marked Matrix emoticons resolve through the authenticated SDK.
 private val formatting = Safelist.basic().addTags("span", "del", "s", "h1", "h2", "h3", "h4", "pre", "code", "tt")
     .removeProtocols("a", "href", "ftp", "mailto")
 
-@Composable internal fun RichMessage(line: ChatLine, fontSize: Int) {
+private data class RichText(val text: AnnotatedString, val images: Map<String,Pair<String,String>>)
+
+@Composable internal fun RichMessage(chat: ChatModel, line: ChatLine, fontSize: Int) {
     val source = line.html
     if (source == null) {
         Text(line.text, style = MaterialTheme.typography.bodyLarge, fontSize = fontSize.sp, color = Normal)
@@ -32,17 +41,41 @@ private val formatting = Safelist.basic().addTags("span", "del", "s", "h1", "h2"
         val url = (annotation as? LinkAnnotation.Url)?.url
         if (url != null && Uri.parse(url).scheme in listOf("https", "http")) runCatching { links.openUri(url) }
     } }
-    val text by produceState<AnnotatedString?>(null, source, reveal, listener) {
+    val rich by produceState<RichText?>(null, source, reveal, listener) {
         value = withContext(Dispatchers.Default) {
             val doc = Jsoup.parseBodyFragment(source)
             doc.select("mx-reply").remove()
             if (!reveal) doc.select("[data-mx-spoiler]").forEach { it.replaceWith(TextNode("[Spoiler]")) }
-            doc.select("img").forEach { it.replaceWith(TextNode(it.attr("alt"))) }
+            val images=mutableMapOf<String,Pair<String,String>>()
+            val marker="untethered-${java.util.UUID.randomUUID()}-"
+            doc.select("img").forEach { img ->
+                val src=img.attr("src");val alt=img.attr("alt").ifBlank { ":emoji:" }
+                if(img.hasAttr("data-mx-emoticon") && src.startsWith("mxc://") && images.size<32) {
+                    val id="$marker${images.size};";images[id]=src to alt;img.replaceWith(TextNode(id))
+                } else img.replaceWith(TextNode(alt))
+            }
             doc.select("code").forEach { it.tagName("tt") }
             doc.select("del").forEach { it.tagName("s") }
-            AnnotatedString.fromHtml(Jsoup.clean(doc.body().html(), formatting), linkInteractionListener = listener)
+            val parsed=AnnotatedString.fromHtml(Jsoup.clean(doc.body().html(), formatting), linkInteractionListener = listener)
+            val builder=AnnotatedString.Builder()
+            var start=0
+            for((id,asset) in images){
+                val offset=parsed.text.indexOf(id,start)
+                if(offset<0)continue
+                builder.append(parsed.subSequence(start,offset))
+                builder.appendInlineContent(id,asset.second)
+                start=offset+id.length
+            }
+            builder.append(parsed.subSequence(start,parsed.length))
+            RichText(builder.toAnnotatedString(),images)
         }
     }
-    Text(text ?: AnnotatedString(if (hasSpoiler) "[Spoiler]" else line.text), style = MaterialTheme.typography.bodyLarge, fontSize = fontSize.sp, color = Normal)
+    val inline=remember(rich,chat){rich?.images.orEmpty().mapValues { (_,asset) ->
+        InlineTextContent(Placeholder(1.35.em,1.35.em,PlaceholderVerticalAlign.TextCenter)){
+            PackThumbnail(chat,asset.first,asset.second,Modifier.fillMaxSize())
+        }
+    }}
+    Text(rich?.text ?: AnnotatedString(if (hasSpoiler) "[Spoiler]" else line.text), inlineContent=inline,
+        style = MaterialTheme.typography.bodyLarge, fontSize = fontSize.sp, color = Normal)
     if (hasSpoiler) TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide spoiler" else "Show spoiler") }
 }

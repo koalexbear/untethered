@@ -66,7 +66,10 @@ internal fun TimelineItem.line(myId: String): ChatLine? = use {
         val eventId = (e.eventOrTransactionId as? EventOrTransactionId.EventId)?.eventId
         val like = (e.content as? TimelineItemContent.MsgLike)?.content
         val message = (like?.kind as? MsgLikeKind.Message)?.content
-        val media = message?.msgType?.receivedMedia()
+        val media = message?.msgType?.receivedMedia() ?: (like?.kind as? MsgLikeKind.Sticker)?.let { s ->
+            ReceivedMedia(s.source.toJson(),s.body,s.info.mimetype,s.info.size,true,
+                s.info.thumbnailSource?.toJson(),s.info.width,s.info.height,s.info.isAnimated==true || s.info.mimetype=="image/gif")
+        }
         ChatLine(it.uniqueId().id, eventId, eventId != null && e.canBeRepliedTo, e.sender, e.senderProfile.name(e.sender),
             (e.senderProfile as? ProfileDetails.Ready)?.avatarUrl, e.timestamp.toLong(), text, media, quote,
             e.localSendState is EventSendState.SendingFailed, e.isEditable && media == null,

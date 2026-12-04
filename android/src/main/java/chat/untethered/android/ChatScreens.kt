@@ -234,6 +234,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var discussions by rememberSaveable { mutableStateOf(false) }
     var searchMessages by rememberSaveable { mutableStateOf(false) }
     var roomSettings by rememberSaveable { mutableStateOf(false) }
+    var showPacks by rememberSaveable { mutableStateOf(false) }
     var voice by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<PickedFile?>(null) }
     var playing by remember(room.id) { mutableStateOf<String?>(null) }
@@ -277,6 +278,15 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     }
     if (discussions) Discussions(chat, current) { discussions = false }
     if (roomSettings) chat.preferences?.let { RoomPreferences(chat, it, current) { roomSettings = false } }
+    if (showPacks) PackPicker(chat,current,{image ->
+        val start=fieldValue.selection.min
+        val end=fieldValue.selection.max
+        val token=":${image.code}:"
+        val text=draft.text.replaceRange(start,end,"$token ")
+        val next=draft.replace(text)
+        chat.updateDraft(next.copy(pills=next.pills+Pill(start,token,image.url)))
+        fieldValue=TextFieldValue(text,TextRange(start+token.length+1))
+    }) { showPacks=false }
     if (searchMessages) SearchMessages(chat) { searchMessages = false }
     if (leave) AlertDialog(onDismissRequest = { leave = false }, title = { Text("Leave ${current.name}?") },
         text = { Text("You may need another invitation to rejoin.") },
@@ -433,6 +443,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         else if (error != null && draft.files.isNotEmpty()) Text(error, color = Muted)
         Row(Modifier.fillMaxWidth().background(Input, RoundedCornerShape(16.dp)), verticalAlignment = Alignment.CenterVertically) {
             IconButton(enabled = !chat.busy && upload == null && canCompose, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
+            TextButton(enabled=canCompose && upload==null,onClick={showPacks=true},
+                contentPadding=PaddingValues(0.dp),modifier=Modifier.width(40.dp).semantics { contentDescription="Emoji and stickers" }) { Text("☺") }
             BasicTextField(fieldValue, {
                 fieldValue = it
                 chat.updateDraft(draft.replace(it.text))
@@ -525,7 +537,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             val reader = chat.mediaReader
             if (line.media != null && reader != null) MediaCard(line.media, reader, playing, play, openMedia)
             if (line.poll != null) PollView(chat, line, line.sourceRoom != chat.room?.id || chat.viewingArchive || !rights.post)
-            else if (line.media?.name != line.text) RichMessage(line, chat.fontSize)
+            else if (line.media?.name != line.text) RichMessage(chat, line, chat.fontSize)
             if (chat.preferences?.roomPreviews == true && line.media == null && line.html?.contains("data-mx-spoiler") != true) {
                 val url = remember(line.text) { webLink.find(line.text)?.value?.trimEnd('.',',',')') }
                 if (url != null) {
