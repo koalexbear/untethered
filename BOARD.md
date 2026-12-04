@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| AND-01 | Open and save received Matrix media on Android | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T12:53:52Z | `android`, `docs/android-roadmap.md`, `docs/android.md` |
+| AND-01 | Open and save received Matrix media on Android | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T13:16:06Z | `android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-02 | Android push diagnostics, delivery deduplication and handset QA | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T12:19:45Z | `android/src/main/java/chat/untethered/android/MainActivity.kt`, `android/src/main/java/chat/untethered/android/MatrixPush.kt`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-03 | Android message actions and composition | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T12:53:55Z | `android/src/main/java/chat/untethered/android/ChatModel.kt`, `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/ChatScreens.kt`, `android/src/main/java/chat/untethered/android/Composer.kt`, `android/src/main/java/chat/untethered/android/MessageActions.kt`, `android/src/main/java/chat/untethered/android/RichMessage.kt` |
 | AND-04 | Android invites, joins, direct conversations and blocking | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T12:53:57Z | `android/src/main/AndroidManifest.xml`, `android/src/main/java/chat/untethered/android`, `docs/android-roadmap.md`, `docs/android.md` |
