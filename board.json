@@ -38,6 +38,11 @@
      "at": "2026-12-04T12:19:43Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-05: shared event-jump and reading-position changes on our Android branch."
+    },
+    {
+     "at": "2026-12-04T12:19:52Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-05] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/FindConversation.kt, android/src/main/java/chat/untethered/android/MainActivity.kt, android/src/main/java/chat/untethered/android/ReadingPosition.kt: Same owner/branch, navigation and reading state; keep history and scrolling QA."
     }
    ],
    "owner": "android-chat-prototype",
@@ -69,6 +74,11 @@
      "at": "2026-12-04T12:19:45Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-05: shared event-jump and reading-position changes on our Android branch."
+    },
+    {
+     "at": "2026-12-04T12:19:52Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-05] shares android/src/main/java/chat/untethered/android/MainActivity.kt: Same owner/branch, navigation and reading state; keep history and scrolling QA."
     }
    ],
    "owner": "android-chat-prototype",
@@ -101,6 +111,11 @@
      "at": "2026-12-04T12:19:48Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-05: shared event-jump and reading-position changes on our Android branch."
+    },
+    {
+     "at": "2026-12-04T12:19:52Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-05] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same owner/branch, navigation and reading state; keep history and scrolling QA."
     }
    ],
    "owner": "android-chat-prototype",
@@ -125,6 +140,11 @@
      "at": "2026-12-04T12:19:50Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-05: shared event-jump and reading-position changes on our Android branch."
+    },
+    {
+     "at": "2026-12-04T12:19:52Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-05] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/FindConversation.kt, android/src/main/java/chat/untethered/android/MainActivity.kt, android/src/main/java/chat/untethered/android/ReadingPosition.kt: Same owner/branch, navigation and reading state; keep history and scrolling QA."
     }
    ],
    "owner": "android-chat-prototype",
@@ -137,6 +157,24 @@
    "status": "review",
    "title": "Android invites, joins, direct conversations and blocking",
    "updated": "2026-12-04T12:19:50Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-05": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T12:19:52Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android/ChatModel.kt",
+    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
+    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
+    "android/src/main/java/chat/untethered/android/FindConversation.kt",
+    "android/src/main/java/chat/untethered/android/MainActivity.kt",
+    "android/src/main/java/chat/untethered/android/ReadingPosition.kt"
+   ],
+   "status": "working",
+   "title": "Android event navigation and reading position",
+   "updated": "2026-12-04T12:19:52Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -187,6 +225,11 @@
      "at": "2026-12-04T12:19:41Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-05: shared event-jump and reading-position changes on our Android branch."
+    },
+    {
+     "at": "2026-12-04T12:19:52Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-05] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/FindConversation.kt, android/src/main/java/chat/untethered/android/MainActivity.kt, android/src/main/java/chat/untethered/android/ReadingPosition.kt: Same owner/branch, navigation and reading state; keep history and scrolling QA."
     }
    ],
    "owner": "android-chat-prototype",
