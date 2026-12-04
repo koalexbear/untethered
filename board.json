@@ -53,6 +53,11 @@
      "at": "2026-12-04T12:30:01Z",
      "by": "android-chat-prototype",
      "text": "[AND-06] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/RoomNavigation.kt, android/src/main/java/chat/untethered/android/SpaceBrowser.kt: Same owner/Android branch: space navigation and ordering."
+    },
+    {
+     "at": "2026-12-04T12:35:14Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
     }
    ],
    "owner": "android-chat-prototype",
@@ -63,7 +68,7 @@
    ],
    "status": "review",
    "title": "Open and save received Matrix media on Android",
-   "updated": "2026-12-04T12:29:48Z",
+   "updated": "2026-12-04T12:35:14Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-02": {
