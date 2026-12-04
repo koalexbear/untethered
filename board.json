@@ -64,21 +64,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "desktop-panic-backtraces": {
-   "branch": "desktop-panic-backtraces",
-   "claimed": "2026-12-04T10:09:12Z",
-   "notes": [],
-   "owner": "desktop-panic-backtraces",
-   "paths": [
-    "PKGBUILD",
-    "rust-client/src/main.rs",
-    "rust-client/src/runtime.rs"
-   ],
-   "status": "review",
-   "title": "Log symbolized Linux desktop panic backtraces by default",
-   "updated": "2026-12-04T10:12:23Z",
-   "worktree": ".opencode/worktrees/desktop-panic-backtraces"
   }
  },
  "done": [
@@ -1179,6 +1164,15 @@
    "owner": "vaapi-share-frames",
    "result": "Merged as 2642626 and verified on origin/main. Frame layout, picture order and keyframe tests passed, as did 601 Rust tests, formatting, Clippy, Windows and WebAssembly. AMD hardware playback remains unverified.",
    "title": "Correct VA-API frame uploads and keyframe reporting for screen shares"
+  },
+  {
+   "branch": "desktop-panic-backtraces",
+   "claimed": "2026-12-04T10:09:12Z",
+   "finished": "2026-12-04T10:22:56Z",
+   "id": "desktop-panic-backtraces",
+   "owner": "desktop-panic-backtraces",
+   "result": "Merged as 798bd3b and verified on origin/main. The Arch package retains chat drawing symbols and a packaged test panic produced a named stack in the journal. Formatting, Clippy, 601 tests and both cross-target checks passed.",
+   "title": "Log symbolized Linux desktop panic backtraces by default"
   }
  ]
 }
