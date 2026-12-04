@@ -47,9 +47,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android push diagnostics, delivery deduplication and handset QA",
-   "updated": "2026-12-04T11:43:29Z",
+   "updated": "2026-12-04T12:05:54Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-03": {
