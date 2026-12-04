@@ -51,9 +51,9 @@
     "rust-client/vendor/webrtc-sys/src/vaapi",
     "scripts/qa_vaapi_frames.cpp"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Correct VA-API frame uploads and keyframe reporting for screen shares",
-   "updated": "2026-12-04T08:37:17Z",
+   "updated": "2026-12-04T08:38:20Z",
    "worktree": ".opencode/worktrees/vaapi-share-frames"
   }
  },
