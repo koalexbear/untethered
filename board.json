@@ -47,6 +47,11 @@
      "at": "2026-12-04T10:09:12Z",
      "by": "desktop-panic-backtraces",
      "text": "[desktop-panic-backtraces] shares rust-client/src/main.rs: main.rs: only initialize the Linux panic hook at entry to main(), separate from media shutdown."
+    },
+    {
+     "at": "2026-12-04T10:55:09Z",
+     "by": "text-room-voice",
+     "text": "I will touch main.rs only in call actions for quiet text-room voice chats; separate from player shutdown."
     }
    ],
    "owner": "close-window-playback",
