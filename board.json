@@ -501,7 +501,13 @@
   "AND-09": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T12:54:08Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T13:16:29Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/build.gradle.kts",
@@ -510,7 +516,7 @@
    ],
    "status": "review",
    "title": "Android media transfers, photo editing, playback and voice messages",
-   "updated": "2026-12-04T13:16:01Z",
+   "updated": "2026-12-04T13:16:29Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
