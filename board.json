@@ -1,5 +1,21 @@
 {
  "claims": {
+  "browser-docker": {
+   "branch": "codex/browser-docker",
+   "claimed": "2026-12-04T16:59:26Z",
+   "notes": [],
+   "owner": "codex-web-docker",
+   "paths": [
+    ".dockerignore",
+    "Dockerfile",
+    "docs/getting-started.md",
+    "packaging/web/nginx.conf"
+   ],
+   "status": "working",
+   "title": "Package the browser client for Docker",
+   "updated": "2026-12-04T16:59:26Z",
+   "worktree": "../../untethered/.dev/browser-docker-worktree"
+  },
   "close-window-playback": {
    "branch": "close-window-playback",
    "claimed": "2026-12-01T10:00:59Z",
