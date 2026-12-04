@@ -65,9 +65,9 @@
     "android/src/main/java/chat/untethered/android/MessageActions.kt",
     "android/src/main/java/chat/untethered/android/RichMessage.kt"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android message actions and composition",
-   "updated": "2026-12-04T11:50:19Z",
+   "updated": "2026-12-04T12:09:21Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
