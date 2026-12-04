@@ -299,9 +299,9 @@
     "android/src/main/java/chat/untethered/android/Discussions.kt",
     "android/src/main/java/chat/untethered/android/MessageActions.kt"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android threads, pins and polls",
-   "updated": "2026-12-04T12:35:25Z",
+   "updated": "2026-12-04T12:41:28Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
