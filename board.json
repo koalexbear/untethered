@@ -18,6 +18,11 @@
      "at": "2026-12-04T11:50:15Z",
      "by": "android-chat-prototype",
      "text": "Android message actions next: extending the row menu and typed timeline presentation around the tested media card."
+    },
+    {
+     "at": "2026-12-04T11:50:19Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-03] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/Composer.kt, android/src/main/java/chat/untethered/android/MessageActions.kt, android/src/main/java/chat/untethered/android/RichMessage.kt: Same Android branch: message actions, composer and related Matrix mappings. No distributor changes."
     }
    ],
    "owner": "android-chat-prototype",
@@ -45,6 +50,24 @@
    "status": "working",
    "title": "Android push diagnostics, delivery deduplication and handset QA",
    "updated": "2026-12-04T11:43:29Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-03": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T11:50:19Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android/ChatModel.kt",
+    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
+    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
+    "android/src/main/java/chat/untethered/android/Composer.kt",
+    "android/src/main/java/chat/untethered/android/MessageActions.kt",
+    "android/src/main/java/chat/untethered/android/RichMessage.kt"
+   ],
+   "status": "working",
+   "title": "Android message actions and composition",
+   "updated": "2026-12-04T11:50:19Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -75,6 +98,11 @@
      "at": "2026-12-04T11:50:17Z",
      "by": "android-chat-prototype",
      "text": "Starting the AND-03 message action and composer work on this branch."
+    },
+    {
+     "at": "2026-12-04T11:50:19Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-03] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/Composer.kt, android/src/main/java/chat/untethered/android/MessageActions.kt, android/src/main/java/chat/untethered/android/RichMessage.kt: Same Android branch: message actions, composer and related Matrix mappings. No distributor changes."
     }
    ],
    "owner": "android-chat-prototype",
