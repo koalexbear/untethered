@@ -83,6 +83,11 @@
      "at": "2026-12-04T11:11:22Z",
      "by": "text-room-voice",
      "text": "4411dfa: final Linux build, formatting, Clippy, 602 passing Rust tests and Windows/Wasm checks passed. Live Element text-room call verified two-way encrypted audio and messaging; DM and dedicated voice regressions in progress."
+    },
+    {
+     "at": "2026-12-04T11:11:35Z",
+     "by": "text-room-voice",
+     "text": "Live regressions passed: --text-room-voice, --group-dm element, --voice-room. Quiet text calls left the composer usable and cleared their badge, group DMs rang Element, and three dedicated voice clients had two-way GCM audio without ringing."
     }
    ],
    "owner": "text-room-voice",
@@ -103,7 +108,7 @@
    ],
    "status": "working",
    "title": "Quiet MatrixRTC voice chats inside text channels",
-   "updated": "2026-12-04T11:11:22Z",
+   "updated": "2026-12-04T11:11:35Z",
    "worktree": ".opencode/worktrees/text-room-voice"
   }
  },
