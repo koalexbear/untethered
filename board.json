@@ -580,9 +580,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android appearance, profiles, privacy and alert settings",
-   "updated": "2026-12-04T13:28:25Z",
+   "updated": "2026-12-04T13:35:56Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
