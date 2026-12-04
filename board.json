@@ -617,7 +617,13 @@
   "AND-10": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T13:16:33Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T13:36:33Z",
+     "by": "android-chat-prototype",
+     "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/build.gradle.kts",
@@ -627,7 +633,7 @@
    ],
    "status": "review",
    "title": "Android appearance, profiles, privacy and alert settings",
-   "updated": "2026-12-04T13:35:56Z",
+   "updated": "2026-12-04T13:36:33Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
