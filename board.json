@@ -717,6 +717,11 @@
      "at": "2026-12-04T13:36:35Z",
      "by": "android-chat-prototype",
      "text": "[AND-11] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android work on this branch: OAuth registration, account recovery and session management."
+    },
+    {
+     "at": "2026-12-04T13:50:28Z",
+     "by": "android-chat-prototype",
+     "text": "AND-12: Android room creation, permissions and moderation in room/space settings and message actions."
     }
    ],
    "owner": "android-chat-prototype",
@@ -728,7 +733,7 @@
    ],
    "status": "review",
    "title": "Android appearance, profiles, privacy and alert settings",
-   "updated": "2026-12-04T13:36:33Z",
+   "updated": "2026-12-04T13:50:28Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-11": {
