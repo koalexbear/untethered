@@ -107,6 +107,7 @@ class Account(private val app: Application) {
         val cache = File(data, "cache")
         return matrixIo {
             ClientBuilder().serverNameOrHomeserverUrl(server)
+                .threadsEnabled(true, false)
                 .sqliteStore(SqliteStoreBuilder(data.path, cache.path).key(key))
                 .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.NONE)
                 .setSessionDelegate(sessionDelegate(id))

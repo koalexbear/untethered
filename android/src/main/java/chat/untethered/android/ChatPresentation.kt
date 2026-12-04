@@ -10,7 +10,7 @@ internal data class Channel(
     val encryption: EncryptionState = EncryptionState.UNKNOWN, val canRedactOthers: Boolean = false,
     val invited: Boolean = false, val space: Boolean = false, val inviter: String? = null,
     val alias: String? = null, val readMarker: String? = null, val successor: String? = null, val predecessor: String? = null,
-    val voice: Boolean = false
+    val voice: Boolean = false, val pins: List<String> = emptyList(), val canPin: Boolean = false
 ) {
     val hasUnread get() = markedUnread || unread > 0u || mentions > 0u
 }
@@ -21,7 +21,7 @@ internal data class ChatLine(
     val id: String, val eventId: String?, val canReply: Boolean, val sender: String, val name: String, val avatar: String?,
     val time: Long, val text: String, val media: ReceivedMedia?, val quote: Quote?, val failed: Boolean,
     val editable: Boolean, val edited: Boolean, val forwardable: Boolean, val reactions: List<ReactionCount>,
-    val html: String?, val sourceRoom: String = ""
+    val html: String?, val poll: PollCard?, val threadReplies: ULong, val sourceRoom: String = ""
 )
 
 private fun ProfileDetails.name(sender: String): String {
@@ -63,14 +63,18 @@ internal fun TimelineItem.line(myId: String): ChatLine? = use {
             } finally { detail.destroy() }
         }
         val eventId = (e.eventOrTransactionId as? EventOrTransactionId.EventId)?.eventId
-        val message = ((e.content as? TimelineItemContent.MsgLike)?.content?.kind as? MsgLikeKind.Message)?.content
+        val like = (e.content as? TimelineItemContent.MsgLike)?.content
+        val message = (like?.kind as? MsgLikeKind.Message)?.content
         val media = message?.msgType?.receivedMedia()
         ChatLine(it.uniqueId().id, eventId, eventId != null && e.canBeRepliedTo, e.sender, e.senderProfile.name(e.sender),
             (e.senderProfile as? ProfileDetails.Ready)?.avatarUrl, e.timestamp.toLong(), text, media, quote,
             e.localSendState is EventSendState.SendingFailed, e.isEditable && media == null,
             message?.isEdited == true, message != null,
             e.reactions.map { r -> ReactionCount(r.key, r.senders.size, r.senders.any { it.senderId == myId }) },
-            message?.richBody())
+            message?.richBody(), (like?.kind as? MsgLikeKind.Poll)?.let { p ->
+                PollCard(p.question, p.answers.map { a -> PollOption(a.id, a.text, p.votes[a.id].orEmpty().size, myId in p.votes[a.id].orEmpty()) },
+                    p.kind == PollKind.UNDISCLOSED, p.endTime != null, p.maxSelections.toInt())
+            }, like?.threadSummary?.numReplies() ?: 0u)
     } finally { e.destroy() }
 }
 
@@ -86,7 +90,8 @@ internal suspend fun Room.channel(knownVoice: Boolean?): Channel? {
             encryption = info.encryptionState, canRedactOthers = info.powerLevels?.canOwnUserRedactOther() == true,
             invited = info.membership == Membership.INVITED, space = info.isSpace, inviter = info.inviter?.userId,
             alias = info.canonicalAlias, readMarker = info.fullyReadEventId, successor = info.successorRoom?.roomId,
-            predecessor = predecessorRoom()?.roomId, voice = knownVoice ?: (!info.isSpace &&
+            predecessor = predecessorRoom()?.roomId, pins = info.pinnedEventIds,
+            canPin = info.powerLevels?.canOwnUserPinUnpin() == true, voice = knownVoice ?: (!info.isSpace &&
                 stateEvents(uniffi.ruma_events.StateEventType.RoomCreate).any {
                     org.json.JSONObject(it.contentJson).optString("type") == "org.matrix.msc3417.call"
                 }))

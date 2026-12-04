@@ -62,6 +62,10 @@ internal fun Context.copyMessage(value: String) {
                     if (writable) item { TextButton(onClick = { page = "React" }) { Text("React") } }
                     if (writable && line.editable) item { TextButton(onClick = { page = "Edit message" }) { Text("Edit") } }
                     if (writable && line.forwardable) item { TextButton(onClick = { page = "Forward message" }) { Text("Forward") } }
+                    if (writable && chat.threadRoot == null) item { TextButton(onClick = { close(); chat.thread(id) }) { Text("Open thread") } }
+                    if (writable && channel.canPin) item { TextButton(onClick = { close(); chat.pin(id, id !in channel.pins) }) {
+                        Text(if (id in channel.pins) "Unpin message" else "Pin message")
+                    } }
                     item { TextButton(onClick = { chat.copyLink(id, line.sourceRoom, context::copyMessage); close() }) { Text("Copy message link") } }
                 }
                 item { TextButton(onClick = { context.copyMessage(line.text); close() }) { Text("Copy text") } }

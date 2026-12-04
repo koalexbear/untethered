@@ -85,6 +85,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal var focusedEvent by mutableStateOf<String?>(null); private set
     internal var returnToReading by mutableStateOf(false); private set
     internal var unreadMarker by mutableStateOf<String?>(null); private set
+    internal var threadRoot by mutableStateOf<String?>(null); private set
     private var previousPosition: ReadingPosition? = null
     internal var viewingArchive by mutableStateOf(false); private set
     private var olderSource: String? = null
@@ -394,18 +395,19 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         openPendingRoom()
     }
 
-    internal fun open(target: Channel, at: ScrollTarget? = null, restore: Boolean = true) {
+    internal fun open(target: Channel, at: ScrollTarget? = null, restore: Boolean = true, thread: String? = null) {
         getApplication<Application>().getSystemService(NotificationManager::class.java).cancel(target.id, 1)
         closeTimeline()
         previousPosition = null
         returnToReading = false
         room = target
+        threadRoot = thread
         unreadMarker = target.readMarker
         readingPlaces?.store("lastRoom", target.id)
         activeSpace?.let { readingPlaces?.store("space:$it", target.id) }
         historyJob = viewModelScope.launch {
             try {
-                val destination = at ?: if (restore) readingPlaces?.position(target.id)?.let { ScrollTarget(it, false) } else null
+                val destination = at ?: if (restore && thread == null) readingPlaces?.position(target.id)?.let { ScrollTarget(it, false) } else null
                 if (room !== target) return@launch
                 val source = destination?.position?.source ?: target.id
                 focusedEvent = destination?.position?.event
@@ -413,7 +415,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 reading = destination?.position
                 viewingArchive = source != target.id || target.successor != null
                 visitedHistory.add(source)
-                val saved = drafts?.load(target.id) ?: RoomDraft()
+                val saved = drafts?.load(draftKey(target.id)) ?: RoomDraft()
                 if (room !== target) return@launch
                 draft = saved
                 composerReady = !viewingArchive
@@ -429,7 +431,11 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                     }
                 })
                 val t = checkNotNull(client?.getRoom(source)).use { r ->
-                    matrixIo { if (destination == null) r.timeline() else r.around(destination.position.event) }
+                    matrixIo { when {
+                        thread != null -> r.discussionTimeline(TimelineFocus.Thread(thread))
+                        destination != null -> r.around(destination.position.event)
+                        else -> r.discussionTimeline(TimelineFocus.Live(true))
+                    } }
                 }
                 if (room !== target) { t.close(); return@launch }
                 timeline = t
@@ -480,7 +486,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     internal fun rememberReading(position: ReadingPosition?) {
         val r = room ?: return
-        if (scrollTarget != null || !composerReady || lines.isEmpty()) return
+        if (scrollTarget != null || !composerReady || lines.isEmpty() || threadRoot != null) return
         reading = position
         if (!returnToReading) readingPlaces?.position(r.id, position)
     }
@@ -579,7 +585,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { HistoryState.Failed }
         if (timeline !== t && archiveTimeline !== t) return
-        if (next == HistoryState.Start) {
+        if (next == HistoryState.Start && threadRoot == null) {
             val id = visitedHistory.lastOrNull()
             val c = client
             val prior = if (id == null || c == null) null else matrixIo {
@@ -605,8 +611,54 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         if (!composerReady || draft == value) return
         val changedText = value.text != draft.text
         draft = value
-        drafts?.save(r.id, value)
+        drafts?.save(draftKey(r.id), value)
         if (changedText) typingChanged(value.text.isNotBlank())
+    }
+
+    private fun draftKey(room: String) = threadRoot?.let { "$room/thread/$it" } ?: room
+
+    internal fun thread(event: String) { room?.let { open(it, restore = false, thread = event) } }
+    internal fun closeThread() { room?.let { open(it) } }
+
+    internal suspend fun threadList(roomId: String): List<Pair<String, String>> = matrixIo {
+        checkNotNull(client?.getRoom(roomId)).use { r ->
+            r.threadListService().use { list ->
+                list.paginate()
+                list.items().map { item ->
+                    try {
+                        val root = item.rootEvent
+                        root.eventId to (root.content?.let { content ->
+                            ((content as? TimelineItemContent.MsgLike)?.content?.kind as? MsgLikeKind.Message)?.content?.body
+                        } ?: root.eventId)
+                    } finally { item.destroy() }
+                }
+            }
+        }
+    }
+
+    internal fun pin(event: String, pin: Boolean) = action("Couldn’t change the pinned messages.") {
+        val t = checkNotNull(timeline)
+        val c = checkNotNull(client)
+        val id = checkNotNull(room).id
+        matrixIo { if (pin) t.pinEvent(event) else t.unpinEvent(event) }
+        refreshRooms(c, setOf(id))
+    }
+
+    internal fun createPoll(question: String, answers: List<String>, max: Int, hidden: Boolean, done: () -> Unit) =
+        action("Couldn’t send the poll.") {
+            val t = checkNotNull(timeline)
+            matrixIo { t.createPoll(question, answers, max.toUByte(), if (hidden) PollKind.UNDISCLOSED else PollKind.DISCLOSED) }
+            if (t === timeline) done()
+        }
+
+    internal fun vote(event: String, answers: List<String>) = action("Couldn’t update your vote.") {
+        val t = checkNotNull(timeline)
+        matrixIo { t.sendPollResponse(event, answers) }
+    }
+
+    internal fun endPoll(event: String) = action("Couldn’t end the poll.") {
+        val t = checkNotNull(timeline)
+        matrixIo { t.endPoll(event, "The poll has ended.") }
     }
 
     private fun typingChanged(active: Boolean) {
@@ -742,7 +794,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun readThrough(eventId: String) {
-        if (focusedEvent != null || returnToReading) return
+        if (focusedEvent != null || returnToReading || threadRoot != null) return
         val t = timeline ?: return
         val c = client ?: return
         val id = room?.id ?: return
@@ -772,6 +824,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         visitedHistory.clear(); recentRows = emptyList(); olderRows = emptyList(); archivedPrefix = emptyList()
         viewingArchive = false
         scrollTarget = null
+        threadRoot = null
         focusedEvent = null
         unreadMarker = null
         reading = null
