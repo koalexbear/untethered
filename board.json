@@ -8,6 +8,11 @@
      "at": "2026-12-04T11:43:25Z",
      "by": "android-chat-prototype",
      "text": "AND-02 will touch only push files and the Android status table in the same worktree."
+    },
+    {
+     "at": "2026-12-04T11:43:29Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-02] shares android/src/main/java/chat/untethered/android/MainActivity.kt, android/src/main/java/chat/untethered/android/MatrixPush.kt, docs/android-roadmap.md, docs/android.md: Same owner/branch: push only, with non-overlapping changes to media UI."
     }
    ],
    "owner": "android-chat-prototype",
@@ -19,6 +24,22 @@
    "status": "working",
    "title": "Open and save received Matrix media on Android",
    "updated": "2026-12-04T11:43:25Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-02": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T11:43:29Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android/MainActivity.kt",
+    "android/src/main/java/chat/untethered/android/MatrixPush.kt",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Android push diagnostics, delivery deduplication and handset QA",
+   "updated": "2026-12-04T11:43:29Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -39,6 +60,11 @@
      "at": "2026-12-04T11:43:27Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-02 on push registration/delivery; no change to the phone\u2019s existing distributor configuration."
+    },
+    {
+     "at": "2026-12-04T11:43:29Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-02] shares android/src/main/java/chat/untethered/android/MainActivity.kt, android/src/main/java/chat/untethered/android/MatrixPush.kt, docs/android-roadmap.md, docs/android.md: Same owner/branch: push only, with non-overlapping changes to media UI."
     }
    ],
    "owner": "android-chat-prototype",
