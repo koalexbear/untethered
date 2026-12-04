@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                chat.emojiVerification?.let { VerificationDialog(it) }
             }
             val url = chat.browserUrl
             LaunchedEffect(url) {
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
 @Composable private fun ColumnScope.Rooms(chat: ChatModel, push: () -> Unit) {
     var settings by rememberSaveable { mutableStateOf(false) }
     var key by remember { mutableStateOf("") }
+    var useRecoveryKey by rememberSaveable { mutableStateOf(false) }
     BackHandler(settings) { settings = false }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(if (settings) "Account" else "Rooms", style = MaterialTheme.typography.headlineMedium)
@@ -135,11 +137,17 @@ class MainActivity : ComponentActivity() {
     if (settings) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Text(chat.user.orEmpty()) }
-            item { Text(if (chat.verified) "Device verified" else "Verify with your Matrix recovery key") }
+            item { Text(if (chat.verified) "Device verified" else "Verify this device") }
             if (!chat.verified) {
-                item { OutlinedTextField(key, { key = it }, singleLine = true, label = { Text("Recovery key") },
-                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)) }
-                item { Button(enabled = key.isNotBlank() && !chat.busy, onClick = { chat.recover(key); key = "" }) { Text("Verify device") } }
+                item { Button(enabled = !chat.busy, onClick = { chat.emojiVerification?.request() }) { Text("Verify with another device") } }
+                item { TextButton(onClick = { useRecoveryKey = !useRecoveryKey; key = "" }) {
+                    Text(if (useRecoveryKey) "Hide recovery key" else "Use recovery key instead")
+                } }
+                if (useRecoveryKey) {
+                    item { OutlinedTextField(key, { key = it }, singleLine = true, label = { Text("Recovery key") },
+                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)) }
+                    item { Button(enabled = key.isNotBlank() && !chat.busy, onClick = { chat.recover(key); key = "" }) { Text("Verify device") } }
+                }
             }
             item { TextButton(onClick = push) { Text("Enable notifications") } }
             item {

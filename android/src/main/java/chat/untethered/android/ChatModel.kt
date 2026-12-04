@@ -25,6 +25,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     var busy by mutableStateOf(false); private set
     var status by mutableStateOf("")
     var verified by mutableStateOf(false); private set
+    internal var emojiVerification by mutableStateOf<EmojiVerification?>(null); private set
     var browserUrl by mutableStateOf<String?>(null)
     var awaitingBrowser by mutableStateOf(false); private set
     private var attempt: Account.Attempt? = null
@@ -143,6 +144,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun signedIn(c: Client) {
         client = c
         user = c.userId()
+        emojiVerification = EmojiVerification(c, viewModelScope).also { it.listen() }
         c.encryption().use { encryption ->
             verified = encryption.verificationState() == VerificationState.VERIFIED
             verification = encryption.verificationStateListener(object : VerificationStateListener {
@@ -156,6 +158,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun refreshRooms(c: Client) {
+        emojiVerification?.listen()
         channels = c.rooms().mapNotNull { r ->
             r.use { if (it.membership() == Membership.JOINED && !it.isSpace())
                 Channel(it.id(), it.displayName() ?: it.id()) else null }
@@ -168,7 +171,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     fun visibility(visible: Boolean) {
         foreground = visible
-        if (visible) syncIfVisible() else stopSync()
+        if (visible) {
+            emojiVerification?.listen()
+            syncIfVisible()
+        } else stopSync()
     }
 
     private fun syncIfVisible() {
@@ -248,6 +254,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         back()
         stopSync()
         try { account.logout() } catch (e: Exception) { syncIfVisible(); throw e }
+        emojiVerification?.close()
+        emojiVerification = null
         client = null
         verification?.cancel()
         verification?.close()
@@ -262,6 +270,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         back()
         stopSync()
+        emojiVerification?.close()
         verification?.cancel()
         verification?.close()
         cancelBrowser()

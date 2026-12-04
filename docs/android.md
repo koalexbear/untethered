@@ -17,7 +17,7 @@ Open **Untethered** in the launcher. To sideload instead, `./gradlew assembleDeb
 ## Try a conversation
 
 1. Enter your homeserver and choose **Continue in browser**, or use password sign-in on servers that offer it. Return to Untethered after sign-in. If Android killed the app *during* browser sign-in, start the sign-in flow again.
-2. Open **Account** and verify with your existing Matrix recovery key to read encrypted history. The session and SDK store key are protected by Android Keystore.
+2. Open **Account → Verify with another device**. Accept the request on an already verified device signed in to the same Matrix account. Compare all seven emoji in order and choose **They match** on both devices only if they agree. If you don’t have another verified device, choose **Use recovery key instead**. The session and SDK store key are protected by Android Keystore.
 3. Open an existing joined room or DM, type a message, and tap **Send**. Android Back returns to the room list. This first version supports text; calls, attachments, invites, and creating rooms are not included.
 
 ## Notifications when the app is closed
@@ -26,6 +26,6 @@ Install and open a [Matrix-compatible UnifiedPush distributor](https://unifiedpu
 
 To try a cold start, open the room once, go Home, and run `adb shell am kill chat.untethered.android`. Confirm `adb shell pidof chat.untethered.android` prints nothing. From another Matrix account send a mention. Tapping the generic notification should open the right room and decrypt the message without a new login. Android's **Force stop** disables push delivery until you launch the app again.
 
-Tested on a Pixel 10a (Android 17) with password and Synapse/CAS browser sign-in, recovery-key verification, encrypted chat, and session restoration after process death. The phone reached matrix.org's hosted OAuth form; completing a personal matrix.org login was not tested. With a USB-connected device, run `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.oauthHomeserver=matrix.org` to check HTTPS discovery, OAuth registration and callback routing without credentials.
+Tested on a Pixel 10a (Android 17) with password and Synapse/CAS browser sign-in, recovery-key verification, encrypted chat, and session restoration after process death. The Pixel and an emulator also verified each other using emoji in both directions. Rejecting a mismatch and cancelling an incoming request both left the new session unverified; a fresh comparison could then succeed. The phone reached matrix.org's hosted OAuth form; completing a personal matrix.org login was not tested. With a USB-connected device, run `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.oauthHomeserver=matrix.org` to check HTTPS discovery, OAuth registration and callback routing without credentials.
 
 Cold-start push delivery was verified with a local ntfy gateway on an API 36.1 emulator. On the Pixel, ntfy supplied a non-loopback HTTP endpoint, which the app rejected before registration. For a disposable local homeserver or gateway, debug builds also accept HTTP on `127.0.0.1` with `adb reverse`; release builds require HTTPS.
