@@ -2,6 +2,8 @@
 
 The prototype runs on 64-bit ARM phones and x86-64 emulators with Android 9 or later. It has a native Compose UI over the Kotlin bindings to the Matrix Rust SDK. It uses the same homeserver and account as the desktop app; signing in adds a separate Matrix device.
 
+See the [Android roadmap to desktop parity](android-roadmap.md) for what works on a phone, what to build next, and how to verify each milestone.
+
 ## Install
 
 With JDK 17 or 21, the Android SDK (platform 35 and build-tools 35.0.0), and a USB-debugging phone or a running emulator:
