@@ -297,6 +297,11 @@
      "at": "2026-12-04T12:41:47Z",
      "by": "android-chat-prototype",
      "text": "[AND-08] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same Android branch: search/index controls and result navigation."
+    },
+    {
+     "at": "2026-12-04T12:53:59Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -310,7 +315,7 @@
    ],
    "status": "review",
    "title": "Android event navigation and reading position",
-   "updated": "2026-12-04T12:41:40Z",
+   "updated": "2026-12-04T12:53:59Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-06": {
