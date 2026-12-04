@@ -223,6 +223,14 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                             person = null
                             query = ""
                             reloadMembers()
+                            // The HTTP write can finish before the SDK has applied the
+                            // membership sync. Reflect the confirmed result immediately.
+                            val membership = when (action) {
+                                MemberAction.Invite -> MembershipState.Invite
+                                MemberAction.Ban -> MembershipState.Ban
+                                else -> MembershipState.Leave
+                            }
+                            people = people.map { if (it.userId == target) it.copy(membership = membership) else it }
                         }
                     },
                 ) {
