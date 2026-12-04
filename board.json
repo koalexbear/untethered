@@ -88,6 +88,11 @@
      "at": "2026-12-04T13:16:06Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -134,6 +139,11 @@
      "at": "2026-12-04T13:16:09Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -216,6 +226,11 @@
      "at": "2026-12-04T13:16:11Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -290,6 +305,11 @@
      "at": "2026-12-04T13:16:14Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -352,6 +372,11 @@
      "at": "2026-12-04T13:16:17Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -406,6 +431,11 @@
      "at": "2026-12-04T13:16:19Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -449,6 +479,11 @@
      "at": "2026-12-04T13:16:21Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -483,6 +518,11 @@
      "at": "2026-12-04T13:16:27Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -506,6 +546,11 @@
      "at": "2026-12-04T13:16:29Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
@@ -517,6 +562,21 @@
    "status": "review",
    "title": "Android media transfers, photo editing, playback and voice messages",
    "updated": "2026-12-04T13:16:29Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-10": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T13:16:33Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Android appearance, profiles, privacy and alert settings",
+   "updated": "2026-12-04T13:16:33Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -617,6 +677,11 @@
      "at": "2026-12-04T13:16:04Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
+    },
+    {
+     "at": "2026-12-04T13:16:33Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-10] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch: account and room preferences/people."
     }
    ],
    "owner": "android-chat-prototype",
