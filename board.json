@@ -42,6 +42,11 @@
      "at": "2026-12-04T10:08:59Z",
      "by": "desktop-panic-backtraces",
      "text": "Panic diagnostics: adding initialization only at the start of main() in main.rs, separate from shutdown/media handling."
+    },
+    {
+     "at": "2026-12-04T10:09:12Z",
+     "by": "desktop-panic-backtraces",
+     "text": "[desktop-panic-backtraces] shares rust-client/src/main.rs: main.rs: only initialize the Linux panic hook at entry to main(), separate from media shutdown."
     }
    ],
    "owner": "close-window-playback",
@@ -59,6 +64,21 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "desktop-panic-backtraces": {
+   "branch": "desktop-panic-backtraces",
+   "claimed": "2026-12-04T10:09:12Z",
+   "notes": [],
+   "owner": "desktop-panic-backtraces",
+   "paths": [
+    "PKGBUILD",
+    "rust-client/src/main.rs",
+    "rust-client/src/runtime.rs"
+   ],
+   "status": "working",
+   "title": "Log symbolized Linux desktop panic backtraces by default",
+   "updated": "2026-12-04T10:09:12Z",
+   "worktree": ".opencode/worktrees/desktop-panic-backtraces"
   }
  },
  "done": [
