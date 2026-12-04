@@ -4,7 +4,6 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| AND-05 | Android event navigation and reading position | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:45Z | `android/src/main/java/chat/untethered/android/ChatModel.kt`, `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/ChatScreens.kt`, `android/src/main/java/chat/untethered/android/FindConversation.kt`, `android/src/main/java/chat/untethered/android/MainActivity.kt`, `android/src/main/java/chat/untethered/android/ReadingPosition.kt` |
 | AND-06 | Android spaces and ordered channel navigation | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:48Z | `android/src/main/java/chat/untethered/android/ChatModel.kt`, `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/ChatScreens.kt`, `android/src/main/java/chat/untethered/android/RoomNavigation.kt`, `android/src/main/java/chat/untethered/android/SpaceBrowser.kt` |
 | AND-07 | Android threads, pins and polls | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:50Z | `android/src/main/java/chat/untethered/android/Account.kt`, `android/src/main/java/chat/untethered/android/ChatModel.kt`, `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/ChatScreens.kt`, `android/src/main/java/chat/untethered/android/Discussions.kt`, `android/src/main/java/chat/untethered/android/MessageActions.kt` |
 | AND-08 | Android private message search and mentions | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:52Z | `android/src/main/java/chat/untethered/android/Account.kt`, `android/src/main/java/chat/untethered/android/ChatModel.kt`, `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/ChatScreens.kt`, `android/src/main/java/chat/untethered/android/MessageSearch.kt` |
@@ -20,6 +19,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 ## Done
 
+- 2026-12-04 **AND-05** Android event navigation and reading position (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-04** Android invites, joins, direct conversations and blocking (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-03** Android message actions and composition (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-02** Android push diagnostics, delivery deduplication and handset QA (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
@@ -49,4 +49,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-30 **jump-in-timeline** Jump to a message in the live timeline instead of a focused view (jump-in-timeline): merged as 006dfba and pushed to main
 - 2026-11-30 **fix-tray-focus** Tray click raises the open window in place instead of reopening it (tray-focus): merged as 006dfba and pushed to main
 - 2026-11-30 **edit-focus** Up-to-edit puts the cursor at the end; closing the edit box refocuses the composer (edit-focus): merged as 006dfba and pushed to main
-- 2026-11-30 **emoji-name-clip** Show full emoji shortcodes in the software-rendered pack editor (opencode/emoji-name-clip): merged as 558ca0d and pushed to main; reproduced :blobv clipping on tiny-skia, verified full :blobwave: at 1180 and 760 px and renamed :wave: in picker and autocomplete
