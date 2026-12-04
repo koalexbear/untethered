@@ -211,6 +211,11 @@
      "at": "2026-12-04T12:54:08Z",
      "by": "android-chat-prototype",
      "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
+    },
+    {
+     "at": "2026-12-04T13:16:11Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-10: appearance, profiles, privacy and cross-device alerts."
     }
    ],
    "owner": "android-chat-prototype",
@@ -224,7 +229,7 @@
    ],
    "status": "review",
    "title": "Android message actions and composition",
-   "updated": "2026-12-04T12:53:55Z",
+   "updated": "2026-12-04T13:16:11Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-04": {
