@@ -120,7 +120,13 @@
   "AND-04": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T12:09:44Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T12:19:50Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-05: shared event-jump and reading-position changes on our Android branch."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/src/main/AndroidManifest.xml",
@@ -130,7 +136,7 @@
    ],
    "status": "review",
    "title": "Android invites, joins, direct conversations and blocking",
-   "updated": "2026-12-04T12:19:39Z",
+   "updated": "2026-12-04T12:19:50Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
