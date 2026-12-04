@@ -93,6 +93,11 @@
      "at": "2026-12-04T13:16:33Z",
      "by": "android-chat-prototype",
      "text": "[AND-10] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing my Android branch: account and room preferences/people."
+    },
+    {
+     "at": "2026-12-04T13:36:12Z",
+     "by": "android-chat-prototype",
+     "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
     }
    ],
    "owner": "android-chat-prototype",
@@ -103,7 +108,7 @@
    ],
    "status": "review",
    "title": "Open and save received Matrix media on Android",
-   "updated": "2026-12-04T13:16:06Z",
+   "updated": "2026-12-04T13:36:12Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-02": {
