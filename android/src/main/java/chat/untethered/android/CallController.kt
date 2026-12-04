@@ -57,7 +57,7 @@ internal class CallController(
         if (offer?.room !in dms) offer = null
     }
 
-    private suspend fun incoming(ring: CallOffer) {
+    internal suspend fun incoming(ring: CallOffer) {
         fun canRing() =
             ring.room in watches &&
                 active == null &&
@@ -65,9 +65,29 @@ internal class CallController(
                 ring.expires > System.currentTimeMillis() &&
                 !quiet()
         if (!canRing()) return
-        val checked =
+        val checked = validateCallOffer(client, ring)
+        if (checked == null || !canRing()) return
+        offer = checked
+        expiry?.cancel()
+        expiry =
+            scope.launch {
+                delay((checked.expires - System.currentTimeMillis()).coerceAtLeast(0))
+                if (offer == checked) offer = null
+            }
+    }
+
+    companion object {
+        internal suspend fun validateCallOffer(client: Client, ring: CallOffer): CallOffer? =
             try {
                 matrixIo {
+                    if (
+                        ring.expires <= System.currentTimeMillis() ||
+                            client.encryption().use {
+                                it.waitForE2eeInitializationTasks()
+                                it.verificationState()
+                            } != VerificationState.VERIFIED
+                    )
+                        return@matrixIo null
                     val rules =
                         client
                             .accountData("m.push_rules")
@@ -80,6 +100,17 @@ internal class CallController(
                     )
                         return@matrixIo null
                     client.getRoom(ring.room)?.use { room ->
+                        val info = room.roomInfo()
+                        try {
+                            if (
+                                room.membership() != Membership.JOINED ||
+                                    !room.isEncrypted() ||
+                                    !(info.isDirect || info.isDm)
+                            )
+                                return@use null
+                        } finally {
+                            info.destroy()
+                        }
                         if (
                             ring.roomMention &&
                                 !room.getPowerLevels().use {
@@ -89,7 +120,13 @@ internal class CallController(
                             return@use null
                         val member =
                             room.stateEvents(stateEventTypeFromString(CALL_MEMBER)).find {
-                                it.eventId == ring.membership && it.sender == ring.caller
+                                it.sender == ring.caller &&
+                                    (it.eventId == ring.membership ||
+                                        ring.device != null &&
+                                            it.stateKey ==
+                                                "_${ring.caller}_${ring.device}_m.call" &&
+                                            JSONObject(it.contentJson).optLong("created_ts", -1) ==
+                                                ring.created)
                             } ?: return@use null
                         val data = JSONObject(member.contentJson)
                         val device = data.optString("device_id")
@@ -98,6 +135,27 @@ internal class CallController(
                                 device == "*" ||
                                 data.optString("application") != "m.call" ||
                                 member.stateKey != "_${ring.caller}_${device}_m.call"
+                        )
+                            return@use null
+                        // A cold notification may outlive the caller. The local
+                        // store can still contain the join until sync catches up.
+                        val current =
+                            MatrixEndpoint(client)
+                                .json(
+                                    "GET",
+                                    listOf(
+                                        "rooms",
+                                        ring.room,
+                                        "state",
+                                        CALL_MEMBER,
+                                        member.stateKey,
+                                    ),
+                                )
+                        if (
+                            current.optString("application") != "m.call" ||
+                                current.optString("device_id") != device ||
+                                current.optLong("created_ts") != data.optLong("created_ts") ||
+                                current.optString("call_id", "?") != ""
                         )
                             return@use null
                         ring.copy(
@@ -111,17 +169,9 @@ internal class CallController(
             } catch (_: Exception) {
                 null
             }
-        if (checked == null || !canRing()) return
-        offer = checked
-        expiry?.cancel()
-        expiry =
-            scope.launch {
-                delay((checked.expires - System.currentTimeMillis()).coerceAtLeast(0))
-                if (offer == checked) offer = null
-            }
     }
 
-    fun begin(channel: Channel, answer: CallOffer?) {
+    fun begin(channel: Channel, answer: CallOffer?, video: Boolean = false) {
         if (
             active != null ||
                 (answer != null &&
@@ -133,11 +183,12 @@ internal class CallController(
         expiry?.cancel()
         offer = null
         val call =
-            AndroidCall(app, client, channel, answer) { message ->
+            AndroidCall(app, client, channel, answer, video) { message ->
                 app.stopService(Intent(app, VoiceService::class.java))
                 VoiceService.hangup = null
                 VoiceService.stopShare = null
                 active = null
+                (app as Untethered).ongoingCall = null
                 changed()
                 message?.let(notify)
             }
@@ -152,11 +203,13 @@ internal class CallController(
                 Intent(app, VoiceService::class.java).putExtra("call", call.token)
             )
             active = call
+            (app as Untethered).ongoingCall = call
             changed()
             call.start(scope)
         } catch (_: Exception) {
             app.stopService(Intent(app, VoiceService::class.java))
             active = null
+            (app as Untethered).ongoingCall = null
             VoiceService.hangup = null
             VoiceService.stopShare = null
             changed()

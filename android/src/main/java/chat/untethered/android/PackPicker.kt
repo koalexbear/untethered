@@ -12,6 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -31,6 +33,7 @@ internal fun PackPicker(
     chat: ChatModel,
     room: Channel?,
     choose: ((PackImage) -> Unit)?,
+    unicode: ((String) -> Unit)? = null,
     close: () -> Unit,
 ) {
     val service = chat.imagePacks ?: return
@@ -40,6 +43,8 @@ internal fun PackPicker(
     var search by rememberSaveable { mutableStateOf("") }
     var edit by rememberSaveable { mutableStateOf(choose == null) }
     var stickers by rememberSaveable { mutableStateOf(false) }
+    val catalog = if (!edit && !stickers && unicode != null) unicodeEmoji() else emptyList()
+    val matchesUnicode = remember(catalog,search) { catalog.filter { it.matches(search.trim()) }.chunked(5) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ImagePack?>(null) }
@@ -171,6 +176,13 @@ internal fun PackPicker(
                             }
                         }
                     }
+                }
+                if (matchesUnicode.isNotEmpty()) item { Kicker("UNICODE EMOJI") }
+                items(matchesUnicode) { row ->
+                    Row { row.forEach { entry ->
+                        TextButton(onClick = { unicode?.invoke(entry.glyph); close() }, modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(0.dp)) { Text(entry.glyph, modifier = Modifier.semantics { contentDescription = entry.name }) }
+                    } }
                 }
             }
         },

@@ -73,7 +73,11 @@ internal data class PickedFile(val uri: Uri, val name: String, val size: Long?, 
         while (maxOf(w, h) / bounds.inSampleSize > 512) bounds.inSampleSize *= 2
         bounds.inJustDecodeBounds = false
         val thumb = BitmapFactory.decodeFile(file.path, bounds)?.let(::poster)
-        return t.sendImage(params, thumb?.first, ImageInfo(h.toULong(), w.toULong(), mime, file.length().toULong(), thumb?.second, null, null, null))
+        val animated = when (mime) {
+            "image/png", "image/apng", "image/webp" -> runCatching { AnimatedFrames.animated(file.inputStream(),mime!="image/webp") }.getOrNull()
+            else -> null
+        }
+        return t.sendImage(params, thumb?.first, ImageInfo(h.toULong(), w.toULong(), mime, file.length().toULong(), thumb?.second, null, null, animated))
     }
 
     private fun video(file: File, params: UploadParameters, t: Timeline): SendAttachmentJoinHandle {

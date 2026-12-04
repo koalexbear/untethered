@@ -54,9 +54,11 @@ internal class AndroidCall(
     private val client: Client,
     val channel: Channel,
     private val offer: CallOffer?,
+    private val startVideo: Boolean,
     private val finished: (String?) -> Unit,
 ) {
     val token = UUID.randomUUID().toString()
+    val markAppearance = MarkAppearance(app)
     var status by mutableStateOf("Connecting…")
         private set
 
@@ -106,6 +108,13 @@ internal class AndroidCall(
     private val volumes = mutableStateMapOf<String, Float>()
     private val hiddenCameras = mutableStateListOf<String>()
     private var showCameras = false
+    var floating by mutableStateOf<String?>(null)
+        private set
+
+    fun floating(target: String?) {
+        floating = target
+        media?.let(::refreshTracks)
+    }
 
     var routes by mutableStateOf(emptyList<String>())
         private set
@@ -177,7 +186,7 @@ internal class AndroidCall(
     }
 
     private suspend fun session() = coroutineScope {
-        val signal = CallSignal(client, checkNotNull(client.getRoom(channel.id)))
+        val signal = CallSignal(client, checkNotNull(client.getRoom(channel.id)), startVideo)
         var keys: BaseKeyProvider? = null
         var messages: TaskHandle? = null
         var decline: TaskHandle? = null
@@ -404,6 +413,7 @@ internal class AndroidCall(
                     check(lk.localParticipant.setMicrophoneEnabled(true))
                     connected = true
                     live = true
+                    if (startVideo) camera(true)
                     decline?.apply {
                         cancel()
                         close()
@@ -536,7 +546,9 @@ internal class AndroidCall(
                     admitted &&
                         when (pub.source) {
                             Track.Source.MICROPHONE -> !deafened
-                            Track.Source.CAMERA -> showCameras && identity.value !in hiddenCameras
+                            Track.Source.CAMERA ->
+                                (showCameras || floating == identity.value) &&
+                                    identity.value !in hiddenCameras
                             Track.Source.SCREEN_SHARE -> pub.sid == watching
                             Track.Source.SCREEN_SHARE_AUDIO -> !deafened && watchingPeer
                             else -> false
@@ -566,7 +578,7 @@ internal class AndroidCall(
                         id,
                         peer.isSpeaking,
                         if (
-                            showCameras &&
+                            (showCameras || floating == id) &&
                                 camera?.muted == false &&
                                 camera.encryptionType == LivekitModels.Encryption.Type.GCM &&
                                 id !in hiddenCameras
@@ -598,13 +610,40 @@ internal class AndroidCall(
         return if (type == "relay") "TURN relay · $protocol" else "Direct · $protocol"
     }
 
-    fun audio(mute: Boolean = muted, deafen: Boolean = deafened) {
+    var pushToTalk by mutableStateOf(false)
+        private set
+
+    private var held = false
+    private var manualMute = false
+    private var requestedDeafen = false
+
+    fun toggleTalkMode() {
+        pushToTalk = !pushToTalk
+        held = false
+        updateAudio()
+    }
+
+    fun pressToTalk(pressed: Boolean) {
+        held = pressed && pushToTalk && !requestedDeafen
+        updateAudio()
+    }
+
+    fun audio(mute: Boolean = manualMute, deafen: Boolean = requestedDeafen) {
+        manualMute = mute
+        requestedDeafen = deafen
+        if (deafen) held = false
+        updateAudio()
+    }
+
+    private fun updateAudio() {
         controls?.launch {
             devices.withLock {
                 val lk = media ?: return@withLock
                 if (!live) return@withLock
                 controlError = ""
                 try {
+                    val mute = if (pushToTalk) !held else manualMute
+                    val deafen = requestedDeafen
                     check(lk.localParticipant.setMicrophoneEnabled(!mute && !deafen))
                     muted = mute
                     deafened = deafen
@@ -613,6 +652,7 @@ internal class AndroidCall(
                     throw e
                 } catch (_: Exception) {
                     controlError = "Couldn’t change the microphone."
+                    if (pushToTalk && !held) end()
                 }
             }
         }

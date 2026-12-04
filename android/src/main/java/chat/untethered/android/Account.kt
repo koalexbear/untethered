@@ -7,6 +7,8 @@ import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -65,6 +67,12 @@ class Vault(context: Context, name: String = "matrix") {
         check(prefs.edit().putString(name, encrypted).commit())
     }
 
+    fun removePrefix(prefix: String) {
+        val edit=prefs.edit()
+        prefs.all.keys.filter { it.startsWith(prefix) }.forEach(edit::remove)
+        check(edit.commit())
+    }
+
     fun observe(name: String) = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
             if (changed == name) trySend(read(name))
@@ -80,6 +88,13 @@ private fun JSONObject.optional(name: String) = if (isNull(name)) null else getS
 class Account(private val app: Application) {
     private val vault = Vault(app)
     private val mutex = Mutex()
+    private val sync = Mutex()
+    internal val syncedFromPush = java.util.concurrent.atomic.AtomicBoolean(false)
+    internal suspend fun sync(client: Client, timeout: ULong) = sync.withLock {
+        matrixIo { client.syncOnceV2(SyncSettingsV2(timeoutMs = timeout)) }.also {
+            if (timeout == 0uL) syncedFromPush.set(true)
+        }
+    }
     private var active: Client? = null
     private val base = File(app.noBackupFilesDir, "profiles")
     val profile: String? get() = vault.read("profile")
@@ -195,6 +210,8 @@ class Account(private val app: Application) {
 
 class Untethered : Application() {
     val account by lazy { Account(this) }
+    internal var ongoingCall by androidx.compose.runtime.mutableStateOf<AndroidCall?>(null)
+    @Volatile internal var chatVisible = false
 
     override fun onCreate() {
         super.onCreate()

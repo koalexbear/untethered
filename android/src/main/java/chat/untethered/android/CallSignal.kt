@@ -36,6 +36,7 @@ internal data class CallOffer(
     val roomMention: Boolean,
     val device: String? = null,
     val created: Long? = null,
+    val video: Boolean = false,
 )
 
 internal class CallFailure(val explanation: String) : Exception(explanation)
@@ -46,7 +47,7 @@ internal class CallTicket(val url: String, val jwt: String)
  * Only the homeserver's advertised focus receives OpenID. Room state is used to match devices
  * against that focus, never as the authority for where to send tokens.
  */
-internal class CallSignal(val client: Client, val room: Room) {
+internal class CallSignal(val client: Client, val room: Room, private val video: Boolean = false) {
     val user = client.userId()
     val device = client.deviceId()
     val identity = "$user:$device"
@@ -189,7 +190,7 @@ internal class CallSignal(val client: Client, val room: Room) {
                 .put("application", "m.call")
                 .put("scope", "m.room")
                 .put("call_id", "")
-                .put("m.call.intent", "audio")
+                .put("m.call.intent", if (video) "video" else "audio")
                 .put("device_id", device)
                 .put("membershipID", identity)
                 .put("created_ts", created)
@@ -286,7 +287,7 @@ internal class CallSignal(val client: Client, val room: Room) {
                     "m.relates_to",
                     JSONObject().put("rel_type", "m.reference").put("event_id", membership),
                 )
-                .put("m.call.intent", "audio")
+                .put("m.call.intent", if (video) "video" else "audio")
                 .put("sender_ts", System.currentTimeMillis())
                 .put("lifetime", 45_000)
                 .put("msc4354_sticky_key", CALL_SLOT)
@@ -349,6 +350,7 @@ internal class CallSignal(val client: Client, val room: Room) {
                 rel.getString("event_id"),
                 expires,
                 !direct,
+                video = body.optString("m.call.intent") == "video",
             )
         }
     }

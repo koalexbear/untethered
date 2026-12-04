@@ -32,10 +32,12 @@ internal fun Context.copyMessage(value: String) {
     var page by rememberSaveable { mutableStateOf("Actions") }
     var edit by rememberSaveable { mutableStateOf(line.text) }
     var query by rememberSaveable { mutableStateOf("") }
-    var destination by rememberSaveable { mutableStateOf<String?>(null) }
+    var destinations by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var confirmed by remember { mutableStateOf(false) }
-    val dest = chat.channels.find { it.id == destination && it.rights.post }
-    val warn = channel.encryption != EncryptionState.NOT_ENCRYPTED && dest?.encryption != EncryptionState.ENCRYPTED
+    val targets = chat.channels.filter { it.id in destinations && it.rights.post }
+    val plain = targets.filter { it.encryption != EncryptionState.ENCRYPTED }.map { it.id }
+    val warn = channel.encryption != EncryptionState.NOT_ENCRYPTED && plain.isNotEmpty()
+    LaunchedEffect(plain) { confirmed = false }
     AlertDialog(onDismissRequest = close, title = { Text(page) }, text = {
         when (page) {
             "Edit message" -> OutlinedTextField(edit, { edit = it }, label = { Text("Message") }, maxLines = 6)
@@ -57,13 +59,17 @@ internal fun Context.copyMessage(value: String) {
                 OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Find a room") })
                 LazyColumn(Modifier.heightIn(max = 200.dp)) {
                     items(chat.channels.filter { it.rights.post && it.id != channel.id && it.name.contains(query, true) }, key = { it.id }) { room ->
-                        TextButton(onClick = { destination = room.id; confirmed = false }) {
-                            Text(if (room.id == destination) "✓ ${room.name}" else room.name)
+                        TextButton(enabled = !chat.busy && (room.id in destinations || destinations.size < 5), onClick = {
+                            destinations = ArrayList(if (room.id in destinations) destinations-room.id else destinations+room.id)
+                            confirmed = false
+                        }) {
+                            Text(if (room.id in destinations) "✓ ${room.name}" else room.name)
                         }
                     }
                 }
-                if (dest != null && warn) {
-                    Text("This destination is not known to be encrypted. Its homeserver may read the message.")
+                Text("${targets.size} of 5 destinations")
+                if (warn) {
+                    Text("Server-readable destinations: ${targets.filter { it.id in plain }.joinToString { it.name }}.")
                     TextButton(onClick = { confirmed = !confirmed }) { Text(if (confirmed) "✓ Allow forwarding" else "Allow forwarding") }
                 }
             }
@@ -101,8 +107,9 @@ internal fun Context.copyMessage(value: String) {
             "Edit message" -> Button(enabled = edit.isNotBlank() && !chat.busy, onClick = { chat.edit(id, edit, close) }) { Text("Save edit") }
             "Delete message?" -> Button(enabled = !chat.busy, onClick = { chat.redact(id); close() }) { Text("Delete for everyone") }
             "React" -> Button(enabled = query.isNotBlank() && !chat.busy, onClick = { chat.reaction(id, query.trim()); close() }) { Text("React") }
-            "Forward message" -> Button(enabled = dest != null && (!warn || confirmed) && !chat.busy,
-                onClick = { dest?.let { chat.forward(id, it.id, confirmed, close) } }) { Text("Forward") }
+            "Forward message" -> Button(enabled = targets.isNotEmpty() && (!warn || confirmed) && !chat.busy,
+                onClick = { chat.forward(id, targets.map { it.id }, if (confirmed) plain.toSet() else emptySet(),
+                    { queued -> destinations = ArrayList(destinations-queued) }, close) }) { Text("Forward") }
         }
     }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
 }

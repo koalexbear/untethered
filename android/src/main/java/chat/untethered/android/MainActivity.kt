@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import org.unifiedpush.android.connector.UnifiedPush
 
 class MainActivity : ComponentActivity() {
+    internal var notificationRing by mutableStateOf<Pair<CallOffer,Boolean>?>(null)
     private val chat by viewModels<ChatModel>()
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) pickDistributor() else chat.status = "Notifications are off. Allow notifications in Android’s app settings to receive alerts."
@@ -82,10 +83,17 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receive(intent) }
-    override fun onStart() { super.onStart(); chat.visibility(true) }
-    override fun onStop() { chat.visibility(false); super.onStop() }
+    override fun onStart() { super.onStart(); (application as Untethered).chatVisible = true; chat.visibility(true) }
+    override fun onStop() { (application as Untethered).chatVisible = false; chat.visibility(false); super.onStop() }
 
     private fun receive(intent: Intent) {
+        if (intent.action == PushActions.OPEN_CALL) {
+            PushActions.takeOffer(this, intent)?.let {
+                chat.openNotification(it.room, null)
+                notificationRing = it to intent.getBooleanExtra("answer", false)
+            }
+            return
+        }
         if (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE) {
             val uris = buildList {
                 intent.clipData?.let { clip -> for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(::add) }

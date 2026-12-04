@@ -18,6 +18,8 @@ Open **Untethered** in the launcher. To sideload instead, `./gradlew assemblePre
 
 To compare scrolling on a phone, open a scrollable room list or conversation and run `python qa_scroll.py DEVICE_SERIAL` from `android/`. It runs the same swipes each time and prints Android’s missed frame deadlines and frame-time percentiles. Use the same content and repeat separately with sync quiet and while another client sends messages.
 
+For a signed release, supply `UNTETHERED_ANDROID_KEYSTORE` (absolute path), `UNTETHERED_ANDROID_KEY_ALIAS`, `UNTETHERED_ANDROID_STORE_PASSWORD` and `UNTETHERED_ANDROID_KEY_PASSWORD` through the build environment, then run `./gradlew assembleRelease` or `bundleRelease`. Without a keystore the release is unsigned. Preview still uses the local debug key. Android can’t install a differently signed APK over an existing verified preview.
+
 ## Try a conversation
 
 1. Enter your homeserver and choose **Continue in browser**, or use password sign-in on servers that offer it. Return to Untethered after sign-in. If Android killed the app *during* browser sign-in, start the sign-in flow again.
@@ -36,6 +38,10 @@ To compare scrolling on a phone, open a scrollable room list or conversation and
 14. **Find a conversation → Join → Create a space** starts a private space. Under **Space settings → Manage space**, add encrypted text or voice channels and categories. **Manage room** in a room’s header settings exposes the actions your Matrix role allows: edit room details and local addresses, change posting permissions, manage members or read recent room activity. In a read-only channel you can still read and report a message. **Report message** sends the event ID and your reason to your homeserver, without attaching the decrypted body.
 15. Tap **☺** in the composer to insert a custom emoji or send a sticker. **Manage** edits the packs you have permission to change; you can also open your personal pack under **Account**. Pack pictures can be PNG, JPEG, GIF or WebP up to 1 MiB. **Space appearance** manages the server banner and role colors. The account’s **Profile** tab offers a bio, banner and accent where the homeserver allows those fields.
 
+**Messaging and media in `0.1-dev.14`:** Search the emoji picker by English name or shortcode, or use `:` in the composer. **Forward** accepts up to five rooms; confirm any server-readable destinations before sending. Nearby uncaptioned photos from the same person form a grid. Tap a photo for its original, or hold it for that message’s actions. **Edit image** crops and trims animated WebP and APNG as well as GIF. WebP and APNG edits export an animated PNG; the original stays staged until you apply the edit.
+
+**Space administration:** Under **Space settings → Manage space → Space-wide roles and activity**, preview a member’s old and new power levels in joined rooms, select the rooms, then apply. Each room reports its own outcome. **Activity** reads the space, nested categories and joined channels; filter by channel, actor or action and load older pages.
+
 ## Voice calls and screen sharing (experimental)
 
 In a joined, encrypted DM on a verified device, **Start voice call** rings the other participant. If Untethered is open, an incoming DM call offers **Answer** and **Decline**. In a text or voice channel, starting or joining is explicit and quiet. As on Linux, this implementation needs a homeserver advertising a `livekit_service_url` that accepts Matrix OpenID at `/sfu/get`. A WebSocket-only transport advertisement is not sufficient.
@@ -44,13 +50,19 @@ Tap the call bar to mute, deafen, select an audio route, or open **Call details*
 
 **Share screen** lets you choose capture quality before Android’s consent picker opens. Playback audio is off by default. On Android 10 or later you can include eligible media or game audio from the device; it is mixed into your microphone for everyone in the call, even people who aren't watching. Muting or deafening mutes both. Apps can prohibit playback capture. **Stop sharing** ends the projection and playback capture while voice continues. **Watch screen** and **Stop watching** control reception of another participant’s screen and any separate screen-audio track they publish.
 
+Choose **Start video call** in a DM, or **Answer with video** on a video invitation to enable the camera as you join. Plain **Answer** keeps it off. **Use hold to talk** mutes the microphone until you press and hold; release or leave the active controls to mute it again. Choose **Picture in picture** on a watched screen or participant camera to keep the video over other apps on supported devices.
+
 In **Watch screen**, or **Your share** while presenting, the **Marks** menu starts in **Watch** (view only). Choose **Point** to tap a spot, **Laser** for a short trail, or **Pen** to draw a line that lasts 30 seconds. Touches in the black margins are ignored. **Undo stroke** removes your last line; **Clear mine** removes all your marks on that share. The presenter can **Clear all**. **Off** hides annotations on this device. The marks travel encrypted to other admitted Untethered devices in the call. They are drawn over the video in the viewer, not sent as taps to the shared app or saved in Matrix history.
 
 To mark a single app you’re sharing from the phone, keep it beside Untethered in Android split screen. If you switch completely away from the captured app, Android can supply a black picture to both the preview and viewers.
 
+**Marks → Appearance** controls this phone’s overlays: recent click density with a 10-, 30- or 60-second history, opacity, point rings and reduced motion. **Clear my view** clears local history without removing anyone else’s marks.
+
 To check an update with two disposable accounts, place a call in each direction and decline one incoming ring before answering the next. Share a single test app with visibly changing content, leave Untethered in the background, and check the changes on the receiving client. Then reverse the share and check that **Stop watching** removes the picture without ending voice. Use separate test installs when testing on a phone that already holds an account.
 
 ## Notifications when the app is closed
+
+With UnifiedPush registered, a fresh encrypted call invitation in a joined DM can ring when the app is closed. **Answer** opens the call; **Decline** responds without starting the microphone. An expired invitation cannot start a call. Message notifications also offer **Reply** on the unlocked phone. A reply is sent through the room’s Matrix timeline, with its normal encryption and a link to the original event.
 
 Install and open a [Matrix-compatible UnifiedPush distributor](https://unifiedpush.org/users/distributors/) such as ntfy. In Untethered choose **Account → Enable notifications**, grant notification permission and select the distributor if more than one is installed. Wait for **Notifications registered**. The homeserver must be able to reach the distributor's Matrix gateway (`/_matrix/push/v1/notify`) on its HTTPS origin. If ntfy returned an HTTP endpoint, configure a suitable HTTPS default server in ntfy, then disable and re-enable notifications in Untethered to obtain a new endpoint. Foreground chat works without a distributor.
 

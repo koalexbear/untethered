@@ -49,12 +49,14 @@ internal fun ShareViewer(
     key(sheet, video) {
         val author = room.localParticipant.identity?.value.orEmpty()
         var menu by remember { mutableStateOf(false) }
+        var appearance by remember { mutableStateOf(false) }
         Dialog(onDismissRequest = close) {
             // Compose 1.7's usePlatformDefaultWidth=false measures the display
             // including system bars. Let WindowManager size this dialog to its
             // actual available space instead, including in landscape/split screen.
             val window = (LocalView.current.parent as DialogWindowProvider).window
             LaunchedEffect(window) { window.setLayout(MATCH_PARENT, MATCH_PARENT) }
+            if (appearance) AppearanceDialog(call.markAppearance) { appearance = false }
             Surface(Modifier.fillMaxSize()) {
                 Column(Modifier.safeDrawingPadding()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -71,6 +73,20 @@ internal fun ShareViewer(
                                     },
                                 )
                                 HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("Appearance") },
+                                    onClick = {
+                                        menu = false
+                                        appearance = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Clear my view") },
+                                    onClick = {
+                                        sheet.clearView()
+                                        menu = false
+                                    },
+                                )
                                 val stroke =
                                     sheet.visible
                                         .lastOrNull {
@@ -109,6 +125,7 @@ internal fun ShareViewer(
                             }
                         }
                         Spacer(Modifier.weight(1f))
+                        if (sheet === call.watchedMarks) FloatingButton(call, sheet.sid)
                         TextButton(onClick = close) { Text(closeLabel) }
                     }
                     if (call.controlError.isNotEmpty())
@@ -154,8 +171,12 @@ internal fun ShareViewer(
                                 },
                             )
                             if (source.height > 0 && sheet.mode != MarkMode.Off)
-                                MarkCanvas(sheet, source, Modifier.matchParentSize()) { mark, stroke
-                                    ->
+                                MarkCanvas(
+                                    sheet,
+                                    source,
+                                    call.markAppearance,
+                                    Modifier.matchParentSize(),
+                                ) { mark, stroke ->
                                     call.mark(sheet, mark, stroke)
                                 }
                         }
@@ -172,6 +193,7 @@ private val inks =
 private fun MarkCanvas(
     sheet: MarkSheet,
     source: IntSize,
+    appearance: MarkAppearance,
     modifier: Modifier,
     send: (ShareMark, ULong?) -> Unit,
 ) {
@@ -211,27 +233,48 @@ private fun MarkCanvas(
                 }
             }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    val hasMarks = sheet.visible.isNotEmpty()
+    val hasMarks = sheet.visible.isNotEmpty() || appearance.heat && sheet.clicks.isNotEmpty()
     LaunchedEffect(sheet, hasMarks) {
-        while (hasMarks && sheet.visible.isNotEmpty()) {
+        while (
+            hasMarks && (sheet.visible.isNotEmpty() || appearance.heat && sheet.clicks.isNotEmpty())
+        ) {
             now = SystemClock.elapsedRealtime()
             sheet.expire(now)
-            delay(40)
+            delay(if (sheet.visible.isEmpty()) 160 else 40)
         }
     }
+    val heat =
+        if (appearance.heat)
+            remember(sheet, source, now / 160, appearance.history, sheet.clicks.toList()) {
+                heatImage(source, sheet.clicks, now, appearance.history)
+            }
+        else null
     Canvas(modifier.then(touch)) {
+        if (heat != null)
+            drawImage(
+                heat,
+                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                alpha = appearance.opacity,
+            )
         fun position(p: MarkPoint) = Offset(size.width * p.x / 65535, size.height * p.y / 65535)
         // Paint all outlines first, so adjoining round-capped pen segments
         // have a continuous coloured centre.
         for (outline in listOf(true, false)) for (entry in sheet.visible) {
-            val alpha = ((entry.until - now) / 1400f).coerceIn(0f, 1f)
+            val alpha = appearance.opacity * ((entry.until - now) / 1400f).coerceIn(0f, 1f)
             val ink =
                 if (outline) Color.Black.copy(alpha = alpha * .8f)
                 else inks[entry.color].copy(alpha = alpha)
             val width = if (outline) 5.dp.toPx() else 3.dp.toPx()
             when (val mark = entry.packet.mark) {
                 is ShareMark.Click -> {
-                    drawCircle(ink, 10.dp.toPx(), position(mark.at), style = Stroke(width))
+                    if (!appearance.rings) continue
+                    val age = 1f - ((entry.until - now) / 1400f).coerceIn(0f, 1f)
+                    drawCircle(
+                        ink,
+                        (if (appearance.reduced) 10f else 7f + age * 12f).dp.toPx(),
+                        position(mark.at),
+                        style = Stroke(width),
+                    )
                     if (!outline) drawCircle(ink, 2.dp.toPx(), position(mark.at))
                 }
                 is ShareMark.Line -> {

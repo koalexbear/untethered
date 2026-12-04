@@ -42,23 +42,31 @@ private object FrameBuffers : GifDecoder.BitmapProvider {
     override fun release(array: IntArray) {}
 }
 
-private class GifFrames(private val bytes: ByteArray) {
+internal interface EditableFrames {
+    val count: Int
+    val extension: String
+    fun frame(index: Int): Bitmap
+    suspend fun export(file: File, rect: Rect, range: IntRange)
+}
+
+private class GifFrames(private val bytes: ByteArray) : EditableFrames {
     private val header = GifHeaderParser().setData(bytes).parseHeader()
-    val count = header.numFrames
+    override val count = header.numFrames
+    override val extension = "gif"
     init { require(count in 1..600 && header.width.toLong() * header.height in 1..20_000_000L) }
     private fun decoder(bound: Int): StandardGifDecoder {
         var sample = 1
         while (max(header.width, header.height) / sample > bound) sample *= 2
         return StandardGifDecoder(FrameBuffers, header, ByteBuffer.wrap(bytes), sample)
     }
-    fun frame(index: Int): Bitmap {
+    override fun frame(index: Int): Bitmap {
         val d = decoder(720)
         try {
             repeat(index) { d.advance(); d.nextFrame?.recycle() }
             d.advance(); return checkNotNull(d.nextFrame)
         } finally { d.clear() }
     }
-    suspend fun export(file: File, rect: Rect, range: IntRange) {
+    override suspend fun export(file: File, rect: Rect, range: IntRange) {
         val d = decoder(720)
         try {
             file.outputStream().buffered().use { out ->
@@ -83,7 +91,7 @@ private class GifFrames(private val bytes: ByteArray) {
     }
 }
 
-private fun Rect.pixels(image: Bitmap): android.graphics.Rect {
+internal fun Rect.pixels(image: Bitmap): android.graphics.Rect {
     val l = (left * image.width).toInt().coerceIn(0, image.width - 1)
     val t = (top * image.height).toInt().coerceIn(0, image.height - 1)
     return android.graphics.Rect(l, t, (right * image.width).roundToInt().coerceIn(l + 1, image.width),
@@ -95,7 +103,7 @@ private fun Rect.pixels(image: Bitmap): android.graphics.Rect {
     val scope = rememberCoroutineScope()
     val handles = BrandText
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var frames by remember { mutableStateOf<GifFrames?>(null) }
+    var frames by remember { mutableStateOf<EditableFrames?>(null) }
     var trim by remember { mutableStateOf(0f..0f) }
     var rect by remember { mutableStateOf(Rect(.1f, .1f, .9f, .9f)) }
     var error by remember { mutableStateOf("") }
@@ -109,7 +117,11 @@ private fun Rect.pixels(image: Bitmap): android.graphics.Rect {
                     ctx.contentResolver.openInputStream(file.uri)!!.use { GifFrames(it.readBytes()) }
                 }
                 trim = 0f..(frames!!.count - 1).toFloat()
-            } else bitmap = matrixIo { StagedFiles.image(ctx, file.uri, 1024) }
+            } else {
+                frames = matrixIo { AnimatedFrames.open(ctx,file) }
+                if (frames != null) trim = 0f..(frames!!.count - 1).toFloat()
+                else bitmap = matrixIo { StagedFiles.image(ctx, file.uri, 1024) }
+            }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { error = "This image can’t be edited. The original is still staged." }
     }
     LaunchedEffect(frames, previewIndex) {
@@ -180,7 +192,7 @@ private fun Rect.pixels(image: Bitmap): android.graphics.Rect {
             saving = true
             scope.launch {
                 val gif = frames
-                val out = StagedFiles.create(ctx, file.name.substringBeforeLast('.') + if (gif == null) "-crop.png" else "-trim.gif")
+                val out = StagedFiles.create(ctx, file.name.substringBeforeLast('.') + if (gif == null) "-crop.png" else "-trim.${gif.extension}")
                 try {
                     matrixIo {
                         if (gif != null) gif.export(out, rect, trim.start.roundToInt()..trim.endInclusive.roundToInt())

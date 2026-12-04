@@ -123,14 +123,21 @@ internal class MarkSheet(val sid: String, val publisher: String) {
         private set
 
     val visible = mutableStateListOf<VisibleMark>()
+    val clicks = mutableStateListOf<VisibleMark>()
+
+    fun clearView() {
+        visible.clear()
+        clicks.clear()
+    }
 
     fun select(value: MarkMode) {
         mode = value
-        if (value == MarkMode.Off) visible.clear()
+        if (value == MarkMode.Off) clearView()
     }
 
     fun expire(now: Long) {
         visible.removeAll { it.until <= now }
+        clicks.removeAll { it.until <= now }
     }
 
     fun record(
@@ -143,9 +150,12 @@ internal class MarkSheet(val sid: String, val publisher: String) {
         when (val mark = packet.mark) {
             ShareMark.ClearAll -> {
                 if (author != publisher) return false
-                visible.clear()
+                clearView()
             }
-            ShareMark.ClearMine -> visible.removeAll { it.author == author }
+            ShareMark.ClearMine -> {
+                visible.removeAll { it.author == author }
+                clicks.removeAll { it.author == author }
+            }
             is ShareMark.Undo ->
                 visible.removeAll {
                     val line = it.packet.mark as? ShareMark.Line
@@ -160,6 +170,10 @@ internal class MarkSheet(val sid: String, val publisher: String) {
                     }
                 if (visible.size == 1024) visible.removeAt(0)
                 visible.add(VisibleMark(packet, author, now + life))
+                if (mark is ShareMark.Click) {
+                    if (clicks.size == 2048) clicks.removeAt(0)
+                    clicks.add(VisibleMark(packet, author, now + 60_000))
+                }
             }
         }
         return true

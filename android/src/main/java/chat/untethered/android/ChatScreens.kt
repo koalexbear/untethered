@@ -286,6 +286,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         val next=draft.replace(text)
         chat.updateDraft(next.copy(pills=next.pills+Pill(start,token,image.url)))
         fieldValue=TextFieldValue(text,TextRange(start+token.length+1))
+    }, unicode = { emoji ->
+        val start = fieldValue.selection.min
+        val next = draft.replace(draft.text.replaceRange(start,fieldValue.selection.max,emoji))
+        chat.updateDraft(next)
+        fieldValue = TextFieldValue(next.text,TextRange(start+emoji.length))
     }) { showPacks=false }
     if (searchMessages) SearchMessages(chat) { searchMessages = false }
     if (leave) AlertDialog(onDismissRequest = { leave = false }, title = { Text("Leave ${current.name}?") },
@@ -303,14 +308,16 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     val list = rememberLazyListState()
     TrackScroll(chat, list)
     var highlighted by remember(room.id) { mutableStateOf<String?>(null) }
+    val groups = remember(chat.lines,chat.unreadMarker) { galleryRows(chat.lines,chat.unreadMarker) }
+    val currentGroups by rememberUpdatedState(groups)
     val fade = remember(room.id) { Animatable(0f) }
     val scrollTarget = chat.scrollTarget
     LaunchedEffect(scrollTarget) {
         if (scrollTarget == null) return@LaunchedEffect
         while (true) {
             val index = snapshotFlow {
-                val rows = chat.lines
-                val i = rows.indexOfLast { it.eventId == scrollTarget.position.event }
+                val rows = currentGroups
+                val i = rows.indexOfLast { group -> group.any { it.eventId == scrollTarget.position.event } }
                 if (i < 0 || list.layoutInfo.totalItemsCount != rows.size + 1) -1 else rows.lastIndex - i
             }.first { it >= 0 }
             list.scrollToItem(index, scrollTarget.position.offset)
@@ -334,7 +341,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         snapshotFlow {
             if (list.isScrollInProgress || chat.scrollTarget != null) return@snapshotFlow null
             val row = list.layoutInfo.visibleItemsInfo.find { it.index == list.firstVisibleItemIndex } ?: return@snapshotFlow null
-            val line = chat.lines.getOrNull(chat.lines.lastIndex - row.index) ?: return@snapshotFlow null
+            val line = currentGroups.getOrNull(currentGroups.lastIndex - row.index)?.first() ?: return@snapshotFlow null
             if (line.id != row.key || line.eventId == null) return@snapshotFlow null
             if (!list.canScrollBackward && chat.focusedEvent == null) ReadingPosition("", 0)
             else ReadingPosition(line.eventId, list.firstVisibleItemScrollOffset, line.sourceRoom)
@@ -342,7 +349,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     }
     // LazyColumn anchors the first visible key on inserts. That's right while
     // reading history, but at the live end it would hide the message just sent.
-    val latestKey = chat.lines.lastOrNull()?.id
+    val latestKey = groups.lastOrNull()?.first()?.id
     var previousLatest by remember(room.id) { mutableStateOf<String?>(null) }
     SideEffect {
         if (latestKey != previousLatest) {
@@ -362,28 +369,42 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             // Index 0 is newest. Older pages extend the high-index end without moving
             // existing keys. Use the measured list, not a stale index during a diff.
             val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
-            if (chat.history == HistoryState.Ready && layout.totalItemsCount == lines.size + 1 &&
-                lastVisible >= 0 && lastVisible >= lines.lastIndex - 5) lines.firstOrNull()?.id else null
+            if (chat.history == HistoryState.Ready && layout.totalItemsCount == currentGroups.size + 1 &&
+                lastVisible >= 0 && lastVisible >= currentGroups.lastIndex - 5) lines.firstOrNull()?.id else null
         }.filterNotNull().collect { oldest -> chat.loadOlder(room.id, oldest) }
     }
     if (chat.lines.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         HistoryEdge(chat.history, empty = true) { chat.loadOlder(room.id) }
     } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
         contentPadding = PaddingValues(vertical = 10.dp)) {
-        val lines = chat.lines
-        items(lines.size, key = { lines[lines.lastIndex - it].id }) { index ->
-            val i = lines.lastIndex - index
+        items(groups.size, key = { groups[groups.lastIndex - it].first().id }) { index ->
+            val i = groups.lastIndex - index
             // A reverse-layout list reverses sibling placeables too; keep the date above its message.
-            val line = lines[i]
+            val group = groups[i]
+            val line = group.first()
+            val previous = groups.getOrNull(i - 1)?.last()
             Column(Modifier.background(if (selected.isNotEmpty() && line in selected) Input else Chat)
                 .then(if (highlighted == line.eventId && highlighted != null) Modifier.drawBehind {
                     drawRect(Accent.copy(alpha = fade.value))
                 } else Modifier)) {
-                if (i > 0 && lines[i - 1].sourceRoom != line.sourceRoom)
+                if (previous != null && previous.sourceRoom != line.sourceRoom)
                     Text("Room upgraded · earlier history is read-only", Modifier.padding(12.dp), color = BrandText)
-                if (i > 0 && chat.unreadMarker != null && lines[i - 1].eventId == chat.unreadMarker)
+                if (previous != null && chat.unreadMarker != null && previous.eventId == chat.unreadMarker)
                     Text("New messages", Modifier.padding(start = 16.dp, top = 5.dp), color = BrandText, fontSize = 12.sp)
-                MessageRow(chat, current.rights, line, lines.getOrNull(i - 1), playing == line.id,
+                if (group.size > 1) {
+                    val columns = if (group.size == 2 || group.size == 4) 2 else 3
+                    if (previous == null || localTime(previous.time).toLocalDate() != localTime(line.time).toLocalDate())
+                        Kicker(dayLabel(localTime(line.time).toLocalDate()))
+                    Text("${line.name} · ${localTime(line.time).format(clockFormat)}", Modifier.padding(8.dp),color=Strong)
+                    for (tiles in group.chunked(columns)) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                        for (tile in tiles) key(tile.id) {
+                            GalleryTile(chat,tile,tile in selected || highlighted != null && highlighted == tile.eventId,
+                                { if (selectionStart == null) viewing=tile.id else selectionEnd=tile.id },
+                                { if (selectionStart == null) actions=tile.id else selectionEnd=tile.id }, Modifier.weight(1f))
+                        }
+                        repeat(columns - tiles.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                } else MessageRow(chat, current.rights, line, previous, playing == line.id,
                     { playing = if (playing == line.id) null else line.id },
                     { if (selectionStart == null) { playing = null; viewing = line.id } else selectionEnd = line.id },
                     { if (selectionStart == null) actions = line.id else selectionEnd = line.id })
@@ -561,4 +582,20 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
 }
+internal fun galleryRows(lines: List<ChatLine>, unread: String?): List<List<ChatLine>> {
+    fun eligible(line: ChatLine) = line.eventId != null && line.media?.image == true && line.media.name == line.text &&
+        line.quote == null && !line.failed && !line.edited && line.reactions.isEmpty() && line.threadReplies == 0uL
+    val groups = mutableListOf<MutableList<ChatLine>>()
+    for (line in lines) {
+        val group = groups.lastOrNull()
+        val last = group?.last()
+        if (group != null && group.size < 9 && last != null && eligible(last) && eligible(line) &&
+            last.eventId != unread && last.sender == line.sender && last.sourceRoom == line.sourceRoom &&
+            line.time-last.time in 0..60_000 && localTime(last.time).toLocalDate() == localTime(line.time).toLocalDate())
+            group.add(line)
+        else groups.add(mutableListOf(line))
+    }
+    return groups
+}
+
 private val webLink = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE)

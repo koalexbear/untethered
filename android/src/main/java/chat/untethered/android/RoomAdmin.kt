@@ -267,6 +267,7 @@ internal class RoomAdmin(private val app: Application, private val client: Clien
     }
 
     suspend fun assign(room: String, target: RoomMember, level: Long) {
+        require(member(room,target.userId).membership == MembershipState.Join)
         val actor = member(room, me).rank
         val latest = power(room)
         val users = latest.optJSONObject("users") ?: JSONObject().also { latest.put("users", it) }

@@ -129,6 +129,11 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var creating by rememberSaveable { mutableStateOf(false) }
+    var spaceTools by rememberSaveable { mutableStateOf(false) }
+    if (spaceTools) {
+        SpaceTools(chat,channel) { spaceTools = false }
+        return
+    }
     suspend fun reloadMembers() {
         people = checkNotNull(chat.preferences).people(channel.id)
     }
@@ -273,6 +278,9 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                     }
                 }
                 if (note.isNotBlank()) item { Text(note) }
+                if (channel.space) item {
+                    TextButton(onClick = { spaceTools = true }) { Text("Space-wide roles and activity") }
+                }
                 when (tab) {
                     "Details" -> {
                         if (rights.name)

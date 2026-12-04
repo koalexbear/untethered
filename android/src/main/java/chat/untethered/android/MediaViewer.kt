@@ -59,6 +59,19 @@ import kotlinx.coroutines.launch
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable internal fun GalleryTile(chat: ChatModel, line: ChatLine, selected: Boolean, open: () -> Unit, actions: () -> Unit, modifier: Modifier) {
+    val media = line.media ?: return
+    val reader = chat.mediaReader ?: return
+    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(Side)
+        .then(if (selected) Modifier.border(3.dp,BrandText) else Modifier)
+        .combinedClickable(onClickLabel = "Open ${media.name}", onClick=open,onLongClickLabel="Message actions",onLongClick=actions),
+        contentAlignment=Alignment.Center) {
+        MediaPicture(reader,media,false)
+        if (media.animated) AnimatedPicture(reader,media)
+    }
+}
+
 @Composable private fun MediaPicture(reader: MediaReader, media: ReceivedMedia, full: Boolean) {
     var bitmap by remember(reader, media) { mutableStateOf<Bitmap?>(if (full) null else reader.cached(media)) }
     var failed by remember(reader, media) { mutableStateOf(false) }

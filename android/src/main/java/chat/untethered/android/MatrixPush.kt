@@ -66,12 +66,15 @@ class MatrixPush : PushService() {
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_notify_chat)
             .setGroup(room)
+            .addExtras(android.os.Bundle().apply { putString("event",event) })
             .setContentTitle("Untethered").setContentText("New activity in a room")
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(open).setAutoCancel(true).build()
+            .setContentIntent(open).setAutoCancel(true)
+            .addAction(PushActions.reply(this, instance, room, event)).build()
         manager.notify(room, 1, notification)
         if (recent.length() >= 128) recent.remove(0)
         account.pushVault.write(recentKey, recent.put(event).toString())
+        if (!(application as Untethered).chatVisible) PushActions.checkRing(this,instance,room,event)
     }
 
     companion object {
@@ -81,7 +84,8 @@ class MatrixPush : PushService() {
         fun forget(context: Context, id: String) {
             UnifiedPush.unregister(context, id)
             val vault = (context.applicationContext as Untethered).account.pushVault
-            for (field in listOf("endpoint", "registered", "push-status", "push-off", "push-events")) vault.write("$id-$field", null)
+            vault.removePrefix("$id-reply-")
+            for (field in listOf("endpoint", "registered", "push-status", "push-off", "push-events", "ring")) vault.write("$id-$field", null)
             context.getSystemService(NotificationManager::class.java).cancelAll()
         }
 
@@ -89,6 +93,7 @@ class MatrixPush : PushService() {
             val vault = (context.applicationContext as Untethered).account.pushVault
             vault.write("$id-push-off", "yes")
             vault.write("$id-endpoint", null)
+            vault.write("$id-ring",null)
             vault.write("$id-push-status", "Notifications disabled.")
             UnifiedPush.unregister(context, id)
             context.getSystemService(NotificationManager::class.java).cancelAll()

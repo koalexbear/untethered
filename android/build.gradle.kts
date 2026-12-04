@@ -36,19 +36,31 @@ android {
         applicationId = "chat.untethered.android"
         minSdk = 28
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.1-dev.13"
+        versionCode = 14
+        versionName = "0.1-dev.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
+    val signingStore = providers.environmentVariable("UNTETHERED_ANDROID_KEYSTORE").orNull
+    val distributionKey = signingStore?.let {
+        signingConfigs.create("distribution") {
+            storeFile = file(it)
+            storePassword = providers.environmentVariable("UNTETHERED_ANDROID_STORE_PASSWORD").get()
+            keyAlias = providers.environmentVariable("UNTETHERED_ANDROID_KEY_ALIAS").get()
+            keyPassword = providers.environmentVariable("UNTETHERED_ANDROID_KEY_PASSWORD").get()
+        }
+    }
     buildTypes {
+        getByName("release") {
+            signingConfig = distributionKey
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "matrix-ffi.pro")
+        }
         // Sideloadable and update-compatible with earlier prototypes, but runs optimized Compose.
         create("preview") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "matrix-ffi.pro")
         }
     }
     buildFeatures { compose = true; buildConfig = true }

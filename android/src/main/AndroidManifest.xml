@@ -52,6 +52,9 @@
                 <data android:scheme="https" android:host="matrix.to" />
             </intent-filter>
         </activity>
+        <activity android:name=".FloatingVideo" android:exported="false" android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" android:excludeFromRecents="true"
+            android:taskAffinity="chat.untethered.floating" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.media"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_media" />
@@ -59,6 +62,7 @@
         <service android:name=".MatrixPush" android:exported="false">
             <intent-filter><action android:name="org.unifiedpush.android.connector.PUSH_EVENT" /></intent-filter>
         </service>
+        <receiver android:name=".PushActionReceiver" android:exported="false" />
         <service android:name=".VoiceService" android:exported="false"
             android:foregroundServiceType="microphone|camera" android:stopWithTask="true" />
     </application>

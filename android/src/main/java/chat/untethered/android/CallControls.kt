@@ -7,6 +7,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -45,34 +47,61 @@ internal fun CallControls(chat: ChatModel) {
     val context = LocalContext.current
     var pendingRoom by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingOffer by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingVideo by rememberSaveable { mutableStateOf(false) }
     var requestedProjection by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingQuality by rememberSaveable { mutableStateOf(ShareQuality.Source) }
     var pendingAudio by rememberSaveable { mutableStateOf(false) }
     val permission =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            val granted =
+                context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED &&
+                    (!pendingVideo ||
+                        context.checkSelfPermission(Manifest.permission.CAMERA) ==
+                            PackageManager.PERMISSION_GRANTED)
             val target = chat.channels.firstOrNull { it.id == pendingRoom }
             val answer =
                 controller.offer?.takeIf { it.event == pendingOffer && it.room == pendingRoom }
-            if (!granted) chat.status = "Microphone permission is required for voice calls."
+            if (!granted)
+                chat.status =
+                    if (pendingVideo)
+                        "Camera and microphone permissions are required for video calls."
+                    else "Microphone permission is required for voice calls."
             else if (
                 target != null &&
                     chat.verified &&
                     (answer != null || pendingOffer == null && chat.room?.id == target.id)
             )
-                controller.begin(target, answer)
+                controller.begin(target, answer, pendingVideo)
             pendingRoom = null
             pendingOffer = null
         }
-    fun begin(room: Channel, ring: CallOffer?) {
+    fun begin(room: Channel, ring: CallOffer?, video: Boolean = false) {
+        val permissions =
+            if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+            else arrayOf(Manifest.permission.RECORD_AUDIO)
         if (
-            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED
+            permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         )
-            controller.begin(room, ring)
+            controller.begin(room, ring, video)
         else {
             pendingRoom = room.id
             pendingOffer = ring?.event
-            permission.launch(Manifest.permission.RECORD_AUDIO)
+            pendingVideo = video
+            permission.launch(permissions)
+        }
+    }
+    val activity = context as? MainActivity
+    val request = activity?.notificationRing
+    LaunchedEffect(request, chat.verified, chat.channels, controller) {
+        if (request != null && chat.verified) {
+            val (ring, answerNow) = request
+            val channel = chat.channels.find { it.id == ring.room } ?: return@LaunchedEffect
+            controller.incoming(ring)
+            val validated =
+                controller.offer?.takeIf { it.event == ring.event && it.room == ring.room }
+            activity.notificationRing = null
+            if (answerNow && validated != null) begin(channel, validated)
         }
     }
     val projection =
@@ -113,15 +142,24 @@ internal fun CallControls(chat: ChatModel) {
         DisposableEffect(call, owner) {
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_START) call.visibleCameras(receiveCameras)
+                if (event == Lifecycle.Event.ON_PAUSE && call.pushToTalk) call.pressToTalk(false)
                 if (event == Lifecycle.Event.ON_STOP) {
-                    if ((context as? Activity)?.isChangingConfigurations != true) call.watch(null)
+                    if (
+                        (context as? Activity)?.isChangingConfigurations != true &&
+                            call.floating == null
+                    )
+                        call.watch(null)
                     call.visibleCameras(false)
                 }
             }
             owner?.lifecycle?.addObserver(observer)
             onDispose {
                 owner?.lifecycle?.removeObserver(observer)
-                if ((context as? Activity)?.isChangingConfigurations != true) call.watch(null)
+                if (
+                    (context as? Activity)?.isChangingConfigurations != true &&
+                        call.floating == null
+                )
+                    call.watch(null)
                 call.visibleCameras(false)
             }
         }
@@ -135,8 +173,30 @@ internal fun CallControls(chat: ChatModel) {
             if (expanded && call.live) {
                 if (call.controlError.isNotEmpty()) Text(call.controlError)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    TextButton(onClick = { call.audio(mute = !call.muted) }) {
-                        Text(if (call.muted) "Unmute" else "Mute")
+                    if (!call.pushToTalk)
+                        TextButton(onClick = { call.audio(mute = !call.muted) }) {
+                            Text(if (call.muted) "Unmute" else "Mute")
+                        }
+                    else
+                        Box(
+                            Modifier.pointerInput(call, call.deafened) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            call.pressToTalk(true)
+                                            try {
+                                                tryAwaitRelease()
+                                            } finally {
+                                                call.pressToTalk(false)
+                                            }
+                                        }
+                                    )
+                                }
+                                .padding(12.dp)
+                        ) {
+                            Text("Hold to talk")
+                        }
+                    TextButton(onClick = { call.toggleTalkMode() }) {
+                        Text(if (call.pushToTalk) "Use open mic" else "Use hold to talk")
                     }
                     TextButton(onClick = { call.audio(deafen = !call.deafened) }) {
                         Text(if (call.deafened) "Undeafen" else "Deafen")
@@ -321,9 +381,17 @@ internal fun CallControls(chat: ChatModel) {
         }
         AlertDialog(
             onDismissRequest = controller::decline,
-            title = { Text("Incoming voice call") },
+            title = { Text(if (offer.video) "Incoming video call" else "Incoming voice call") },
             text = { Text("${offer.caller} · ${incoming.name}") },
-            confirmButton = { Button(onClick = { begin(incoming, offer) }) { Text("Answer") } },
+            confirmButton = {
+                Column {
+                    Button(onClick = { begin(incoming, offer) }) { Text("Answer") }
+                    if (offer.video)
+                        TextButton(onClick = { begin(incoming, offer, true) }) {
+                            Text("Answer with video")
+                        }
+                }
+            },
             dismissButton = { TextButton(onClick = controller::decline) { Text("Decline") } },
         )
     } else if (
@@ -333,15 +401,19 @@ internal fun CallControls(chat: ChatModel) {
             chat.threadRoot == null &&
             selected.encryption == EncryptionState.ENCRYPTED
     ) {
-        TextButton(onClick = { begin(selected, null) }) {
-            Text(
-                when {
-                    selected.hasCall -> "Join voice"
-                    selected.direct -> "Start voice call"
-                    selected.voice -> "Join voice channel"
-                    else -> "Start quiet voice chat"
-                }
-            )
+        Row {
+            TextButton(onClick = { begin(selected, null) }) {
+                Text(
+                    when {
+                        selected.hasCall -> "Join voice"
+                        selected.direct -> "Start voice call"
+                        selected.voice -> "Join voice channel"
+                        else -> "Start quiet voice chat"
+                    }
+                )
+            }
+            if (selected.direct && !selected.hasCall)
+                TextButton(onClick = { begin(selected, null, true) }) { Text("Start video call") }
         }
     }
 }
@@ -414,13 +486,22 @@ private fun CallPeople(call: AndroidCall) {
                 { call.volume(peer.identity, it) },
                 valueRange = 0f..2f,
             )
-            peer.camera?.let { CallVideo(room, it, "Camera from ${peer.identity}") }
+            peer.camera?.let {
+                CallVideo(room, it, "Camera from ${peer.identity}")
+                FloatingButton(call, peer.identity)
+            }
         }
     }
 }
 
 @Composable
-private fun CallVideo(room: Room, track: VideoTrack, label: String, mirror: Boolean = false) =
+internal fun CallVideo(
+    room: Room,
+    track: VideoTrack,
+    label: String,
+    mirror: Boolean = false,
+    modifier: Modifier = Modifier.fillMaxWidth().height(170.dp),
+) =
     key(room, track) {
         AndroidView(
             factory = {
@@ -430,7 +511,7 @@ private fun CallVideo(room: Room, track: VideoTrack, label: String, mirror: Bool
                     track.addRenderer(view)
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(170.dp),
+            modifier = modifier,
             update = { it.setMirror(mirror) },
             onRelease = { view ->
                 track.removeRenderer(view)

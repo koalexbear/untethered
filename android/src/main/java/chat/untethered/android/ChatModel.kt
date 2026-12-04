@@ -416,6 +416,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         scheduleBackfill()
         if (visible) {
             emojiVerification?.listen()
+            if (account.syncedFromPush.getAndSet(false)) client?.let { refreshRooms(it) }
             syncIfVisible()
         } else {
             typingChanged(false)
@@ -432,7 +433,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 try {
                     // Reuses the SDK store's last sync token. The FFI syncV2 loop exits
                     // on its first transport error without notifying its listener.
-                    val response = matrixIo { c.syncOnceV2(SyncSettingsV2(timeoutMs = 30_000u)) }
+                    val response = account.sync(c, 30_000u)
                     val updated = (response.rooms.joined + response.rooms.left + response.rooms.invited).toSet()
                     refreshTypingPreference(c)
                     receivedInitialSync = true
@@ -843,15 +844,17 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         refreshRooms(c, setOf(r.id))
     }
 
-    internal fun forward(id: String, destination: String, allowPlain: Boolean, sent: () -> Unit) =
+    internal fun forward(id: String, destinations: List<String>, allowPlain: Set<String>, queued: (String) -> Unit, sent: () -> Unit) =
         action("Couldn’t forward the message. Check the destination and its permissions.") {
             val c = checkNotNull(client)
             val t = checkNotNull(timeline)
             val sourceRoom = checkNotNull(room).id
-            matrixIo {
+            require(destinations.size in 1..5 && destinations.distinct() == destinations)
+            for (destination in destinations) {
+              matrixIo {
                 checkNotNull(c.getRoom(destination)).use { dest ->
                     val encryptedSource = checkNotNull(c.getRoom(sourceRoom)).use { it.isEncrypted() }
-                    require(!encryptedSource || dest.isEncrypted() || allowPlain)
+                    require(!encryptedSource || dest.isEncrypted() || destination in allowPlain)
                     val e = t.getEventTimelineItemByEventId(id)
                     try {
                         val msg = ((e.content as TimelineItemContent.MsgLike).content.kind as MsgLikeKind.Message).content
@@ -863,6 +866,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                         }
                     } finally { e.destroy() }
                 }
+              }
+              queued(destination)
             }
             if (timeline === t) sent()
         }

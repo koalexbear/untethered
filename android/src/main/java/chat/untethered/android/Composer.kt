@@ -29,13 +29,15 @@ private val emojiNames = mapOf("smile" to "😄", "heart" to "❤️", "thumbsup
     if (kind !in "@#:/" || kind == '/' && start != 0) return
     val query = word.drop(1)
     if (kind == '@') LaunchedEffect(chat.room?.id) { chat.loadMembers() }
-    val options = remember(kind, query, chat.members, chat.channels) {
+    val catalog = if (kind == ':' && query.isNotEmpty()) unicodeEmoji() else emptyList()
+    val options = remember(kind, query, catalog, chat.members, chat.channels) {
         when (kind) {
             '@' -> chat.members.asSequence().filter { it.first.contains(query, true) || it.second.contains(query, true) }
                 .map { it.first to it.second }.take(8).toList()
             '#' -> chat.channels.asSequence().filter { it.name.contains(query, true) }
                 .map { it.id to "#${it.name}" }.take(8).toList()
-            ':' -> emojiNames.filterKeys { it.startsWith(query, true) }.map { "" to it.value }
+            ':' -> (emojiNames.filterKeys { it.startsWith(query, true) }.values.asSequence() +
+                catalog.asSequence().filter { it.matches(query) }.map { it.glyph }).distinct().take(12).map { "" to it }.toList()
             else -> listOf("/me", "/spoiler", "/shrug").filter { it.startsWith(word) }.map { "" to it }
         }
     }
