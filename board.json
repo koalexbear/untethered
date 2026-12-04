@@ -696,9 +696,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android account registration, recovery and sessions",
-   "updated": "2026-12-04T13:36:35Z",
+   "updated": "2026-12-04T13:49:37Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
