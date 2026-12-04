@@ -461,6 +461,11 @@
      "at": "2026-12-04T13:16:33Z",
      "by": "android-chat-prototype",
      "text": "[AND-10] shares android/src/main/java/chat/untethered/android: Continuing my Android branch: account and room preferences/people."
+    },
+    {
+     "at": "2026-12-04T13:36:23Z",
+     "by": "android-chat-prototype",
+     "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
     }
    ],
    "owner": "android-chat-prototype",
@@ -473,7 +478,7 @@
    ],
    "status": "review",
    "title": "Android spaces and ordered channel navigation",
-   "updated": "2026-12-04T13:16:19Z",
+   "updated": "2026-12-04T13:36:23Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-07": {
