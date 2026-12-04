@@ -654,6 +654,11 @@
      "at": "2026-12-04T13:50:32Z",
      "by": "android-chat-prototype",
      "text": "[AND-12] shares android/src/main/java/chat/untethered/android: Continuing Android roadmap on same branch; editor and permission checks scoped to room administration."
+    },
+    {
+     "at": "2026-12-04T14:07:00Z",
+     "by": "android-chat-prototype",
+     "text": "AND-13: image packs, custom emoji/stickers and account/space appearance on the Android branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -667,7 +672,7 @@
    ],
    "status": "review",
    "title": "Android threads, pins and polls",
-   "updated": "2026-12-04T13:50:22Z",
+   "updated": "2026-12-04T14:07:00Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-08": {
