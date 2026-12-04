@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
                         .background(if (chat.room == null) Side else Chat)) {
                         if (chat.status.isNotEmpty()) Text(chat.status, Modifier.fillMaxWidth().background(Input).padding(10.dp), color = Strong)
+                        CallControls(chat)
                         key(chat.user) {
                             val screens = rememberSaveableStateHolder()
                             when {

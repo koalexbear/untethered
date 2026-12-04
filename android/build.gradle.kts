@@ -70,9 +70,15 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.matrix.rustcomponents:sdk-android:26.11.17")
+    implementation("io.livekit:livekit-android:2.31.0")
+    implementation("com.google.protobuf:protobuf-javalite:3.25.9")
     // JVM half of the Android TLS verifier linked into this Matrix SDK's native library.
     implementation("org.rustls:rustls-platform-verifier:0.2.0")
-    implementation("org.unifiedpush.android:connector:3.3.6")
+    implementation("org.unifiedpush.android:connector:3.3.6") {
+        // Desktop Tink brings full-runtime Timestamp; LiveKit's generated messages need the lite version.
+        exclude(group = "com.google.crypto.tink", module = "tink")
+    }
+    implementation("com.google.crypto.tink:tink-android:1.24.0")
     implementation("org.jsoup:jsoup:1.21.2")
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("androidx.media3:media3-ui:1.6.1")

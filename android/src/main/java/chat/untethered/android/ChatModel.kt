@@ -30,6 +30,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal var administration by mutableStateOf<RoomAdmin?>(null); private set
     internal var imagePacks by mutableStateOf<ImagePacks?>(null); private set
     internal var profileAppearance by mutableStateOf<ProfileAppearance?>(null); private set
+    internal var calls by mutableStateOf<CallController?>(null); private set
     internal var theme by mutableStateOf(PhoneTheme.entries.find { it.name == localSettings.getString("theme","Dark") } ?: PhoneTheme.Dark); private set
     var fontSize by mutableIntStateOf(localSettings.getInt("font",16).coerceIn(12,24)); private set
     internal fun theme(value: PhoneTheme) { theme = value; localSettings.edit().putString("theme", value.name).apply() }
@@ -240,6 +241,13 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun signedIn(c: Client) {
         client = c
+        calls = CallController(getApplication(), c, viewModelScope,
+            changed = {
+                scheduleBackfill()
+                if (!foreground && calls?.active == null) stopSync() else syncIfVisible()
+            },
+            notify = { status = it },
+            quiet = { preferences?.dnd == true || !verified || !foreground })
         navigation = RoomNavigation(c)
         preferences = Preferences(getApplication(), c)
         security = AccountSecurity(c)
@@ -306,6 +314,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (client !== c) return@launch
                 places = result
+                calls?.rooms(result)
                 if (ids == null || previous.size != result.size ||
                     previous.any { it.space && it.id in ids } || result.any { it.space && it.id in ids } ||
                     previous.any { it.invited && it.id in ids } || result.any { it.invited && it.id in ids }) {
@@ -392,7 +401,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun scheduleBackfill() {
         resumeBackfill?.cancel()
-        if (!foreground || scrolling || !indexEnabled) {
+        if (!foreground || scrolling || !indexEnabled || calls?.active != null) {
             backfill?.cancel(); backfill?.close(); backfill = null
         } else if (backfill == null) {
             resumeBackfill = viewModelScope.launch {
@@ -410,16 +419,16 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             syncIfVisible()
         } else {
             typingChanged(false)
-            stopSync()
+            if (calls?.active == null) stopSync()
         }
     }
 
     private fun syncIfVisible() {
         val c = client ?: return
-        if (!foreground || sync != null) return
+        if ((!foreground && calls?.active == null) || sync != null) return
         sync = viewModelScope.launch {
             var retryMs = 1000L
-            while (client === c && foreground) {
+            while (client === c && (foreground || calls?.active != null)) {
                 try {
                     // Reuses the SDK store's last sync token. The FFI syncV2 loop exits
                     // on its first transport error without notifying its listener.
@@ -947,11 +956,14 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     fun logout() = signOut(false)
     internal fun signOut(everywhere: Boolean) = action("Sign-out failed. Your session is still saved.") {
         val id = account.profile
+        calls?.active?.endAndWait()
         back()
         stopSync()
         try { account.logout(everywhere) } catch (e: Exception) { syncIfVisible(); throw e }
         emojiVerification?.close()
         emojiVerification = null
+        calls?.close()
+        calls = null
         client = null
         transfers?.close()
         transfers = null
@@ -997,6 +1009,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        calls?.close()
         security?.close()
         closeTimeline()
         readingPlaces?.close()

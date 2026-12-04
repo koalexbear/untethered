@@ -36,6 +36,12 @@ To compare scrolling on a phone, open a scrollable room list or conversation and
 14. **Find a conversation → Join → Create a space** starts a private space. Under **Space settings → Manage space**, add encrypted text or voice channels and categories. **Manage room** in a room’s header settings exposes the actions your Matrix role allows: edit room details and local addresses, change posting permissions, manage members or read recent room activity. In a read-only channel you can still read and report a message. **Report message** sends the event ID and your reason to your homeserver, without attaching the decrypted body.
 15. Tap **☺** in the composer to insert a custom emoji or send a sticker. **Manage** edits the packs you have permission to change; you can also open your personal pack under **Account**. Pack pictures can be PNG, JPEG, GIF or WebP up to 1 MiB. **Space appearance** manages the server banner and role colors. The account’s **Profile** tab offers a bio, banner and accent where the homeserver allows those fields.
 
+## Voice calls and screen sharing (experimental)
+
+In a joined, encrypted DM on a verified device, **Start voice call** rings the other participant. If Untethered is open, an incoming DM call offers **Answer** and **Decline**. In a text or voice channel, starting or joining is explicit and quiet. The homeserver must advertise a MatrixRTC LiveKit authorization service compatible with the Linux client.
+
+Tap the call bar to mute, deafen, select an available audio route, or open **Call details**. Chat remains usable during a call. **Share screen** opens Android’s consent UI each time. **Stop sharing** ends just the projection; **Hang up** ends the call and its capture. Screen sharing sends video only. Use **Watch screen** to receive another participant’s screen and **Stop watching** to unsubscribe.
+
 ## Notifications when the app is closed
 
 Install and open a [Matrix-compatible UnifiedPush distributor](https://unifiedpush.org/users/distributors/) such as ntfy. In Untethered choose **Account → Enable notifications**, grant notification permission and select the distributor if more than one is installed. Wait for **Notifications registered**. The homeserver must be able to reach the distributor's Matrix gateway (`/_matrix/push/v1/notify`) on its HTTPS origin. If ntfy returned an HTTP endpoint, configure a suitable HTTPS default server in ntfy, then disable and re-enable notifications in Untethered to obtain a new endpoint. Foreground chat works without a distributor.
