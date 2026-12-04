@@ -963,9 +963,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android image packs, stickers and community appearance",
-   "updated": "2026-12-04T14:07:15Z",
+   "updated": "2026-12-04T14:17:01Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
