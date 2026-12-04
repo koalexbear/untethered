@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | working | 2026-12-04T16:59:26Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
+| browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
 
 ## Done

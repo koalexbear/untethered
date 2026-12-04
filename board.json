@@ -3,7 +3,13 @@
   "browser-docker": {
    "branch": "codex/browser-docker",
    "claimed": "2026-12-04T16:59:26Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T17:25:36Z",
+     "by": "codex-web-docker",
+     "text": "Local commit bb131543. Built untethered-web:demo and verified HTML, WASM MIME type, workers and sign-in callback over HTTP."
+    }
+   ],
    "owner": "codex-web-docker",
    "paths": [
     ".dockerignore",
@@ -11,9 +17,9 @@
     "docs/getting-started.md",
     "packaging/web/nginx.conf"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Package the browser client for Docker",
-   "updated": "2026-12-04T16:59:26Z",
+   "updated": "2026-12-04T17:25:36Z",
    "worktree": "../../untethered/.dev/browser-docker-worktree"
   },
   "close-window-playback": {
