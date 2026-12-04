@@ -8,6 +8,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -116,7 +117,8 @@ class Account(private val app: Application) {
                 .enableAutomaticBackPagination(true)
                 .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.NONE)
                 .setSessionDelegate(sessionDelegate(id))
-                .autoEnableCrossSigning(false).autoEnableBackups(false).build()
+                .backupDownloadStrategy(uniffi.matrix_sdk.BackupDownloadStrategy.AFTER_DECRYPTION_FAILURE)
+                .autoEnableCrossSigning(true).autoEnableBackups(false).build()
         }
     }
 
@@ -161,10 +163,24 @@ class Account(private val app: Application) {
         File(base, attempt.id).deleteRecursively()
     }
 
-    suspend fun logout(): Unit = mutex.withLock {
+    suspend fun logout(everywhere: Boolean = false): Unit = mutex.withLock {
         val id = profile ?: return
-        try { matrixIo { checkNotNull(active).logout() } }
-        catch (e: ClientException.MatrixApi) { if (e.kind !is ErrorKind.UnknownToken) throw e }
+        val client = checkNotNull(active)
+        if (everywhere) MatrixEndpoint(client).json("POST", listOf("logout","all"), JSONObject())
+        else {
+            try { matrixIo { client.logout() } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if ((e as? ClientException.MatrixApi)?.kind !is ErrorKind.UnknownToken) {
+                    // A delegated issuer may reject the second revocation itself.
+                    // Keep the local session unless the homeserver confirms it's gone.
+                    try { MatrixEndpoint(client).json("GET", listOf("account", "whoami")); throw e }
+                    catch (probe: MatrixHttpError) {
+                        if (probe.code != 401 || probe.challenge?.optString("errcode") != "M_UNKNOWN_TOKEN") throw e
+                    }
+                }
+            }
+        }
         vault.write("profile", null)
         active?.close()
         active = null

@@ -163,6 +163,8 @@ class MainActivity : ComponentActivity() {
                 TextButton(onClick = { passwordMode = !passwordMode }) {
                     Text(if (passwordMode) "Use browser sign-in" else "Use password instead")
                 }
+                if (!passwordMode) TextButton(enabled = !chat.busy && server.isNotBlank(),
+                    onClick = { chat.login(server, null, null, create = true) }) { Text("Create an account") }
             }
         }
     }
@@ -174,6 +176,7 @@ class MainActivity : ComponentActivity() {
     var useRecoveryKey by rememberSaveable { mutableStateOf(false) }
     var showBlocked by rememberSaveable { mutableStateOf(false) }
     var moreSettings by rememberSaveable { mutableStateOf(false) }
+    var sessionSettings by rememberSaveable { mutableStateOf(false) }
     BackHandler(settings) { settings = false }
     if (!settings) {
         Inbox(chat) { settings = true }
@@ -188,6 +191,7 @@ class MainActivity : ComponentActivity() {
         item { Text(chat.user.orEmpty(), color = Strong, style = MaterialTheme.typography.titleMedium) }
         item { TextButton(onClick = { moreSettings = true }) { Text("Profile, appearance and privacy") } }
         item { Kicker("DEVICE SECURITY") }
+        item { TextButton(onClick = { sessionSettings = true }) { Text("Sessions and recovery") } }
         item { Text(if (chat.verified) "Device verified" else "Verify this device") }
         if (!chat.verified) {
             item { Button(enabled = !chat.busy, onClick = { chat.emojiVerification?.request() }) { Text("Verify with another device") } }
@@ -216,4 +220,5 @@ class MainActivity : ComponentActivity() {
     }
     if (showBlocked) chat.navigation?.let { BlockedPeople(it) { showBlocked = false } }
     if (moreSettings) chat.preferences?.let { AccountPreferences(chat, it) { moreSettings = false } }
+    if (sessionSettings) chat.security?.let { SecurityScreen(chat, it) { sessionSettings = false } }
 }

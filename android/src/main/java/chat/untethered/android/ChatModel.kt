@@ -26,6 +26,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     val account = (app as Untethered).account
     private val localSettings = app.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
     internal var preferences by mutableStateOf<Preferences?>(null); private set
+    internal var security by mutableStateOf<AccountSecurity?>(null); private set
     internal var theme by mutableStateOf(PhoneTheme.entries.find { it.name == localSettings.getString("theme","Dark") } ?: PhoneTheme.Dark); private set
     var fontSize by mutableIntStateOf(localSettings.getInt("font",16).coerceIn(12,24)); private set
     internal fun theme(value: PhoneTheme) { theme = value; localSettings.edit().putString("theme", value.name).apply() }
@@ -154,7 +155,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         attempt = null
     }
 
-    fun login(server: String, name: String?, password: String?) = action(
+    fun login(server: String, name: String?, password: String?, create: Boolean = false) = action(
         "Couldn’t complete sign-in. Please try again."
     ) {
         cancelBrowser()
@@ -172,7 +173,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 finish(auth)
             } else {
                 val link = when {
-                    details.supportsOauthLogin() -> oauthLoginUrl(auth.client)
+                    create && OAuthPrompt.Create !in details.supportedOauthPrompts() ->
+                        throw SignInFailure("This homeserver doesn’t offer account creation through Untethered.")
+                    details.supportsOauthLogin() -> oauthLoginUrl(auth.client, create)
                     details.supportsSsoLogin() -> {
                         nonce = UUID.randomUUID().toString()
                         matrixIo { auth.client.startSsoLogin("$SSO_CALLBACK?state=$nonce", null) }
@@ -236,6 +239,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         client = c
         navigation = RoomNavigation(c)
         preferences = Preferences(getApplication(), c)
+        security = AccountSecurity(c)
         spaces = Spaces(c)
         localSearch = LocalSearch(c)
         val stored = ReadingPlaces(getApplication(), checkNotNull(account.profile))
@@ -934,11 +938,12 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         lines = emptyList()
     }
 
-    fun logout() = action("Sign-out failed. Your session is still saved.") {
+    fun logout() = signOut(false)
+    internal fun signOut(everywhere: Boolean) = action("Sign-out failed. Your session is still saved.") {
         val id = account.profile
         back()
         stopSync()
-        try { account.logout() } catch (e: Exception) { syncIfVisible(); throw e }
+        try { account.logout(everywhere) } catch (e: Exception) { syncIfVisible(); throw e }
         emojiVerification?.close()
         emojiVerification = null
         client = null
@@ -968,6 +973,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         link = null
         navigation = null
         preferences = null
+        security?.close()
+        security = null
         spaces = null
         localSearch = null
         lastSearchQuery = ""; lastSearchScope = null; lastSearchMentions = false; fromSearch = false
@@ -981,6 +988,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        security?.close()
         closeTimeline()
         readingPlaces?.close()
         transfers?.close()
@@ -998,10 +1006,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         // Native OAuth registration requires no authority and a scheme derived from the client URI's host.
         private const val OAUTH_CALLBACK = "com.github.koalexbear.untethered.android:/oauth/callback"
 
-        internal suspend fun oauthLoginUrl(client: Client): String = matrixIo {
+        internal suspend fun oauthLoginUrl(client: Client, create: Boolean = false): String = matrixIo {
             val config = OAuthConfiguration("Untethered Android", OAUTH_CALLBACK,
                 "https://github.com/koalexbear/untethered", null, null, null, emptyMap())
-            client.urlForOauth(config, null, null, null, null).use { it.loginUrl() }
+            client.urlForOauth(config, if (create) OAuthPrompt.Create else null, null, null, null).use { it.loginUrl() }
         }
     }
 }
