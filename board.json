@@ -215,6 +215,11 @@
      "at": "2026-12-04T12:35:25Z",
      "by": "android-chat-prototype",
      "text": "[AND-07] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/Discussions.kt, android/src/main/java/chat/untethered/android/MessageActions.kt: Same owner/Android branch: threads, pins, polls."
+    },
+    {
+     "at": "2026-12-04T12:41:38Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
     }
    ],
    "owner": "android-chat-prototype",
@@ -226,7 +231,7 @@
    ],
    "status": "review",
    "title": "Android invites, joins, direct conversations and blocking",
-   "updated": "2026-12-04T12:35:18Z",
+   "updated": "2026-12-04T12:41:38Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-05": {
