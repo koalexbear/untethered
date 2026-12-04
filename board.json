@@ -68,6 +68,11 @@
      "at": "2026-12-04T12:41:33Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    },
+    {
+     "at": "2026-12-04T12:41:47Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-08] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/MessageSearch.kt: Same Android branch: search/index controls and result navigation."
     }
    ],
    "owner": "android-chat-prototype",
@@ -166,6 +171,11 @@
      "at": "2026-12-04T12:41:36Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    },
+    {
+     "at": "2026-12-04T12:41:47Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-08] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same Android branch: search/index controls and result navigation."
     }
    ],
    "owner": "android-chat-prototype",
@@ -220,6 +230,11 @@
      "at": "2026-12-04T12:41:38Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    },
+    {
+     "at": "2026-12-04T12:41:47Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-08] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/MessageSearch.kt: Same Android branch: search/index controls and result navigation."
     }
    ],
    "owner": "android-chat-prototype",
@@ -262,6 +277,11 @@
      "at": "2026-12-04T12:41:40Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    },
+    {
+     "at": "2026-12-04T12:41:47Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-08] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same Android branch: search/index controls and result navigation."
     }
    ],
    "owner": "android-chat-prototype",
@@ -296,6 +316,11 @@
      "at": "2026-12-04T12:41:43Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    },
+    {
+     "at": "2026-12-04T12:41:47Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-08] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same Android branch: search/index controls and result navigation."
     }
    ],
    "owner": "android-chat-prototype",
@@ -319,6 +344,11 @@
      "at": "2026-12-04T12:41:45Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    },
+    {
+     "at": "2026-12-04T12:41:47Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-08] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same Android branch: search/index controls and result navigation."
     }
    ],
    "owner": "android-chat-prototype",
@@ -333,6 +363,23 @@
    "status": "review",
    "title": "Android threads, pins and polls",
    "updated": "2026-12-04T12:41:45Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-08": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T12:41:47Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android/Account.kt",
+    "android/src/main/java/chat/untethered/android/ChatModel.kt",
+    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
+    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
+    "android/src/main/java/chat/untethered/android/MessageSearch.kt"
+   ],
+   "status": "working",
+   "title": "Android private message search and mentions",
+   "updated": "2026-12-04T12:41:47Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -413,6 +460,11 @@
      "at": "2026-12-04T12:41:31Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-08 on the Android branch; encrypted local search and verified mentions."
+    },
+    {
+     "at": "2026-12-04T12:41:47Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-08] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/MessageSearch.kt: Same Android branch: search/index controls and result navigation."
     }
    ],
    "owner": "android-chat-prototype",
