@@ -74,42 +74,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "text-room-voice": {
-   "branch": "text-room-voice",
-   "claimed": "2026-12-04T10:55:20Z",
-   "notes": [
-    {
-     "at": "2026-12-04T11:11:22Z",
-     "by": "text-room-voice",
-     "text": "4411dfa: final Linux build, formatting, Clippy, 602 passing Rust tests and Windows/Wasm checks passed. Live Element text-room call verified two-way encrypted audio and messaging; DM and dedicated voice regressions in progress."
-    },
-    {
-     "at": "2026-12-04T11:11:35Z",
-     "by": "text-room-voice",
-     "text": "Live regressions passed: --text-room-voice, --group-dm element, --voice-room. Quiet text calls left the composer usable and cleared their badge, group DMs rang Element, and three dedicated voice clients had two-way GCM audio without ringing."
-    }
-   ],
-   "owner": "text-room-voice",
-   "paths": [
-    "docs/calls.md",
-    "experiments/rtc-audio/run_element.sh",
-    "rust-client/src/context_menu.rs",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/channel.rs",
-    "rust-client/src/engine/rooms.rs",
-    "rust-client/src/incoming.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/rooms.rs",
-    "rust-client/src/rooms/engine.rs",
-    "rust-client/src/view.rs",
-    "scripts/qa_*",
-    "scripts/test-media-interop.py"
-   ],
-   "status": "review",
-   "title": "Quiet MatrixRTC voice chats inside text channels",
-   "updated": "2026-12-04T11:11:37Z",
-   "worktree": ".opencode/worktrees/text-room-voice"
   }
  },
  "done": [
@@ -1219,6 +1183,15 @@
    "owner": "desktop-panic-backtraces",
    "result": "Merged as 798bd3b and verified on origin/main. The Arch package retains chat drawing symbols and a packaged test panic produced a named stack in the journal. Formatting, Clippy, 601 tests and both cross-target checks passed.",
    "title": "Log symbolized Linux desktop panic backtraces by default"
+  },
+  {
+   "branch": "text-room-voice",
+   "claimed": "2026-12-04T10:55:20Z",
+   "finished": "2026-12-04T11:15:29Z",
+   "id": "text-room-voice",
+   "owner": "text-room-voice",
+   "result": "Fast-forwarded and verified on origin/main as 4411dfa; 602 Rust tests, Linux build, formatting, Clippy, Windows/Wasm checks and live Element text-channel, group-DM and three-person voice-channel QA passed.",
+   "title": "Quiet MatrixRTC voice chats inside text channels"
   }
  ]
 }
