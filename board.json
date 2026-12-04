@@ -822,9 +822,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Manage Android rooms, channel permissions and moderation",
-   "updated": "2026-12-04T13:50:32Z",
+   "updated": "2026-12-04T14:04:04Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
