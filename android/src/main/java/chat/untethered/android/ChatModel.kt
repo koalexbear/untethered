@@ -12,11 +12,15 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel as UpdateChannel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.matrix.rustcomponents.sdk.*
 import java.util.UUID
 
 private class SignInFailure(val reason: String) : Exception()
+
+internal enum class HistoryState { Opening, Loading, Ready, Start, Failed }
 
 class ChatModel(app: Application) : AndroidViewModel(app) {
     val account = (app as Untethered).account
@@ -25,7 +29,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var receivedInitialSync = false
     internal var room by mutableStateOf<Channel?>(null); private set
     internal var lines by mutableStateOf(emptyList<ChatLine>()); private set
-    internal var loadingConversation by mutableStateOf(false); private set
+    internal var history by mutableStateOf(HistoryState.Opening); private set
     var loadingRooms by mutableStateOf(true); private set
     private val dirtyRooms = mutableSetOf<String>()
     private var refreshAll = false
@@ -47,6 +51,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var timeline: Timeline? = null
     private var listener: TaskHandle? = null
     private var timelineUpdates: Job? = null
+    private var historyJob: Job? = null
+    private var requestedOldest: String? = null
     private var lastReadEvent: String? = null
     private var pendingRoom: String? = null
 
@@ -260,10 +266,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().getSystemService(NotificationManager::class.java).cancel(target.id, 1)
         back()
         room = target
-        loadingConversation = true
-        viewModelScope.launch {
+        historyJob = viewModelScope.launch {
             try {
-                val t = client?.getRoom(target.id)?.use { r -> matrixIo { r.timeline() } } ?: return@launch
+                val t = checkNotNull(client?.getRoom(target.id)).use { r -> matrixIo { r.timeline() } }
                 if (room !== target) { t.close(); return@launch }
                 timeline = t
                 val items = mutableListOf<ChatLine?>()
@@ -284,11 +289,46 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 }) }
                 if (timeline !== t) { handle.cancel(); handle.close(); return@launch }
                 listener = handle
-                matrixIo { t.paginateBackwards(30u) }
+                fetchOlder(t)
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { if (room === target) status = "Couldn’t load this conversation." }
-            finally { if (room === target) loadingConversation = false }
+            catch (_: Exception) { if (room === target) history = HistoryState.Failed }
         }
+    }
+
+    internal fun loadOlder(roomId: String, visibleBoundary: String? = null) {
+        val target = room ?: return
+        if (target.id != roomId || historyJob?.isActive == true) return
+        if (history != HistoryState.Ready && history != HistoryState.Failed) return
+        if (visibleBoundary != null && (history != HistoryState.Ready ||
+                visibleBoundary != lines.firstOrNull()?.id || visibleBoundary == requestedOldest)) return
+        val t = timeline
+        if (t == null || listener == null) {
+            open(target)
+            return
+        }
+        historyJob = viewModelScope.launch { fetchOlder(t) }
+    }
+
+    private suspend fun fetchOlder(t: Timeline) {
+        // The SDK may return before its listener delivers the older rows. Only auto-page
+        // once per displayed boundary, but also cross pages containing just state/relations.
+        requestedOldest = lines.firstOrNull()?.id
+        val before = requestedOldest
+        history = HistoryState.Loading
+        val next = try {
+            var start = false
+            for (page in 1..3) {
+                start = matrixIo { t.paginateBackwards(30u) }
+                if (start || page == 3) break
+                val advanced = withTimeoutOrNull(500) {
+                    snapshotFlow { lines.firstOrNull()?.id }.first { it != before }
+                }
+                if (advanced != null) break
+            }
+            if (start) HistoryState.Start else HistoryState.Ready
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { HistoryState.Failed }
+        if (timeline === t) history = next
     }
 
     internal fun send(text: String, replyTo: String?, file: PickedFile?, sent: () -> Unit) = action("Couldn’t send. Your draft is still here.") {
@@ -348,7 +388,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     fun back() {
         room = null
-        loadingConversation = false
+        historyJob?.cancel()
+        historyJob = null
+        requestedOldest = null
+        history = HistoryState.Opening
         listener?.cancel()
         listener?.close()
         listener = null

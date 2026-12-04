@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
 import java.time.*
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -210,8 +211,19 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     val newest = chat.lines.lastOrNull { it.eventId != null }?.eventId
     val atBottom by remember { derivedStateOf { !list.canScrollBackward } }
     LaunchedEffect(room.id, newest, atBottom) { if (atBottom && newest != null) chat.readThrough(newest) }
+    LaunchedEffect(room.id, list) {
+        snapshotFlow {
+            val lines = chat.lines
+            val layout = list.layoutInfo
+            // Index 0 is newest. Older pages extend the high-index end without moving
+            // existing keys. Use the measured list, not a stale index during a diff.
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            if (chat.history == HistoryState.Ready && layout.totalItemsCount == lines.size + 1 &&
+                lastVisible >= 0 && lastVisible >= lines.lastIndex - 5) lines.firstOrNull()?.id else null
+        }.filterNotNull().collect { oldest -> chat.loadOlder(room.id, oldest) }
+    }
     if (chat.lines.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(if (chat.loadingConversation) "Loading messages…" else "No messages to show", color = Muted)
+        HistoryEdge(chat.history, empty = true) { chat.loadOlder(room.id) }
     } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
         contentPadding = PaddingValues(vertical = 10.dp)) {
         val lines = chat.lines
@@ -219,6 +231,9 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             val i = lines.lastIndex - index
             // A reverse-layout list reverses sibling placeables too; keep the date above its message.
             Column { MessageRow(chat, lines[i], lines.getOrNull(i - 1)) { replyId = lines[i].eventId } }
+        }
+        item(key = "history-edge", contentType = "history") {
+            HistoryEdge(chat.history, empty = false) { chat.loadOlder(room.id) }
         }
     }
     Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -250,6 +265,17 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                     Icon(Icons.AutoMirrored.Filled.Send, "Send", Modifier.size(18.dp), tint = if (ready) Color.White else Muted)
                 }
             }
+        }
+    }
+}
+
+@Composable private fun HistoryEdge(state: HistoryState, empty: Boolean, load: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+        when (state) {
+            HistoryState.Opening, HistoryState.Loading -> Text(if (empty) "Loading messages…" else "Loading older messages…", color = Muted)
+            HistoryState.Start -> Text(if (empty) "No messages to show" else "Beginning of available history", color = Muted)
+            HistoryState.Ready -> TextButton(onClick = load) { Text("Load older messages") }
+            HistoryState.Failed -> TextButton(onClick = load) { Text("Couldn’t load messages · Retry") }
         }
     }
 }
