@@ -447,6 +447,11 @@
      "at": "2026-12-04T13:36:35Z",
      "by": "android-chat-prototype",
      "text": "[AND-11] shares android/src/main/java/chat/untethered/android: Continuing Android work on this branch: OAuth registration, account recovery and session management."
+    },
+    {
+     "at": "2026-12-04T13:50:17Z",
+     "by": "android-chat-prototype",
+     "text": "AND-12: Android room creation, permissions and moderation in room/space settings and message actions."
     }
    ],
    "owner": "android-chat-prototype",
@@ -460,7 +465,7 @@
    ],
    "status": "review",
    "title": "Android event navigation and reading position",
-   "updated": "2026-12-04T13:36:21Z",
+   "updated": "2026-12-04T13:50:17Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-06": {
