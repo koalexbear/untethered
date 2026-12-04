@@ -274,11 +274,14 @@ internal class CallSignal(val client: Client, val room: Room) {
     }
 
     suspend fun ring(membership: String, others: Set<String>): String {
+        val mentions =
+            if (others.size == 1) JSONObject().put("user_ids", JSONArray(others.toList()))
+            else JSONObject().put("room", true).put("user_ids", JSONArray())
         val body =
             JSONObject()
                 .put("slot_id", CALL_SLOT)
                 .put("notification_type", "ring")
-                .put("m.mentions", JSONObject().put("user_ids", JSONArray(others.toList())))
+                .put("m.mentions", mentions)
                 .put(
                     "m.relates_to",
                     JSONObject().put("rel_type", "m.reference").put("event_id", membership),

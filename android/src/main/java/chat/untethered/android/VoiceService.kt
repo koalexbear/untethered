@@ -8,6 +8,7 @@ import android.os.IBinder
 
 class VoiceService : Service() {
     private var call: String? = null
+    private var notification: Notification? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -54,18 +55,36 @@ class VoiceService : Service() {
                 .setContentIntent(open)
                 .addAction(Notification.Action.Builder(null, "Hang up", stop).build())
                 .build()
-        if (Build.VERSION.SDK_INT >= 30)
-            startForeground(8243, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        else startForeground(8243, notice)
+        notification = notice
+        foreground(false)
+        current = this
         return START_NOT_STICKY
     }
 
+    private fun foreground(camera: Boolean) {
+        val notice = checkNotNull(notification)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val type =
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                    (if (camera) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0)
+            startForeground(8243, notice, type)
+        } else startForeground(8243, notice)
+    }
+
     override fun onDestroy() {
+        if (current === this) current = null
         call?.let { hangup?.invoke(it) }
         super.onDestroy()
     }
 
     companion object {
+        private var current: VoiceService? = null
+
+        internal fun camera(token: String, on: Boolean) {
+            val service = checkNotNull(current?.takeIf { it.call == token })
+            service.foreground(on)
+        }
+
         private const val END = "chat.untethered.android.END_CALL"
         private const val STOP_SHARE = "chat.untethered.android.STOP_SHARE"
         internal var hangup: ((String) -> Unit)? = null

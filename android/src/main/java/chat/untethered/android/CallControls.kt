@@ -9,19 +9,30 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.livekit.android.renderer.TextureViewRenderer
+import io.livekit.android.room.Room
+import io.livekit.android.room.track.CameraPosition
+import io.livekit.android.room.track.LocalVideoTrack
+import io.livekit.android.room.track.Track
+import io.livekit.android.room.track.VideoTrack
+import io.livekit.android.util.flow
 import uniffi.matrix_sdk_base.EncryptionState
 
 @Composable
@@ -35,6 +46,8 @@ internal fun CallControls(chat: ChatModel) {
     var pendingRoom by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingOffer by rememberSaveable { mutableStateOf<String?>(null) }
     var requestedProjection by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingQuality by rememberSaveable { mutableStateOf(ShareQuality.Source) }
+    var pendingAudio by rememberSaveable { mutableStateOf(false) }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             val target = chat.channels.firstOrNull { it.id == pendingRoom }
@@ -66,22 +79,49 @@ internal fun CallControls(chat: ChatModel) {
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result
             ->
             if (result.resultCode == Activity.RESULT_OK && result.data != null)
-                controller.active?.takeIf { it.token == requestedProjection }?.screen(result.data)
+                controller.active
+                    ?.takeIf { it.token == requestedProjection }
+                    ?.screen(result.data, pendingQuality, pendingAudio)
             requestedProjection = null
+            pendingAudio = false
         }
     if (call != null) {
         var expanded by rememberSaveable(call.token) { mutableStateOf(false) }
         var routing by rememberSaveable(call.token) { mutableStateOf(false) }
         var details by rememberSaveable(call.token) { mutableStateOf(false) }
+        var participants by rememberSaveable(call.token) { mutableStateOf(false) }
+        var settings by rememberSaveable(call.token) { mutableStateOf(false) }
+        var cameraRequest by rememberSaveable { mutableStateOf<String?>(null) }
+        val cameraPermission =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed
+                ->
+                if (allowed && controller.active?.token == cameraRequest)
+                    controller.active?.camera(true)
+                else if (!allowed) chat.status = "Camera permission is required to send video."
+                cameraRequest = null
+            }
         val owner = LocalView.current.findViewTreeLifecycleOwner()
-        DisposableEffect(call, owner, expanded) {
+        val receiveCameras by rememberUpdatedState(expanded && participants)
+        LaunchedEffect(call, expanded, participants) {
+            call.visibleCameras(
+                receiveCameras &&
+                    owner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false
+            )
+            if (!expanded) call.watch(null)
+        }
+        DisposableEffect(call, owner) {
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) call.watch(null)
+                if (event == Lifecycle.Event.ON_START) call.visibleCameras(receiveCameras)
+                if (event == Lifecycle.Event.ON_STOP) {
+                    call.watch(null)
+                    call.visibleCameras(false)
+                }
             }
             owner?.lifecycle?.addObserver(observer)
             onDispose {
                 owner?.lifecycle?.removeObserver(observer)
                 call.watch(null)
+                call.visibleCameras(false)
             }
         }
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
@@ -105,24 +145,74 @@ internal fun CallControls(chat: ChatModel) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     TextButton(
                         enabled = !call.sharePending && requestedProjection == null,
-                        onClick = {
-                            if (call.sharing) call.screen(null)
-                            else {
-                                requestedProjection = call.token
-                                val manager =
-                                    context.getSystemService(MediaProjectionManager::class.java)
-                                projection.launch(manager.createScreenCaptureIntent())
-                            }
-                        },
+                        onClick = { if (call.sharing) call.screen(null) else settings = true },
                     ) {
                         Text(if (call.sharing) "Stop sharing" else "Share screen")
                     }
                     TextButton(onClick = { details = !details }) { Text("Call details") }
                 }
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    if (
+                        context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+                    ) {
+                        TextButton(
+                            enabled = !call.cameraBusy,
+                            onClick = {
+                                if (call.cameraOn) call.camera(false)
+                                else if (
+                                    context.checkSelfPermission(Manifest.permission.CAMERA) ==
+                                        PackageManager.PERMISSION_GRANTED
+                                )
+                                    call.camera(true)
+                                else {
+                                    cameraRequest = call.token
+                                    cameraPermission.launch(Manifest.permission.CAMERA)
+                                }
+                            },
+                        ) {
+                            Text(if (call.cameraOn) "Turn camera off" else "Turn camera on")
+                        }
+                        val canSwitch =
+                            remember(call.cameraOn) {
+                                call.cameraOn &&
+                                    runCatching {
+                                            context
+                                                .getSystemService(
+                                                    android.hardware.camera2.CameraManager::class
+                                                        .java
+                                                )
+                                                .cameraIdList
+                                                .size > 1
+                                        }
+                                        .getOrDefault(false)
+                            }
+                        if (canSwitch)
+                            TextButton(onClick = call::flipCamera) { Text("Switch camera") }
+                    }
+                    TextButton(onClick = { participants = !participants }) {
+                        Text("People · ${call.people.size+1}")
+                    }
+                }
+                if (settings)
+                    ShareSettings(call.shareQuality, { settings = false }) { quality, audio ->
+                        settings = false
+                        pendingQuality = quality
+                        pendingAudio = audio
+                        requestedProjection = call.token
+                        projection.launch(
+                            context
+                                .getSystemService(MediaProjectionManager::class.java)
+                                .createScreenCaptureIntent()
+                        )
+                    }
                 if (details)
                     Text(
-                        "Connection: ${call.quality} · ${call.receivedAudio}\nOther connected devices: ${call.people.size}. Screen sharing sends video only."
+                        "Connection: ${call.quality} · ${call.networkRoute} · ${call.receivedAudio}\nOther connected devices: ${call.people.size}" +
+                            if (call.sharing)
+                                " · ${call.shareQuality.label} · ${if(call.playbackAudio) "Playback audio included" else "Video only"}"
+                            else ""
                     )
+                if (participants) CallPeople(call)
                 if (routing) {
                     val bluetooth =
                         rememberLauncherForActivityResult(
@@ -168,23 +258,7 @@ internal fun CallControls(chat: ChatModel) {
                     if (call.watching == screen.sid && video == null)
                         Text("Waiting for screen video…")
                     if (call.watching == screen.sid && video != null && media != null)
-                        key(video, media) {
-                            AndroidView(
-                                factory = {
-                                    TextureViewRenderer(it).also { view ->
-                                        media.initVideoRenderer(view)
-                                        view.contentDescription =
-                                            "Shared screen from ${screen.owner}"
-                                        video.addRenderer(view)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth().height(170.dp),
-                                onRelease = { view ->
-                                    video.removeRenderer(view)
-                                    view.release()
-                                },
-                            )
-                        }
+                        CallVideo(media, video, "Shared screen from ${screen.owner}")
                 }
             }
         }
@@ -235,3 +309,96 @@ internal fun CallControls(chat: ChatModel) {
         }
     }
 }
+
+@Composable
+private fun ShareSettings(
+    initial: ShareQuality,
+    close: () -> Unit,
+    choose: (ShareQuality, Boolean) -> Unit,
+) {
+    var quality by rememberSaveable { mutableStateOf(initial) }
+    var audio by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Share screen") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Capture quality")
+                for (option in ShareQuality.entries) TextButton(onClick = { quality = option }) {
+                    Text((if (quality == option) "✓ " else "") + option.label)
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    Row(
+                        Modifier.toggleable(
+                            value = audio,
+                            role = Role.Checkbox,
+                            onValueChange = { audio = it },
+                        )
+                    ) {
+                        Checkbox(audio, null)
+                        Text("Include device playback audio")
+                    }
+                    Text(
+                        "Eligible media from this device is mixed into your microphone for everyone in the call. Muting your microphone mutes both."
+                    )
+                } else Text("This Android version can share video only.")
+            }
+        },
+        confirmButton = {
+            Button(onClick = { choose(quality, audio) }) { Text("Choose what to share") }
+        },
+        dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun CallPeople(call: AndroidCall) {
+    val room = call.media ?: return
+    LazyColumn(Modifier.heightIn(max = 220.dp)) {
+        if (call.cameraOn)
+            item(key = "local-camera") {
+                val track =
+                    room.localParticipant.getTrackPublication(Track.Source.CAMERA)?.track
+                        as? LocalVideoTrack
+                if (track != null) {
+                    val options by track::options.flow.collectAsState()
+                    CallVideo(room, track, "Your camera", options.position == CameraPosition.FRONT)
+                }
+            }
+        items(call.people, key = { it.identity }) { peer ->
+            Text(peer.identity + if (peer.speaking) " · Speaking" else "")
+            Row {
+                TextButton(onClick = { call.toggleRemoteCamera(peer.identity) }) {
+                    Text(if (call.showsCamera(peer.identity)) "Hide video" else "Show video")
+                }
+                Text("Volume ${(call.volume(peer.identity)*100).toInt()}%")
+            }
+            Slider(
+                call.volume(peer.identity),
+                { call.volume(peer.identity, it) },
+                valueRange = 0f..2f,
+            )
+            peer.camera?.let { CallVideo(room, it, "Camera from ${peer.identity}") }
+        }
+    }
+}
+
+@Composable
+private fun CallVideo(room: Room, track: VideoTrack, label: String, mirror: Boolean = false) =
+    key(room, track) {
+        AndroidView(
+            factory = {
+                TextureViewRenderer(it).also { view ->
+                    room.initVideoRenderer(view)
+                    view.contentDescription = label
+                    track.addRenderer(view)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(170.dp),
+            update = { it.setMirror(mirror) },
+            onRelease = { view ->
+                track.removeRenderer(view)
+                view.release()
+            },
+        )
+    }

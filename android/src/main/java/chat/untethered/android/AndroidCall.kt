@@ -2,6 +2,7 @@ package chat.untethered.android
 
 import android.app.Application
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import androidx.compose.runtime.*
@@ -9,6 +10,8 @@ import io.livekit.android.ConnectOptions
 import io.livekit.android.LiveKit
 import io.livekit.android.RoomOptions
 import io.livekit.android.audio.AudioSwitchHandler
+import io.livekit.android.audio.MixerAudioBufferCallback
+import io.livekit.android.audio.ScreenAudioCapturer
 import io.livekit.android.e2ee.BaseKeyProvider
 import io.livekit.android.e2ee.E2EEOptions
 import io.livekit.android.events.RoomEvent
@@ -16,6 +19,7 @@ import io.livekit.android.events.collect
 import io.livekit.android.room.Room as MediaRoom
 import io.livekit.android.room.track.*
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
+import java.nio.ByteBuffer
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -26,6 +30,19 @@ import org.json.JSONObject
 import org.matrix.rustcomponents.sdk.*
 
 internal data class RemoteScreen(val owner: String, val sid: String, val video: VideoTrack?)
+
+internal data class CallParticipant(
+    val identity: String,
+    val speaking: Boolean,
+    val camera: VideoTrack?,
+)
+
+internal enum class ShareQuality(val label: String, val preset: ScreenSharePresets) {
+    Low("360p · 15 fps", ScreenSharePresets.H360_FPS15),
+    Standard("720p · 30 fps", ScreenSharePresets.H720_FPS30),
+    High("1080p · 30 fps", ScreenSharePresets.H1080_FPS30),
+    Source("Source · 30 fps", ScreenSharePresets.ORIGINAL),
+}
 
 /**
  * One explicit user call. Its coroutine owns the SFU, key listener, membership, microphone and
@@ -66,8 +83,28 @@ internal class AndroidCall(
     var watching by mutableStateOf<String?>(null)
         private set
 
-    var people by mutableStateOf(emptyList<String>())
+    var people by mutableStateOf(emptyList<CallParticipant>())
         private set
+
+    var cameraOn by mutableStateOf(false)
+        private set
+
+    var cameraBusy by mutableStateOf(false)
+        private set
+
+    var shareQuality by mutableStateOf(ShareQuality.Source)
+        private set
+
+    var playbackAudio by mutableStateOf(false)
+        private set
+
+    private var playback: ScreenAudioCapturer? = null
+    private var micWithPlayback: LocalAudioTrack? = null
+    private var screenGeneration = 0L
+    private var projectionSize: ProjectionSize? = null
+    private val volumes = mutableStateMapOf<String, Float>()
+    private val hiddenCameras = mutableStateListOf<String>()
+    private var showCameras = false
 
     var routes by mutableStateOf(emptyList<String>())
         private set
@@ -79,6 +116,9 @@ internal class AndroidCall(
         private set
 
     var receivedAudio by mutableStateOf("Waiting for audio")
+        private set
+
+    var networkRoute by mutableStateOf("Checking route")
         private set
 
     var media by mutableStateOf<MediaRoom?>(null)
@@ -148,7 +188,19 @@ internal class AndroidCall(
                         }
                         ?.key ?: throw CallFailure("The caller has already left.")
                 }
-            val ring = channel.direct && offer == null && peers.isEmpty()
+            // Same ten-member limit as desktop. Larger DMs join quietly, like channels.
+            val ring =
+                channel.direct &&
+                    users.size < 10 &&
+                    offer == null &&
+                    peers.isEmpty() &&
+                    (pair ||
+                        matrixIo {
+                            signal.room.getPowerLevels().use {
+                                it.canOwnUserTriggerRoomNotification()
+                            }
+                        })
+            val waitForPeer = pair || ring || offer != null
             if (offer == null) matrixIo { signal.openSlot() }
             messages =
                 client.subscribeToCustomToDeviceMessages(
@@ -198,21 +250,15 @@ internal class AndroidCall(
                         throw CallFailure("Lost Matrix call membership.")
                 }
             }
+            val declined = mutableSetOf<String>()
             if (ring) {
                 val ringId = matrixIo { signal.ring(member, users) }
-                val declined = mutableSetOf<String>()
                 decline =
                     signal.room.subscribeToCallDeclineEvents(
                         ringId,
                         object : CallDeclineListener {
                             override fun call(declinerUserId: String) {
-                                controls?.launch {
-                                    declined.add(declinerUserId)
-                                    if (declined.containsAll(users)) {
-                                        failure = "Call declined."
-                                        end()
-                                    }
-                                }
+                                controls?.launch { declined.add(declinerUserId) }
                             }
                         },
                     )
@@ -263,8 +309,9 @@ internal class AndroidCall(
             var previous = emptySet<CallPeer>()
             var selected = caller
             var connected = false
-            var keysDelivered = false
+            var sendsRemaining = 0
             var lastKeySend = 0L
+            var lastStats = 0L
             val deadline = SystemClock.elapsedRealtime() + 45_000
             while (isActive) {
                 peers = matrixIo { signal.roster() }
@@ -275,7 +322,10 @@ internal class AndroidCall(
                     if (peer != null && peer !in members) break
                     members = setOfNotNull(peer)
                 }
-                if (!connected && channel.direct && SystemClock.elapsedRealtime() >= deadline)
+                // A decline from a second device must not terminate an accepted call.
+                if (!connected && ring && members.isEmpty() && declined.containsAll(users))
+                    throw CallFailure("Call declined.")
+                if (!connected && waitForPeer && SystemClock.elapsedRealtime() >= deadline)
                     throw CallFailure("No answer from the other device.")
                 if (previous.isNotEmpty() && previous != members) {
                     // Existing publications use index 0. Replace its binary key before
@@ -289,23 +339,43 @@ internal class AndroidCall(
                 ready.retainAll(members.intersect(previous).map { it.identity }.toSet())
                 installKeys(signal.id, members, provider)
                 val now = SystemClock.elapsedRealtime()
-                if (members != previous || !keysDelivered && now - lastKeySend >= 4000) {
-                    keysDelivered = matrixIo { signal.sendKey(outgoing, members) }
+                // A homeserver can accept the key before a new client's call listener
+                // is ready. Replay just the current key once after the join settles.
+                if (members != previous) sendsRemaining = if (members.isEmpty()) 0 else 2
+                if (sendsRemaining > 0 && (members != previous || now - lastKeySend >= 4000)) {
+                    if (matrixIo { signal.sendKey(outgoing, members) }) sendsRemaining--
                     lastKeySend = now
                 }
                 previous = members
-                if (!connected && (!channel.direct || members.any { it.identity in ready })) {
+                if (!connected && (!waitForPeer || members.any { it.identity in ready })) {
                     status = "Connecting media…"
                     lk.connect(ticket.url, ticket.jwt, ConnectOptions(autoSubscribe = false))
                     check(lk.localParticipant.identity?.value == signal.identity)
                     check(lk.localParticipant.setMicrophoneEnabled(true))
                     connected = true
                     live = true
+                    decline?.apply {
+                        cancel()
+                        close()
+                    }
+                    decline = null
                 }
                 if (connected) {
                     if (lk.state == MediaRoom.State.DISCONNECTED)
                         throw CallFailure("Media disconnected.")
                     refreshTracks(lk)
+                    if (now - lastStats >= 5000) {
+                        lastStats = now
+                        val outbound =
+                            lk.localParticipant.getTrackPublication(Track.Source.MICROPHONE)?.track
+                        try {
+                            networkRoute = selectedRoute(outbound) ?: networkRoute
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            /* Stats can disappear while WebRTC reconnects. */
+                        }
+                    }
                     status =
                         if (lk.state == MediaRoom.State.RECONNECTING) "Reconnecting…"
                         else "Voice connected"
@@ -322,6 +392,9 @@ internal class AndroidCall(
                 media = null
                 try {
                     if (lk != null) {
+                        stopPlayback()
+                        projectionSize?.close()
+                        projectionSize = null
                         runCatching { lk.localParticipant.setScreenShareEnabled(false) }
                         try {
                             lk.disconnect()
@@ -394,29 +467,74 @@ internal class AndroidCall(
 
     private fun refreshTracks(lk: MediaRoom) {
         val offered = mutableListOf<RemoteScreen>()
-        for ((identity, peer) in lk.remoteParticipants) for (pub in
-            peer.trackPublications.values.filterIsInstance<RemoteTrackPublication>()) {
-            val admitted =
-                identity.value in ready && pub.encryptionType == LivekitModels.Encryption.Type.GCM
-            val screen = pub.source == Track.Source.SCREEN_SHARE
-            if (admitted && screen)
-                offered += RemoteScreen(identity.value, pub.sid, pub.track as? VideoTrack)
-            val want =
-                admitted &&
-                    when (pub.source) {
-                        Track.Source.MICROPHONE -> !deafened
-                        Track.Source.SCREEN_SHARE -> pub.sid == watching
-                        else -> false
-                    }
-            if (pub.isDesired != want) pub.setSubscribed(want)
-            (pub.track as? RemoteAudioTrack)?.setVolume(if (want) 1.0 else 0.0)
+        for ((identity, peer) in lk.remoteParticipants) {
+            val watchingPeer =
+                peer.trackPublications.values.any {
+                    it.source == Track.Source.SCREEN_SHARE && it.sid == watching
+                }
+            for (pub in peer.trackPublications.values.filterIsInstance<RemoteTrackPublication>()) {
+                val admitted =
+                    identity.value in ready &&
+                        pub.encryptionType == LivekitModels.Encryption.Type.GCM
+                val screen = pub.source == Track.Source.SCREEN_SHARE
+                if (admitted && screen)
+                    offered += RemoteScreen(identity.value, pub.sid, pub.track as? VideoTrack)
+                val want =
+                    admitted &&
+                        when (pub.source) {
+                            Track.Source.MICROPHONE -> !deafened
+                            Track.Source.CAMERA -> showCameras && identity.value !in hiddenCameras
+                            Track.Source.SCREEN_SHARE -> pub.sid == watching
+                            Track.Source.SCREEN_SHARE_AUDIO -> !deafened && watchingPeer
+                            else -> false
+                        }
+                if (pub.isDesired != want) pub.setSubscribed(want)
+                (pub.track as? RemoteAudioTrack)?.setVolume(
+                    if (want) volume(identity.value).toDouble() else 0.0
+                )
+            }
         }
         if (offered.none { it.sid == watching }) watching = null
         screens = offered
-        people = lk.remoteParticipants.keys.map { it.value }.filter { it in ready }
+        people =
+            lk.remoteParticipants.values
+                .mapNotNull { peer ->
+                    val id = peer.identity?.value?.takeIf { it in ready } ?: return@mapNotNull null
+                    val camera = peer.getTrackPublication(Track.Source.CAMERA)
+                    CallParticipant(
+                        id,
+                        peer.isSpeaking,
+                        if (
+                            showCameras &&
+                                camera?.muted == false &&
+                                camera.encryptionType == LivekitModels.Encryption.Type.GCM &&
+                                id !in hiddenCameras
+                        )
+                            camera.track as? VideoTrack
+                        else null,
+                    )
+                }
+                .sortedBy { it.identity }
         val audio = lk.audioHandler as? AudioSwitchHandler
         routes = audio?.availableAudioDevices.orEmpty().map { it.name }
         route = audio?.selectedAudioDevice?.name
+    }
+
+    private suspend fun selectedRoute(track: Track?): String? {
+        val stats = track?.getRTCStats()?.statsMap ?: return null
+        val transport =
+            stats.values.firstOrNull {
+                it.type == "transport" && it.members["selectedCandidatePairId"] != null
+            } ?: return null
+        val pair = stats[transport.members["selectedCandidatePairId"]] ?: return null
+        val local = stats[pair.members["localCandidateId"]] ?: return null
+        val type = local.members["candidateType"]
+        val protocol =
+            (local.members["relayProtocol"] ?: local.members["protocol"])
+                ?.toString()
+                ?.uppercase()
+                .orEmpty()
+        return if (type == "relay") "TURN relay · $protocol" else "Direct · $protocol"
     }
 
     fun audio(mute: Boolean = muted, deafen: Boolean = deafened) {
@@ -444,31 +562,194 @@ internal class AndroidCall(
         audio.availableAudioDevices.find { it.name == name }?.let(audio::selectDevice)
     }
 
+    fun volume(identity: String) = volumes[identity] ?: 1f
+
+    fun volume(identity: String, value: Float) {
+        volumes[identity] = value.coerceIn(0f, 2f)
+        media?.let(::refreshTracks)
+    }
+
+    fun showsCamera(identity: String) = identity !in hiddenCameras
+
+    fun toggleRemoteCamera(identity: String) {
+        if (!hiddenCameras.remove(identity)) hiddenCameras.add(identity)
+        media?.let(::refreshTracks)
+    }
+
+    fun visibleCameras(visible: Boolean) {
+        showCameras = visible
+        media?.let(::refreshTracks)
+    }
+
+    fun camera(on: Boolean) {
+        val lk = media ?: return
+        val scope = controls ?: return
+        if (!live || cameraBusy) return
+        cameraBusy = true
+        scope.launch {
+            controlError = ""
+            try {
+                if (on) VoiceService.camera(token, true)
+                check(lk.localParticipant.setCameraEnabled(on))
+                cameraOn = on
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                controlError = "Couldn’t change the camera."
+            } finally {
+                cameraBusy = false
+                if (!cameraOn) runCatching { VoiceService.camera(token, false) }
+            }
+        }
+    }
+
+    fun flipCamera() {
+        val track =
+            media?.localParticipant?.getTrackPublication(Track.Source.CAMERA)?.track
+                as? LocalVideoTrack
+        if (cameraOn && track != null) {
+            val opposite =
+                when (track.options.position) {
+                    CameraPosition.FRONT -> CameraPosition.BACK
+                    CameraPosition.BACK -> CameraPosition.FRONT
+                    null -> null
+                }
+            track.switchCamera(position = opposite)
+        }
+    }
+
+    private fun stopPlayback() {
+        micWithPlayback?.setAudioBufferCallback(null)
+        micWithPlayback = null
+        if (Build.VERSION.SDK_INT >= 29) playback?.releaseAudioResources()
+        playback = null
+        playbackAudio = false
+    }
+
+    @androidx.annotation.RequiresApi(29)
+    private fun startPlayback(lk: MediaRoom, scope: CoroutineScope) {
+        val participant = lk.localParticipant
+        val mic =
+            participant.getTrackPublication(Track.Source.MICROPHONE)?.track as? LocalAudioTrack
+        val screen = participant.getTrackPublication(Track.Source.SCREEN_SHARE)?.track
+        val capture = ScreenAudioCapturer.createFromScreenShareTrack(screen)
+        if (mic == null || capture == null) {
+            capture?.releaseAudioResources()
+            controlError = "Sharing video only: playback audio is unavailable."
+            return
+        }
+        playback = capture
+        micWithPlayback = mic
+        // AudioRecord is opened on WebRTC's first callback, not when the user
+        // ticks the box. Silence is valid; a failed/empty read is not confirmation.
+        mic.setAudioBufferCallback(
+            object : MixerAudioBufferCallback() {
+                private var confirmed = false
+                private var missed = 0
+
+                override fun onBufferRequest(
+                    originalBuffer: ByteBuffer,
+                    audioFormat: Int,
+                    channelCount: Int,
+                    sampleRate: Int,
+                    bytesRead: Int,
+                    captureTimeNs: Long,
+                ): BufferResponse? {
+                    val response =
+                        capture.onBufferRequest(
+                            originalBuffer,
+                            audioFormat,
+                            channelCount,
+                            sampleRate,
+                            bytesRead,
+                            captureTimeNs,
+                        )
+                    if (response != null) {
+                        missed = 0
+                        if (!confirmed) {
+                            confirmed = true
+                            scope.launch { if (playback === capture) playbackAudio = true }
+                        }
+                    } else if (++missed == 50) {
+                        scope.launch {
+                            if (playback === capture) {
+                                stopPlayback()
+                                controlError =
+                                    "Sharing video only: Android didn’t supply playback audio."
+                            }
+                        }
+                    }
+                    return response
+                }
+            }
+        )
+    }
+
     fun watch(sid: String?) {
         watching = sid
         media?.let(::refreshTracks)
     }
 
-    fun screen(consent: Intent?) {
+    fun screen(
+        consent: Intent?,
+        quality: ShareQuality = shareQuality,
+        includeAudio: Boolean = false,
+    ) {
         val lk = media ?: return
         val scope = controls ?: return
         if (!live || sharePending) return
+        if (consent != null && sharing) return
+        val generation = ++screenGeneration
         controlError = ""
         sharePending = true
         scope.launch {
             try {
+                if (consent == null) {
+                    stopPlayback()
+                    projectionSize?.close()
+                    projectionSize = null
+                } else {
+                    lk.screenShareTrackCaptureDefaults =
+                        lk.screenShareTrackCaptureDefaults.copy(
+                            captureParams = quality.preset.capture
+                        )
+                    lk.screenShareTrackPublishDefaults =
+                        lk.screenShareTrackPublishDefaults.copy(
+                            videoEncoding = quality.preset.encoding
+                        )
+                }
                 val params =
                     consent?.let {
                         ScreenCaptureParams(
                             it,
                             8244,
                             VoiceService.projectionNotice(app, token),
-                            onStop = { scope.launch { sharing = false } },
+                            onStop = {
+                                scope.launch {
+                                    if (screenGeneration == generation) {
+                                        sharing = false
+                                        stopPlayback()
+                                        projectionSize?.close()
+                                        projectionSize = null
+                                    }
+                                }
+                            },
                         )
                     }
-                if (lk.localParticipant.setScreenShareEnabled(params != null, params))
-                    sharing = lk.localParticipant.isScreenShareEnabled
-                else controlError = "Screen sharing didn’t start."
+                if (lk.localParticipant.setScreenShareEnabled(params != null, params)) {
+                    val track =
+                        if (params == null) null
+                        else
+                            lk.localParticipant
+                                .getTrackPublication(Track.Source.SCREEN_SHARE)
+                                ?.track as? LocalVideoTrack
+                    sharing = track != null
+                    if (track != null) {
+                        shareQuality = quality
+                        projectionSize = ProjectionSize.follow(app, track, quality)
+                        if (includeAudio && Build.VERSION.SDK_INT >= 29) startPlayback(lk, scope)
+                    }
+                } else controlError = "Screen sharing didn’t start."
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
