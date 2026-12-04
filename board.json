@@ -241,7 +241,13 @@
   "AND-06": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T12:30:01Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T12:35:23Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-07 on Android: discussion panel, threads, polls and pins."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/src/main/java/chat/untethered/android/ChatModel.kt",
@@ -252,7 +258,7 @@
    ],
    "status": "review",
    "title": "Android spaces and ordered channel navigation",
-   "updated": "2026-12-04T12:35:07Z",
+   "updated": "2026-12-04T12:35:23Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
