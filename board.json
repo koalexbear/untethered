@@ -468,9 +468,9 @@
     "android/src/main/AndroidManifest.xml",
     "android/src/main/java/chat/untethered/android"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android media transfers, photo editing, playback and voice messages",
-   "updated": "2026-12-04T12:54:08Z",
+   "updated": "2026-12-04T13:16:01Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
