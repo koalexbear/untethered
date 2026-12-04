@@ -74,7 +74,7 @@ internal suspend fun Room.discussionTimeline(focus: TimelineFocus) = timelineWit
     AlertDialog(onDismissRequest = close, title = { Text("Room discussions") }, text = {
         LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             item { Row {
-                listOf("Pinned messages", "Threads", "New poll").forEach { label ->
+                listOfNotNull("Pinned messages", "Threads", "New poll".takeIf { channel.rights.post && !chat.viewingArchive }).forEach { label ->
                     TextButton(onClick = { tab = label; error = "" }) { Text(label) }
                 }
             } }
@@ -100,7 +100,7 @@ internal suspend fun Room.discussionTimeline(focus: TimelineFocus) = timelineWit
                     item { OutlinedTextField(answers, { answers = it }, maxLines = 6, label = { Text("Answers, one per line") }) }
                     item { Row { Checkbox(multiple, { multiple = it }); Text("Allow multiple answers") } }
                     item { Row { Checkbox(hidden, { hidden = it }); Text("Hide results until the end") } }
-                    item { Button(enabled = question.isNotBlank() && options.size in 2..20 && !chat.busy, onClick = {
+                    item { Button(enabled = channel.rights.post && question.isNotBlank() && options.size in 2..20 && !chat.busy, onClick = {
                         chat.createPoll(question.trim(), options, if (multiple) options.size else 1, hidden, close)
                     }) { Text("Send poll") } }
                 }

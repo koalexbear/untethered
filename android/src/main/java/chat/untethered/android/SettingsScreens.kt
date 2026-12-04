@@ -26,6 +26,8 @@ import kotlin.math.roundToInt
 }
 
 @Composable internal fun SpacePreferences(chat: ChatModel, settings: Preferences, space: Channel, sections: List<SpaceSection>, close: () -> Unit) {
+    var manage by rememberSaveable { mutableStateOf(false) }
+    if (manage) { RoomAdministration(chat,space) { manage=false }; return }
     var name by rememberSaveable { mutableStateOf("") }
     var mode by remember { mutableStateOf("default") }
     var error by remember { mutableStateOf("") }
@@ -40,6 +42,7 @@ import kotlin.math.roundToInt
     LaunchedEffect(space.id) { try { mode=settings.spaceMode(space.id) } catch(e:CancellationException){throw e} catch(_:Exception){error="Couldn’t load the space preference."} }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null)apply{settings.spacePicture(space.id,channels,uri)}}
     AlertDialog(onDismissRequest=close,title={Text("Space settings")},text={ Column {
+        if (space.rights.manage && chat.verified) TextButton(onClick={manage=true}) { Text("Manage space") }
         Kicker("SPACE ALERTS")
         Row { for (m in listOf("default","all","quiet")) TextButton(enabled=!busy,onClick={apply{settings.setSpaceMode(space.id,m,chat.places);mode=m}}) {
             Text((if(m==mode)"✓ " else "")+m)
@@ -125,6 +128,8 @@ import kotlin.math.roundToInt
 }
 
 @Composable internal fun RoomPreferences(chat: ChatModel, settings: Preferences, room: Channel, close: () -> Unit) {
+    var manage by rememberSaveable { mutableStateOf(false) }
+    if (manage) { RoomAdministration(chat,room) { manage=false }; return }
     var members by remember { mutableStateOf(emptyList<RoomMember>()) }
     var person by remember { mutableStateOf<RoomMember?>(null) }
     var presence by remember { mutableStateOf<Pair<String,String>?>(null) }
@@ -151,6 +156,8 @@ import kotlin.math.roundToInt
         LazyColumn(Modifier.heightIn(max=460.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             if (error.isNotBlank()) item { Text(error) }
             if (selected == null) {
+                if (room.rights.manage && chat.verified) item { TextButton(onClick={manage=true}) { Text("Manage room") } }
+                if (!room.rights.manage) item { TextButton(onClick={manage=true}) { Text("Room activity") } }
                 item { Kicker("ROOM ALERTS"); Row { listOf("Inherit","All","Mentions").forEach { value ->
                     TextButton(onClick={apply { settings.roomAlerts(room.id,value); mode=value }}) { Text((if(mode==value)"✓ " else "")+value) }
                 } } }

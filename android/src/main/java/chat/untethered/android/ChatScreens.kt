@@ -219,6 +219,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 @Composable internal fun ColumnScope.Conversation(chat: ChatModel) {
     val room = chat.room ?: return
     val current = chat.channels.firstOrNull { it.id == room.id } ?: room
+    val canCompose = current.rights.post && chat.composerReady
     val draft = chat.draft
     val replyId = draft.reply
     var fieldValue by remember(room.id) { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
@@ -372,7 +373,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                     Text("Room upgraded · earlier history is read-only", Modifier.padding(12.dp), color = BrandText)
                 if (i > 0 && chat.unreadMarker != null && lines[i - 1].eventId == chat.unreadMarker)
                     Text("New messages", Modifier.padding(start = 16.dp, top = 5.dp), color = BrandText, fontSize = 12.sp)
-                MessageRow(chat, line, lines.getOrNull(i - 1), playing == line.id,
+                MessageRow(chat, current.rights, line, lines.getOrNull(i - 1), playing == line.id,
                     { playing = if (playing == line.id) null else line.id },
                     { if (selectionStart == null) { playing = null; viewing = line.id } else selectionEnd = line.id },
                     { if (selectionStart == null) actions = line.id else selectionEnd = line.id })
@@ -390,7 +391,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
         if (chat.typing.isNotEmpty()) Text(chat.typing.take(3).joinToString(", ") { it.removePrefix("@").substringBefore(':') } +
             if (chat.typing.size == 1) " is typing…" else " are typing…", color = Muted, fontSize = 12.sp)
-        if (fieldValue.text == draft.text && fieldValue.selection.collapsed) {
+        if (!current.rights.post) Text("Read-only channel · You can read but cannot post.", color = Muted)
+        if (canCompose && fieldValue.text == draft.text && fieldValue.selection.collapsed) {
             Completions(chat, fieldValue) { input, cursor ->
                 fieldValue = TextFieldValue(input.text, TextRange(cursor))
                 chat.updateDraft(input)
@@ -430,20 +432,20 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             upload.name + (upload.percent?.let { " · $it%" } ?: ""), "Cancel upload") { chat.transfers?.cancel(chat.transferKey) }
         else if (error != null && draft.files.isNotEmpty()) Text(error, color = Muted)
         Row(Modifier.fillMaxWidth().background(Input, RoundedCornerShape(16.dp)), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(enabled = !chat.busy && upload == null && chat.composerReady, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
+            IconButton(enabled = !chat.busy && upload == null && canCompose, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
             BasicTextField(fieldValue, {
                 fieldValue = it
                 chat.updateDraft(draft.replace(it.text))
             }, Modifier.weight(1f).padding(vertical = 12.dp)
-                .semantics { contentDescription = "Message" }, enabled = chat.composerReady && upload == null, maxLines = 5,
+                .semantics { contentDescription = "Message" }, enabled = canCompose && upload == null, maxLines = 5,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Strong), cursorBrush = SolidColor(BrandText),
                 decorationBox = { field -> Box {
                     if (fieldValue.text.isEmpty()) Text(if (draft.files.isNotEmpty()) "Add a caption" else "Message ${if (current.direct) "" else "#"}${current.name}",
                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                     field()
                 } })
-            val ready = !chat.busy && upload == null && chat.composerReady && (draft.text.isNotBlank() || draft.files.isNotEmpty())
-            if (!ready && upload == null && draft.text.isBlank() && draft.files.isEmpty()) TextButton(enabled = chat.composerReady && !chat.busy,
+            val ready = !chat.busy && upload == null && canCompose && (draft.text.isNotBlank() || draft.files.isNotEmpty())
+            if (!ready && upload == null && draft.text.isBlank() && draft.files.isEmpty()) TextButton(enabled = canCompose && !chat.busy,
                 onClick = { voice = true }) { Text("Voice") }
             else
             IconButton(enabled = ready, onClick = {
@@ -498,7 +500,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, playing: Boolean, play: () -> Unit, openMedia: () -> Unit, actions: () -> Unit) {
+@Composable private fun MessageRow(chat: ChatModel, rights: RoomRights, line: ChatLine, previous: ChatLine?, playing: Boolean, play: () -> Unit, openMedia: () -> Unit, actions: () -> Unit) {
     val stamp = remember(line.time) { localTime(line.time) }
     val newDay = remember(stamp, previous?.time) { previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate() }
     val compact = chat.preferences?.compact == true
@@ -522,7 +524,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             }
             val reader = chat.mediaReader
             if (line.media != null && reader != null) MediaCard(line.media, reader, playing, play, openMedia)
-            if (line.poll != null) PollView(chat, line, line.sourceRoom != chat.room?.id || chat.viewingArchive)
+            if (line.poll != null) PollView(chat, line, line.sourceRoom != chat.room?.id || chat.viewingArchive || !rights.post)
             else if (line.media?.name != line.text) RichMessage(line, chat.fontSize)
             if (chat.preferences?.roomPreviews == true && line.media == null && line.html?.contains("data-mx-spoiler") != true) {
                 val url = remember(line.text) { webLink.find(line.text)?.value?.trimEnd('.',',',')') }
@@ -539,7 +541,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             if (line.edited) Text("Edited", color = Muted, fontSize = 11.sp)
             if (line.reactions.isNotEmpty() && line.eventId != null) Row(Modifier.horizontalScroll(rememberScrollState())) {
-                line.reactions.forEach { reaction -> TextButton(enabled = line.sourceRoom == chat.room?.id && !chat.viewingArchive,
+                line.reactions.forEach { reaction -> TextButton(enabled = line.sourceRoom == chat.room?.id && !chat.viewingArchive && rights.react,
                     onClick = { chat.reaction(line.eventId, reaction.key) }) {
                     Text("${reaction.key} ${reaction.count}", color = if (reaction.mine) BrandText else Normal)
                 } }

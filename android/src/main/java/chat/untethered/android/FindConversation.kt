@@ -55,6 +55,8 @@ import org.matrix.rustcomponents.sdk.*
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var create by rememberSaveable { mutableStateOf(false) }
+    if (create) { CreatePlace(chat,null,close); return }
     fun preview(address: RoomAddress) { close(); chat.showRoomLink(address) }
     LaunchedEffect(tab, query) {
         error = ""; people = emptyList(); rooms = emptyList()
@@ -79,6 +81,7 @@ import org.matrix.rustcomponents.sdk.*
             item { OutlinedTextField(query, { query = it }, singleLine = true,
                 label = { Text(when (tab) { "Join" -> "Room link or alias"; "Explore" -> "Public directory"; else -> "Name or Matrix ID" }) }) }
             if (error.isNotEmpty()) item { Text(error) }
+            if (tab == "Join") item { TextButton(enabled = chat.verified,onClick = { create = true }) { Text("Create a space") } }
             when (tab) {
                 "New message" -> {
                     items(picked) { id -> TextButton(onClick = { picked = ArrayList(picked - id) }) { Text("Remove $id") } }

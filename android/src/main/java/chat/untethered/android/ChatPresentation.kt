@@ -10,7 +10,8 @@ internal data class Channel(
     val encryption: EncryptionState = EncryptionState.UNKNOWN, val canRedactOthers: Boolean = false,
     val invited: Boolean = false, val space: Boolean = false, val inviter: String? = null,
     val alias: String? = null, val readMarker: String? = null, val successor: String? = null, val predecessor: String? = null,
-    val voice: Boolean = false, val pins: List<String> = emptyList(), val canPin: Boolean = false
+    val voice: Boolean = false, val pins: List<String> = emptyList(), val canPin: Boolean = false,
+    val rights: RoomRights = RoomRights.from(null, true)
 ) {
     val hasUnread get() = markedUnread || unread > 0u || mentions > 0u
 }
@@ -91,6 +92,7 @@ internal suspend fun Room.channel(knownVoice: Boolean?): Channel? {
             invited = info.membership == Membership.INVITED, space = info.isSpace, inviter = info.inviter?.userId,
             alias = info.canonicalAlias, readMarker = info.fullyReadEventId, successor = info.successorRoom?.roomId,
             predecessor = predecessorRoom()?.roomId, pins = info.pinnedEventIds,
+            rights = RoomRights.from(info.powerLevels, info.encryptionState != EncryptionState.NOT_ENCRYPTED),
             canPin = info.powerLevels?.canOwnUserPinUnpin() == true, voice = knownVoice ?: (!info.isSpace &&
                 stateEvents(uniffi.ruma_events.StateEventType.RoomCreate).any {
                     org.json.JSONObject(it.contentJson).optString("type") == "org.matrix.msc3417.call"
