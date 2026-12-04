@@ -52,6 +52,11 @@
      "at": "2026-12-04T10:55:09Z",
      "by": "text-room-voice",
      "text": "I will touch main.rs only in call actions for quiet text-room voice chats; separate from player shutdown."
+    },
+    {
+     "at": "2026-12-04T10:55:20Z",
+     "by": "text-room-voice",
+     "text": "[text-room-voice] shares rust-client/src/main.rs, scripts/qa_*: main.rs only in call actions; separate from player shutdown"
     }
    ],
    "owner": "close-window-playback",
@@ -69,6 +74,29 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "text-room-voice": {
+   "branch": "text-room-voice",
+   "claimed": "2026-12-04T10:55:20Z",
+   "notes": [],
+   "owner": "text-room-voice",
+   "paths": [
+    "docs/calls.md",
+    "experiments/rtc-audio/run_element.sh",
+    "rust-client/src/context_menu.rs",
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/engine/rooms.rs",
+    "rust-client/src/incoming.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/rooms.rs",
+    "rust-client/src/rooms/engine.rs",
+    "rust-client/src/view.rs",
+    "scripts/qa_*"
+   ],
+   "status": "working",
+   "title": "Quiet MatrixRTC voice chats inside text channels",
+   "updated": "2026-12-04T10:55:20Z",
+   "worktree": ".opencode/worktrees/text-room-voice"
   }
  },
  "done": [
