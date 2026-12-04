@@ -596,6 +596,11 @@
      "at": "2026-12-04T13:28:22Z",
      "by": "android-chat-prototype",
      "text": "AND-10 will increment only the emulator preview version in android/build.gradle.kts."
+    },
+    {
+     "at": "2026-12-04T13:36:30Z",
+     "by": "android-chat-prototype",
+     "text": "AND-11: account lifecycle changes in Android account, sign-in and device security UI only."
     }
    ],
    "owner": "android-chat-prototype",
@@ -606,7 +611,7 @@
    ],
    "status": "review",
    "title": "Android media transfers, photo editing, playback and voice messages",
-   "updated": "2026-12-04T13:28:22Z",
+   "updated": "2026-12-04T13:36:30Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-10": {
