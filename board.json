@@ -3,7 +3,13 @@
   "AND-01": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T11:35:28Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T11:43:25Z",
+     "by": "android-chat-prototype",
+     "text": "AND-02 will touch only push files and the Android status table in the same worktree."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android",
@@ -12,7 +18,7 @@
    ],
    "status": "working",
    "title": "Open and save received Matrix media on Android",
-   "updated": "2026-12-04T11:35:28Z",
+   "updated": "2026-12-04T11:43:25Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
