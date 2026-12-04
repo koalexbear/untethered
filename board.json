@@ -113,6 +113,11 @@
      "at": "2026-12-04T13:50:32Z",
      "by": "android-chat-prototype",
      "text": "[AND-12] shares android/src/main/java/chat/untethered/android, docs/android-roadmap.md, docs/android.md: Continuing Android roadmap on same branch; editor and permission checks scoped to room administration."
+    },
+    {
+     "at": "2026-12-04T14:06:47Z",
+     "by": "android-chat-prototype",
+     "text": "AND-13: image packs, custom emoji/stickers and account/space appearance on the Android branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -123,7 +128,7 @@
    ],
    "status": "review",
    "title": "Open and save received Matrix media on Android",
-   "updated": "2026-12-04T13:50:09Z",
+   "updated": "2026-12-04T14:06:47Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-02": {
