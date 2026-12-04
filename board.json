@@ -103,6 +103,11 @@
      "at": "2026-12-04T11:50:19Z",
      "by": "android-chat-prototype",
      "text": "[AND-03] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/Composer.kt, android/src/main/java/chat/untethered/android/MessageActions.kt, android/src/main/java/chat/untethered/android/RichMessage.kt: Same Android branch: message actions, composer and related Matrix mappings. No distributor changes."
+    },
+    {
+     "at": "2026-12-04T12:09:35Z",
+     "by": "android-chat-prototype",
+     "text": "AND-04 will extend the existing Android branch with room invites, links, directory, DMs and blocking; separate from current media, push and message actions."
     }
    ],
    "owner": "android-chat-prototype",
@@ -113,7 +118,7 @@
    ],
    "status": "review",
    "title": "Native Android chat and session prototype",
-   "updated": "2026-12-04T11:50:17Z",
+   "updated": "2026-12-04T12:09:35Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "close-window-playback": {
