@@ -14,6 +14,8 @@ import java.util.UUID
 data class Channel(val id: String, val name: String)
 data class ChatLine(val author: String, val text: String, val failed: Boolean)
 
+private class SignInFailure(val reason: String) : Exception()
+
 class ChatModel(app: Application) : AndroidViewModel(app) {
     val account = (app as Untethered).account
     var user by mutableStateOf<String?>(null); private set
@@ -45,6 +47,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try { job() }
             catch (e: CancellationException) { throw e }
+            catch (e: SignInFailure) { status = e.reason }
             catch (_: Exception) { status = error }
             finally { busy = false }
         }
@@ -60,29 +63,32 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun login(server: String, name: String?, password: String?) = action(
-        "Sign-in failed. Check the homeserver address and sign-in method."
+        "Couldn’t complete sign-in. Please try again."
     ) {
         cancelBrowser()
         val url = server.trim().let { if ("://" in it) it else "https://$it" }
-        val auth = account.begin(url)
-        attempt = auth
+        if (!Uri.parse(url).allowedServer())
+            throw SignInFailure("Enter your homeserver domain (such as matrix.org) or its HTTPS address.")
         try {
+            val auth = account.begin(url)
+            attempt = auth
+            val details = matrixIo { auth.client.homeserverLoginDetails() }
             if (name != null && password != null) {
-                auth.client.login(name.trim(), password, "Untethered Android", null)
+                if (!details.supportsPasswordLogin())
+                    throw SignInFailure("This homeserver doesn’t offer password sign-in. Choose Use browser sign-in.")
+                matrixIo { auth.client.login(name.trim(), password, "Untethered Android", null) }
                 finish(auth)
             } else {
-                val details = auth.client.homeserverLoginDetails()
                 val link = when {
-                    details.supportsOauthLogin() -> auth.client.urlForOauth(
-                        OAuthConfiguration("Untethered Android", CALLBACK,
-                            "https://github.com/koalexbear/untethered", null, null, null, emptyMap()),
-                        null, null, null, null).loginUrl()
+                    details.supportsOauthLogin() -> oauthLoginUrl(auth.client)
                     details.supportsSsoLogin() -> {
                         nonce = UUID.randomUUID().toString()
-                        auth.client.startSsoLogin("$CALLBACK?state=$nonce", null)
+                        matrixIo { auth.client.startSsoLogin("$SSO_CALLBACK?state=$nonce", null) }
                             .also { sso = it }.url()
                     }
-                    else -> error("Browser login unavailable")
+                    details.supportsPasswordLogin() -> throw SignInFailure(
+                        "This homeserver doesn’t offer browser sign-in. Choose Use password instead.")
+                    else -> throw SignInFailure("This homeserver doesn’t offer a supported sign-in method.")
                 }
                 val uri = Uri.parse(link)
                 require(uri.allowedServer())
@@ -91,23 +97,38 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             }
         } catch (e: Exception) {
             cancelBrowser()
-            throw e
+            throw when (e) {
+                is ClientBuildException.InvalidServerName -> SignInFailure("That address doesn’t identify a Matrix homeserver.")
+                is ClientBuildException.ServerUnreachable, is ClientBuildException.WellKnownLookupFailed ->
+                    SignInFailure("Couldn’t reach the Matrix homeserver. Check its address and your connection.")
+                is ClientException.MatrixApi -> when (e.kind) {
+                    ErrorKind.Forbidden -> SignInFailure("The homeserver declined sign-in. Check your username and password or use browser sign-in.")
+                    is ErrorKind.LimitExceeded -> SignInFailure("Too many sign-in attempts. Wait a little before trying again.")
+                    else -> SignInFailure("The homeserver rejected the sign-in request.")
+                }
+                is OAuthException -> SignInFailure("Couldn’t start browser authorization with this homeserver.")
+                else -> e
+            }
         }
     }
 
     fun callback(uri: Uri) {
-        if (uri.buildUpon().clearQuery().fragment(null).build().toString() != CALLBACK) return
+        val base = uri.buildUpon().clearQuery().fragment(null).build().toString()
+        if (base != OAUTH_CALLBACK && base != SSO_CALLBACK) return
         val auth = attempt
         if (auth == null || !awaitingBrowser) {
             if (client == null) status = "Sign-in expired. Start browser sign-in again."
             return
         }
+        if (base != (if (sso == null) OAUTH_CALLBACK else SSO_CALLBACK)) return
         if (sso != null && uri.getQueryParameter("state") != nonce) return
         action("Browser sign-in expired or was declined. Please try again.") {
             try {
                 val handler = sso
-                if (handler == null) auth.client.loginWithOauthCallback(uri.toString())
-                else handler.finish(uri.toString())
+                matrixIo {
+                    if (handler == null) auth.client.loginWithOauthCallback(uri.toString())
+                    else handler.finish(uri.toString())
+                }
                 finish(auth)
             } finally { cancelBrowser() }
         }
@@ -168,7 +189,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     fun recover(key: String) = action("Couldn’t verify this device. Check the recovery key.") {
         val encryption = checkNotNull(client).encryption()
-        encryption.recover(key.trim())
+        matrixIo { encryption.recover(key.trim()) }
         verified = encryption.verificationState() == VerificationState.VERIFIED
         status = if (verified) "Device verified." else "Recovery complete. Waiting for verification."
     }
@@ -185,7 +206,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         room = target
         viewModelScope.launch {
             try {
-                val t = client?.getRoom(target.id)?.use { it.timeline() } ?: return@launch
+                val t = client?.getRoom(target.id)?.use { r -> matrixIo { r.timeline() } } ?: return@launch
                 if (room !== target) { t.close(); return@launch }
                 timeline = t
                 val items = mutableListOf<ChatLine?>()
@@ -200,7 +221,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 })
                 if (timeline !== t) { handle.cancel(); handle.close(); return@launch }
                 listener = handle
-                t.paginateBackwards(30u)
+                matrixIo { t.paginateBackwards(30u) }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (room === target) status = "Couldn’t load this conversation." }
         }
@@ -208,7 +229,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     fun send(text: String, sent: () -> Unit) = action("Message could not be queued.") {
         val current = checkNotNull(timeline)
-        current.send(messageEventContentFromMarkdown(text)).close()
+        matrixIo { current.send(messageEventContentFromMarkdown(text)).close() }
         if (timeline === current) sent()
     }
 
@@ -246,7 +267,17 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         cancelBrowser()
     }
 
-    companion object { const val CALLBACK = "chat.untethered.android://login/callback" }
+    companion object {
+        private const val SSO_CALLBACK = "chat.untethered.android://login/callback"
+        // Native OAuth registration requires no authority and a scheme derived from the client URI's host.
+        private const val OAUTH_CALLBACK = "com.github.koalexbear.untethered.android:/oauth/callback"
+
+        internal suspend fun oauthLoginUrl(client: Client): String = matrixIo {
+            val config = OAuthConfiguration("Untethered Android", OAUTH_CALLBACK,
+                "https://github.com/koalexbear/untethered", null, null, null, emptyMap())
+            client.urlForOauth(config, null, null, null, null).use { it.loginUrl() }
+        }
+    }
 }
 
 private fun TimelineItem.line(): ChatLine? = use {

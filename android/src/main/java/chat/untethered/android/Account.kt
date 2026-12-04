@@ -7,6 +7,8 @@ import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.awaitClose
@@ -24,6 +26,10 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal fun Uri.allowedServer() = host != null && userInfo == null && (scheme == "https" ||
     (BuildConfig.DEBUG && scheme == "http" && host in listOf("localhost", "127.0.0.1")))
+
+// UniFFI polls Rust futures on the calling dispatcher. Android's trust manager may
+// need network I/O during the TLS handshake, even for an async SDK method.
+internal suspend fun <T> matrixIo(call: suspend () -> T): T = withContext(Dispatchers.IO) { call() }
 
 // Only ciphertext goes into app preferences. The wrapping key never leaves Android Keystore.
 class Vault(context: Context) {
@@ -99,11 +105,13 @@ class Account(private val app: Application) {
     private suspend fun build(id: String, server: String, key: ByteArray): Client {
         val data = File(base, id)
         val cache = File(data, "cache")
-        return ClientBuilder().serverNameOrHomeserverUrl(server)
-            .sqliteStore(SqliteStoreBuilder(data.path, cache.path).key(key))
-            .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.NONE)
-            .setSessionDelegate(sessionDelegate(id))
-            .autoEnableCrossSigning(false).autoEnableBackups(false).build()
+        return matrixIo {
+            ClientBuilder().serverNameOrHomeserverUrl(server)
+                .sqliteStore(SqliteStoreBuilder(data.path, cache.path).key(key))
+                .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.NONE)
+                .setSessionDelegate(sessionDelegate(id))
+                .autoEnableCrossSigning(false).autoEnableBackups(false).build()
+        }
     }
 
     suspend fun restore(): Client? = mutex.withLock {
@@ -112,7 +120,7 @@ class Account(private val app: Application) {
         val session = sessionDelegate(id).retrieveSessionFromKeychain("")
         val key = Base64.decode(checkNotNull(vault.read("$id-key")), Base64.NO_WRAP)
         build(id, session.homeserverUrl, key).also {
-            it.restoreSession(session)
+            matrixIo { it.restoreSession(session) }
             active = it
         }
     }
@@ -124,7 +132,12 @@ class Account(private val app: Application) {
         require(uri.allowedServer())
         val id = UUID.randomUUID().toString()
         val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        return Attempt(build(id, server, key), id, key)
+        try {
+            return Attempt(build(id, server, key), id, key)
+        } catch (e: Exception) {
+            File(base, id).deleteRecursively()
+            throw e
+        }
     }
 
     suspend fun commit(attempt: Attempt) = mutex.withLock {
@@ -144,7 +157,7 @@ class Account(private val app: Application) {
 
     suspend fun logout(): Unit = mutex.withLock {
         val id = profile ?: return
-        checkNotNull(active).logout()
+        matrixIo { checkNotNull(active).logout() }
         vault.write("profile", null)
         active?.close()
         active = null
@@ -159,4 +172,9 @@ class Account(private val app: Application) {
 
 class Untethered : Application() {
     val account by lazy { Account(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        org.matrix.rustsdk.Android.init(this)
+    }
 }
