@@ -155,6 +155,11 @@
      "at": "2026-12-04T12:19:52Z",
      "by": "android-chat-prototype",
      "text": "[AND-05] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/FindConversation.kt, android/src/main/java/chat/untethered/android/MainActivity.kt, android/src/main/java/chat/untethered/android/ReadingPosition.kt: Same owner/branch, navigation and reading state; keep history and scrolling QA."
+    },
+    {
+     "at": "2026-12-04T12:29:53Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-06: nested spaces, ordered text and voice sections and touch channel management."
     }
    ],
    "owner": "android-chat-prototype",
@@ -166,7 +171,7 @@
    ],
    "status": "review",
    "title": "Android invites, joins, direct conversations and blocking",
-   "updated": "2026-12-04T12:19:50Z",
+   "updated": "2026-12-04T12:29:53Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-05": {
