@@ -78,7 +78,13 @@
   "text-room-voice": {
    "branch": "text-room-voice",
    "claimed": "2026-12-04T10:55:20Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T11:11:22Z",
+     "by": "text-room-voice",
+     "text": "4411dfa: final Linux build, formatting, Clippy, 602 passing Rust tests and Windows/Wasm checks passed. Live Element text-room call verified two-way encrypted audio and messaging; DM and dedicated voice regressions in progress."
+    }
+   ],
    "owner": "text-room-voice",
    "paths": [
     "docs/calls.md",
@@ -97,7 +103,7 @@
    ],
    "status": "working",
    "title": "Quiet MatrixRTC voice chats inside text channels",
-   "updated": "2026-12-04T11:10:42Z",
+   "updated": "2026-12-04T11:11:22Z",
    "worktree": ".opencode/worktrees/text-room-voice"
   }
  },
