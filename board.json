@@ -10,9 +10,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android interoperable touch annotations on screen shares (AND-16 follow-up)",
-   "updated": "2026-12-04T18:36:11Z",
+   "updated": "2026-12-04T19:03:04Z",
    "worktree": ".opencode/worktrees/android-share-marks"
   },
   "browser-docker": {
