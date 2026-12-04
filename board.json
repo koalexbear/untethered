@@ -1,20 +1,5 @@
 {
  "claims": {
-  "android-share-marks": {
-   "branch": "android-share-marks",
-   "claimed": "2026-12-04T18:36:11Z",
-   "notes": [],
-   "owner": "android-share-marks",
-   "paths": [
-    "android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Android interoperable touch annotations on screen shares (AND-16 follow-up)",
-   "updated": "2026-12-04T19:03:04Z",
-   "worktree": ".opencode/worktrees/android-share-marks"
-  },
   "browser-docker": {
    "branch": "codex/browser-docker",
    "claimed": "2026-12-04T16:59:26Z",
@@ -1368,6 +1353,15 @@
    "owner": "android-chat-prototype",
    "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
    "title": "Android consent-based screen sharing and stream viewing"
+  },
+  {
+   "branch": "android-share-marks",
+   "claimed": "2026-12-04T18:36:11Z",
+   "finished": "2026-12-04T19:21:19Z",
+   "id": "android-share-marks",
+   "owner": "android-share-marks",
+   "result": "Merged into origin/main as e6a2506; Android preview 0.1-dev.13.",
+   "title": "Android interoperable touch annotations on screen shares (AND-16 follow-up)"
   }
  ]
 }

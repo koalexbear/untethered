@@ -4,12 +4,12 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| android-share-marks | Android interoperable touch annotations on screen shares (AND-16 follow-up) | android-share-marks | `android-share-marks` | review | 2026-12-04T19:03:04Z | `android`, `docs/android-roadmap.md`, `docs/android.md` |
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
 
 ## Done
 
+- 2026-12-04 **android-share-marks** Android interoperable touch annotations on screen shares (AND-16 follow-up) (android-share-marks): Merged into origin/main as e6a2506; Android preview 0.1-dev.13.
 - 2026-12-04 **AND-16** Android consent-based screen sharing and stream viewing (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-15** Android group calls, quiet room voice and participants (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-14** Android encrypted MatrixRTC calls and native media (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
@@ -39,4 +39,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-01 **threads-timeline** Collapse threads in the chat timeline (#8) (codex-threads): Landed as 82a3630e59dc686173d5be1eb963f537dea67ea1; issue #8 and roadmap updated. Rust tests, Clippy, Windows, WebAssembly, Synapse, and desktop QA passed.
 - 2026-12-01 **jump-highlight** Brief fading highlight without a label when jumping to a timeline message (jump-highlight): merged as 182ee7f and pushed to main
 - 2026-12-01 **video-playback-flicker** Keep decoded video visible while the next texture uploads in the inline player and viewer (video-playback-flicker): merged as 5ec27c3 and pushed to main
-- 2026-11-30 **animated-crop** Play and trim animations in the crop editor with encoded upload size feedback (animated-crop): merged as 31d9c4a and pushed to main
