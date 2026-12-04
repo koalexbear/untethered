@@ -1,20 +1,5 @@
 {
  "claims": {
-  "AND-15": {
-   "branch": "android-chat-prototype",
-   "claimed": "2026-12-04T15:13:11Z",
-   "notes": [],
-   "owner": "android-chat-prototype",
-   "paths": [
-    "android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Android group calls, quiet room voice and participants",
-   "updated": "2026-12-04T16:26:53Z",
-   "worktree": ".opencode/worktrees/android-chat-prototype"
-  },
   "AND-16": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T14:21:28Z",
@@ -1354,6 +1339,15 @@
    "owner": "android-chat-prototype",
    "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
    "title": "Android encrypted MatrixRTC calls and native media"
+  },
+  {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T15:13:11Z",
+   "finished": "2026-12-04T16:42:56Z",
+   "id": "AND-15",
+   "owner": "android-chat-prototype",
+   "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
+   "title": "Android group calls, quiet room voice and participants"
   }
  ]
 }
