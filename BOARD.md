@@ -4,7 +4,6 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| AND-13 | Android image packs, stickers and community appearance | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:13:03Z | `android/src/main/java/chat/untethered/android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-14 | Android encrypted MatrixRTC calls and native media | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T16:26:51Z | `android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-15 | Android group calls, quiet room voice and participants | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T16:26:53Z | `android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-16 | Android consent-based screen sharing and stream viewing | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T16:26:56Z | `android`, `docs/android-roadmap.md`, `docs/android.md` |
@@ -12,6 +11,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 ## Done
 
+- 2026-12-04 **AND-13** Android image packs, stickers and community appearance (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-12** Manage Android rooms, channel permissions and moderation (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-11** Android account registration, recovery and sessions (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-10** Android appearance, profiles, privacy and alert settings (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
@@ -41,4 +41,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-30 **visual-image-crop** Direct image crop selection with a live output preview (visual-image-crop): merged as 17613e4 and pushed to main
 - 2026-11-30 **share-window-resize** Keep live window shares working across resize and window state changes (share-window-resize): merged as 99cec83 and pushed to main
 - 2026-11-30 **camera-native-format** Capture fixed-format PipeWire cameras at their native size before scaling preview and call video (camera-native-format): merged as aca072c and pushed to main; requested mode first, tested fallback with real Cam Link and encrypted room-camera fixture
-- 2026-11-30 **fix-nvenc-streaming** Use NVENC for high-resolution screen shares with negotiated H.264 support (fix-nvenc-streaming): merged as bc91621 and pushed to main
