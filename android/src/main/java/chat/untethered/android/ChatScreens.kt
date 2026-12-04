@@ -94,6 +94,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 @Composable internal fun ColumnScope.Inbox(chat: ChatModel, account: () -> Unit) {
     var filter by rememberSaveable { mutableStateOf(InboxFilter.All) }
     var searching by rememberSaveable { mutableStateOf(false) }
+    var discover by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val visible = remember(chat.channels, filter, query) { chat.channels.filter {
         it.name.contains(query.trim(), ignoreCase = true) && when (filter) {
@@ -110,6 +111,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 Kicker("UNTETHERED", BrandText)
                 Text("Rooms", color = Strong, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
+            IconButton(onClick = { discover = true }) { Icon(Icons.Default.Add, "Find a conversation") }
             IconButton(onClick = { searching = !searching; query = "" }) {
                 Icon(if (searching) Icons.Default.Close else Icons.Default.Search, if (searching) "Close search" else "Search rooms")
             }
@@ -137,7 +139,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         Kicker(when (filter) { InboxFilter.All -> "CONVERSATIONS"; InboxFilter.Direct -> "DIRECT MESSAGES"; InboxFilter.Unread -> "UNREAD" })
         if (visible.isNotEmpty()) Kicker("${visible.size}")
     }
-    if (visible.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+    if (visible.isEmpty() && chat.invitations.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(when {
             chat.loadingRooms -> "Loading your rooms…"
             query.isNotBlank() -> "No rooms match “${query.trim()}”."
@@ -147,9 +149,21 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }, color = Muted)
     } else key(filter, query) {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
+            items(chat.invitations, key = { it.id }) { invite ->
+                Column(Modifier.fillMaxWidth().background(Chat).padding(12.dp)) {
+                    Kicker(if (invite.space) "SPACE INVITE" else if (invite.direct) "DM INVITE" else "ROOM INVITE", BrandText)
+                    Text(invite.name, color = Strong)
+                    invite.inviter?.let { Text("From $it", color = Muted, fontSize = 12.sp) }
+                    Row {
+                        TextButton(enabled = !chat.busy, onClick = { chat.answerInvite(invite.id, true) }) { Text("Accept") }
+                        TextButton(enabled = !chat.busy, onClick = { chat.answerInvite(invite.id, false) }) { Text("Decline") }
+                    }
+                }
+            }
             items(visible, key = { it.id }) { channel -> RoomRow(chat, channel) }
         }
     }
+    if (discover) FindConversation(chat) { discover = false }
 }
 
 @Composable private fun RoomRow(chat: ChatModel, room: Channel) {
@@ -197,6 +211,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var actions by rememberSaveable { mutableStateOf<String?>(null) }
     var selectionStart by rememberSaveable { mutableStateOf<String?>(null) }
     var selectionEnd by rememberSaveable { mutableStateOf<String?>(null) }
+    var leave by remember { mutableStateOf(false) }
     val selected = remember(selectionStart, selectionEnd, chat.lines) {
         if (selectionStart == null) emptyList() else {
             val a = chat.lines.indexOfFirst { it.id == selectionStart }
@@ -226,11 +241,16 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = chat::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to rooms") }
         Face(chat, current.name, current.avatar, 36.dp, !current.direct)
-        Column(Modifier.padding(start = 10.dp)) {
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(current.name, color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(if (current.direct) "Direct message" else "Text channel", color = Muted, fontSize = 12.sp)
         }
+        TextButton(onClick = { leave = true }) { Text("Leave") }
     }
+    if (leave) AlertDialog(onDismissRequest = { leave = false }, title = { Text("Leave ${current.name}?") },
+        text = { Text("You may need another invitation to rejoin.") },
+        confirmButton = { TextButton(onClick = { leave = false; chat.leaveChannel(room.id) }) { Text("Leave room") } },
+        dismissButton = { TextButton(onClick = { leave = false }) { Text("Cancel") } })
     if (selectionStart != null) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Tap the last message", Modifier.weight(1f).padding(start = 12.dp), color = Muted)
         TextButton(enabled = selected.isNotEmpty(), onClick = {

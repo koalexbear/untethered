@@ -25,6 +25,7 @@ To compare scrolling on a phone, open a scrollable room list or conversation and
 3. Use **All rooms**, **DMs**, **Unread**, or room search to find a conversation. The list shows the latest message and highlights mentions. Open a room, type a message, and tap **Send**. Tap a message and choose **Reply** to quote it, or use **+** to pick a file and add an optional caption. Tap a received image to zoom and pan, or a file card for **Save original** and **Share**. Back closes the viewer in place. Calls and in-app audio/video playback are not included.
 4. Scroll toward the top of a conversation to load older messages without losing your place. If a request fails, tap **Retry** at the top. **Beginning of available history** means the homeserver has no earlier page for this session.
 5. Tap a message for actions. You can edit your own text, react, delete with confirmation, forward, or copy text and links. **Select messages** copies a range in reading order. In the composer, pick an `@` suggestion to notify a member, or use `#`, `:` and `/` for channels, common emoji and commands. An unsent draft belongs to its room and survives restarting the app.
+6. Tap **+** in Rooms to start an encrypted conversation, preview a room address or Matrix link, or explore the public directory. Invites appear above conversations with **Accept** and **Decline**. **Account → Blocked people** manages the account’s Matrix ignore list.
 
 ## Notifications when the app is closed
 

@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 chat.emojiVerification?.let { VerificationDialog(it) }
+                chat.link?.let { RoomLinkDialog(chat, it, chat::closeRoomLink) }
             }
             val url = chat.browserUrl
             LaunchedEffect(url) {
@@ -78,7 +79,10 @@ class MainActivity : ComponentActivity() {
 
     private fun receive(intent: Intent) {
         val uri = intent.data ?: return
-        if (intent.action == Intent.ACTION_VIEW) chat.callback(uri)
+        if (intent.action == Intent.ACTION_VIEW) {
+            if (uri.scheme == "matrix" || uri.scheme == "https" && uri.host == "matrix.to") chat.receiveRoomLink(uri)
+            else chat.callback(uri)
+        }
         if (intent.action == MatrixPush.OPEN_ROOM && uri.scheme == "room" &&
             intent.getStringExtra("profile") == chat.account.profile && chat.account.profile != null)
             chat.openNotification(uri.schemeSpecificPart)
@@ -151,6 +155,7 @@ class MainActivity : ComponentActivity() {
     var settings by rememberSaveable { mutableStateOf(false) }
     var key by remember { mutableStateOf("") }
     var useRecoveryKey by rememberSaveable { mutableStateOf(false) }
+    var showBlocked by rememberSaveable { mutableStateOf(false) }
     BackHandler(settings) { settings = false }
     if (!settings) {
         Inbox(chat) { settings = true }
@@ -176,6 +181,7 @@ class MainActivity : ComponentActivity() {
                 item { Button(enabled = key.isNotBlank() && !chat.busy, onClick = { chat.recover(key); key = "" }) { Text("Verify device") } }
             }
         }
+        item { TextButton(onClick = { showBlocked = true }) { Text("Blocked people") } }
         item { HorizontalDivider(); Spacer(Modifier.height(16.dp)); Kicker("NOTIFICATIONS") }
         item { TextButton(onClick = push) { Text("Enable notifications") } }
         item {
@@ -189,4 +195,5 @@ class MainActivity : ComponentActivity() {
         }
         item { TextButton(enabled = !chat.busy, onClick = chat::logout) { Text("Sign out") } }
     }
+    if (showBlocked) chat.navigation?.let { BlockedPeople(it) { showBlocked = false } }
 }

@@ -7,7 +7,9 @@ internal data class Channel(
     val id: String, val name: String, val direct: Boolean = false, val avatar: String? = null,
     val preview: String = "", val time: Long = 0, val unread: ULong = 0u,
     val mentions: ULong = 0u, val markedUnread: Boolean = false,
-    val encryption: EncryptionState = EncryptionState.UNKNOWN, val canRedactOthers: Boolean = false
+    val encryption: EncryptionState = EncryptionState.UNKNOWN, val canRedactOthers: Boolean = false,
+    val invited: Boolean = false, val space: Boolean = false, val inviter: String? = null,
+    val alias: String? = null
 ) {
     val hasUnread get() = markedUnread || unread > 0u || mentions > 0u
 }
@@ -72,7 +74,7 @@ internal fun TimelineItem.line(myId: String): ChatLine? = use {
 }
 
 internal suspend fun Room.channel(): Channel? {
-    if (membership() != Membership.JOINED || isSpace()) return null
+    if (membership() !in listOf(Membership.JOINED, Membership.INVITED)) return null
     val info = roomInfo()
     try {
         val direct = info.isDirect || info.isDm
@@ -80,7 +82,10 @@ internal suspend fun Room.channel(): Channel? {
             info.avatarUrl ?: info.heroes.singleOrNull()?.avatarUrl?.takeIf { direct },
             unread = maxOf(info.numUnreadMessages, info.notificationCount),
             mentions = maxOf(info.numUnreadMentions, info.highlightCount), markedUnread = info.isMarkedUnread,
-            encryption = info.encryptionState, canRedactOthers = info.powerLevels?.canOwnUserRedactOther() == true)
+            encryption = info.encryptionState, canRedactOthers = info.powerLevels?.canOwnUserRedactOther() == true,
+            invited = info.membership == Membership.INVITED, space = info.isSpace, inviter = info.inviter?.userId,
+            alias = info.canonicalAlias)
+        if (base.space || base.invited) return base
         val latest = latestEvent()
         try {
             return when (latest) {

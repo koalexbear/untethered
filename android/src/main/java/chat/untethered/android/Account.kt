@@ -157,7 +157,8 @@ class Account(private val app: Application) {
 
     suspend fun logout(): Unit = mutex.withLock {
         val id = profile ?: return
-        matrixIo { checkNotNull(active).logout() }
+        try { matrixIo { checkNotNull(active).logout() } }
+        catch (e: ClientException.MatrixApi) { if (e.kind !is ErrorKind.UnknownToken) throw e }
         vault.write("profile", null)
         active?.close()
         active = null

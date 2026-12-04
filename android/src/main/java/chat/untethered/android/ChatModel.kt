@@ -25,7 +25,12 @@ internal enum class HistoryState { Opening, Loading, Ready, Start, Failed }
 class ChatModel(app: Application) : AndroidViewModel(app) {
     val account = (app as Untethered).account
     var user by mutableStateOf<String?>(null); private set
-    internal var channels by mutableStateOf(emptyList<Channel>()); private set
+    internal var places by mutableStateOf(emptyList<Channel>()); private set
+    internal val channels by derivedStateOf { places.filter { !it.space && !it.invited } }
+    internal val invitations by derivedStateOf { places.filter { it.invited } }
+    internal var navigation by mutableStateOf<RoomNavigation?>(null); private set
+    internal var link by mutableStateOf<RoomAddress?>(null); private set
+    internal var activeSpace by mutableStateOf<String?>(null); private set
     private var receivedInitialSync = false
     internal var room by mutableStateOf<Channel?>(null); private set
     internal var draft by mutableStateOf(RoomDraft()); private set
@@ -59,7 +64,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var client: Client? = null
     internal var mediaReader by mutableStateOf<MediaReader?>(null); private set
     private var foreground = false
-    private var sync: TaskHandle? = null
+    private var sync: Job? = null
     private var verification: TaskHandle? = null
     private var timeline: Timeline? = null
     private var listener: TaskHandle? = null
@@ -174,6 +179,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun signedIn(c: Client) {
         client = c
+        navigation = RoomNavigation(c)
         drafts = Drafts(getApplication(), checkNotNull(account.profile))
         mediaReader = MediaReader(getApplication(), c)
         viewModelScope.launch { matrixIo { MediaReader.expireShares(getApplication()) } }
@@ -202,7 +208,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 val ids = if (refreshAll) null else dirtyRooms.toSet()
                 dirtyRooms.clear()
                 refreshAll = false
-                val previous = channels
+                val previous = places
                 val result = matrixIo {
                     val old = previous.associateBy { it.id }
                     val rows = if (ids == null) mutableMapOf() else old.toMutableMap().apply { keys.removeAll(ids) }
@@ -212,7 +218,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                         val row = try { it.channel() }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) {
-                            if (it.membership() == Membership.JOINED && !it.isSpace()) old[id] ?: Channel(id, it.displayName() ?: id)
+                            if (it.membership() in listOf(Membership.JOINED, Membership.INVITED)) old[id] ?:
+                                Channel(id, it.displayName() ?: id, invited = it.membership() == Membership.INVITED, space = it.isSpace())
                             else null
                         }
                         if (row == null) rows.remove(id) else rows[id] = row
@@ -220,7 +227,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                     rows.values.sortedWith(compareByDescending<Channel> { it.time }.thenBy { it.name.lowercase() }.thenBy { it.id })
                 }
                 if (client !== c) return@launch
-                channels = result
+                places = result
                 loadingRooms = result.isEmpty() && !receivedInitialSync
                 openPendingRoom()
             }
@@ -228,11 +235,41 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun openPendingRoom() {
-        channels.find { it.id == pendingRoom }?.let {
+        places.find { it.id == pendingRoom && !it.invited }?.let {
             pendingRoom = null
-            open(it)
+            if (it.space) { back(); activeSpace = it.id } else open(it)
         }
     }
+
+    fun receiveRoomLink(uri: Uri) {
+        RoomAddress.parse(uri.toString())?.let { link = it }
+    }
+
+    fun closeRoomLink() { link = null }
+    internal fun showRoomLink(address: RoomAddress) { link = address }
+
+    internal fun goTo(id: String) {
+        pendingRoom = id
+        openPendingRoom()
+        client?.let { refreshRooms(it, setOf(id)) }
+    }
+
+    internal fun answerInvite(id: String, accept: Boolean) = action("Couldn’t update the invitation.") {
+        val c = checkNotNull(client)
+        matrixIo { checkNotNull(c.getRoom(id)).use { if (accept) it.join() else it.leave() } }
+        if (accept) pendingRoom = id
+        refreshRooms(c, setOf(id))
+    }
+
+    internal fun leaveChannel(id: String) = action("Couldn’t leave the room.") {
+        val c = checkNotNull(client)
+        matrixIo { checkNotNull(c.getRoom(id)).use { it.leave() } }
+        if (room?.id == id) back()
+        if (activeSpace == id) activeSpace = null
+        refreshRooms(c, setOf(id))
+    }
+
+    internal fun chooseSpace(id: String?) { activeSpace = id }
 
     fun visibility(visible: Boolean) {
         foreground = visible
@@ -248,19 +285,30 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun syncIfVisible() {
         val c = client ?: return
         if (!foreground || sync != null) return
-        sync = c.syncV2(SyncSettingsV2(), object : SyncListenerV2 {
-            override fun onUpdate(response: SyncResponseV2) {
-                val updated = (response.rooms.joined + response.rooms.left).toSet()
-                viewModelScope.launch {
-                    if (client === c && foreground) {
-                        refreshTypingPreference(c)
-                        receivedInitialSync = true
-                        if (updated.isNotEmpty()) refreshRooms(c, updated)
-                        else if (loadingRooms && roomRefresh?.isActive != true) loadingRooms = false
+        sync = viewModelScope.launch {
+            var retryMs = 1000L
+            while (client === c && foreground) {
+                try {
+                    // Reuses the SDK store's last sync token. The FFI syncV2 loop exits
+                    // on its first transport error without notifying its listener.
+                    val response = matrixIo { c.syncOnceV2(SyncSettingsV2(timeoutMs = 30_000u)) }
+                    val updated = (response.rooms.joined + response.rooms.left + response.rooms.invited).toSet()
+                    refreshTypingPreference(c)
+                    receivedInitialSync = true
+                    if (updated.isNotEmpty()) refreshRooms(c, updated)
+                    else if (loadingRooms && roomRefresh?.isActive != true) loadingRooms = false
+                    retryMs = 1000L
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    if ((e as? ClientException.MatrixApi)?.kind is ErrorKind.UnknownToken) {
+                        status = "This session is no longer authorized. Sign out and sign in again."
+                        break
                     }
+                    kotlinx.coroutines.delay(retryMs)
+                    retryMs = (retryMs * 2).coerceAtMost(30_000L)
                 }
             }
-        })
+        }
     }
 
     private var typingPreferenceJob: Job? = null
@@ -283,7 +331,6 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun stopSync() {
         sync?.cancel()
-        sync?.close()
         sync = null
     }
 
@@ -597,7 +644,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         user = null
         verified = false
         pendingRoom = null
-        channels = emptyList()
+        places = emptyList()
+        activeSpace = null
+        link = null
+        navigation = null
         avatars.evictAll()
         receivedInitialSync = false
         loadingRooms = true
