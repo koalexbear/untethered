@@ -230,9 +230,9 @@
     "android/src/main/java/chat/untethered/android/RoomNavigation.kt",
     "android/src/main/java/chat/untethered/android/SpaceBrowser.kt"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android spaces and ordered channel navigation",
-   "updated": "2026-12-04T12:30:01Z",
+   "updated": "2026-12-04T12:35:07Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
