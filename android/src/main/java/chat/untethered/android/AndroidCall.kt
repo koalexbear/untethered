@@ -233,7 +233,9 @@ internal class AndroidCall(
             val lk =
                 LiveKit.create(
                     app,
-                    RoomOptions(e2eeOptions = E2EEOptions(provider), adaptiveStream = true),
+                    // This client subscribes explicitly when the viewer opens. Avoid
+                    // an initially invisible Compose host disabling the chosen track.
+                    RoomOptions(e2eeOptions = E2EEOptions(provider)),
                 )
             media = lk
             controls?.launch {

@@ -38,9 +38,11 @@ To compare scrolling on a phone, open a scrollable room list or conversation and
 
 ## Voice calls and screen sharing (experimental)
 
-In a joined, encrypted DM on a verified device, **Start voice call** rings the other participant. If Untethered is open, an incoming DM call offers **Answer** and **Decline**. In a text or voice channel, starting or joining is explicit and quiet. The homeserver must advertise a MatrixRTC LiveKit authorization service compatible with the Linux client.
+In a joined, encrypted DM on a verified device, **Start voice call** rings the other participant. If Untethered is open, an incoming DM call offers **Answer** and **Decline**. In a text or voice channel, starting or joining is explicit and quiet. As on Linux, this implementation needs a homeserver advertising a `livekit_service_url` that accepts Matrix OpenID at `/sfu/get`. A WebSocket-only transport advertisement is not sufficient.
 
 Tap the call bar to mute, deafen, select an available audio route, or open **Call details**. Chat remains usable during a call. **Share screen** opens Android’s consent UI each time. **Stop sharing** ends just the projection; **Hang up** ends the call and its capture. Screen sharing sends video only. Use **Watch screen** to receive another participant’s screen and **Stop watching** to unsubscribe.
+
+To check an update with two disposable accounts, place a call in each direction and decline one incoming ring before answering the next. Share a single test app with visibly changing content, leave Untethered in the background, and check the changes on the receiving client. Then reverse the share and check that **Stop watching** removes the picture without ending voice. Use separate test installs when testing on a phone that already holds an account.
 
 ## Notifications when the app is closed
 

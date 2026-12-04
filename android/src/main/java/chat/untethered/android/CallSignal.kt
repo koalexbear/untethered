@@ -5,6 +5,7 @@ import android.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
+import kotlinx.coroutines.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 import org.matrix.rustcomponents.sdk.*
@@ -63,21 +64,9 @@ internal class CallSignal(val client: Client, val room: Room) {
                 !room.isEncrypted()
         )
             throw CallFailure("Calls require a verified device in a joined, encrypted room.")
-        val localServer =
-            Uri.parse(client.session().homeserverUrl).host in setOf("localhost", "127.0.0.1")
-        val transports =
-            client.discoverRtcTransports().orEmpty().filterIsInstance<RtcTransport.LiveKit>()
-        focus =
-            transports
-                .mapNotNull { it.serviceUrl }
-                .map { it.trimEnd('/') }
-                .firstOrNull {
-                    val uri = Uri.parse(it)
-                    uri.allowedServer() &&
-                        (uri.scheme == "https" || localServer) &&
-                        uri.query == null &&
-                        uri.fragment == null
-                } ?: throw CallFailure("No supported MatrixRTC LiveKit service advertised.")
+        val homeserver = Uri.parse(client.session().homeserverUrl)
+        val localServer = homeserver.host in setOf("localhost", "127.0.0.1")
+        focus = discoverFocus(homeserver, localServer)
         val openid = client.requestOpenidToken()
         val json =
             JSONObject()
@@ -115,6 +104,61 @@ internal class CallSignal(val client: Client, val room: Room) {
         } finally {
             conn.disconnect()
         }
+    }
+
+    private suspend fun discoverFocus(homeserver: Uri, localServer: Boolean): String {
+        fun allowed(value: String): Boolean {
+            val uri = Uri.parse(value)
+            return uri.allowedServer() &&
+                (uri.scheme == "https" || localServer) &&
+                uri.query == null &&
+                uri.fragment == null
+        }
+        val transports =
+            try {
+                client.discoverRtcTransports().orEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+        transports
+            .filterIsInstance<RtcTransport.LiveKit>()
+            .mapNotNull { it.serviceUrl }
+            .firstOrNull(::allowed)
+            ?.let {
+                return it.trimEnd('/')
+            }
+
+        // Older Element Call deployments advertise only the unstable well-known
+        // field. Fetch discovery without credentials; never use a room-provided URL.
+        val canonical = Uri.parse("https://${user.substringAfter(':')}")
+        for (base in listOf(homeserver, canonical).distinctBy { it.authority }) {
+            if (!allowed(base.toString())) continue
+            val url = base.buildUpon().path("/.well-known/matrix/client").build()
+            val conn = URL(url.toString()).openConnection() as HttpURLConnection
+            try {
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 4000
+                conn.readTimeout = 4000
+                if (conn.responseCode != 200) continue
+                val data = conn.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                val foci = data.optJSONArray("org.matrix.msc4143.rtc_foci") ?: continue
+                for (i in 0 until foci.length()) {
+                    val entry = foci.optJSONObject(i) ?: continue
+                    val service = entry.optString("livekit_service_url")
+                    if (entry.optString("type") == "livekit" && allowed(service))
+                        return service.trimEnd('/')
+                }
+            } catch (_: java.io.IOException) {
+                // Try the canonical server name if it differs from the client API.
+            } catch (_: org.json.JSONException) {
+                // Some homeservers serve HTML instead of a discovery document.
+            } finally {
+                conn.disconnect()
+            }
+        }
+        throw CallFailure("No supported MatrixRTC LiveKit service advertised.")
     }
 
     suspend fun openSlot() {

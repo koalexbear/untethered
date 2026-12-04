@@ -15,8 +15,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import io.livekit.android.renderer.TextureViewRenderer
 import uniffi.matrix_sdk_base.EncryptionState
 
@@ -69,6 +73,17 @@ internal fun CallControls(chat: ChatModel) {
         var expanded by rememberSaveable(call.token) { mutableStateOf(false) }
         var routing by rememberSaveable(call.token) { mutableStateOf(false) }
         var details by rememberSaveable(call.token) { mutableStateOf(false) }
+        val owner = LocalView.current.findViewTreeLifecycleOwner()
+        DisposableEffect(call, owner, expanded) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) call.watch(null)
+            }
+            owner?.lifecycle?.addObserver(observer)
+            onDispose {
+                owner?.lifecycle?.removeObserver(observer)
+                call.watch(null)
+            }
+        }
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
             Row {
                 TextButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
@@ -85,9 +100,9 @@ internal fun CallControls(chat: ChatModel) {
                     TextButton(onClick = { call.audio(deafen = !call.deafened) }) {
                         Text(if (call.deafened) "Undeafen" else "Deafen")
                     }
-                    TextButton(onClick = { routing = !routing }) {
-                        Text(call.route ?: "Audio route")
-                    }
+                    TextButton(onClick = { routing = !routing }) { Text("Audio route") }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
                     TextButton(
                         enabled = !call.sharePending && requestedProjection == null,
                         onClick = {
@@ -120,7 +135,7 @@ internal fun CallControls(chat: ChatModel) {
                                 routing = false
                             }
                         ) {
-                            Text(route)
+                            Text(if (call.route == route) "✓ $route" else route)
                         }
                         if (
                             Build.VERSION.SDK_INT >= 31 &&
@@ -150,12 +165,16 @@ internal fun CallControls(chat: ChatModel) {
                     }
                     val video = screen.video
                     val media = call.media
+                    if (call.watching == screen.sid && video == null)
+                        Text("Waiting for screen video…")
                     if (call.watching == screen.sid && video != null && media != null)
                         key(video, media) {
                             AndroidView(
                                 factory = {
                                     TextureViewRenderer(it).also { view ->
                                         media.initVideoRenderer(view)
+                                        view.contentDescription =
+                                            "Shared screen from ${screen.owner}"
                                         video.addRenderer(view)
                                     }
                                 },
