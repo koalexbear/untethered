@@ -1263,7 +1263,13 @@
   "AND-16": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T14:21:28Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T15:13:08Z",
+     "by": "android-chat-prototype",
+     "text": "AND-15: continuing group/quiet voice, participant controls and native Android/Linux interop on this branch."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android",
@@ -1272,7 +1278,7 @@
    ],
    "status": "working",
    "title": "Android consent-based screen sharing and stream viewing",
-   "updated": "2026-12-04T15:12:33Z",
+   "updated": "2026-12-04T15:13:08Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
