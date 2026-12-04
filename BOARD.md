@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| android-chat-prototype | Native Android chat and session prototype | android-chat-prototype | `android-chat-prototype` | working | 2026-12-04T11:00:21Z | `android`, `docs/android.md` |
+| android-chat-prototype | Native Android chat and session prototype | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T11:13:11Z | `android`, `docs/android.md` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
 | text-room-voice | Quiet MatrixRTC voice chats inside text channels | text-room-voice | `text-room-voice` | review | 2026-12-04T11:11:37Z | `docs/calls.md`, `experiments/rtc-audio/run_element.sh`, `rust-client/src/context_menu.rs`, `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/engine/rooms.rs`, `rust-client/src/incoming.rs`, `rust-client/src/main.rs`, `rust-client/src/rooms.rs`, `rust-client/src/rooms/engine.rs`, `rust-client/src/view.rs`, `scripts/qa_*`, `scripts/test-media-interop.py` |
 
