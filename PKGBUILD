@@ -22,6 +22,9 @@ depends=('ca-certificates' 'fontconfig' 'gcc-libs' 'glibc' 'gstreamer' 'gst-plug
          'libpipewire' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon-x11' 'libxrandr' 'wayland')
 makedepends=('cargo' 'git' 'clang' 'glib2' 'cmake' 'protobuf')
 options=('!debug' '!lto')
+# Keep function names in panic backtraces. makepkg treats PIEs as shared objects.
+STRIP_SHARED='--strip-debug'
+STRIP_BINARIES='--strip-debug'
 
 source=("untethered-src::git+file://$startdir#commit=$_commit")
 sha256sums=('SKIP')

@@ -2653,6 +2653,8 @@ fn main_window() -> iced::window::Settings {
     }
 }
 fn main() -> iced::Result {
+    #[cfg(target_os = "linux")]
+    runtime::install_panic_hook();
     // The matrix-sdk engine's browser worker loads this module too. It starts
     // through `untethered_engine_worker` instead (engine/worker.rs).
     #[cfg(target_arch = "wasm32")]

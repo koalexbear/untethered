@@ -18,6 +18,27 @@ const ARENAS: i32 = 2;
 
 pub struct Runtime(tokio::runtime::Runtime);
 
+/// Linux desktop launches send stderr to the user journal. Capture the stack
+/// on panic without enabling backtraces for every recoverable error.
+#[cfg(target_os = "linux")]
+pub fn install_panic_hook() {
+    use std::{backtrace::Backtrace, io::Write};
+
+    // Keep Rust's own handling of explicit settings, including 0 and full.
+    if std::env::var_os("RUST_BACKTRACE").is_some() {
+        return;
+    }
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        let _ = writeln!(
+            std::io::stderr().lock(),
+            "thread '{}' {info}\nstack backtrace:\n{}",
+            thread.name().unwrap_or("<unnamed>"),
+            Backtrace::force_capture(),
+        );
+    }));
+}
+
 impl iced::Executor for Runtime {
     fn new() -> Result<Self, std::io::Error> {
         tokio::runtime::Builder::new_multi_thread()
