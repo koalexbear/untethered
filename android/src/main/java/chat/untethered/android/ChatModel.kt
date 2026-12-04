@@ -10,9 +10,9 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel as UpdateChannel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.matrix.rustcomponents.sdk.*
 import java.util.UUID
 
@@ -27,7 +27,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal var lines by mutableStateOf(emptyList<ChatLine>()); private set
     internal var loadingConversation by mutableStateOf(false); private set
     var loadingRooms by mutableStateOf(true); private set
-    private val refreshLock = Mutex()
+    private val dirtyRooms = mutableSetOf<String>()
+    private var refreshAll = false
+    private var roomRefresh: Job? = null
     private val avatars = LruCache<String, Bitmap>(160)
     var busy by mutableStateOf(false); private set
     var status by mutableStateOf("")
@@ -44,6 +46,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var verification: TaskHandle? = null
     private var timeline: Timeline? = null
     private var listener: TaskHandle? = null
+    private var timelineUpdates: Job? = null
+    private var lastReadEvent: String? = null
     private var pendingRoom: String? = null
 
     init { action("Couldn’t open the saved Matrix session.") { account.restore()?.let(::signedIn) } }
@@ -167,13 +171,20 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun refreshRooms(c: Client, changed: Set<String>? = null) {
         emojiVerification?.listen()
-        viewModelScope.launch {
-            refreshLock.withLock {
-                if (client !== c) return@withLock
-                val old = channels.associateBy { it.id }
+        if (changed == null) refreshAll = true else dirtyRooms.addAll(changed)
+        if (roomRefresh?.isActive == true) return
+        roomRefresh = viewModelScope.launch {
+            // Read each dirty room once per pass even if many syncs arrive while the
+            // SDK is computing summaries. Never discard changes to a different room.
+            while (client === c && (refreshAll || dirtyRooms.isNotEmpty())) {
+                val ids = if (refreshAll) null else dirtyRooms.toSet()
+                dirtyRooms.clear()
+                refreshAll = false
+                val previous = channels
                 val result = matrixIo {
-                    val rows = if (changed == null) mutableMapOf() else old.toMutableMap().apply { keys.removeAll(changed) }
-                    val rooms = if (changed == null) c.rooms() else changed.mapNotNull { c.getRoom(it) }
+                    val old = previous.associateBy { it.id }
+                    val rows = if (ids == null) mutableMapOf() else old.toMutableMap().apply { keys.removeAll(ids) }
+                    val rooms = if (ids == null) c.rooms() else ids.mapNotNull { c.getRoom(it) }
                     for (r in rooms) r.use {
                         val id = it.id()
                         val row = try { it.channel() }
@@ -186,7 +197,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                     }
                     rows.values.sortedWith(compareByDescending<Channel> { it.time }.thenBy { it.name.lowercase() }.thenBy { it.id })
                 }
-                if (client !== c) return@withLock
+                if (client !== c) return@launch
                 channels = result
                 loadingRooms = result.isEmpty() && !receivedInitialSync
                 openPendingRoom()
@@ -218,7 +229,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 viewModelScope.launch {
                     if (client === c && foreground) {
                         receivedInitialSync = true
-                        if (updated.isNotEmpty() || pendingRoom != null || loadingRooms) refreshRooms(c, updated)
+                        if (updated.isNotEmpty()) refreshRooms(c, updated)
+                        else if (loadingRooms && roomRefresh?.isActive != true) loadingRooms = false
                     }
                 }
             }
@@ -255,15 +267,21 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 if (room !== target) { t.close(); return@launch }
                 timeline = t
                 val items = mutableListOf<ChatLine?>()
-                val handle = t.addListener(object : TimelineListener {
+                val snapshots = UpdateChannel<List<ChatLine>>(UpdateChannel.CONFLATED)
+                timelineUpdates = viewModelScope.launch {
+                    try {
+                        for (snapshot in snapshots) if (timeline === t) lines = snapshot
+                    } finally { snapshots.cancel() }
+                }
+                val handle = matrixIo { t.addListener(object : TimelineListener {
                     override fun onUpdate(diff: List<TimelineDiff>) {
-                        val snapshot = synchronized(items) {
+                        synchronized(items) {
                             diff.forEach { items.applyDiff(it) }
-                            items.filterNotNull()
+                            // Apply every diff in order; the UI only needs the latest complete snapshot.
+                            snapshots.trySend(items.filterNotNull())
                         }
-                        viewModelScope.launch { if (timeline === t) lines = snapshot }
                     }
-                })
+                }) }
                 if (timeline !== t) { handle.cancel(); handle.close(); return@launch }
                 listener = handle
                 matrixIo { t.paginateBackwards(30u) }
@@ -286,6 +304,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         }
         if (timeline === current) sent()
     }
+
+    internal fun cachedAvatar(url: String): Bitmap? = avatars.get(url)
 
     suspend fun avatar(url: String): Bitmap? {
         val c = client ?: return null
@@ -310,6 +330,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         val t = timeline ?: return
         val c = client ?: return
         val id = room?.id ?: return
+        if (eventId == lastReadEvent) return
+        lastReadEvent = eventId
         viewModelScope.launch {
             try {
                 val marked = channels.find { it.id == id }?.markedUnread == true
@@ -318,7 +340,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                     if (marked) c.getRoom(id)?.use { it.setUnreadFlag(false) }
                 }
                 if (client === c) refreshRooms(c, setOf(id))
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { /* Retry when revisiting. */ }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                if (timeline === t && lastReadEvent == eventId) lastReadEvent = null
+            }
         }
     }
 
@@ -330,6 +354,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         listener = null
         timeline?.close()
         timeline = null
+        lastReadEvent = null
+        timelineUpdates?.cancel()
+        timelineUpdates = null
         lines = emptyList()
     }
 
@@ -341,6 +368,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         emojiVerification?.close()
         emojiVerification = null
         client = null
+        roomRefresh?.cancel()
+        roomRefresh = null
+        refreshAll = false
+        dirtyRooms.clear()
         verification?.cancel()
         verification?.close()
         verification = null

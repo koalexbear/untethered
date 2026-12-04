@@ -57,24 +57,25 @@ internal val chatColors = darkColorScheme(primary = BrandText, onPrimary = Rail,
 }
 
 @Composable private fun Face(chat: ChatModel, name: String, url: String?, size: Dp, channel: Boolean = false) {
-    val bitmap by produceState<android.graphics.Bitmap?>(null, chat.user, url) {
-        value = null
-        if (url != null) value = chat.avatar(url)
+    val bitmap = if (url == null) null else key(chat.user, url) {
+        produceState(chat.cachedAvatar(url)) { if (value == null) value = chat.avatar(url) }.value
     }
-    val hash = remember(name) { name.toByteArray().sumOf { it.toInt() and 255 } }
-    val initials = remember(name) { name.trim().split(Regex("\\s+")).take(2)
-        .joinToString("") { it.codePoints().findFirst().orElse(-1).let { cp ->
-            if (cp < 0) "" else String(Character.toChars(cp))
-        } }.uppercase(Locale.getDefault()) }
+    val color = if (channel) Input else remember(name) {
+        hues[name.toByteArray().sumOf { it.toInt() and 255 } % hues.size]
+    }
     Box(Modifier.size(size).clip(if (channel) RoundedCornerShape(12.dp) else CircleShape)
-        .background(if (channel) Input else hues[hash % hues.size]).clearAndSetSemantics {},
+        .background(color).clearAndSetSemantics {},
         contentAlignment = Alignment.Center) {
-        val image = bitmap
-        if (image != null) Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Text(if (channel) "#" else initials, color = if (channel) Muted else Color.White,
+        if (bitmap != null) Image(remember(bitmap) { bitmap.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text(if (channel) "#" else remember(name) { initials(name) }, color = if (channel) Muted else Color.White,
             fontSize = (size.value * if (channel) .60f else .39f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
+
+private val whitespace = Regex("\\s+")
+private fun initials(name: String) = name.trim().split(whitespace, limit = 3).take(2)
+    .filter(String::isNotEmpty).joinToString("") { String(Character.toChars(it.codePointAt(0))) }
+    .uppercase(Locale.getDefault())
 
 private val clockFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private val dayFormat = DateTimeFormatter.ofPattern("EEE, MMM d")
@@ -163,9 +164,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (room.time > 0) {
-                val stamp = localTime(room.time)
-                Text(if (stamp.toLocalDate() == LocalDate.now()) stamp.format(clockFormat) else dayLabel(stamp.toLocalDate()),
-                    fontSize = 11.sp, color = Muted)
+                val label = remember(room.time) {
+                    val stamp = localTime(room.time)
+                    if (stamp.toLocalDate() == LocalDate.now()) stamp.format(clockFormat) else dayLabel(stamp.toLocalDate())
+                }
+                Text(label, fontSize = 11.sp, color = Muted)
             }
             if (room.hasUnread) {
                 val count = if (room.mentions > 0u) room.mentions else room.unread
@@ -219,8 +222,10 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
     Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        val target = chat.lines.find { replyId != null && it.eventId == replyId }
-        if (replyId != null) ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { replyId = null }
+        if (replyId != null) {
+            val target = remember(replyId, chat.lines) { chat.lines.find { it.eventId == replyId } }
+            ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { replyId = null }
+        }
         if (uri != null) ComposerNote("Attachment", picked?.name ?: "Opening file…", "Remove attachment") { uri = null }
         Row(Modifier.fillMaxWidth().background(Input, RoundedCornerShape(16.dp)), verticalAlignment = Alignment.CenterVertically) {
             IconButton(enabled = !chat.busy, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
@@ -261,8 +266,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, reply: () -> Unit) {
-    val stamp = localTime(line.time)
-    val newDay = previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate()
+    val stamp = remember(line.time) { localTime(line.time) }
+    val newDay = remember(stamp, previous?.time) { previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate() }
     val header = newDay || line.quote != null || previous?.sender != line.sender || line.time - previous.time > 300_000
     var menu by remember { mutableStateOf(false) }
     if (newDay) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -280,7 +285,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (header) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(line.name, Modifier.weight(1f, fill = false), color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stamp.format(clockFormat), color = Muted, fontSize = 11.sp)
+                Text(remember(stamp) { stamp.format(clockFormat) }, color = Muted, fontSize = 11.sp)
             }
             if (line.fileName != null) {
                 Row(Modifier.background(Side, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -291,7 +296,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             }
             if (line.fileName != line.text) Text(line.text, style = MaterialTheme.typography.bodyLarge, color = Normal)
             if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (menu) DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Reply") }, onClick = { menu = false; reply() })
             }
         }

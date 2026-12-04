@@ -9,10 +9,12 @@ With JDK 17 or 21, the Android SDK (platform 35 and build-tools 35.0.0), and a U
 ```sh
 cd android
 export ANDROID_HOME="$HOME/Android/Sdk"   # if installed here
-./gradlew installDebug
+./gradlew installPreview
 ```
 
-Open **Untethered** in the launcher. To sideload instead, `./gradlew assembleDebug` produces `build/outputs/apk/debug/UntetheredAndroid-debug.apk`. This is a debug build, not a Play Store release.
+Open **Untethered** in the launcher. To sideload instead, `./gradlew assemblePreview` produces `build/outputs/apk/preview/UntetheredAndroid-preview.apk`. Preview builds optimize the UI and use the local debug signing key so they can update a previous debug install in place. Use `installDebug` for attaching a debugger, and `installPreview` for measuring scrolling.
+
+To compare scrolling on a phone, open a scrollable room list or conversation and run `python qa_scroll.py DEVICE_SERIAL` from `android/`. It runs the same swipes each time and prints Android’s missed frame deadlines and frame-time percentiles. Use the same content and repeat separately with sync quiet and while another client sends messages.
 
 ## Try a conversation
 
@@ -28,4 +30,4 @@ To try a cold start, open the room once, go Home, and run `adb shell am kill cha
 
 Tested on a Pixel 10a (Android 17) with password and Synapse/CAS browser sign-in, recovery-key verification, encrypted chat, and session restoration after process death. The Pixel and an emulator also verified each other using emoji in both directions. Rejecting a mismatch and cancelling an incoming request both left the new session unverified; a fresh comparison could then succeed. The phone reached matrix.org's hosted OAuth form; completing a personal matrix.org login was not tested. With a USB-connected device, run `./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.oauthHomeserver=matrix.org` to check HTTPS discovery, OAuth registration and callback routing without credentials.
 
-Cold-start push delivery was verified with a local ntfy gateway on an API 36.1 emulator. On the Pixel, ntfy supplied a non-loopback HTTP endpoint, which the app rejected before registration. For a disposable local homeserver or gateway, debug builds also accept HTTP on `127.0.0.1` with `adb reverse`; release builds require HTTPS.
+Cold-start push delivery was verified with a local ntfy gateway on an API 36.1 emulator. On the Pixel, ntfy supplied a non-loopback HTTP endpoint, which the app rejected before registration. For a disposable local homeserver or gateway, debug and local preview builds also accept HTTP on `127.0.0.1` with `adb reverse`; release builds require HTTPS.

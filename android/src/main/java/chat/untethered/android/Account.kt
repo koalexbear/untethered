@@ -25,7 +25,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 internal fun Uri.allowedServer() = host != null && userInfo == null && (scheme == "https" ||
-    (BuildConfig.DEBUG && scheme == "http" && host in listOf("localhost", "127.0.0.1")))
+    ((BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "preview") && scheme == "http" && host in listOf("localhost", "127.0.0.1")))
 
 // UniFFI polls Rust futures on the calling dispatcher. Android's trust manager may
 // need network I/O during the TLS handshake, even for an async SDK method.

@@ -11,10 +11,20 @@ android {
         applicationId = "chat.untethered.android"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.1-dev.4"
+        versionCode = 5
+        versionName = "0.1-dev.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+    buildTypes {
+        // Sideloadable and update-compatible with earlier prototypes, but runs optimized Compose.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "matrix-ffi.pro")
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
