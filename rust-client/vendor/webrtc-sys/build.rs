@@ -207,6 +207,7 @@ fn main() {
                     builder
                         .include(libva_include)
                         .file("src/vaapi/vaapi_display_drm.cpp")
+                        .file("src/vaapi/i420_upload.cpp")
                         .file("src/vaapi/vaapi_h264_encoder_wrapper.cpp")
                         .file("src/vaapi/vaapi_encoder_factory.cpp")
                         .file("src/vaapi/h264_encoder_impl.cpp")
@@ -408,7 +409,10 @@ fn main() {
         println!("cargo:rerun-if-changed={}", entry.unwrap().display());
     }
 
-    for entry in glob::glob("./include/**/*.h").unwrap() {
+    for entry in glob::glob("./src/vaapi/*.h")
+        .unwrap()
+        .chain(glob::glob("./include/**/*.h").unwrap())
+    {
         println!("cargo:rerun-if-changed={}", entry.unwrap().display());
     }
 

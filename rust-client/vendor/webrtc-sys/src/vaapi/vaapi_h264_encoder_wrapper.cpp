@@ -37,10 +37,10 @@
 
 #define BITSTREAM_ALLOCATE_STEPPING 4096
 
-static const uint32_t MaxFrameNum = (2 << 16);
-static const uint32_t MaxPicOrderCntLsb = (2 << 8);
 static const uint32_t Log2MaxFrameNum = 16;
 static const uint32_t Log2MaxPicOrderCntLsb = 8;
+static const uint32_t MaxFrameNum = 1u << Log2MaxFrameNum;
+static const uint32_t MaxPicOrderCntLsb = 1u << Log2MaxPicOrderCntLsb;
 static const uint32_t num_ref_frames = 2;
 static const int srcyuv_fourcc = VA_FOURCC_NV12;
 static const uint32_t frame_slices = 1;
@@ -49,94 +49,6 @@ static const int rc_default_modes[] = {
     VA_RC_VBR, VA_RC_CQP, VA_RC_VBR_CONSTRAINED,
     VA_RC_CBR, VA_RC_VCM, VA_RC_NONE,
 };
-
-VAImageFormat kImageFormatI420 = {
-    .fourcc = VA_FOURCC_I420,
-    .byte_order = VA_LSB_FIRST,
-    .bits_per_pixel = 12,
-};
-
-static int upload_surface_yuv(VADisplay va_dpy,
-                              VASurfaceID surface_id,
-                              int src_fourcc,
-                              int src_width,
-                              int src_height,
-                              uint8_t* src_Y,
-                              uint8_t* src_U,
-                              uint8_t* src_V) {
-  VAImage surface_image;
-  uint8_t *surface_p = NULL, *Y_start = NULL, *U_start = NULL;
-  int Y_pitch = 0, U_pitch = 0, row;
-  VAStatus va_status;
-
-  va_status = vaDeriveImage(va_dpy, surface_id, &surface_image);
-  if (va_status != VA_STATUS_SUCCESS) {
-    // If the driver does not support vaDeriveImage, create a new image.
-    va_status = vaCreateImage(va_dpy, &kImageFormatI420, src_width, src_height,
-                              &surface_image);
-    if (va_status != VA_STATUS_SUCCESS) {
-      RTC_LOG(LS_ERROR) << "vaCreateImage failed with status " << va_status;
-      return -1;
-    }
-  }
-
-  vaMapBuffer(va_dpy, surface_image.buf, (void**)&surface_p);
-  assert(VA_STATUS_SUCCESS == va_status);
-
-  Y_start = surface_p;
-  Y_pitch = surface_image.pitches[0];
-  switch (surface_image.format.fourcc) {
-    case VA_FOURCC_NV12:
-      U_start = (unsigned char*)surface_p + surface_image.offsets[1];
-      U_pitch = surface_image.pitches[1];
-      break;
-    case VA_FOURCC_I420:
-      U_start = (unsigned char*)surface_p + surface_image.offsets[1];
-      U_pitch = surface_image.pitches[1];
-      break;
-    case VA_FOURCC_YV12:
-      U_start = (unsigned char*)surface_p + surface_image.offsets[2];
-      U_pitch = surface_image.pitches[2];
-      break;
-    case VA_FOURCC_YUY2:
-      U_start = surface_p + 1;
-      U_pitch = surface_image.pitches[0];
-      break;
-    default:
-      assert(0);
-  }
-
-  /* copy Y plane */
-  for (row = 0; row < src_height; row++) {
-    uint8_t* Y_row = Y_start + row * Y_pitch;
-    memcpy(Y_row, src_Y + row * src_width, src_width);
-  }
-  for (row = 0; row < src_height / 2; row++) {
-    uint8_t* U_row = U_start + row * U_pitch;
-    uint8_t *u_ptr = NULL, *v_ptr = NULL;
-    int j;
-    if (src_fourcc == VA_FOURCC_NV12) {
-      memcpy(U_row, src_U + row * src_width, src_width);
-      break;
-    } else if (src_fourcc == VA_FOURCC_I420) {
-      u_ptr = src_U + row * (src_width / 2);
-      v_ptr = src_V + row * (src_width / 2);
-    } else if (src_fourcc == VA_FOURCC_YV12) {
-      v_ptr = src_U + row * (src_width / 2);
-      u_ptr = src_V + row * (src_width / 2);
-    }
-    if ((src_fourcc == VA_FOURCC_I420) || (src_fourcc == VA_FOURCC_YV12)) {
-      for (j = 0; j < src_width / 2; j++) {
-        U_row[2 * j] = u_ptr[j];
-        U_row[2 * j + 1] = v_ptr[j];
-      }
-    }
-  }
-  vaUnmapBuffer(va_dpy, surface_image.buf);
-  vaDestroyImage(va_dpy, surface_image.image_id);
-
-  return 0;
-}
 
 #define MIN(a, b) ((a) > (b) ? (b) : (a))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -451,7 +363,7 @@ static void slice_header(VA264Context* context, bitstream* bs) {
 
   if (context->seq_param.seq_fields.bits.pic_order_cnt_type == 0) {
     bitstream_put_ui(
-        bs, context->pic_param.CurrPic.TopFieldOrderCnt,
+        bs, context->slice_param.pic_order_cnt_lsb,
         context->seq_param.seq_fields.bits.log2_max_pic_order_cnt_lsb_minus4 +
             4);
     /* pic_order_present_flag == 0 */
@@ -1135,8 +1047,7 @@ static int update_ReferenceFrames(VA264Context* context) {
 
   if (context->current_frame_type != FRAME_B)
     context->current_frame_num++;
-  if (context->current_frame_num > MaxFrameNum)
-    context->current_frame_num = 0;
+  if (context->current_frame_num >= MaxFrameNum) context->current_frame_num = 0;
 
   return 0;
 }
@@ -1354,39 +1265,6 @@ static std::string frametype_to_string(int ftype) {
   return "Unknown";
 }
 
-static int calc_poc(VA264Context* context, int pic_order_cnt_lsb) {
-  static int PicOrderCntMsb_ref = 0, pic_order_cnt_lsb_ref = 0;
-  int prevPicOrderCntMsb, prevPicOrderCntLsb;
-  int PicOrderCntMsb, TopFieldOrderCnt;
-
-  if (context->current_frame_type == FRAME_IDR)
-    prevPicOrderCntMsb = prevPicOrderCntLsb = 0;
-  else {
-    prevPicOrderCntMsb = PicOrderCntMsb_ref;
-    prevPicOrderCntLsb = pic_order_cnt_lsb_ref;
-  }
-
-  if ((pic_order_cnt_lsb < prevPicOrderCntLsb) &&
-      ((prevPicOrderCntLsb - pic_order_cnt_lsb) >=
-       (int)(MaxPicOrderCntLsb / 2)))
-    PicOrderCntMsb = prevPicOrderCntMsb + MaxPicOrderCntLsb;
-  else if ((pic_order_cnt_lsb > prevPicOrderCntLsb) &&
-           ((pic_order_cnt_lsb - prevPicOrderCntLsb) >
-            (int)(MaxPicOrderCntLsb / 2)))
-    PicOrderCntMsb = prevPicOrderCntMsb - MaxPicOrderCntLsb;
-  else
-    PicOrderCntMsb = prevPicOrderCntMsb;
-
-  TopFieldOrderCnt = PicOrderCntMsb + pic_order_cnt_lsb;
-
-  if (context->current_frame_type != FRAME_B) {
-    PicOrderCntMsb_ref = PicOrderCntMsb;
-    pic_order_cnt_lsb_ref = pic_order_cnt_lsb;
-  }
-
-  return TopFieldOrderCnt;
-}
-
 static int render_picture(VA264Context* context) {
   VABufferID pic_param_buf;
   VAStatus va_status;
@@ -1396,9 +1274,9 @@ static int render_picture(VA264Context* context) {
       context->ref_surface[(context->current_frame_display % SURFACE_NUM)];
   context->pic_param.CurrPic.frame_idx = context->current_frame_num;
   context->pic_param.CurrPic.flags = 0;
-  context->pic_param.CurrPic.TopFieldOrderCnt = calc_poc(
-      context, (context->current_frame_display - context->current_idr_display) %
-                   MaxPicOrderCntLsb);
+  // VA takes the full picture order; only the slice header wraps at 8 bits.
+  context->pic_param.CurrPic.TopFieldOrderCnt =
+      context->current_frame_display - context->current_idr_display;
   context->pic_param.CurrPic.BottomFieldOrderCnt =
       context->pic_param.CurrPic.TopFieldOrderCnt;
   context->current_curr_pic = context->pic_param.CurrPic;
@@ -1637,8 +1515,7 @@ static int render_slice(VA264Context* context) {
   context->slice_param.slice_beta_offset_div2 = 0;
   context->slice_param.direct_spatial_mv_pred_flag = 1;
   context->slice_param.pic_order_cnt_lsb =
-      (context->current_frame_display - context->current_idr_display) %
-      MaxPicOrderCntLsb;
+      context->pic_param.CurrPic.TopFieldOrderCnt % MaxPicOrderCntLsb;
 
   if (context->h264_packedheader &&
       context->config_attrib[context->enc_packed_header_idx].value &
@@ -1741,7 +1618,11 @@ bool VaapiH264EncoderWrapper::Initialize(int width,
   // Release any previous or partially initialized encoder before reinitializing.
   Destroy();
 
-  context_->config.h264_entropy_mode = 1;  // cabac
+  // Constrained Baseline forbids CABAC. The PPS must describe the entropy
+  // coding the driver uses for the slices.
+  context_->config.h264_entropy_mode =
+      profile == VAProfileH264ConstrainedBaseline ? ENTROPY_MODE_CAVLC
+                                                  : ENTROPY_MODE_CABAC;
   context_->config.frame_width = width;
   context_->config.frame_height = height;
   context_->config.frame_rate = frame_rate;
@@ -1823,11 +1704,7 @@ bool VaapiH264EncoderWrapper::Initialize(int width,
   return true;
 }
 
-bool VaapiH264EncoderWrapper::Encode(int fourcc,
-                                     const uint8_t* y,
-                                     const uint8_t* u,
-                                     const uint8_t* v,
-                                     bool forceIDR,
+bool VaapiH264EncoderWrapper::Encode(const I420Frame& frame, bool forceIDR,
                                      std::vector<uint8_t>& encoded) {
   if (forceIDR) {
     // reset the sequence to start with a new IDR regardless of layout
@@ -1838,12 +1715,12 @@ bool VaapiH264EncoderWrapper::Encode(int fourcc,
   uint8_t* output = context_->encoded_buffer;
   VASurfaceID surface =
       context_->src_surface[context_->current_frame_encoding % SURFACE_NUM];
-  int retv = upload_surface_yuv(
-      context_->va_dpy, surface, fourcc, context_->config.frame_width,
-      context_->config.frame_height, (uint8_t*)y, (uint8_t*)u, (uint8_t*)v);
-
-  if (retv != 0) {
-    RTC_LOG(LS_ERROR) << "Failed to upload surface";
+  if (frame.width != context_->config.frame_width ||
+      frame.height != context_->config.frame_height)
+    return false;
+  VAStatus upload = UploadI420(context_->va_dpy, surface, frame);
+  if (upload != VA_STATUS_SUCCESS) {
+    RTC_LOG(LS_ERROR) << "Failed to upload VA surface: " << upload;
     return false;
   }
 

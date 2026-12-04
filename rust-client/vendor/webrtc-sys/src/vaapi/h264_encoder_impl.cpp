@@ -8,6 +8,7 @@
 #include "absl/types/optional.h"
 #include "api/video/video_codec_constants.h"
 #include "api/video_codecs/scalability_mode.h"
+#include "common_video/h264/h264_common.h"
 #include "common_video/libyuv/include/webrtc_libyuv.h"
 #include "modules/video_coding/include/video_codec_interface.h"
 #include "modules/video_coding/include/video_error_codes.h"
@@ -20,8 +21,6 @@
 #include "system_wrappers/include/metrics.h"
 #include "third_party/libyuv/include/libyuv/convert.h"
 #include "third_party/libyuv/include/libyuv/scale.h"
-
-#define VA_FOURCC_I420 0x30323449  // I420
 
 namespace webrtc {
 
@@ -205,27 +204,13 @@ int32_t VAAPIH264EncoderWrapper::Encode(
   RTC_CHECK(frame_buffer->type() == VideoFrameBuffer::Type::kI420 ||
             frame_buffer->type() == VideoFrameBuffer::Type::kI420A);
 
-  bool is_keyframe_needed = false;
-  if (configuration_.key_frame_request && configuration_.sending) {
-    is_keyframe_needed = true;
-  }
-
-  bool send_key_frame =
-      is_keyframe_needed ||
-      (frame_types && (*frame_types)[0] == VideoFrameType::kVideoFrameKey);
-  if (send_key_frame) {
-    is_keyframe_needed = true;
-    configuration_.key_frame_request = false;
-  }
-
-  RTC_DCHECK_EQ(configuration_.width, frame_buffer->width());
-  RTC_DCHECK_EQ(configuration_.height, frame_buffer->height());
-
   if (!configuration_.sending) {
     return WEBRTC_VIDEO_CODEC_NO_OUTPUT;
   }
 
-  if (frame_types != nullptr) {
+  if (frame_types && !frame_types->empty()) {
+    configuration_.key_frame_request |=
+        frame_types->front() == VideoFrameType::kVideoFrameKey;
     // Skip frame?
     if ((*frame_types)[0] == VideoFrameType::kEmptyFrame) {
       return WEBRTC_VIDEO_CODEC_NO_OUTPUT;
@@ -233,16 +218,28 @@ int32_t VAAPIH264EncoderWrapper::Encode(
   }
 
   std::vector<uint8_t> output;
-  encoder_->Encode(VA_FOURCC_I420, frame_buffer->DataY(), frame_buffer->DataU(),
-                   frame_buffer->DataV(), send_key_frame, output);
-
-  if (output.empty()) {
+  livekit_ffi::I420Frame frame{
+      frame_buffer->width(),   frame_buffer->height(), frame_buffer->DataY(),
+      frame_buffer->DataU(),   frame_buffer->DataV(),  frame_buffer->StrideY(),
+      frame_buffer->StrideU(), frame_buffer->StrideV()};
+  if (!encoder_->Encode(frame, configuration_.key_frame_request, output) ||
+      output.empty()) {
+    configuration_.key_frame_request = true;
     RTC_LOG(LS_ERROR) << "Failed to encode frame.";
     return WEBRTC_VIDEO_CODEC_ERROR;
   }
 
   encoded_image_.SetEncodedData(
       EncodedImageBuffer::Create(output.data(), output.size()));
+  // Periodic IDRs are recovery points too, even without a WebRTC request.
+  const auto nalus = H264::FindNaluIndices(output);
+  const bool is_idr =
+      std::any_of(nalus.begin(), nalus.end(), [&](const auto& nalu) {
+        return nalu.payload_size &&
+               H264::ParseNaluType(output[nalu.payload_start_offset]) ==
+                   H264::kIdr;
+      });
+  if (is_idr) configuration_.key_frame_request = false;
 
   h264_bitstream_parser_.ParseBitstream(encoded_image_);
 
@@ -252,14 +249,14 @@ int32_t VAAPIH264EncoderWrapper::Encode(
   encoded_image_._encodedHeight = configuration_.height;
   encoded_image_.SetRtpTimestamp(input_frame.rtp_timestamp());
   encoded_image_.SetColorSpace(input_frame.color_space());
-  encoded_image_._frameType = send_key_frame ? VideoFrameType::kVideoFrameKey
-                                             : VideoFrameType::kVideoFrameDelta;
+  encoded_image_._frameType = is_idr ? VideoFrameType::kVideoFrameKey
+                                     : VideoFrameType::kVideoFrameDelta;
   CodecSpecificInfo codec_specific;
   codec_specific.codecType = kVideoCodecH264;
   codec_specific.codecSpecific.H264.packetization_mode = packetization_mode_;
   codec_specific.codecSpecific.H264.temporal_idx = kNoTemporalIdx;
   codec_specific.codecSpecific.H264.base_layer_sync = false;
-  codec_specific.codecSpecific.H264.idr_frame = send_key_frame;
+  codec_specific.codecSpecific.H264.idr_frame = is_idr;
   encoded_image_callback_->OnEncodedImage(encoded_image_, &codec_specific);
 
   return WEBRTC_VIDEO_CODEC_OK;

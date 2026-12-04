@@ -9,6 +9,8 @@
 #include <memory>
 #include <vector>
 
+#include "i420_upload.h"
+
 #if defined(WIN32)
 #include "vaapi_display_win32.h"
 using VaapiDisplay = livekit_ffi::VaapiDisplayWin32;
@@ -104,11 +106,7 @@ class VaapiH264EncoderWrapper {
                   int rc_mode);
 
   // Encode a frame and return the encoded data.
-  bool Encode(int fourcc,
-              const uint8_t* y,
-              const uint8_t* u,
-              const uint8_t* v,
-              bool forceIDR,
+  bool Encode(const I420Frame& frame, bool forceIDR,
               std::vector<uint8_t>& output);
 
   void UpdateRates(int frame_rate, int bitrate) {
