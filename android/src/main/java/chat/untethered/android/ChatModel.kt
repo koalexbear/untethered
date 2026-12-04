@@ -28,6 +28,18 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal var channels by mutableStateOf(emptyList<Channel>()); private set
     private var receivedInitialSync = false
     internal var room by mutableStateOf<Channel?>(null); private set
+    internal var draft by mutableStateOf(RoomDraft()); private set
+    internal var composerReady by mutableStateOf(false); private set
+    private var drafts: Drafts? = null
+    internal var typing by mutableStateOf(emptyList<String>()); private set
+    private var typingListener: TaskHandle? = null
+    private var typingRoom: Room? = null
+    private var typingTimer: Job? = null
+    private var typingSent = false
+    private var lastTyping = 0L
+    private var shareTyping = false
+    internal var members by mutableStateOf(emptyList<Pair<String, String>>()); private set
+    private var memberLoad: Job? = null
     internal var lines by mutableStateOf(emptyList<ChatLine>()); private set
     internal var history by mutableStateOf(HistoryState.Opening); private set
     var loadingRooms by mutableStateOf(true); private set
@@ -162,6 +174,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun signedIn(c: Client) {
         client = c
+        drafts = Drafts(getApplication(), checkNotNull(account.profile))
         mediaReader = MediaReader(getApplication(), c)
         viewModelScope.launch { matrixIo { MediaReader.expireShares(getApplication()) } }
         user = c.userId()
@@ -226,7 +239,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         if (visible) {
             emojiVerification?.listen()
             syncIfVisible()
-        } else stopSync()
+        } else {
+            typingChanged(false)
+            stopSync()
+        }
     }
 
     private fun syncIfVisible() {
@@ -237,6 +253,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 val updated = (response.rooms.joined + response.rooms.left).toSet()
                 viewModelScope.launch {
                     if (client === c && foreground) {
+                        refreshTypingPreference(c)
                         receivedInitialSync = true
                         if (updated.isNotEmpty()) refreshRooms(c, updated)
                         else if (loadingRooms && roomRefresh?.isActive != true) loadingRooms = false
@@ -244,6 +261,24 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         })
+    }
+
+    private var typingPreferenceJob: Job? = null
+    private fun refreshTypingPreference(c: Client) {
+        if (typingPreferenceJob?.isActive == true) return
+        typingPreferenceJob = viewModelScope.launch {
+            val enabled = try {
+                matrixIo {
+                    val json = c.accountData("io.github.koalexbear.untethered.typing_notices")
+                        ?: c.accountData("com.untethered.typing_notices.v1")
+                    json == null || org.json.JSONObject(json).optBoolean("send", true)
+                }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+            if (client === c) {
+                shareTyping = enabled
+                if (!enabled) typingChanged(false)
+            }
+        }
     }
 
     private fun stopSync() {
@@ -271,9 +306,22 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         room = target
         historyJob = viewModelScope.launch {
             try {
+                val saved = drafts?.load(target.id) ?: RoomDraft()
+                if (room !== target) return@launch
+                draft = saved
+                composerReady = true
+                typingRoom = client?.getRoom(target.id)
+                typingListener = typingRoom?.subscribeToTypingNotifications(object : TypingNotificationsListener {
+                    override fun call(typingUserIds: List<String>) {
+                        viewModelScope.launch {
+                            if (room === target) typing = typingUserIds.filter { it != user }
+                        }
+                    }
+                })
                 val t = checkNotNull(client?.getRoom(target.id)).use { r -> matrixIo { r.timeline() } }
                 if (room !== target) { t.close(); return@launch }
                 timeline = t
+                val myId = checkNotNull(user)
                 val items = mutableListOf<ChatLine?>()
                 val snapshots = UpdateChannel<List<ChatLine>>(UpdateChannel.CONFLATED)
                 timelineUpdates = viewModelScope.launch {
@@ -284,7 +332,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 val handle = matrixIo { t.addListener(object : TimelineListener {
                     override fun onUpdate(diff: List<TimelineDiff>) {
                         synchronized(items) {
-                            diff.forEach { items.applyDiff(it) }
+                            diff.forEach { items.applyDiff(it, myId) }
                             // Apply every diff in order; the UI only needs the latest complete snapshot.
                             snapshots.trySend(items.filterNotNull())
                         }
@@ -334,19 +382,125 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         if (timeline === t) history = next
     }
 
-    internal fun send(text: String, replyTo: String?, file: PickedFile?, sent: () -> Unit) = action("Couldn’t send. Your draft is still here.") {
+    internal fun updateDraft(value: RoomDraft) {
+        val r = room ?: return
+        if (!composerReady || draft == value) return
+        val changedText = value.text != draft.text
+        draft = value
+        drafts?.save(r.id, value)
+        if (changedText) typingChanged(value.text.isNotBlank())
+    }
+
+    private fun typingChanged(active: Boolean) {
+        val r = typingRoom ?: return
+        if (active && (!shareTyping || !foreground)) return
+        typingTimer?.cancel()
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (active != typingSent || active && now - lastTyping >= 4000) {
+            typingSent = active
+            lastTyping = now
+            val c = client ?: return
+            val id = r.id()
+            viewModelScope.launch {
+                try { matrixIo { c.getRoom(id)?.use { it.typingNotice(active) } } }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Typing is ephemeral: the next change will refresh it. */ }
+            }
+        }
+        if (active) typingTimer = viewModelScope.launch {
+            kotlinx.coroutines.delay(4500)
+            if (typingRoom === r) typingChanged(false)
+        }
+    }
+
+    internal fun loadMembers() {
+        val target = room ?: return
+        if (memberLoad?.isActive == true || members.isNotEmpty()) return
+        memberLoad = viewModelScope.launch {
+            try {
+                val result = matrixIo {
+                    checkNotNull(client?.getRoom(target.id)).use { r ->
+                        r.members().use { iterator -> buildList {
+                            while (true) {
+                                val chunk = iterator.nextChunk(256u) ?: break
+                                if (chunk.isEmpty()) break
+                                addAll(chunk.filter { it.membership == MembershipState.Join }.map { it.userId to (it.displayName ?: it.userId) })
+                            }
+                        } }
+                    }
+                }
+                if (room === target) members = result
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { /* A full Matrix ID can still be picked. */ }
+        }
+    }
+
+    internal fun send(input: RoomDraft, file: PickedFile?, sent: () -> Unit) = action("Couldn’t send. Your draft is still here.") {
         val current = checkNotNull(timeline)
         val c = checkNotNull(client)
         matrixIo {
             if (file != null) {
                 val app = getApplication<Application>()
-                file.send(app.contentResolver, app.cacheDir, c.getMaxMediaUploadSize(), current, text, replyTo)
-            } else messageEventContentFromMarkdown(text).use { msg ->
-                if (replyTo == null) current.send(msg).close() else current.sendReply(msg, replyTo).close()
+                file.send(app.contentResolver, app.cacheDir, c.getMaxMediaUploadSize(), current, input.text, input.reply)
+            } else input.contents().use { msg ->
+                if (input.reply == null) current.send(msg).close() else current.sendReply(msg, input.reply).close()
             }
         }
         if (timeline === current) sent()
     }
+
+    internal fun reaction(id: String, emoji: String) = action("Couldn’t update the reaction.") {
+        val t = checkNotNull(timeline)
+        matrixIo { t.toggleReaction(EventOrTransactionId.EventId(id), emoji) }
+    }
+
+    internal fun edit(id: String, body: String, saved: () -> Unit) = action("Couldn’t save the edit.") {
+        val t = checkNotNull(timeline)
+        matrixIo { messageEventContentFromMarkdown(body).use { t.edit(EventOrTransactionId.EventId(id), EditedContent.RoomMessage(it)) } }
+        if (timeline === t) saved()
+    }
+
+    internal fun redact(id: String) = action("Couldn’t delete the message.") {
+        val t = checkNotNull(timeline)
+        matrixIo { t.redactEvent(EventOrTransactionId.EventId(id), null) }
+    }
+
+    internal fun copyLink(id: String, copy: (String) -> Unit) = action("Couldn’t get the message link.") {
+        val r = checkNotNull(room)
+        val url = checkNotNull(client?.getRoom(r.id)).use { matrixIo { it.matrixToEventPermalink(id) } }
+        if (room === r) copy(url)
+    }
+
+    internal fun markUnread() = action("Couldn’t mark the room unread.") {
+        val c = checkNotNull(client)
+        val r = checkNotNull(room)
+        checkNotNull(c.getRoom(r.id)).use { matrixIo { it.setUnreadFlag(true) } }
+        if (room === r) back()
+        refreshRooms(c, setOf(r.id))
+    }
+
+    internal fun forward(id: String, destination: String, allowPlain: Boolean, sent: () -> Unit) =
+        action("Couldn’t forward the message. Check the destination and its permissions.") {
+            val c = checkNotNull(client)
+            val t = checkNotNull(timeline)
+            val sourceRoom = checkNotNull(room).id
+            matrixIo {
+                checkNotNull(c.getRoom(destination)).use { dest ->
+                    val encryptedSource = checkNotNull(c.getRoom(sourceRoom)).use { it.isEncrypted() }
+                    require(!encryptedSource || dest.isEncrypted() || allowPlain)
+                    val e = t.getEventTimelineItemByEventId(id)
+                    try {
+                        val msg = ((e.content as TimelineItemContent.MsgLike).content.kind as MsgLikeKind.Message).content
+                        // Keep the original media descriptor, strip reply relations and mention notifications.
+                        messageEventContentNew(msg.msgType).use { content ->
+                            content.withMentions(Mentions(emptyList(), false)).use { clean ->
+                                dest.timeline().use { it.send(clean).close() }
+                            }
+                        }
+                    } finally { e.destroy() }
+                }
+            }
+            if (timeline === t) sent()
+        }
 
     internal fun cachedAvatar(url: String): Bitmap? = avatars.get(url)
 
@@ -390,6 +544,19 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back() {
+        typingChanged(false)
+        typingTimer?.cancel()
+        typingListener?.cancel()
+        typingListener?.close()
+        typingListener = null
+        typingRoom?.close()
+        typingRoom = null
+        typingSent = false
+        typing = emptyList()
+        memberLoad?.cancel()
+        members = emptyList()
+        composerReady = false
+        draft = RoomDraft()
         room = null
         historyJob?.cancel()
         historyJob = null
@@ -414,6 +581,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         emojiVerification?.close()
         emojiVerification = null
         client = null
+        typingPreferenceJob?.cancel()
+        shareTyping = false
+        drafts?.forget(getApplication())
+        drafts = null
         mediaReader = null
         matrixIo { MediaReader.expireShares(getApplication(), all = true) }
         roomRefresh?.cancel()
@@ -435,6 +606,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         back()
+        drafts?.close()
         stopSync()
         emojiVerification?.close()
         verification?.cancel()
@@ -456,17 +628,17 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 }
 
 // Keep a slot for virtual and non-message items: SDK indexes include them.
-private fun MutableList<ChatLine?>.applyDiff(d: TimelineDiff) {
+private fun MutableList<ChatLine?>.applyDiff(d: TimelineDiff, myId: String) {
     when (d) {
-        is TimelineDiff.Reset -> { clear(); addAll(d.values.map { it.line() }) }
+        is TimelineDiff.Reset -> { clear(); addAll(d.values.map { it.line(myId) }) }
         TimelineDiff.Clear -> clear()
-        is TimelineDiff.Append -> addAll(d.values.map { it.line() })
-        is TimelineDiff.PushBack -> add(d.value.line())
-        is TimelineDiff.PushFront -> add(0, d.value.line())
+        is TimelineDiff.Append -> addAll(d.values.map { it.line(myId) })
+        is TimelineDiff.PushBack -> add(d.value.line(myId))
+        is TimelineDiff.PushFront -> add(0, d.value.line(myId))
         TimelineDiff.PopBack -> removeAt(lastIndex)
         TimelineDiff.PopFront -> removeAt(0)
-        is TimelineDiff.Insert -> add(d.index.toInt(), d.value.line())
-        is TimelineDiff.Set -> set(d.index.toInt(), d.value.line())
+        is TimelineDiff.Insert -> add(d.index.toInt(), d.value.line(myId))
+        is TimelineDiff.Set -> set(d.index.toInt(), d.value.line(myId))
         is TimelineDiff.Remove -> removeAt(d.index.toInt())
         is TimelineDiff.Truncate -> subList(d.length.toInt(), size).clear()
     }

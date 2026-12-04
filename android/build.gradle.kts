@@ -11,8 +11,8 @@ android {
         applicationId = "chat.untethered.android"
         minSdk = 28
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.1-dev.7"
+        versionCode = 8
+        versionName = "0.1-dev.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -43,6 +43,7 @@ dependencies {
     // JVM half of the Android TLS verifier linked into this Matrix SDK's native library.
     implementation("org.rustls:rustls-platform-verifier:0.2.0")
     implementation("org.unifiedpush.android:connector:3.3.6")
+    implementation("org.jsoup:jsoup:1.21.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

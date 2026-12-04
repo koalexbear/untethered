@@ -32,8 +32,8 @@ internal fun Uri.allowedServer() = host != null && userInfo == null && (scheme =
 internal suspend fun <T> matrixIo(call: suspend () -> T): T = withContext(Dispatchers.IO) { call() }
 
 // Only ciphertext goes into app preferences. The wrapping key never leaves Android Keystore.
-class Vault(context: Context) {
-    private val prefs = context.getSharedPreferences("matrix", Context.MODE_PRIVATE)
+class Vault(context: Context, name: String = "matrix") {
+    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
     private val key: SecretKey by lazy {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         store.getKey("matrix-session", null) as? SecretKey ?: KeyGenerator

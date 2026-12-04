@@ -1,19 +1,24 @@
 package chat.untethered.android
 
 import org.matrix.rustcomponents.sdk.*
+import uniffi.matrix_sdk_base.EncryptionState
 
 internal data class Channel(
     val id: String, val name: String, val direct: Boolean = false, val avatar: String? = null,
     val preview: String = "", val time: Long = 0, val unread: ULong = 0u,
-    val mentions: ULong = 0u, val markedUnread: Boolean = false
+    val mentions: ULong = 0u, val markedUnread: Boolean = false,
+    val encryption: EncryptionState = EncryptionState.UNKNOWN, val canRedactOthers: Boolean = false
 ) {
     val hasUnread get() = markedUnread || unread > 0u || mentions > 0u
 }
 
 internal data class Quote(val name: String, val body: String)
+internal data class ReactionCount(val key: String, val count: Int, val mine: Boolean)
 internal data class ChatLine(
     val id: String, val eventId: String?, val canReply: Boolean, val sender: String, val name: String, val avatar: String?,
-    val time: Long, val text: String, val media: ReceivedMedia?, val quote: Quote?, val failed: Boolean
+    val time: Long, val text: String, val media: ReceivedMedia?, val quote: Quote?, val failed: Boolean,
+    val editable: Boolean, val edited: Boolean, val forwardable: Boolean, val reactions: List<ReactionCount>,
+    val html: String?
 )
 
 private fun ProfileDetails.name(sender: String): String {
@@ -30,7 +35,19 @@ private fun TimelineItemContent.messageText(): String? = when (val kind = (this 
     else -> null
 }
 
-internal fun TimelineItem.line(): ChatLine? = use {
+private fun MessageContent.richBody(): String? = when (val type = msgType) {
+    is MessageType.Text -> type.content.formatted
+    is MessageType.Emote -> type.content.formatted
+    is MessageType.Notice -> type.content.formatted
+    else -> null
+}?.takeIf { it.format == MessageFormat.Html }?.body
+
+private fun TimelineItemContent.previewText(): String? {
+    val message = ((this as? TimelineItemContent.MsgLike)?.content?.kind as? MsgLikeKind.Message)?.content
+    return if (message?.richBody()?.contains("data-mx-spoiler", true) == true) "[Spoiler]" else messageText()
+}
+
+internal fun TimelineItem.line(myId: String): ChatLine? = use {
     val e = it.asEvent() ?: return null
     try {
         val text = e.content.messageText() ?: return null
@@ -38,7 +55,7 @@ internal fun TimelineItem.line(): ChatLine? = use {
         val quote = reply?.event()?.let { detail ->
             try {
                 if (detail is EmbeddedEventDetails.Ready)
-                    Quote(detail.senderProfile.name(detail.sender), detail.content.messageText().orEmpty())
+                    Quote(detail.senderProfile.name(detail.sender), detail.content.previewText().orEmpty())
                 else Quote("Reply", "Earlier message")
             } finally { detail.destroy() }
         }
@@ -47,7 +64,10 @@ internal fun TimelineItem.line(): ChatLine? = use {
         val media = message?.msgType?.receivedMedia()
         ChatLine(it.uniqueId().id, eventId, eventId != null && e.canBeRepliedTo, e.sender, e.senderProfile.name(e.sender),
             (e.senderProfile as? ProfileDetails.Ready)?.avatarUrl, e.timestamp.toLong(), text, media, quote,
-            e.localSendState is EventSendState.SendingFailed)
+            e.localSendState is EventSendState.SendingFailed, e.isEditable && media == null,
+            message?.isEdited == true, message != null,
+            e.reactions.map { r -> ReactionCount(r.key, r.senders.size, r.senders.any { it.senderId == myId }) },
+            message?.richBody())
     } finally { e.destroy() }
 }
 
@@ -59,7 +79,8 @@ internal suspend fun Room.channel(): Channel? {
         val base = Channel(info.id, info.displayName ?: displayName() ?: info.id, direct,
             info.avatarUrl ?: info.heroes.singleOrNull()?.avatarUrl?.takeIf { direct },
             unread = maxOf(info.numUnreadMessages, info.notificationCount),
-            mentions = maxOf(info.numUnreadMentions, info.highlightCount), markedUnread = info.isMarkedUnread)
+            mentions = maxOf(info.numUnreadMentions, info.highlightCount), markedUnread = info.isMarkedUnread,
+            encryption = info.encryptionState, canRedactOthers = info.powerLevels?.canOwnUserRedactOther() == true)
         val latest = latestEvent()
         try {
             return when (latest) {
@@ -72,7 +93,7 @@ internal suspend fun Room.channel(): Channel? {
 }
 
 private fun Channel.withPreview(stamp: ULong, sender: String, own: Boolean, content: TimelineItemContent): Channel {
-    val text = content.messageText()?.replace('\n', ' ').orEmpty()
+    val text = content.previewText()?.replace('\n', ' ').orEmpty()
     val prefix = if (own) "You: " else if (direct) "" else "$sender: "
     return copy(time = stamp.toLong(), preview = if (text.isBlank()) "" else prefix + text)
 }

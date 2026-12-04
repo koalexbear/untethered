@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CancellationException
@@ -185,20 +187,41 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 @Composable internal fun ColumnScope.Conversation(chat: ChatModel) {
     val room = chat.room ?: return
     val current = chat.channels.firstOrNull { it.id == room.id } ?: room
-    var draft by rememberSaveable { mutableStateOf("") }
-    var replyId by rememberSaveable { mutableStateOf<String?>(null) }
+    val draft = chat.draft
+    val replyId = draft.reply
+    var fieldValue by remember(room.id) { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
+    LaunchedEffect(draft.text) {
+        if (fieldValue.text != draft.text) fieldValue = TextFieldValue(draft.text, TextRange(draft.text.length))
+    }
     var viewing by rememberSaveable { mutableStateOf<String?>(null) }
-    var uri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var actions by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectionStart by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectionEnd by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = remember(selectionStart, selectionEnd, chat.lines) {
+        if (selectionStart == null) emptyList() else {
+            val a = chat.lines.indexOfFirst { it.id == selectionStart }
+            val b = chat.lines.indexOfFirst { it.id == (selectionEnd ?: selectionStart) }
+            if (a < 0 || b < 0) emptyList() else chat.lines.subList(minOf(a, b), maxOf(a, b) + 1)
+        }
+    }
+    val uri = remember(draft.file) { draft.file?.let(Uri::parse) }
     val context = LocalContext.current
     val picked by produceState<PickedFile?>(null, uri) {
         value = null
         val source = uri ?: return@produceState
         try { value = matrixIo { PickedFile.inspect(context.contentResolver, source) } }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { chat.status = "Couldn’t open that file. Choose it again."; uri = null }
+        catch (_: Exception) { chat.status = "Couldn’t open that file. Choose it again."; chat.updateDraft(chat.draft.copy(file = null)) }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) uri = it }
-    BackHandler { chat.back() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pickedUri ->
+        if (pickedUri != null && chat.room?.id == room.id) {
+            runCatching { context.contentResolver.takePersistableUriPermission(pickedUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            chat.updateDraft(chat.draft.copy(file = pickedUri.toString()))
+        }
+    }
+    BackHandler {
+        if (selectionStart != null) { selectionStart = null; selectionEnd = null } else chat.back()
+    }
     Row(Modifier.fillMaxWidth().background(Side).padding(end = 16.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = chat::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to rooms") }
@@ -208,7 +231,27 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             Text(if (current.direct) "Direct message" else "Text channel", color = Muted, fontSize = 12.sp)
         }
     }
+    if (selectionStart != null) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Tap the last message", Modifier.weight(1f).padding(start = 12.dp), color = Muted)
+        TextButton(enabled = selected.isNotEmpty(), onClick = {
+            context.copyMessage(selected.joinToString("\n") { it.text })
+            selectionStart = null; selectionEnd = null
+        }) { Text("Copy (${selected.size})") }
+        TextButton(onClick = { selectionStart = null; selectionEnd = null }) { Text("Cancel") }
+    }
     val list = rememberLazyListState()
+    // LazyColumn anchors the first visible key on inserts. That's right while
+    // reading history, but at the live end it would hide the message just sent.
+    val latestKey = chat.lines.lastOrNull()?.id
+    var previousLatest by remember(room.id) { mutableStateOf<String?>(null) }
+    SideEffect {
+        if (latestKey != previousLatest) {
+            if (previousLatest != null && list.firstVisibleItemScrollOffset == 0 &&
+                list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == previousLatest && !list.isScrollInProgress)
+                list.requestScrollToItem(0)
+            previousLatest = latestKey
+        }
+    }
     val newest = chat.lines.lastOrNull { it.eventId != null }?.eventId
     val atBottom by remember { derivedStateOf { !list.canScrollBackward } }
     LaunchedEffect(room.id, newest, atBottom) { if (atBottom && newest != null) chat.readThrough(newest) }
@@ -232,36 +275,46 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             val i = lines.lastIndex - index
             // A reverse-layout list reverses sibling placeables too; keep the date above its message.
             val line = lines[i]
-            Column { MessageRow(chat, line, lines.getOrNull(i - 1), { viewing = line.id }) { replyId = line.eventId } }
+            Column(Modifier.background(if (selected.isNotEmpty() && line in selected) Input else Chat)) {
+                MessageRow(chat, line, lines.getOrNull(i - 1),
+                    { if (selectionStart == null) viewing = line.id else selectionEnd = line.id },
+                    { if (selectionStart == null) actions = line.id else selectionEnd = line.id })
+            }
         }
         item(key = "history-edge", contentType = "history") {
             HistoryEdge(chat.history, empty = false) { chat.loadOlder(room.id) }
         }
     }
     Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        if (chat.typing.isNotEmpty()) Text(chat.typing.take(3).joinToString(", ") { it.removePrefix("@").substringBefore(':') } +
+            if (chat.typing.size == 1) " is typing…" else " are typing…", color = Muted, fontSize = 12.sp)
+        if (fieldValue.text == draft.text && fieldValue.selection.collapsed) {
+            Completions(chat, fieldValue) { input, cursor ->
+                fieldValue = TextFieldValue(input.text, TextRange(cursor))
+                chat.updateDraft(input)
+            }
+        }
         if (replyId != null) {
             val target = remember(replyId, chat.lines) { chat.lines.find { it.eventId == replyId } }
-            ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { replyId = null }
+            ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { chat.updateDraft(draft.copy(reply = null)) }
         }
-        if (uri != null) ComposerNote("Attachment", picked?.name ?: "Opening file…", "Remove attachment") { uri = null }
+        if (uri != null) ComposerNote("Attachment", picked?.name ?: "Opening file…", "Remove attachment") { chat.updateDraft(draft.copy(file = null)) }
         Row(Modifier.fillMaxWidth().background(Input, RoundedCornerShape(16.dp)), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(enabled = !chat.busy, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
-            BasicTextField(draft, { draft = it }, Modifier.weight(1f).padding(vertical = 12.dp)
-                .semantics { contentDescription = "Message" }, maxLines = 5,
+            IconButton(enabled = !chat.busy && chat.composerReady, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
+            BasicTextField(fieldValue, {
+                fieldValue = it
+                chat.updateDraft(draft.replace(it.text))
+            }, Modifier.weight(1f).padding(vertical = 12.dp)
+                .semantics { contentDescription = "Message" }, enabled = chat.composerReady, maxLines = 5,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Strong), cursorBrush = SolidColor(BrandText),
                 decorationBox = { field -> Box {
-                    if (draft.isEmpty()) Text(if (uri != null) "Add a caption" else "Message ${if (current.direct) "" else "#"}${current.name}",
+                    if (fieldValue.text.isEmpty()) Text(if (uri != null) "Add a caption" else "Message ${if (current.direct) "" else "#"}${current.name}",
                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                     field()
                 } })
-            val ready = !chat.busy && (if (uri == null) draft.isNotBlank() else picked != null)
+            val ready = !chat.busy && chat.composerReady && (if (uri == null) draft.text.isNotBlank() else picked != null)
             IconButton(enabled = ready, onClick = {
-                val text = draft; val file = picked; val reply = replyId
-                chat.send(text, reply, file) {
-                    if (draft == text) draft = ""
-                    if (replyId == reply) replyId = null
-                    if (uri == file?.uri) uri = null
-                }
+                chat.send(draft, picked) { if (chat.draft == draft) chat.updateDraft(RoomDraft()) }
             }) {
                 Box(Modifier.size(32.dp).background(if (ready) Accent else Side, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(Icons.AutoMirrored.Filled.Send, "Send", Modifier.size(18.dp), tint = if (ready) Color.White else Muted)
@@ -274,6 +327,10 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         val reader = chat.mediaReader
         if (media != null && reader != null) key(id) { MediaViewer(reader, media) { viewing = null } }
     }
+    actions?.let { id -> chat.lines.find { it.id == id }?.let { line ->
+        key(id) { MessageActions(chat, line, current, { actions = null },
+            { chat.updateDraft(draft.copy(reply = line.eventId)) }, { selectionStart = id; selectionEnd = id }) }
+    } }
 }
 
 @Composable private fun HistoryEdge(state: HistoryState, empty: Boolean, load: () -> Unit) {
@@ -298,19 +355,17 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, openMedia: () -> Unit, reply: () -> Unit) {
+@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, openMedia: () -> Unit, actions: () -> Unit) {
     val stamp = remember(line.time) { localTime(line.time) }
     val newDay = remember(stamp, previous?.time) { previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate() }
     val header = newDay || line.quote != null || previous?.sender != line.sender || line.time - previous.time > 300_000
-    var menu by remember { mutableStateOf(false) }
     if (newDay) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider(Modifier.weight(1f), color = Rule)
         Kicker(dayLabel(stamp.toLocalDate()))
         HorizontalDivider(Modifier.weight(1f), color = Rule)
     }
-    Row(Modifier.fillMaxWidth().then(if (line.canReply) Modifier.combinedClickable(
-        onLongClickLabel = "Reply", onLongClick = { menu = true }, onClick = { menu = true }) else Modifier)
+    Row(Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = "Message actions", onLongClick = actions, onClick = actions)
         .padding(start = 14.dp, end = 16.dp, top = if (header) 8.dp else 1.dp, bottom = 2.dp)) {
         if (header) Face(chat, line.name, line.avatar, 36.dp) else Spacer(Modifier.width(36.dp))
         Column(Modifier.padding(start = 10.dp)) {
@@ -322,10 +377,13 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             }
             val reader = chat.mediaReader
             if (line.media != null && reader != null) MediaCard(line.media, reader, openMedia)
-            if (line.media?.name != line.text) Text(line.text, style = MaterialTheme.typography.bodyLarge, color = Normal)
+            if (line.media?.name != line.text) RichMessage(line)
             if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-            if (menu) DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Reply") }, onClick = { menu = false; reply() })
+            if (line.edited) Text("Edited", color = Muted, fontSize = 11.sp)
+            if (line.reactions.isNotEmpty() && line.eventId != null) Row(Modifier.horizontalScroll(rememberScrollState())) {
+                line.reactions.forEach { reaction -> TextButton(onClick = { chat.reaction(line.eventId, reaction.key) }) {
+                    Text("${reaction.key} ${reaction.count}", color = if (reaction.mine) BrandText else Normal)
+                } }
             }
         }
     }
