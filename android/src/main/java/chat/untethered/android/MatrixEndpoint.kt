@@ -30,8 +30,9 @@ internal class MatrixEndpoint(private val client: Client) {
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.outputStream.use { it.write(body.toString().toByteArray()) }
             }
-            if (conn.responseCode !in 200..299) throw IOException("Homeserver returned HTTP ${conn.responseCode}")
+            if (conn.responseCode !in 200..299) throw MatrixHttpError(conn.responseCode)
             conn.inputStream.bufferedReader().use { JSONObject(it.readText()) }
         } finally { conn.disconnect() }
     }
 }
+internal class MatrixHttpError(val code: Int) : IOException("Homeserver returned HTTP $code")

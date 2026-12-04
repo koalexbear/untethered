@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null || intent.action == MatrixPush.OPEN_ROOM) receive(intent)
         setContent {
-            MaterialTheme(colorScheme = chatColors) {
+            CompositionLocalProvider(LocalPalette provides chat.theme) { MaterialTheme(colorScheme = chatColors) {
                 Surface(Modifier.fillMaxSize(), color = Rail) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
                         .background(if (chat.room == null) Side else Chat)) {
@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                             TextButton(enabled = !chat.busy, onClick = { chat.importShare(target) }) { Text(target.name) }
                         }
                     } }, confirmButton = { TextButton(onClick = chat::dismissShare) { Text("Cancel") } })
-            }
+            } }
             val url = chat.browserUrl
             LaunchedEffect(url) {
                 if (url != null) {
@@ -173,6 +173,7 @@ class MainActivity : ComponentActivity() {
     var key by remember { mutableStateOf("") }
     var useRecoveryKey by rememberSaveable { mutableStateOf(false) }
     var showBlocked by rememberSaveable { mutableStateOf(false) }
+    var moreSettings by rememberSaveable { mutableStateOf(false) }
     BackHandler(settings) { settings = false }
     if (!settings) {
         Inbox(chat) { settings = true }
@@ -185,6 +186,7 @@ class MainActivity : ComponentActivity() {
     }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text(chat.user.orEmpty(), color = Strong, style = MaterialTheme.typography.titleMedium) }
+        item { TextButton(onClick = { moreSettings = true }) { Text("Profile, appearance and privacy") } }
         item { Kicker("DEVICE SECURITY") }
         item { Text(if (chat.verified) "Device verified" else "Verify this device") }
         if (!chat.verified) {
@@ -213,4 +215,5 @@ class MainActivity : ComponentActivity() {
         item { TextButton(enabled = !chat.busy, onClick = chat::logout) { Text("Sign out") } }
     }
     if (showBlocked) chat.navigation?.let { BlockedPeople(it) { showBlocked = false } }
+    if (moreSettings) chat.preferences?.let { AccountPreferences(chat, it) { moreSettings = false } }
 }

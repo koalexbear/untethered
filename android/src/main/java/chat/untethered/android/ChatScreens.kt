@@ -44,18 +44,10 @@ import java.time.format.FormatStyle
 import java.util.Locale
 
 // Desktop Dark, from rust-client/src/palette.rs. Keep distinct surfaces for navigation, chat and input.
-internal val Rail = Color(0xff1e1f22)
-internal val Side = Color(0xff2b2d31)
-internal val Chat = Color(0xff313338)
-internal val Input = Color(0xff383a40)
 internal val Accent = Color(0xff5865f2)
-internal val BrandText = Color(0xffb7bcff)
-internal val Strong = Color(0xfff2f3f5)
-internal val Normal = Color(0xffdbdee1)
-internal val Muted = Color(0xffb5bac1)
 private val Rule = Color(0xff45474e)
 private val hues = listOf(0xff5865a1, 0xff337a79, 0xff95613d, 0xff865b89, 0xff536bab).map { Color(it) }
-internal val chatColors = darkColorScheme(primary = BrandText, onPrimary = Rail, primaryContainer = Accent,
+internal val chatColors: ColorScheme @Composable get() = (if (LocalPalette.current == PhoneTheme.Light) lightColorScheme() else darkColorScheme()).copy(primary = BrandText, onPrimary = Rail, primaryContainer = Accent,
     onPrimaryContainer = Color.White, surface = Chat, background = Rail, surfaceVariant = Input,
     surfaceContainerHigh = Side, onSurface = Normal, onSurfaceVariant = Muted, outline = Muted, outlineVariant = Rule)
 
@@ -240,6 +232,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var leave by remember { mutableStateOf(false) }
     var discussions by rememberSaveable { mutableStateOf(false) }
     var searchMessages by rememberSaveable { mutableStateOf(false) }
+    var roomSettings by rememberSaveable { mutableStateOf(false) }
     var voice by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<PickedFile?>(null) }
     var playing by remember(room.id) { mutableStateOf<String?>(null) }
@@ -273,7 +266,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             Icon(Icons.AutoMirrored.Filled.ArrowBack, if (chat.threadRoot == null) "Back to rooms" else "Back to conversation")
         }
         Face(chat, current.name, current.avatar, 36.dp, !current.direct)
-        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+        Column(Modifier.weight(1f).clickable(onClickLabel = "People and room settings") { roomSettings = true }.padding(start = 10.dp)) {
             Text(current.name, color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(if (chat.threadRoot != null) "Thread" else if (current.direct) "Direct message" else if (current.voice) "Voice channel chat" else "Text channel", color = Muted, fontSize = 12.sp)
         }
@@ -282,6 +275,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         TextButton(onClick = { leave = true }) { Text("Leave") }
     }
     if (discussions) Discussions(chat, current) { discussions = false }
+    if (roomSettings) chat.preferences?.let { RoomPreferences(chat, it, current) { roomSettings = false } }
     if (searchMessages) SearchMessages(chat) { searchMessages = false }
     if (leave) AlertDialog(onDismissRequest = { leave = false }, title = { Text("Leave ${current.name}?") },
         text = { Text("You may need another invitation to rejoin.") },
@@ -507,7 +501,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 @Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, playing: Boolean, play: () -> Unit, openMedia: () -> Unit, actions: () -> Unit) {
     val stamp = remember(line.time) { localTime(line.time) }
     val newDay = remember(stamp, previous?.time) { previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate() }
-    val header = newDay || line.quote != null || previous?.sender != line.sender || line.time - previous.time > 300_000
+    val compact = chat.preferences?.compact == true
+    val header = compact || newDay || line.quote != null || previous?.sender != line.sender || line.time - previous.time > 300_000
     if (newDay) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         HorizontalDivider(Modifier.weight(1f), color = Rule)
@@ -516,7 +511,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     }
     Row(Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = "Message actions", onLongClick = actions, onClick = actions)
         .padding(start = 14.dp, end = 16.dp, top = if (header) 8.dp else 1.dp, bottom = 2.dp)) {
-        if (header) Face(chat, line.name, line.avatar, 36.dp) else Spacer(Modifier.width(36.dp))
+        if (!compact) { if (header) Face(chat, line.name, line.avatar, 36.dp) else Spacer(Modifier.width(36.dp)) }
         Column(Modifier.padding(start = 10.dp)) {
             if (line.quote != null) Text("↳  ${line.quote.name}  ·  ${line.quote.body}",
                 Modifier.clickable(onClickLabel = "Jump to quoted message") { chat.jump(line.quote.eventId, line.sourceRoom) }, color = Muted,
@@ -528,7 +523,17 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             val reader = chat.mediaReader
             if (line.media != null && reader != null) MediaCard(line.media, reader, playing, play, openMedia)
             if (line.poll != null) PollView(chat, line, line.sourceRoom != chat.room?.id || chat.viewingArchive)
-            else if (line.media?.name != line.text) RichMessage(line)
+            else if (line.media?.name != line.text) RichMessage(line, chat.fontSize)
+            if (chat.preferences?.roomPreviews == true && line.media == null && line.html?.contains("data-mx-spoiler") != true) {
+                val url = remember(line.text) { webLink.find(line.text)?.value?.trimEnd('.',',',')') }
+                if (url != null) {
+                    val title by produceState<String?>(null, line.sourceRoom, url) {
+                        try { value = chat.preferences?.preview(line.sourceRoom,url) }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { /* Link remains usable without metadata. */ }
+                    }
+                    title?.let { Text(it, Modifier.background(Input).padding(8.dp), color = BrandText, fontSize = 13.sp) }
+                }
+            }
             if (line.threadReplies > 0u && chat.threadRoot == null && line.eventId != null && line.sourceRoom == chat.room?.id)
                 TextButton(onClick = { chat.thread(line.eventId) }) { Text("Thread · ${line.threadReplies} replies") }
             if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -542,3 +547,4 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
 }
+private val webLink = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE)

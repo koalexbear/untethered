@@ -93,6 +93,7 @@ private fun Rect.pixels(image: Bitmap): android.graphics.Rect {
 @Composable internal fun ImageCrop(file: PickedFile, close: () -> Unit, replace: (android.net.Uri) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val handles = BrandText
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var frames by remember { mutableStateOf<GifFrames?>(null) }
     var trim by remember { mutableStateOf(0f..0f) }
@@ -151,7 +152,7 @@ private fun Rect.pixels(image: Bitmap): android.graphics.Rect {
                         drawRect(shade, Offset(top.x + crop.width, top.y), Size(size.width - top.x - crop.width, crop.height))
                         drawRect(Color.White, top, crop, style = Stroke(2.dp.toPx()))
                         listOf(rect.topLeft, rect.topRight, rect.bottomLeft, rect.bottomRight).forEach {
-                            drawCircle(BrandText, 5.dp.toPx(), Offset(it.x * size.width, it.y * size.height))
+                            drawCircle(handles, 5.dp.toPx(), Offset(it.x * size.width, it.y * size.height))
                         }
                     }
                 }

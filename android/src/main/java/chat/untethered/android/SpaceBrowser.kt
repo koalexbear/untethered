@@ -190,6 +190,7 @@ internal class Spaces(private val client: Client) {
     var edit by remember { mutableStateOf<Pair<SpaceSection, ChildEdge>?>(null) }
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
+    var settings by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(space.id, chat.spaceRevision, refresh) {
         try { sections = service.sections(space, known); error = "" }
@@ -198,7 +199,9 @@ internal class Spaces(private val client: Client) {
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Kicker("SPACE", BrandText); Text(space.name, style = MaterialTheme.typography.titleLarge) }
         TextButton(onClick = switch) { Text("Switch space") }
+        IconButton(onClick = { settings = true }) { Icon(Icons.Default.MoreVert,"Space settings") }
     }
+    if (settings) chat.preferences?.let { pref -> SpacePreferences(chat,pref,space,sections) { settings=false } }
     if (error.isNotBlank()) TextButton(onClick = { refresh++ }) { Text("$error Retry") }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     TrackScroll(chat, list)

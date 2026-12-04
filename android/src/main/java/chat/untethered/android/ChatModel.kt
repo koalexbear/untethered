@@ -24,6 +24,12 @@ internal enum class HistoryState { Opening, Loading, Ready, Start, Failed }
 
 class ChatModel(app: Application) : AndroidViewModel(app) {
     val account = (app as Untethered).account
+    private val localSettings = app.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE)
+    internal var preferences by mutableStateOf<Preferences?>(null); private set
+    internal var theme by mutableStateOf(PhoneTheme.entries.find { it.name == localSettings.getString("theme","Dark") } ?: PhoneTheme.Dark); private set
+    var fontSize by mutableIntStateOf(localSettings.getInt("font",16).coerceIn(12,24)); private set
+    internal fun theme(value: PhoneTheme) { theme = value; localSettings.edit().putString("theme", value.name).apply() }
+    internal fun font(value: Int) { fontSize = value.coerceIn(12,24); localSettings.edit().putInt("font",fontSize).apply() }
     var user by mutableStateOf<String?>(null); private set
     internal var places by mutableStateOf(emptyList<Channel>()); private set
     internal val channels by derivedStateOf {
@@ -65,6 +71,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private val dirtyRooms = mutableSetOf<String>()
     private var refreshAll = false
     private var roomRefresh: Job? = null
+    private var alertInheritance: Job? = null
     private val avatars = LruCache<String, Bitmap>(160)
     var busy by mutableStateOf(false); private set
     var status by mutableStateOf("")
@@ -228,6 +235,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun signedIn(c: Client) {
         client = c
         navigation = RoomNavigation(c)
+        preferences = Preferences(getApplication(), c)
         spaces = Spaces(c)
         localSearch = LocalSearch(c)
         val stored = ReadingPlaces(getApplication(), checkNotNull(account.profile))
@@ -289,7 +297,17 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (client !== c) return@launch
                 places = result
-                if (ids == null || result.any { it.space && it.id in ids }) spaceRevision++
+                if (ids == null || previous.size != result.size ||
+                    previous.any { it.space && it.id in ids } || result.any { it.space && it.id in ids } ||
+                    previous.any { it.invited && it.id in ids } || result.any { it.invited && it.id in ids }) {
+                    spaceRevision++
+                    alertInheritance?.cancel()
+                    alertInheritance = viewModelScope.launch {
+                        kotlinx.coroutines.delay(1000)
+                        try { if (receivedInitialSync) preferences?.inherit(result) }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { /* Retry on the next space update. */ }
+                    }
+                }
                 loadingRooms = result.isEmpty() && !receivedInitialSync
                 openPendingRoom()
             }
@@ -420,13 +438,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun refreshTypingPreference(c: Client) {
         if (typingPreferenceJob?.isActive == true) return
         typingPreferenceJob = viewModelScope.launch {
-            val enabled = try {
-                matrixIo {
-                    val json = c.accountData("io.github.koalexbear.untethered.typing_notices")
-                        ?: c.accountData("com.untethered.typing_notices.v1")
-                    json == null || org.json.JSONObject(json).optBoolean("send", true)
-                }
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+            val enabled = try { preferences?.refresh(); preferences?.typing == true }
+                catch (e: CancellationException) { throw e } catch (_: Exception) { false }
             if (client === c) {
                 shareTyping = enabled
                 if (!enabled) typingChanged(false)
@@ -459,6 +472,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         previousPosition = null
         returnToReading = false
         room = target
+        viewModelScope.launch { try { preferences?.loadRoom(target.id) } catch (e: CancellationException) { throw e } catch (_: Exception) {} }
         threadRoot = thread
         unreadMarker = target.readMarker
         readingPlaces?.store("lastRoom", target.id)
@@ -721,7 +735,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun typingChanged(active: Boolean) {
         val r = typingRoom ?: return
-        if (active && (!shareTyping || !foreground)) return
+        if (active && (!shareTyping || preferences?.typing != true || !foreground)) return
         typingTimer?.cancel()
         val now = android.os.SystemClock.elapsedRealtime()
         if (active != typingSent || active && now - lastTyping >= 4000) {
@@ -866,7 +880,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             try {
                 val marked = channels.find { it.id == id }?.markedUnread == true
                 matrixIo {
-                    t.sendReadReceipt(ReceiptType.READ_PRIVATE, eventId)
+                    t.sendReadReceipt(if (preferences?.publicReads == true) ReceiptType.READ else ReceiptType.READ_PRIVATE, eventId)
                     if (marked) c.getRoom(id)?.use { it.setUnreadFlag(false) }
                 }
                 if (client === c) refreshRooms(c, setOf(id))
@@ -881,6 +895,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         closeTimeline()
     }
     private fun closeTimeline() {
+        preferences?.clearRoom()
         archiveListener?.cancel(); archiveListener?.close(); archiveTimeline?.close()
         archiveListener = null; archiveTimeline = null; olderSource = null
         visitedHistory.clear(); recentRows = emptyList(); olderRows = emptyList(); archivedPrefix = emptyList()
@@ -938,6 +953,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         mediaReader = null
         matrixIo { MediaReader.expireShares(getApplication(), all = true) }
         roomRefresh?.cancel()
+        alertInheritance?.cancel()
         roomRefresh = null
         refreshAll = false
         dirtyRooms.clear()
@@ -951,6 +967,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         activeSpace = null
         link = null
         navigation = null
+        preferences = null
         spaces = null
         localSearch = null
         lastSearchQuery = ""; lastSearchScope = null; lastSearchMentions = false; fromSearch = false

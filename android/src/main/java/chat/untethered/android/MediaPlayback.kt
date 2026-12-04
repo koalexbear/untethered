@@ -75,11 +75,12 @@ import kotlinx.coroutines.*
         } catch (e: CancellationException) { throw e } catch (_: Exception) { error = true }
     }
     Column {
+        val waveColor = BrandText
         if (media.waveform.isNotEmpty()) Canvas(Modifier.fillMaxWidth().height(36.dp)) {
             val w = size.width / media.waveform.size
             media.waveform.forEachIndexed { i, amplitude ->
                 val h = (amplitude.coerceIn(0f,1f) * size.height / 2f).coerceAtLeast(1f)
-                drawLine(BrandText, Offset((i + .5f) * w, center.y - h), Offset((i + .5f) * w, center.y + h), w * .65f)
+                drawLine(waveColor, Offset((i + .5f) * w, center.y - h), Offset((i + .5f) * w, center.y + h), w * .65f)
             }
         }
         if (error) TextButton(onClick = { attempt++ }) { Text("Retry playback") }

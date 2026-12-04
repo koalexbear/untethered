@@ -21,7 +21,10 @@ val generateLoopbackPolicy = tasks.register("generateLoopbackPolicy") {
         val output = loopbackResources.get().file("xml/network_security_config.xml").asFile
         output.parentFile.mkdirs()
         output.writeText(xml.replace("</network-security-config>", """
-            <domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain><domain>localhost</domain></domain-config>
+            <domain-config cleartextTrafficPermitted="true">
+                <domain includeSubdomains="false">127.0.0.1</domain>
+                <domain includeSubdomains="false">localhost</domain>
+            </domain-config>
             </network-security-config>""".trimIndent()))
     }
 }
@@ -33,8 +36,8 @@ android {
         applicationId = "chat.untethered.android"
         minSdk = 28
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.1-dev.9"
+        versionCode = 10
+        versionName = "0.1-dev.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
