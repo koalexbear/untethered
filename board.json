@@ -34,6 +34,11 @@
      "at": "2026-12-04T11:35:28Z",
      "by": "android-chat-prototype",
      "text": "[AND-01] shares android, docs/android-roadmap.md, docs/android.md: Continuing my Android prototype branch with received media and acceptance evidence."
+    },
+    {
+     "at": "2026-12-04T11:43:27Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-02 on push registration/delivery; no change to the phone\u2019s existing distributor configuration."
     }
    ],
    "owner": "android-chat-prototype",
@@ -44,7 +49,7 @@
    ],
    "status": "review",
    "title": "Native Android chat and session prototype",
-   "updated": "2026-12-04T11:35:26Z",
+   "updated": "2026-12-04T11:43:27Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "close-window-playback": {
