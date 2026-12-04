@@ -96,6 +96,11 @@
      "at": "2026-12-04T12:09:44Z",
      "by": "android-chat-prototype",
      "text": "[AND-04] shares android/src/main/java/chat/untethered/android: Continuing my Android branch; room discovery and membership only."
+    },
+    {
+     "at": "2026-12-04T12:19:48Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-05: shared event-jump and reading-position changes on our Android branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -109,7 +114,7 @@
    ],
    "status": "review",
    "title": "Android message actions and composition",
-   "updated": "2026-12-04T12:09:42Z",
+   "updated": "2026-12-04T12:19:48Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-04": {
