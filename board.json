@@ -40,6 +40,21 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "vaapi-share-frames": {
+   "branch": "vaapi-share-frames",
+   "claimed": "2026-12-04T08:29:15Z",
+   "notes": [],
+   "owner": "vaapi-share-frames",
+   "paths": [
+    "rust-client/vendor/webrtc-sys/build.rs",
+    "rust-client/vendor/webrtc-sys/src/vaapi",
+    "scripts/qa_vaapi_frames.cpp"
+   ],
+   "status": "working",
+   "title": "Correct VA-API frame uploads and keyframe reporting for screen shares",
+   "updated": "2026-12-04T08:29:15Z",
+   "worktree": ".opencode/worktrees/vaapi-share-frames"
   }
  },
  "done": [
