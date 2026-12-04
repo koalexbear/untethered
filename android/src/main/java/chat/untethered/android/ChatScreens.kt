@@ -99,6 +99,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var filter by rememberSaveable { mutableStateOf(InboxFilter.All) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var discover by rememberSaveable { mutableStateOf(false) }
+    var picker by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val visible = remember(chat.channels, filter, query) { chat.channels.filter {
         it.name.contains(query.trim(), ignoreCase = true) && when (filter) {
@@ -107,13 +108,21 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             InboxFilter.Unread -> it.hasUnread
         }
     } }
+    if (picker) SpacePicker(chat) { picker = false }
+    val space = chat.places.find { it.id == chat.activeSpace && it.space && !it.invited }
+    if (space != null) {
+        BackHandler { chat.chooseSpace(null) }
+        SpaceBrowser(chat, space) { picker = true }
+        return
+    }
     BackHandler(searching) { searching = false; query = "" }
     Column(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.untethered), null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(Modifier.weight(1f).clickable(onClickLabel = "Switch space") { picker = true }.padding(start = 12.dp)) {
                 Kicker("UNTETHERED", BrandText)
                 Text("Rooms", color = Strong, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                if (chat.places.any { it.space }) Text("Switch space ▾", color = BrandText, fontSize = 12.sp)
             }
             IconButton(onClick = { discover = true }) { Icon(Icons.Default.Add, "Find a conversation") }
             IconButton(onClick = { searching = !searching; query = "" }) {
@@ -248,7 +257,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         Face(chat, current.name, current.avatar, 36.dp, !current.direct)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
             Text(current.name, color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (current.direct) "Direct message" else "Text channel", color = Muted, fontSize = 12.sp)
+            Text(if (current.direct) "Direct message" else if (current.voice) "Voice channel chat" else "Text channel", color = Muted, fontSize = 12.sp)
         }
         TextButton(onClick = { leave = true }) { Text("Leave") }
     }

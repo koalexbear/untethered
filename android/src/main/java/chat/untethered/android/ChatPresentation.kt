@@ -9,7 +9,8 @@ internal data class Channel(
     val mentions: ULong = 0u, val markedUnread: Boolean = false,
     val encryption: EncryptionState = EncryptionState.UNKNOWN, val canRedactOthers: Boolean = false,
     val invited: Boolean = false, val space: Boolean = false, val inviter: String? = null,
-    val alias: String? = null, val readMarker: String? = null, val successor: String? = null, val predecessor: String? = null
+    val alias: String? = null, val readMarker: String? = null, val successor: String? = null, val predecessor: String? = null,
+    val voice: Boolean = false
 ) {
     val hasUnread get() = markedUnread || unread > 0u || mentions > 0u
 }
@@ -73,7 +74,7 @@ internal fun TimelineItem.line(myId: String): ChatLine? = use {
     } finally { e.destroy() }
 }
 
-internal suspend fun Room.channel(): Channel? {
+internal suspend fun Room.channel(knownVoice: Boolean?): Channel? {
     if (membership() !in listOf(Membership.JOINED, Membership.INVITED)) return null
     val info = roomInfo()
     try {
@@ -85,7 +86,10 @@ internal suspend fun Room.channel(): Channel? {
             encryption = info.encryptionState, canRedactOthers = info.powerLevels?.canOwnUserRedactOther() == true,
             invited = info.membership == Membership.INVITED, space = info.isSpace, inviter = info.inviter?.userId,
             alias = info.canonicalAlias, readMarker = info.fullyReadEventId, successor = info.successorRoom?.roomId,
-            predecessor = predecessorRoom()?.roomId)
+            predecessor = predecessorRoom()?.roomId, voice = knownVoice ?: (!info.isSpace &&
+                stateEvents(uniffi.ruma_events.StateEventType.RoomCreate).any {
+                    org.json.JSONObject(it.contentJson).optString("type") == "org.matrix.msc3417.call"
+                }))
         if (base.space || base.invited) return base
         val latest = latestEvent()
         try {

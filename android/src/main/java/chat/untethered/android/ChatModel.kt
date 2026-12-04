@@ -32,6 +32,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
     internal val invitations by derivedStateOf { places.filter { it.invited } }
     internal var navigation by mutableStateOf<RoomNavigation?>(null); private set
+    internal var spaces by mutableStateOf<Spaces?>(null); private set
+    internal var spaceRevision by mutableIntStateOf(0); private set
     internal var link by mutableStateOf<RoomAddress?>(null); private set
     internal var activeSpace by mutableStateOf<String?>(null); private set
     private var receivedInitialSync = false
@@ -199,6 +201,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun signedIn(c: Client) {
         client = c
         navigation = RoomNavigation(c)
+        spaces = Spaces(c)
         val stored = ReadingPlaces(getApplication(), checkNotNull(account.profile))
         readingPlaces = stored
         viewModelScope.launch {
@@ -240,7 +243,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                     val rooms = if (ids == null) c.rooms() else ids.mapNotNull { c.getRoom(it) }
                     for (r in rooms) r.use {
                         val id = it.id()
-                        val row = try { it.channel() }
+                        val row = try { it.channel(old[id]?.voice) }
                         catch (e: CancellationException) { throw e }
                         catch (_: Exception) {
                             if (it.membership() in listOf(Membership.JOINED, Membership.INVITED)) old[id] ?:
@@ -253,6 +256,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (client !== c) return@launch
                 places = result
+                if (ids == null || result.any { it.space && it.id in ids }) spaceRevision++
                 loadingRooms = result.isEmpty() && !receivedInitialSync
                 openPendingRoom()
             }
@@ -305,7 +309,13 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         refreshRooms(c, setOf(id))
     }
 
-    internal fun chooseSpace(id: String?) { activeSpace = id }
+    internal fun chooseSpace(id: String?) {
+        activeSpace = id
+        if (id != null) viewModelScope.launch {
+            val last = readingPlaces?.load("space:$id")
+            if (activeSpace == id && room == null && last != null) channels.find { it.id == last }?.let { open(it) }
+        }
+    }
 
     fun visibility(visible: Boolean) {
         foreground = visible
@@ -392,6 +402,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         room = target
         unreadMarker = target.readMarker
         readingPlaces?.store("lastRoom", target.id)
+        activeSpace?.let { readingPlaces?.store("space:$it", target.id) }
         historyJob = viewModelScope.launch {
             try {
                 val destination = at ?: if (restore) readingPlaces?.position(target.id)?.let { ScrollTarget(it, false) } else null
@@ -823,6 +834,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         activeSpace = null
         link = null
         navigation = null
+        spaces = null
         avatars.evictAll()
         receivedInitialSync = false
         loadingRooms = true

@@ -27,6 +27,7 @@ To compare scrolling on a phone, open a scrollable room list or conversation and
 5. Tap a message for actions. You can edit your own text, react, delete with confirmation, forward, or copy text and links. **Select messages** copies a range in reading order. In the composer, pick an `@` suggestion to notify a member, or use `#`, `:` and `/` for channels, common emoji and commands. An unsent draft belongs to its room and survives restarting the app.
 6. Tap **+** in Rooms to start an encrypted conversation, preview a room address or Matrix link, or explore the public directory. Invites appear above conversations with **Accept** and **Decline**. **Account → Blocked people** manages the account’s Matrix ignore list.
 7. Tap the quoted part of a reply to jump to the original message. **Return to reading** goes back; **Jump to present** opens the live conversation. Untethered remembers the last room and reading position on this phone. Older rooms in a verified upgrade chain appear above an upgrade divider and are read-only.
+8. Tap **Switch space** in the Rooms header to open a community or search for a conversation. Categories collapse and keep unread channels visible. If you manage channels, use the row menu to move one up, down, or to another category.
 
 ## Notifications when the app is closed
 
