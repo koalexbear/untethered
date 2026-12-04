@@ -26,7 +26,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     val account = (app as Untethered).account
     var user by mutableStateOf<String?>(null); private set
     internal var places by mutableStateOf(emptyList<Channel>()); private set
-    internal val channels by derivedStateOf { places.filter { !it.space && !it.invited } }
+    internal val channels by derivedStateOf {
+        val replaced = places.filter { !it.invited }.associateBy { it.id }
+        places.filter { !it.space && !it.invited && replaced[it.successor]?.predecessor != it.id }
+    }
     internal val invitations by derivedStateOf { places.filter { it.invited } }
     internal var navigation by mutableStateOf<RoomNavigation?>(null); private set
     internal var link by mutableStateOf<RoomAddress?>(null); private set
@@ -73,6 +76,22 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var requestedOldest: String? = null
     private var lastReadEvent: String? = null
     private var pendingRoom: String? = null
+    private var pendingEvent: String? = null
+    private var readingPlaces: ReadingPlaces? = null
+    private var reading: ReadingPosition? = null
+    internal var scrollTarget by mutableStateOf<ScrollTarget?>(null); private set
+    internal var focusedEvent by mutableStateOf<String?>(null); private set
+    internal var returnToReading by mutableStateOf(false); private set
+    internal var unreadMarker by mutableStateOf<String?>(null); private set
+    private var previousPosition: ReadingPosition? = null
+    internal var viewingArchive by mutableStateOf(false); private set
+    private var olderSource: String? = null
+    private var archiveTimeline: Timeline? = null
+    private var archiveListener: TaskHandle? = null
+    private val visitedHistory = mutableSetOf<String>()
+    private var recentRows = emptyList<ChatLine>()
+    private var olderRows = emptyList<ChatLine>()
+    private var archivedPrefix = emptyList<ChatLine>()
 
     init { action("Couldn’t open the saved Matrix session.") { account.restore()?.let(::signedIn) } }
 
@@ -180,6 +199,12 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun signedIn(c: Client) {
         client = c
         navigation = RoomNavigation(c)
+        val stored = ReadingPlaces(getApplication(), checkNotNull(account.profile))
+        readingPlaces = stored
+        viewModelScope.launch {
+            val last = stored.load("lastRoom")
+            if (client === c && room == null && pendingRoom == null && link == null && last != null) goTo(last)
+        }
         drafts = Drafts(getApplication(), checkNotNull(account.profile))
         mediaReader = MediaReader(getApplication(), c)
         viewModelScope.launch { matrixIo { MediaReader.expireShares(getApplication()) } }
@@ -237,7 +262,11 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun openPendingRoom() {
         places.find { it.id == pendingRoom && !it.invited }?.let {
             pendingRoom = null
-            if (it.space) { back(); activeSpace = it.id } else open(it)
+            val event = pendingEvent
+            pendingEvent = null
+            if (it.space) { back(); activeSpace = it.id } else if (event != null) {
+                if (room?.id == it.id) jump(event) else open(it, ScrollTarget(ReadingPosition(event), true))
+            } else open(it)
         }
     }
 
@@ -248,8 +277,15 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     fun closeRoomLink() { link = null }
     internal fun showRoomLink(address: RoomAddress) { link = address }
 
-    internal fun goTo(id: String) {
+    internal fun goTo(id: String, event: String? = null) {
+        val old = places.find { it.id == id }
+        val newer = places.find { it.id == old?.successor && !it.invited && it.predecessor == id }
+        if (newer != null) {
+            if (event != null) open(newer, ScrollTarget(ReadingPosition(event, source = id), true)) else open(newer)
+            return
+        }
         pendingRoom = id
+        pendingEvent = event
         openPendingRoom()
         client?.let { refreshRooms(it, setOf(id)) }
     }
@@ -341,23 +377,39 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         status = if (verified) "Device verified." else "Recovery complete. Waiting for verification."
     }
 
-    fun openNotification(id: String) {
-        if (room?.id == id) return
+    fun openNotification(id: String, event: String?) {
+        if (room?.id == id) { event?.let(::jump); return }
         pendingRoom = id
+        pendingEvent = event
         openPendingRoom()
     }
 
-    internal fun open(target: Channel) {
+    internal fun open(target: Channel, at: ScrollTarget? = null, restore: Boolean = true) {
         getApplication<Application>().getSystemService(NotificationManager::class.java).cancel(target.id, 1)
-        back()
+        closeTimeline()
+        previousPosition = null
+        returnToReading = false
         room = target
+        unreadMarker = target.readMarker
+        readingPlaces?.store("lastRoom", target.id)
         historyJob = viewModelScope.launch {
             try {
+                val destination = at ?: if (restore) readingPlaces?.position(target.id)?.let { ScrollTarget(it, false) } else null
+                if (room !== target) return@launch
+                val source = destination?.position?.source ?: target.id
+                focusedEvent = destination?.position?.event
+                scrollTarget = destination
+                reading = destination?.position
+                viewingArchive = source != target.id || target.successor != null
+                visitedHistory.add(source)
                 val saved = drafts?.load(target.id) ?: RoomDraft()
                 if (room !== target) return@launch
                 draft = saved
-                composerReady = true
+                composerReady = !viewingArchive
                 typingRoom = client?.getRoom(target.id)
+                if (target.hasUnread && unreadMarker == null) unreadMarker = typingRoom?.let { r ->
+                    matrixIo { r.loadUserReceipt(ReceiptType.READ_PRIVATE, ReceiptThread.Unthreaded, r.ownUserId())?.eventId }
+                }
                 typingListener = typingRoom?.subscribeToTypingNotifications(object : TypingNotificationsListener {
                     override fun call(typingUserIds: List<String>) {
                         viewModelScope.launch {
@@ -365,7 +417,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 })
-                val t = checkNotNull(client?.getRoom(target.id)).use { r -> matrixIo { r.timeline() } }
+                val t = checkNotNull(client?.getRoom(source)).use { r ->
+                    matrixIo { if (destination == null) r.timeline() else r.around(destination.position.event) }
+                }
                 if (room !== target) { t.close(); return@launch }
                 timeline = t
                 val myId = checkNotNull(user)
@@ -373,13 +427,21 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 val snapshots = UpdateChannel<List<ChatLine>>(UpdateChannel.CONFLATED)
                 timelineUpdates = viewModelScope.launch {
                     try {
-                        for (snapshot in snapshots) if (timeline === t) lines = snapshot
+                        for (snapshot in snapshots) if (timeline === t) {
+                            recentRows = snapshot
+                            publishHistory()
+                            if (destination != null && snapshot.isNotEmpty() &&
+                                scrollTarget == destination && snapshot.none { it.eventId == destination.position.event }) {
+                                status = "This message is unavailable or has been deleted."
+                                scrollTarget = null
+                            }
+                        }
                     } finally { snapshots.cancel() }
                 }
                 val handle = matrixIo { t.addListener(object : TimelineListener {
                     override fun onUpdate(diff: List<TimelineDiff>) {
                         synchronized(items) {
-                            diff.forEach { items.applyDiff(it, myId) }
+                            diff.forEach { items.applyDiff(it, myId, source) }
                             // Apply every diff in order; the UI only needs the latest complete snapshot.
                             snapshots.trySend(items.filterNotNull())
                         }
@@ -387,10 +449,53 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 }) }
                 if (timeline !== t) { handle.cancel(); handle.close(); return@launch }
                 listener = handle
-                fetchOlder(t)
+                if (destination == null) fetchOlder(t) else {
+                    history = HistoryState.Ready
+                    viewModelScope.launch {
+                        kotlinx.coroutines.delay(8000)
+                        if (timeline === t && scrollTarget === destination && lines.none { it.eventId == destination.position.event }) {
+                            status = "This message is unavailable or has been deleted."
+                            scrollTarget = null
+                        }
+                    }
+                }
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { if (room === target) history = HistoryState.Failed }
+            catch (_: Exception) { if (room === target) {
+                history = HistoryState.Failed
+                if (focusedEvent != null) { status = "Couldn’t open this message. It may be inaccessible."; scrollTarget = null }
+            } }
         }
+    }
+
+    internal fun rememberReading(position: ReadingPosition?) {
+        val r = room ?: return
+        if (scrollTarget != null || !composerReady || lines.isEmpty()) return
+        reading = position
+        if (!returnToReading) readingPlaces?.position(r.id, position)
+    }
+
+    internal fun scrolledTo(target: ScrollTarget) { if (scrollTarget === target) scrollTarget = null }
+
+    internal fun jump(event: String, source: String? = null) {
+        val r = room ?: return
+        val origin = if (returnToReading) previousPosition else reading
+        val at = ScrollTarget(ReadingPosition(event, source = source), true)
+        if (lines.any { it.eventId == event }) scrollTarget = at else open(r, at, restore = false)
+        previousPosition = origin
+        returnToReading = true
+    }
+
+    internal fun returnFromJump() {
+        val r = room ?: return
+        val at = previousPosition
+        if (at == null) present() else open(r, ScrollTarget(at, false), restore = false)
+        returnToReading = false
+    }
+
+    internal fun present() {
+        val r = room ?: return
+        readingPlaces?.position(r.id, null)
+        open(r, restore = false)
     }
 
     internal fun loadOlder(roomId: String, visibleBoundary: String? = null) {
@@ -399,12 +504,48 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         if (history != HistoryState.Ready && history != HistoryState.Failed) return
         if (visibleBoundary != null && (history != HistoryState.Ready ||
                 visibleBoundary != lines.firstOrNull()?.id || visibleBoundary == requestedOldest)) return
-        val t = timeline
+        val t = archiveTimeline ?: timeline
         if (t == null || listener == null) {
             open(target)
             return
         }
-        historyJob = viewModelScope.launch { fetchOlder(t) }
+        historyJob = viewModelScope.launch {
+            val prior = olderSource
+            if (prior == null) fetchOlder(t) else openArchive(prior)
+        }
+    }
+
+    private fun publishHistory() { lines = if (olderRows.isEmpty() && archivedPrefix.isEmpty()) recentRows else olderRows + archivedPrefix + recentRows }
+
+    private suspend fun openArchive(source: String) {
+        val live = timeline ?: return
+        history = HistoryState.Loading
+        try {
+            val r = checkNotNull(client?.getRoom(source))
+            val t = r.use { matrixIo { it.timeline() } }
+            if (timeline !== live) { t.close(); return }
+            archivedPrefix = olderRows + archivedPrefix
+            olderRows = emptyList()
+            archiveListener?.cancel(); archiveListener?.close(); archiveTimeline?.close()
+            archiveTimeline = t
+            visitedHistory.add(source)
+            val mirror = mutableListOf<ChatLine?>()
+            val myId = checkNotNull(user)
+            val handle = matrixIo { t.addListener(object : TimelineListener {
+                override fun onUpdate(diff: List<TimelineDiff>) {
+                    val rows = synchronized(mirror) {
+                        diff.forEach { mirror.applyDiff(it, myId, source) }
+                        mirror.filterNotNull()
+                    }
+                    viewModelScope.launch { if (archiveTimeline === t) { olderRows = rows; publishHistory() } }
+                }
+            }) }
+            if (archiveTimeline !== t) { handle.cancel(); handle.close(); return }
+            archiveListener = handle
+            olderSource = null
+            fetchOlder(t)
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { if (timeline === live) history = HistoryState.Failed }
     }
 
     private suspend fun fetchOlder(t: Timeline) {
@@ -426,7 +567,26 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             if (start) HistoryState.Start else HistoryState.Ready
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { HistoryState.Failed }
-        if (timeline === t) history = next
+        if (timeline !== t && archiveTimeline !== t) return
+        if (next == HistoryState.Start) {
+            val id = visitedHistory.lastOrNull()
+            val c = client
+            val prior = if (id == null || c == null) null else matrixIo {
+                c.getRoom(id)?.use { it.predecessorRoom()?.roomId }?.let { previous ->
+                    c.getRoom(previous)?.use { r ->
+                        previous.takeIf { r.membership() in listOf(Membership.JOINED, Membership.LEFT) && r.successorRoom()?.roomId == id }
+                    }
+                }
+            }
+            if (timeline !== t && archiveTimeline !== t) return
+            if (prior != null && prior !in visitedHistory) {
+                olderSource = prior
+                requestedOldest = null
+                history = HistoryState.Ready
+                return
+            }
+        }
+        history = next
     }
 
     internal fun updateDraft(value: RoomDraft) {
@@ -511,9 +671,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         matrixIo { t.redactEvent(EventOrTransactionId.EventId(id), null) }
     }
 
-    internal fun copyLink(id: String, copy: (String) -> Unit) = action("Couldn’t get the message link.") {
+    internal fun copyLink(id: String, sourceRoom: String, copy: (String) -> Unit) = action("Couldn’t get the message link.") {
         val r = checkNotNull(room)
-        val url = checkNotNull(client?.getRoom(r.id)).use { matrixIo { it.matrixToEventPermalink(id) } }
+        val url = checkNotNull(client?.getRoom(sourceRoom)).use { matrixIo { it.matrixToEventPermalink(id) } }
         if (room === r) copy(url)
     }
 
@@ -571,6 +731,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun readThrough(eventId: String) {
+        if (focusedEvent != null || returnToReading) return
         val t = timeline ?: return
         val c = client ?: return
         val id = room?.id ?: return
@@ -591,6 +752,18 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back() {
+        readingPlaces?.store("lastRoom", null)
+        closeTimeline()
+    }
+    private fun closeTimeline() {
+        archiveListener?.cancel(); archiveListener?.close(); archiveTimeline?.close()
+        archiveListener = null; archiveTimeline = null; olderSource = null
+        visitedHistory.clear(); recentRows = emptyList(); olderRows = emptyList(); archivedPrefix = emptyList()
+        viewingArchive = false
+        scrollTarget = null
+        focusedEvent = null
+        unreadMarker = null
+        reading = null
         typingChanged(false)
         typingTimer?.cancel()
         typingListener?.cancel()
@@ -628,6 +801,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         emojiVerification?.close()
         emojiVerification = null
         client = null
+        readingPlaces?.forget(getApplication())
+        readingPlaces = null
         typingPreferenceJob?.cancel()
         shareTyping = false
         drafts?.forget(getApplication())
@@ -655,7 +830,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        back()
+        closeTimeline()
+        readingPlaces?.close()
         drafts?.close()
         stopSync()
         emojiVerification?.close()
@@ -678,17 +854,18 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 }
 
 // Keep a slot for virtual and non-message items: SDK indexes include them.
-private fun MutableList<ChatLine?>.applyDiff(d: TimelineDiff, myId: String) {
+private fun MutableList<ChatLine?>.applyDiff(d: TimelineDiff, myId: String, source: String) {
+    fun TimelineItem.row() = line(myId)?.let { it.copy(id = "$source/${it.id}", sourceRoom = source) }
     when (d) {
-        is TimelineDiff.Reset -> { clear(); addAll(d.values.map { it.line(myId) }) }
+        is TimelineDiff.Reset -> { clear(); addAll(d.values.map { it.row() }) }
         TimelineDiff.Clear -> clear()
-        is TimelineDiff.Append -> addAll(d.values.map { it.line(myId) })
-        is TimelineDiff.PushBack -> add(d.value.line(myId))
-        is TimelineDiff.PushFront -> add(0, d.value.line(myId))
+        is TimelineDiff.Append -> addAll(d.values.map { it.row() })
+        is TimelineDiff.PushBack -> add(d.value.row())
+        is TimelineDiff.PushFront -> add(0, d.value.row())
         TimelineDiff.PopBack -> removeAt(lastIndex)
         TimelineDiff.PopFront -> removeAt(0)
-        is TimelineDiff.Insert -> add(d.index.toInt(), d.value.line(myId))
-        is TimelineDiff.Set -> set(d.index.toInt(), d.value.line(myId))
+        is TimelineDiff.Insert -> add(d.index.toInt(), d.value.row())
+        is TimelineDiff.Set -> set(d.index.toInt(), d.value.row())
         is TimelineDiff.Remove -> removeAt(d.index.toInt())
         is TimelineDiff.Truncate -> subList(d.length.toInt(), size).clear()
     }

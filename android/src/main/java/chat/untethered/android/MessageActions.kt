@@ -22,6 +22,7 @@ internal fun Context.copyMessage(value: String) {
                                         reply: () -> Unit, select: () -> Unit) {
     val context = LocalContext.current
     val id = line.eventId
+    val writable = !chat.viewingArchive && line.sourceRoom == channel.id
     var page by rememberSaveable { mutableStateOf("Actions") }
     var edit by rememberSaveable { mutableStateOf(line.text) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -56,17 +57,17 @@ internal fun Context.copyMessage(value: String) {
                 }
             }
             else -> LazyColumn {
-                if (line.canReply) item { TextButton(onClick = { reply(); close() }) { Text("Reply") } }
+                if (writable && line.canReply) item { TextButton(onClick = { reply(); close() }) { Text("Reply") } }
                 if (id != null) {
-                    item { TextButton(onClick = { page = "React" }) { Text("React") } }
-                    if (line.editable) item { TextButton(onClick = { page = "Edit message" }) { Text("Edit") } }
-                    if (line.forwardable) item { TextButton(onClick = { page = "Forward message" }) { Text("Forward") } }
-                    item { TextButton(onClick = { chat.copyLink(id, context::copyMessage); close() }) { Text("Copy message link") } }
+                    if (writable) item { TextButton(onClick = { page = "React" }) { Text("React") } }
+                    if (writable && line.editable) item { TextButton(onClick = { page = "Edit message" }) { Text("Edit") } }
+                    if (writable && line.forwardable) item { TextButton(onClick = { page = "Forward message" }) { Text("Forward") } }
+                    item { TextButton(onClick = { chat.copyLink(id, line.sourceRoom, context::copyMessage); close() }) { Text("Copy message link") } }
                 }
                 item { TextButton(onClick = { context.copyMessage(line.text); close() }) { Text("Copy text") } }
                 item { TextButton(onClick = { select(); close() }) { Text("Select messages") } }
                 item { TextButton(onClick = { chat.markUnread(); close() }) { Text("Mark unread") } }
-                if (id != null && (line.sender == chat.user || channel.canRedactOthers))
+                if (writable && id != null && (line.sender == chat.user || channel.canRedactOthers))
                     item { TextButton(onClick = { page = "Delete message?" }) { Text("Delete") } }
             }
         }

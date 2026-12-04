@@ -9,18 +9,18 @@ internal data class Channel(
     val mentions: ULong = 0u, val markedUnread: Boolean = false,
     val encryption: EncryptionState = EncryptionState.UNKNOWN, val canRedactOthers: Boolean = false,
     val invited: Boolean = false, val space: Boolean = false, val inviter: String? = null,
-    val alias: String? = null
+    val alias: String? = null, val readMarker: String? = null, val successor: String? = null, val predecessor: String? = null
 ) {
     val hasUnread get() = markedUnread || unread > 0u || mentions > 0u
 }
 
-internal data class Quote(val name: String, val body: String)
+internal data class Quote(val name: String, val body: String, val eventId: String)
 internal data class ReactionCount(val key: String, val count: Int, val mine: Boolean)
 internal data class ChatLine(
     val id: String, val eventId: String?, val canReply: Boolean, val sender: String, val name: String, val avatar: String?,
     val time: Long, val text: String, val media: ReceivedMedia?, val quote: Quote?, val failed: Boolean,
     val editable: Boolean, val edited: Boolean, val forwardable: Boolean, val reactions: List<ReactionCount>,
-    val html: String?
+    val html: String?, val sourceRoom: String = ""
 )
 
 private fun ProfileDetails.name(sender: String): String {
@@ -57,8 +57,8 @@ internal fun TimelineItem.line(myId: String): ChatLine? = use {
         val quote = reply?.event()?.let { detail ->
             try {
                 if (detail is EmbeddedEventDetails.Ready)
-                    Quote(detail.senderProfile.name(detail.sender), detail.content.previewText().orEmpty())
-                else Quote("Reply", "Earlier message")
+                    Quote(detail.senderProfile.name(detail.sender), detail.content.previewText().orEmpty(), reply.eventId())
+                else Quote("Reply", "Earlier message", reply.eventId())
             } finally { detail.destroy() }
         }
         val eventId = (e.eventOrTransactionId as? EventOrTransactionId.EventId)?.eventId
@@ -84,7 +84,8 @@ internal suspend fun Room.channel(): Channel? {
             mentions = maxOf(info.numUnreadMentions, info.highlightCount), markedUnread = info.isMarkedUnread,
             encryption = info.encryptionState, canRedactOthers = info.powerLevels?.canOwnUserRedactOther() == true,
             invited = info.membership == Membership.INVITED, space = info.isSpace, inviter = info.inviter?.userId,
-            alias = info.canonicalAlias)
+            alias = info.canonicalAlias, readMarker = info.fullyReadEventId, successor = info.successorRoom?.roomId,
+            predecessor = predecessorRoom()?.roomId)
         if (base.space || base.invited) return base
         val latest = latestEvent()
         try {

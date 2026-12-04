@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.action == MatrixPush.OPEN_ROOM && uri.scheme == "room" &&
             intent.getStringExtra("profile") == chat.account.profile && chat.account.profile != null)
-            chat.openNotification(uri.schemeSpecificPart)
+            chat.openNotification(uri.schemeSpecificPart, intent.getStringExtra("event"))
     }
 
     private fun enablePush() {

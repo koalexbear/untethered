@@ -21,7 +21,7 @@ import org.matrix.rustcomponents.sdk.*
     var busy by remember(target) { mutableStateOf(false) }
     val joined = chat.places.find { !it.invited && (it.id == target.id || it.alias == target.id) }
     LaunchedEffect(target, joined?.id) {
-        if (joined != null) { chat.goTo(joined.id); close(); return@LaunchedEffect }
+        if (joined != null) { chat.goTo(joined.id, target.event); close(); return@LaunchedEffect }
         try { info = nav.preview(target) }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { error = "This homeserver couldn’t preview the room. You can still try to join." }
@@ -36,7 +36,7 @@ import org.matrix.rustcomponents.sdk.*
         Button(enabled = !busy && (info != null || error.isNotEmpty()), onClick = {
             busy = true
             scope.launch {
-                try { chat.goTo(nav.join(target)); close() }
+                try { chat.goTo(nav.join(target), target.event); close() }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { error = "Couldn’t join. This room may require an invitation." }
                 finally { busy = false }

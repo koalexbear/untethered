@@ -22,6 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import java.time.*
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -235,7 +239,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
     BackHandler {
-        if (selectionStart != null) { selectionStart = null; selectionEnd = null } else chat.back()
+        if (selectionStart != null) { selectionStart = null; selectionEnd = null }
+        else if (chat.returnToReading) chat.returnFromJump() else chat.back()
     }
     Row(Modifier.fillMaxWidth().background(Side).padding(end = 16.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -260,13 +265,51 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         TextButton(onClick = { selectionStart = null; selectionEnd = null }) { Text("Cancel") }
     }
     val list = rememberLazyListState()
+    var highlighted by remember(room.id) { mutableStateOf<String?>(null) }
+    val fade = remember(room.id) { Animatable(0f) }
+    val scrollTarget = chat.scrollTarget
+    LaunchedEffect(scrollTarget) {
+        if (scrollTarget == null) return@LaunchedEffect
+        while (true) {
+            val index = snapshotFlow {
+                val rows = chat.lines
+                val i = rows.indexOfLast { it.eventId == scrollTarget.position.event }
+                if (i < 0 || list.layoutInfo.totalItemsCount != rows.size + 1) -1 else rows.lastIndex - i
+            }.first { it >= 0 }
+            list.scrollToItem(index, scrollTarget.position.offset)
+            if (list.firstVisibleItemIndex >= index || chat.history != HistoryState.Ready) break
+            // Compose clamps scrollToItem if a short context page wouldn't fill
+            // the viewport. Extend it before recording a different reading position.
+            val oldest = chat.lines.firstOrNull()?.id ?: break
+            chat.loadOlder(room.id)
+            snapshotFlow { chat.lines.firstOrNull()?.id != oldest || chat.history != HistoryState.Loading }.first { it }
+            if (chat.lines.firstOrNull()?.id == oldest) break
+        }
+        if (scrollTarget.highlight) highlighted = scrollTarget.position.event
+        chat.scrolledTo(scrollTarget)
+    }
+    LaunchedEffect(highlighted) {
+        if (highlighted != null) {
+            fade.snapTo(.50f); fade.animateTo(0f, tween(1400)); highlighted = null
+        }
+    }
+    LaunchedEffect(room.id, list) {
+        snapshotFlow {
+            if (list.isScrollInProgress || chat.scrollTarget != null) return@snapshotFlow null
+            val row = list.layoutInfo.visibleItemsInfo.find { it.index == list.firstVisibleItemIndex } ?: return@snapshotFlow null
+            val line = chat.lines.getOrNull(chat.lines.lastIndex - row.index) ?: return@snapshotFlow null
+            if (line.id != row.key || line.eventId == null) return@snapshotFlow null
+            if (!list.canScrollBackward && chat.focusedEvent == null) ReadingPosition("", 0)
+            else ReadingPosition(line.eventId, list.firstVisibleItemScrollOffset, line.sourceRoom)
+        }.filterNotNull().collect { chat.rememberReading(it.takeIf { pos -> pos.event.isNotEmpty() }) }
+    }
     // LazyColumn anchors the first visible key on inserts. That's right while
     // reading history, but at the live end it would hide the message just sent.
     val latestKey = chat.lines.lastOrNull()?.id
     var previousLatest by remember(room.id) { mutableStateOf<String?>(null) }
     SideEffect {
         if (latestKey != previousLatest) {
-            if (previousLatest != null && list.firstVisibleItemScrollOffset == 0 &&
+            if (chat.focusedEvent == null && chat.scrollTarget == null && previousLatest != null && list.firstVisibleItemScrollOffset == 0 &&
                 list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == previousLatest && !list.isScrollInProgress)
                 list.requestScrollToItem(0)
             previousLatest = latestKey
@@ -295,7 +338,14 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             val i = lines.lastIndex - index
             // A reverse-layout list reverses sibling placeables too; keep the date above its message.
             val line = lines[i]
-            Column(Modifier.background(if (selected.isNotEmpty() && line in selected) Input else Chat)) {
+            Column(Modifier.background(if (selected.isNotEmpty() && line in selected) Input else Chat)
+                .then(if (highlighted == line.eventId && highlighted != null) Modifier.drawBehind {
+                    drawRect(Accent.copy(alpha = fade.value))
+                } else Modifier)) {
+                if (i > 0 && lines[i - 1].sourceRoom != line.sourceRoom)
+                    Text("Room upgraded · earlier history is read-only", Modifier.padding(12.dp), color = BrandText)
+                if (i > 0 && chat.unreadMarker != null && lines[i - 1].eventId == chat.unreadMarker)
+                    Text("New messages", Modifier.padding(start = 16.dp, top = 5.dp), color = BrandText, fontSize = 12.sp)
                 MessageRow(chat, line, lines.getOrNull(i - 1),
                     { if (selectionStart == null) viewing = line.id else selectionEnd = line.id },
                     { if (selectionStart == null) actions = line.id else selectionEnd = line.id })
@@ -306,6 +356,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
     Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        val awayFromPresent by remember { derivedStateOf { list.firstVisibleItemIndex >= 12 } }
+        if (chat.focusedEvent != null || awayFromPresent || chat.returnToReading) Row {
+            if (chat.returnToReading) TextButton(onClick = chat::returnFromJump) { Text("Return to reading") }
+            TextButton(onClick = chat::present) { Text("Jump to present") }
+        }
         if (chat.typing.isNotEmpty()) Text(chat.typing.take(3).joinToString(", ") { it.removePrefix("@").substringBefore(':') } +
             if (chat.typing.size == 1) " is typing…" else " are typing…", color = Muted, fontSize = 12.sp)
         if (fieldValue.text == draft.text && fieldValue.selection.collapsed) {
@@ -389,7 +444,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         .padding(start = 14.dp, end = 16.dp, top = if (header) 8.dp else 1.dp, bottom = 2.dp)) {
         if (header) Face(chat, line.name, line.avatar, 36.dp) else Spacer(Modifier.width(36.dp))
         Column(Modifier.padding(start = 10.dp)) {
-            if (line.quote != null) Text("↳  ${line.quote.name}  ·  ${line.quote.body}", color = Muted,
+            if (line.quote != null) Text("↳  ${line.quote.name}  ·  ${line.quote.body}",
+                Modifier.clickable(onClickLabel = "Jump to quoted message") { chat.jump(line.quote.eventId, line.sourceRoom) }, color = Muted,
                 fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (header) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(line.name, Modifier.weight(1f, fill = false), color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -401,7 +457,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             if (line.edited) Text("Edited", color = Muted, fontSize = 11.sp)
             if (line.reactions.isNotEmpty() && line.eventId != null) Row(Modifier.horizontalScroll(rememberScrollState())) {
-                line.reactions.forEach { reaction -> TextButton(onClick = { chat.reaction(line.eventId, reaction.key) }) {
+                line.reactions.forEach { reaction -> TextButton(enabled = line.sourceRoom == chat.room?.id && !chat.viewingArchive,
+                    onClick = { chat.reaction(line.eventId, reaction.key) }) {
                     Text("${reaction.key} ${reaction.count}", color = if (reaction.mine) BrandText else Normal)
                 } }
             }
