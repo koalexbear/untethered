@@ -1124,6 +1124,11 @@
      "at": "2026-12-04T14:21:28Z",
      "by": "android-chat-prototype",
      "text": "[AND-16] shares android, docs/android-roadmap.md, docs/android.md: Integrating screen projection into the AND-14 call in the same branch."
+    },
+    {
+     "at": "2026-12-04T15:12:58Z",
+     "by": "android-chat-prototype",
+     "text": "AND-15: continuing group/quiet voice, participant controls and native Android/Linux interop on this branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -1134,7 +1139,7 @@
    ],
    "status": "review",
    "title": "Android account registration, recovery and sessions",
-   "updated": "2026-12-04T14:21:18Z",
+   "updated": "2026-12-04T15:12:58Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-12": {
