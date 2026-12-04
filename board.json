@@ -465,6 +465,11 @@
      "at": "2026-12-04T12:41:47Z",
      "by": "android-chat-prototype",
      "text": "[AND-08] shares android/src/main/java/chat/untethered/android/Account.kt, android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/MessageSearch.kt: Same Android branch: search/index controls and result navigation."
+    },
+    {
+     "at": "2026-12-04T12:53:49Z",
+     "by": "android-chat-prototype",
+     "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -475,7 +480,7 @@
    ],
    "status": "review",
    "title": "Native Android chat and session prototype",
-   "updated": "2026-12-04T12:41:31Z",
+   "updated": "2026-12-04T12:53:49Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "close-window-playback": {
