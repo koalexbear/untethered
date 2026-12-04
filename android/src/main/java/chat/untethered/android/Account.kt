@@ -1,0 +1,162 @@
+package chat.untethered.android
+
+import android.app.Application
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import org.json.JSONObject
+import org.matrix.rustcomponents.sdk.*
+import java.io.File
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+internal fun Uri.allowedServer() = host != null && userInfo == null && (scheme == "https" ||
+    (BuildConfig.DEBUG && scheme == "http" && host in listOf("localhost", "127.0.0.1")))
+
+// Only ciphertext goes into app preferences. The wrapping key never leaves Android Keystore.
+class Vault(context: Context) {
+    private val prefs = context.getSharedPreferences("matrix", Context.MODE_PRIVATE)
+    private val key: SecretKey by lazy {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        store.getKey("matrix-session", null) as? SecretKey ?: KeyGenerator
+            .getInstance("AES", "AndroidKeyStore").apply {
+                init(KeyGenParameterSpec.Builder("matrix-session",
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+            }.generateKey()
+    }
+
+    fun read(name: String): String? {
+        val value = prefs.getString(name, null) ?: return null
+        val data = Base64.decode(value, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, data.copyOfRange(0, 12)))
+        cipher.updateAAD(name.toByteArray())
+        return cipher.doFinal(data, 12, data.size - 12).decodeToString()
+    }
+
+    fun write(name: String, value: String?) {
+        val encrypted = value?.let {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            cipher.updateAAD(name.toByteArray())
+            Base64.encodeToString(cipher.iv + cipher.doFinal(it.toByteArray()), Base64.NO_WRAP)
+        }
+        check(prefs.edit().putString(name, encrypted).commit())
+    }
+
+    fun observe(name: String) = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == name) trySend(read(name))
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        trySend(read(name))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+}
+
+private fun JSONObject.optional(name: String) = if (isNull(name)) null else getString(name)
+
+class Account(private val app: Application) {
+    private val vault = Vault(app)
+    private val mutex = Mutex()
+    private var active: Client? = null
+    private val base = File(app.noBackupFilesDir, "profiles")
+    val profile: String? get() = vault.read("profile")
+
+    private fun sessionDelegate(id: String) = object : ClientSessionDelegate {
+        override fun retrieveSessionFromKeychain(userId: String): Session {
+            val json = JSONObject(checkNotNull(vault.read("$id-session")))
+            return Session(json.getString("access"), json.optional("refresh"), json.getString("user"),
+                json.getString("device"), json.getString("server"), json.optional("oauth"),
+                SlidingSyncVersion.valueOf(json.getString("sync"))).also {
+                require(userId.isEmpty() || it.userId == userId)
+            }
+        }
+
+        override fun saveSessionInKeychain(session: Session) {
+            vault.write("$id-session", JSONObject()
+                .put("access", session.accessToken).put("refresh", session.refreshToken)
+                .put("user", session.userId).put("device", session.deviceId)
+                .put("server", session.homeserverUrl).put("oauth", session.oauthData)
+                .put("sync", session.slidingSyncVersion.name).toString())
+        }
+    }
+
+    private suspend fun build(id: String, server: String, key: ByteArray): Client {
+        val data = File(base, id)
+        val cache = File(data, "cache")
+        return ClientBuilder().serverNameOrHomeserverUrl(server)
+            .sqliteStore(SqliteStoreBuilder(data.path, cache.path).key(key))
+            .slidingSyncVersionBuilder(SlidingSyncVersionBuilder.NONE)
+            .setSessionDelegate(sessionDelegate(id))
+            .autoEnableCrossSigning(false).autoEnableBackups(false).build()
+    }
+
+    suspend fun restore(): Client? = mutex.withLock {
+        active?.let { return it }
+        val id = profile ?: return null
+        val session = sessionDelegate(id).retrieveSessionFromKeychain("")
+        val key = Base64.decode(checkNotNull(vault.read("$id-key")), Base64.NO_WRAP)
+        build(id, session.homeserverUrl, key).also {
+            it.restoreSession(session)
+            active = it
+        }
+    }
+
+    class Attempt(val client: Client, val id: String, val key: ByteArray)
+
+    suspend fun begin(server: String): Attempt {
+        val uri = Uri.parse(server)
+        require(uri.allowedServer())
+        val id = UUID.randomUUID().toString()
+        val key = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        return Attempt(build(id, server, key), id, key)
+    }
+
+    suspend fun commit(attempt: Attempt) = mutex.withLock {
+        check(profile == null)
+        sessionDelegate(attempt.id).saveSessionInKeychain(attempt.client.session())
+        vault.write("${attempt.id}-key", Base64.encodeToString(attempt.key, Base64.NO_WRAP))
+        vault.write("profile", attempt.id)
+        active = attempt.client
+    }
+
+    fun discard(attempt: Attempt) {
+        if (profile == attempt.id) return
+        attempt.client.close()
+        vault.write("${attempt.id}-session", null)
+        File(base, attempt.id).deleteRecursively()
+    }
+
+    suspend fun logout(): Unit = mutex.withLock {
+        val id = profile ?: return
+        checkNotNull(active).logout()
+        vault.write("profile", null)
+        active?.close()
+        active = null
+        vault.write("$id-session", null)
+        vault.write("$id-key", null)
+        File(base, id).deleteRecursively()
+        Unit
+    }
+
+    val pushVault get() = vault
+}
+
+class Untethered : Application() {
+    val account by lazy { Account(this) }
+}

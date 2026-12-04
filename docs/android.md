@@ -1,0 +1,29 @@
+# Try Untethered on Android
+
+The prototype runs on 64-bit ARM phones and x86-64 emulators with Android 9 or later. It has a native Compose UI over the Kotlin bindings to the Matrix Rust SDK. It uses the same homeserver and account as the desktop app; signing in adds a separate Matrix device.
+
+## Install
+
+With JDK 17 or 21, the Android SDK (platform 35 and build-tools 35.0.0), and a USB-debugging phone or a running emulator:
+
+```sh
+cd android
+export ANDROID_HOME="$HOME/Android/Sdk"   # if installed here
+./gradlew installDebug
+```
+
+Open **Untethered** in the launcher. To sideload instead, `./gradlew assembleDebug` produces `build/outputs/apk/debug/UntetheredAndroid-debug.apk`. This is a debug build, not a Play Store release.
+
+## Try a conversation
+
+1. Enter your homeserver and choose **Continue in browser**, or use password sign-in on servers that offer it. Return to Untethered after sign-in. If Android killed the app *during* browser sign-in, start the sign-in flow again.
+2. Open **Account** and verify with your existing Matrix recovery key to read encrypted history. The session and SDK store key are protected by Android Keystore.
+3. Open an existing joined room or DM, type a message, and tap **Send**. Android Back returns to the room list. This first version supports text; calls, attachments, invites, and creating rooms are not included.
+
+## Notifications when the app is closed
+
+Install and open a [Matrix-compatible UnifiedPush distributor](https://unifiedpush.org/users/distributors/) such as ntfy. In Untethered choose **Account → Enable notifications** and grant notification permission. Wait for **Notifications registered**. The homeserver must be able to reach the distributor's Matrix gateway (`/_matrix/push/v1/notify`) on its HTTPS origin. Foreground chat works without a distributor.
+
+To try a cold start, open the room once, go Home, and run `adb shell am kill chat.untethered.android`. Confirm `adb shell pidof chat.untethered.android` prints nothing. From another Matrix account send a mention. Tapping the generic notification should open the right room and decrypt the message without a new login. Android's **Force stop** disables push delivery until you launch the app again.
+
+Tested on an API 36.1 emulator with browser SSO through Synapse/CAS, recovery-key verification, an encrypted two-client conversation, and a local ntfy gateway and distributor. Physical handsets, MAS/OAuth servers and public push infrastructure have not been verified. For a disposable local homeserver or gateway, debug builds also accept HTTP on `127.0.0.1` with `adb reverse`; release builds require HTTPS.
