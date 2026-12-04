@@ -48,6 +48,11 @@
      "at": "2026-12-04T12:29:48Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-06: nested spaces, ordered text and voice sections and touch channel management."
+    },
+    {
+     "at": "2026-12-04T12:30:01Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-06] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/RoomNavigation.kt, android/src/main/java/chat/untethered/android/SpaceBrowser.kt: Same owner/Android branch: space navigation and ordering."
     }
    ],
    "owner": "android-chat-prototype",
@@ -126,6 +131,11 @@
      "at": "2026-12-04T12:29:50Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-06: nested spaces, ordered text and voice sections and touch channel management."
+    },
+    {
+     "at": "2026-12-04T12:30:01Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-06] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same owner/Android branch: space navigation and ordering."
     }
    ],
    "owner": "android-chat-prototype",
@@ -160,6 +170,11 @@
      "at": "2026-12-04T12:29:53Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-06: nested spaces, ordered text and voice sections and touch channel management."
+    },
+    {
+     "at": "2026-12-04T12:30:01Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-06] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/RoomNavigation.kt, android/src/main/java/chat/untethered/android/SpaceBrowser.kt: Same owner/Android branch: space navigation and ordering."
     }
    ],
    "owner": "android-chat-prototype",
@@ -182,6 +197,11 @@
      "at": "2026-12-04T12:29:59Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-06: nested spaces, ordered text and voice sections and touch channel management."
+    },
+    {
+     "at": "2026-12-04T12:30:01Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-06] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt: Same owner/Android branch: space navigation and ordering."
     }
    ],
    "owner": "android-chat-prototype",
@@ -196,6 +216,23 @@
    "status": "review",
    "title": "Android event navigation and reading position",
    "updated": "2026-12-04T12:29:59Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-06": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T12:30:01Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/src/main/java/chat/untethered/android/ChatModel.kt",
+    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
+    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
+    "android/src/main/java/chat/untethered/android/RoomNavigation.kt",
+    "android/src/main/java/chat/untethered/android/SpaceBrowser.kt"
+   ],
+   "status": "working",
+   "title": "Android spaces and ordered channel navigation",
+   "updated": "2026-12-04T12:30:01Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -256,6 +293,11 @@
      "at": "2026-12-04T12:29:46Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-06: nested spaces, ordered text and voice sections and touch channel management."
+    },
+    {
+     "at": "2026-12-04T12:30:01Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-06] shares android/src/main/java/chat/untethered/android/ChatModel.kt, android/src/main/java/chat/untethered/android/ChatPresentation.kt, android/src/main/java/chat/untethered/android/ChatScreens.kt, android/src/main/java/chat/untethered/android/RoomNavigation.kt, android/src/main/java/chat/untethered/android/SpaceBrowser.kt: Same owner/Android branch: space navigation and ordering."
     }
    ],
    "owner": "android-chat-prototype",
