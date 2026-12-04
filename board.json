@@ -44,7 +44,13 @@
   "AND-02": {
    "branch": "android-chat-prototype",
    "claimed": "2026-12-04T11:43:29Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T12:09:40Z",
+     "by": "android-chat-prototype",
+     "text": "AND-04 will extend the existing Android branch with room invites, links, directory, DMs and blocking; separate from current media, push and message actions."
+    }
+   ],
    "owner": "android-chat-prototype",
    "paths": [
     "android/src/main/java/chat/untethered/android/MainActivity.kt",
@@ -54,7 +60,7 @@
    ],
    "status": "review",
    "title": "Android push diagnostics, delivery deduplication and handset QA",
-   "updated": "2026-12-04T12:05:54Z",
+   "updated": "2026-12-04T12:09:40Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-03": {
