@@ -4,7 +4,6 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| AND-01 | Open and save received Matrix media on Android | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:37Z | `android`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-02 | Android push diagnostics, delivery deduplication and handset QA | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:39Z | `android/src/main/java/chat/untethered/android/MainActivity.kt`, `android/src/main/java/chat/untethered/android/MatrixPush.kt`, `docs/android-roadmap.md`, `docs/android.md` |
 | AND-03 | Android message actions and composition | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:41Z | `android/src/main/java/chat/untethered/android/ChatModel.kt`, `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/ChatScreens.kt`, `android/src/main/java/chat/untethered/android/Composer.kt`, `android/src/main/java/chat/untethered/android/MessageActions.kt`, `android/src/main/java/chat/untethered/android/RichMessage.kt` |
 | AND-04 | Android invites, joins, direct conversations and blocking | android-chat-prototype | `android-chat-prototype` | review | 2026-12-04T15:12:43Z | `android/src/main/AndroidManifest.xml`, `android/src/main/java/chat/untethered/android`, `docs/android-roadmap.md`, `docs/android.md` |
@@ -24,6 +23,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 ## Done
 
+- 2026-12-04 **AND-01** Open and save received Matrix media on Android (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **android-chat-prototype** Native Android chat and session prototype (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **text-room-voice** Quiet MatrixRTC voice chats inside text channels (text-room-voice): Fast-forwarded and verified on origin/main as 4411dfa; 602 Rust tests, Linux build, formatting, Clippy, Windows/Wasm checks and live Element text-channel, group-DM and three-person voice-channel QA passed.
 - 2026-12-04 **desktop-panic-backtraces** Log symbolized Linux desktop panic backtraces by default (desktop-panic-backtraces): Merged as 798bd3b and verified on origin/main. The Arch package retains chat drawing symbols and a packaged test panic produced a named stack in the journal. Formatting, Clippy, 601 tests and both cross-target checks passed.
@@ -53,4 +53,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-11-29 **readme-guide** Rewrite the README for new readers and move the detailed reference into topic guides (opencode/readme-guide): merged as 02a3368 and pushed to main; all 75 local links and heading anchors verified
 - 2026-11-29 **upload-image-editor** Crop, zoom and rotate upload previews across profile, banner and attachment pickers (opencode/upload-image-editor): merged as 7492c59 and pushed to main; Chromium upload pixels and local staging verified, desktop server-image QA passed
 - 2026-11-29 **s5-windows-updates** Package signed Windows builds with App Installer updates and upgrade QA (opencode/s5-windows-updates): merged as 654a069 and pushed to main; signed MSIX pairs and tamper detection checked, native Windows install/upgrade with session preservation still unverified
-- 2026-11-29 **notification-targets** Open the notified message or call when a Linux desktop popup is clicked (opencode/notification-targets): merged as e413710 and pushed to main; message popup click focused the target message on Plasma 6.8.3, including from the tray
