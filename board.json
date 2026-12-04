@@ -1,5 +1,20 @@
 {
  "claims": {
+  "android-parity-finish": {
+   "branch": "android-parity-finish",
+   "claimed": "2026-12-04T19:45:43Z",
+   "notes": [],
+   "owner": "android-parity-finish",
+   "paths": [
+    "android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade",
+   "updated": "2026-12-04T19:45:43Z",
+   "worktree": ".opencode/worktrees/android-parity-finish"
+  },
   "browser-docker": {
    "branch": "codex/browser-docker",
    "claimed": "2026-12-04T16:59:26Z",
