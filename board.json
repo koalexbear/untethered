@@ -78,6 +78,11 @@
      "at": "2026-12-04T12:53:52Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/build.gradle.kts, android/src/main/AndroidManifest.xml, android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -114,6 +119,11 @@
      "at": "2026-12-04T12:19:52Z",
      "by": "android-chat-prototype",
      "text": "[AND-05] shares android/src/main/java/chat/untethered/android/MainActivity.kt: Same owner/branch, navigation and reading state; keep history and scrolling QA."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -186,6 +196,11 @@
      "at": "2026-12-04T12:53:55Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -250,6 +265,11 @@
      "at": "2026-12-04T12:53:57Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/src/main/AndroidManifest.xml, android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -302,6 +322,11 @@
      "at": "2026-12-04T12:53:59Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -346,6 +371,11 @@
      "at": "2026-12-04T12:54:01Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -379,6 +409,11 @@
      "at": "2026-12-04T12:54:03Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -403,6 +438,11 @@
      "at": "2026-12-04T12:54:06Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
@@ -416,6 +456,21 @@
    "status": "review",
    "title": "Android private message search and mentions",
    "updated": "2026-12-04T12:54:06Z",
+   "worktree": ".opencode/worktrees/android-chat-prototype"
+  },
+  "AND-09": {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T12:54:08Z",
+   "notes": [],
+   "owner": "android-chat-prototype",
+   "paths": [
+    "android/build.gradle.kts",
+    "android/src/main/AndroidManifest.xml",
+    "android/src/main/java/chat/untethered/android"
+   ],
+   "status": "working",
+   "title": "Android media transfers, photo editing, playback and voice messages",
+   "updated": "2026-12-04T12:54:08Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
@@ -506,6 +561,11 @@
      "at": "2026-12-04T12:53:49Z",
      "by": "android-chat-prototype",
      "text": "Starting AND-09: room-bound multi-file staging, richer media and playback on this branch."
+    },
+    {
+     "at": "2026-12-04T12:54:08Z",
+     "by": "android-chat-prototype",
+     "text": "[AND-09] shares android/build.gradle.kts, android/src/main/AndroidManifest.xml, android/src/main/java/chat/untethered/android: Continuing Android work in the same branch; media surfaces and lifecycle."
     }
    ],
    "owner": "android-chat-prototype",
