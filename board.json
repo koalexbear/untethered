@@ -106,9 +106,9 @@
     "scripts/qa_*",
     "scripts/test-media-interop.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Quiet MatrixRTC voice chats inside text channels",
-   "updated": "2026-12-04T11:11:35Z",
+   "updated": "2026-12-04T11:11:37Z",
    "worktree": ".opencode/worktrees/text-room-voice"
   }
  },
