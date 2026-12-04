@@ -45,6 +45,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var sso: SsoHandler? = null
     private var nonce: String? = null
     private var client: Client? = null
+    internal var mediaReader by mutableStateOf<MediaReader?>(null); private set
     private var foreground = false
     private var sync: TaskHandle? = null
     private var verification: TaskHandle? = null
@@ -161,6 +162,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     private fun signedIn(c: Client) {
         client = c
+        mediaReader = MediaReader(getApplication(), c)
+        viewModelScope.launch { matrixIo { MediaReader.expireShares(getApplication()) } }
         user = c.userId()
         emojiVerification = EmojiVerification(c, viewModelScope).also { it.listen() }
         c.encryption().use { encryption ->
@@ -411,6 +414,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         emojiVerification?.close()
         emojiVerification = null
         client = null
+        mediaReader = null
+        matrixIo { MediaReader.expireShares(getApplication(), all = true) }
         roomRefresh?.cancel()
         roomRefresh = null
         refreshAll = false

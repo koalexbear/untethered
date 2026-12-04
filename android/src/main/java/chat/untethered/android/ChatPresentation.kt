@@ -13,7 +13,7 @@ internal data class Channel(
 internal data class Quote(val name: String, val body: String)
 internal data class ChatLine(
     val id: String, val eventId: String?, val canReply: Boolean, val sender: String, val name: String, val avatar: String?,
-    val time: Long, val text: String, val fileName: String?, val quote: Quote?, val failed: Boolean
+    val time: Long, val text: String, val media: ReceivedMedia?, val quote: Quote?, val failed: Boolean
 )
 
 private fun ProfileDetails.name(sender: String): String {
@@ -44,9 +44,9 @@ internal fun TimelineItem.line(): ChatLine? = use {
         }
         val eventId = (e.eventOrTransactionId as? EventOrTransactionId.EventId)?.eventId
         val message = ((e.content as? TimelineItemContent.MsgLike)?.content?.kind as? MsgLikeKind.Message)?.content
-        val fileName = (message?.msgType as? MessageType.File)?.content?.filename
+        val media = message?.msgType?.receivedMedia()
         ChatLine(it.uniqueId().id, eventId, eventId != null && e.canBeRepliedTo, e.sender, e.senderProfile.name(e.sender),
-            (e.senderProfile as? ProfileDetails.Ready)?.avatarUrl, e.timestamp.toLong(), text, fileName, quote,
+            (e.senderProfile as? ProfileDetails.Ready)?.avatarUrl, e.timestamp.toLong(), text, media, quote,
             e.localSendState is EventSendState.SendingFailed)
     } finally { e.destroy() }
 }

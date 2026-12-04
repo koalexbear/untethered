@@ -1,6 +1,6 @@
 # Android roadmap: parity with desktop Untethered
 
-**Start with receiving media and reliable phone notifications.** Today you can send someone a photo but can’t open the one they send back. And encrypted chat works on the Pixel, but we haven’t yet proved that a mention reliably wakes it. Closing those two gaps makes the phone more useful immediately.
+**Daily chat first:** received media now works on the Pixel. Reliable HTTPS push on a physical phone remains the next acceptance check.
 
 **Baseline, 2026-12-04:** Android preview `0.1-dev.6` (`62e9a30`) against desktop `main` at `4411dfa`. Use Linux as the reference where desktop platforms differ, especially for calls. The target is the same things a person can do with the same Matrix account, with Untethered’s desktop look and a layout built for touch. The [desktop roadmap](../ROADMAP.md) remains the reference for desktop work; this one tracks Android.
 
@@ -14,13 +14,13 @@
 
 ## Milestones
 
-The `AND-` IDs below are proposed work-board tasks. All are open; the baseline above is already delivered. Each row describes an end-to-end change and what would justify marking it done.
+The `AND-` IDs below are work-board tasks. Unless a row records a verified preview, its acceptance check is open.
 
 ### 1. Make Android a daily chat client
 
 | ID | Deliverable | Done when |
 |---|---|---|
-| **AND-01 · Receive media** | Inline image thumbnails with reserved space, tap to open and pinch to zoom, download/save or share a received file through Android. Use authenticated Matrix media and decrypt locally. | Send a photo and a PDF from desktop/Element to an encrypted room. The Pixel renders the correct picture and saves the original bytes; Back returns to the same message. A failed thumbnail is retryable without shifting the list. |
+| **AND-01 · Receive media** · verified in `0.1-dev.7` | Inline thumbnails, pinch/pan viewer, Android document save and share sheet. Matrix SDK downloads and decrypts the original locally. | Pixel 10a ↔ Element Web, encrypted photo + PDF: an injected 403 offered Retry; after retry, both color samples and the row bounds matched. Pinch enlarged the photo; Back restored the same row. Both saved files matched the sender byte-for-byte; sharing opened the system chooser. |
 | **AND-02 · Alerts on a real phone** | Finish HTTPS UnifiedPush setup and diagnostics; handle denied permission, endpoint rotation, duplicate delivery, and notification privacy. Start with room navigation; target the precise event once AND-05 lands. | With the screen locked and the app process killed, a mention from another client produces one notification on the Pixel over a reachable HTTPS gateway. Tapping restores the signed-in room. Repeat after re-registration; a revoked session gets no alerts. |
 | **AND-03 · Message actions and composition** | Edit, redact, react, copy text/link, select across messages, mark unread and forward. Add formatted text, spoilers, code, `@`/`#`/emoji completion, typing indicators and slash commands. Preserve room drafts through process death. | Edit a reply without losing a draft or its parent, toggle a reaction, copy a selected passage, and confirm the result in Element. A picked mention notifies; plain text that spells a name does not. Warn before forwarding encrypted content to a plain room. |
 | **AND-04 · Get people into conversations** | Accept/decline room, DM and space invites; start encrypted one-to-one and group DMs; join by alias or Matrix link, browse the public directory, leave, block and unblock. | Starting from accounts with no shared rooms, one starts a DM on Android, the other accepts in Element, and both exchange encrypted text. An unknown room link previews before joining; declining an invite doesn’t join it. |

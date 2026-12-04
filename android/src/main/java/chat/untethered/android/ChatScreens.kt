@@ -187,6 +187,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     val current = chat.channels.firstOrNull { it.id == room.id } ?: room
     var draft by rememberSaveable { mutableStateOf("") }
     var replyId by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
     var uri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val context = LocalContext.current
     val picked by produceState<PickedFile?>(null, uri) {
@@ -230,7 +231,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         items(lines.size, key = { lines[lines.lastIndex - it].id }) { index ->
             val i = lines.lastIndex - index
             // A reverse-layout list reverses sibling placeables too; keep the date above its message.
-            Column { MessageRow(chat, lines[i], lines.getOrNull(i - 1)) { replyId = lines[i].eventId } }
+            val line = lines[i]
+            Column { MessageRow(chat, line, lines.getOrNull(i - 1), { viewing = line.id }) { replyId = line.eventId } }
         }
         item(key = "history-edge", contentType = "history") {
             HistoryEdge(chat.history, empty = false) { chat.loadOlder(room.id) }
@@ -267,6 +269,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             }
         }
     }
+    viewing?.let { id ->
+        val media = chat.lines.firstOrNull { it.id == id }?.media
+        val reader = chat.mediaReader
+        if (media != null && reader != null) key(id) { MediaViewer(reader, media) { viewing = null } }
+    }
 }
 
 @Composable private fun HistoryEdge(state: HistoryState, empty: Boolean, load: () -> Unit) {
@@ -291,7 +298,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, reply: () -> Unit) {
+@Composable private fun MessageRow(chat: ChatModel, line: ChatLine, previous: ChatLine?, openMedia: () -> Unit, reply: () -> Unit) {
     val stamp = remember(line.time) { localTime(line.time) }
     val newDay = remember(stamp, previous?.time) { previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate() }
     val header = newDay || line.quote != null || previous?.sender != line.sender || line.time - previous.time > 300_000
@@ -313,14 +320,9 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 Text(line.name, Modifier.weight(1f, fill = false), color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(remember(stamp) { stamp.format(clockFormat) }, color = Muted, fontSize = 11.sp)
             }
-            if (line.fileName != null) {
-                Row(Modifier.background(Side, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Kicker("FILE", BrandText)
-                    Text(line.fileName, color = Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (line.fileName != line.text) Text(line.text, style = MaterialTheme.typography.bodyLarge, color = Normal)
+            val reader = chat.mediaReader
+            if (line.media != null && reader != null) MediaCard(line.media, reader, openMedia)
+            if (line.media?.name != line.text) Text(line.text, style = MaterialTheme.typography.bodyLarge, color = Normal)
             if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             if (menu) DropdownMenu(expanded = true, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Reply") }, onClick = { menu = false; reply() })
