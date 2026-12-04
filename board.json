@@ -9,9 +9,9 @@
     "android",
     "docs/android.md"
    ],
-   "status": "review",
+   "status": "working",
    "title": "Native Android chat and session prototype",
-   "updated": "2026-12-04T11:13:11Z",
+   "updated": "2026-12-04T11:15:59Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "close-window-playback": {
