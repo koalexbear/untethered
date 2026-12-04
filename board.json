@@ -377,9 +377,9 @@
     "android/src/main/java/chat/untethered/android/ChatScreens.kt",
     "android/src/main/java/chat/untethered/android/MessageSearch.kt"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android private message search and mentions",
-   "updated": "2026-12-04T12:41:47Z",
+   "updated": "2026-12-04T12:53:46Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
