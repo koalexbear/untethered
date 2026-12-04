@@ -1,31 +1,5 @@
 {
  "claims": {
-  "AND-16": {
-   "branch": "android-chat-prototype",
-   "claimed": "2026-12-04T14:21:28Z",
-   "notes": [
-    {
-     "at": "2026-12-04T15:13:08Z",
-     "by": "android-chat-prototype",
-     "text": "AND-15: continuing group/quiet voice, participant controls and native Android/Linux interop on this branch."
-    },
-    {
-     "at": "2026-12-04T15:13:11Z",
-     "by": "android-chat-prototype",
-     "text": "[AND-15] shares android, docs/android-roadmap.md, docs/android.md: Same Android branch, extending current MatrixRTC controls for AND-15 and testing with the native Linux peer."
-    }
-   ],
-   "owner": "android-chat-prototype",
-   "paths": [
-    "android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Android consent-based screen sharing and stream viewing",
-   "updated": "2026-12-04T16:26:56Z",
-   "worktree": ".opencode/worktrees/android-chat-prototype"
-  },
   "close-window-playback": {
    "branch": "close-window-playback",
    "claimed": "2026-12-01T10:00:59Z",
@@ -1348,6 +1322,15 @@
    "owner": "android-chat-prototype",
    "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
    "title": "Android group calls, quiet room voice and participants"
+  },
+  {
+   "branch": "android-chat-prototype",
+   "claimed": "2026-12-04T14:21:28Z",
+   "finished": "2026-12-04T16:42:59Z",
+   "id": "AND-16",
+   "owner": "android-chat-prototype",
+   "result": "Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.",
+   "title": "Android consent-based screen sharing and stream viewing"
   }
  ]
 }
