@@ -1200,9 +1200,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "review",
+   "status": "working",
    "title": "Android consent-based screen sharing and stream viewing",
-   "updated": "2026-12-04T15:10:28Z",
+   "updated": "2026-12-04T15:12:33Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "android-chat-prototype": {
