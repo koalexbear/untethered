@@ -211,6 +211,11 @@ enum Msg {
     DialDm(bool),
     #[cfg(target_os = "linux")]
     JoinVoice,
+    #[cfg(target_os = "linux")]
+    TextVoice {
+        room: String,
+        join_only: bool,
+    },
     /// A voice channel clicked in the room list: open it and join its call.
     OpenVoice(String),
     #[cfg(target_os = "linux")]
@@ -1635,6 +1640,30 @@ impl App {
                         .is_some_and(|r| r.voice && r.encrypted) =>
             {
                 self.start_voice(self.selected.clone(), desktop_call::Target::Channel);
+            }
+            #[cfg(target_os = "linux")]
+            Msg::TextVoice { room, join_only }
+                if self.call.is_none()
+                    && self.inbox.ringing.is_none()
+                    && self.logged_in
+                    && self.verified
+                    && self.connected
+                    && self
+                        .live
+                        .list
+                        .get(&room)
+                        .is_some_and(rooms::Room::text_voice) =>
+            {
+                let task = self.update(Msg::Open(room.clone()));
+                self.start_voice(
+                    room,
+                    if join_only {
+                        desktop_call::Target::ActiveChannel
+                    } else {
+                        desktop_call::Target::Channel
+                    },
+                );
+                return task;
             }
             #[cfg(target_os = "linux")]
             Msg::EndCall => {

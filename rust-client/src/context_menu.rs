@@ -188,6 +188,10 @@ pub enum Entry {
     Unblock,
     CopyUserId,
     MarkRead,
+    #[cfg(target_os = "linux")]
+    StartVoiceChat,
+    #[cfg(target_os = "linux")]
+    JoinVoiceChat,
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     Notifications,
     /// The room's link preview switch (link_previews.rs), as it would turn.
@@ -236,6 +240,10 @@ impl Entry {
             Self::Unblock => "Unblock",
             Self::CopyUserId => "Copy User ID",
             Self::MarkRead => "Mark as Read",
+            #[cfg(target_os = "linux")]
+            Self::StartVoiceChat => "Start voice chat",
+            #[cfg(target_os = "linux")]
+            Self::JoinVoiceChat => "Join voice chat",
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Self::Notifications => "Notification Settings",
             Self::ShowLinkPreviews => "Show Link Previews",
@@ -265,6 +273,8 @@ impl Entry {
             | Self::Mention
             | Self::Message
             | Self::MarkRead => 0,
+            #[cfg(target_os = "linux")]
+            Self::StartVoiceChat | Self::JoinVoiceChat => 0,
             Self::Reply
             | Self::Forward
             | Self::Edit
@@ -759,6 +769,21 @@ impl App {
                 None => act(Event::MarkLatestRead(room.to_owned())),
             }),
         ));
+        #[cfg(target_os = "linux")]
+        if r.text_voice() && self.call.is_none() {
+            let join_only = !r.voice_users().is_empty();
+            items.push(item(
+                if join_only {
+                    Entry::JoinVoiceChat
+                } else {
+                    Entry::StartVoiceChat
+                },
+                (ready && self.inbox.ringing.is_none()).then(|| Msg::TextVoice {
+                    room: room.to_owned(),
+                    join_only,
+                }),
+            ));
+        }
         if r.dm
             && let Some(peer) = self.dm_peer(r)
         {

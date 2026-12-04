@@ -229,8 +229,12 @@ async fn summary(room: &Room) -> RoomSummary {
             .and_then(|m| m.avatar_url().map(ToString::to_string)),
         (None, None) => None,
     };
-    // A DM's too: a group DM's call shows who's in it (calls plan C3).
-    let call_members = if voice || dm {
+    let encrypted = room.encryption_state().is_encrypted();
+    // The SDK already tracks active calls in room info. Don't read extra
+    // state for every idle text channel on every sync.
+    let active_text_call =
+        cfg!(target_os = "linux") && encrypted && !room.is_space() && room.has_active_room_call();
+    let call_members = if voice || dm || active_text_call {
         call_members(room).await
     } else {
         Vec::new()
@@ -260,7 +264,7 @@ async fn summary(room: &Room) -> RoomSummary {
         voice,
         call_members,
         people,
-        encrypted: room.encryption_state().is_encrypted(),
+        encrypted,
         unread_messages: room.num_unread_messages(),
         unread_mentions: room.num_unread_mentions(),
         notifications,

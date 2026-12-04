@@ -67,6 +67,8 @@ pub enum Target {
         incoming: Option<crate::incoming::Offer>,
     },
     Channel,
+    /// Join from the text channel's live indicator; never start an empty call.
+    ActiveChannel,
     /// A group DM's call (calls plan C3), on the voice-room media path.
     /// Starting one rings the others, unless a call is running already
     /// (then this joins it) or the DM has more than [`GROUP_RING_LIMIT`]
@@ -427,7 +429,7 @@ impl crate::App {
         let group = !matches!(target, Target::Dm { .. });
         let peer = match &target {
             Target::Dm { peer, .. } => Some(peer.clone()),
-            Target::Channel | Target::Group { .. } => None,
+            Target::Channel | Target::ActiveChannel | Target::Group { .. } => None,
         };
         let video_peer = match &target {
             Target::Dm {
@@ -441,7 +443,7 @@ impl crate::App {
             .get(&room)
             .is_some_and(|r| !r.voice_users().is_empty());
         let label = match &target {
-            Target::Channel => "Joining voice…",
+            Target::Channel | Target::ActiveChannel => "Joining voice…",
             Target::Dm {
                 incoming: Some(_), ..
             }
@@ -475,7 +477,7 @@ impl crate::App {
             camera: CameraChoice::saved(self.voice.camera.as_ref()),
             // DMs watch the other person's screen share; voice rooms wait
             // for Watch Stream, as on Discord.
-            watching: Watching::new(!matches!(target, Target::Channel)),
+            watching: Watching::new(!matches!(target, Target::Channel | Target::ActiveChannel)),
             // Muted, deafened or on another device before joining: the
             // call starts that way.
             muted: self.local_audio.muted,
@@ -807,6 +809,17 @@ fn focus(list: &Value) -> Option<Url> {
         .filter(|t| t["type"] == "livekit")
         .find_map(|t| Url::parse(t["livekit_service_url"].as_str()?).ok())
 }
+fn shares_focus(member: &Value, service: &Url) -> bool {
+    crate::rooms::items(&member["content"]["foci_preferred"]).any(|f| {
+        f["type"] == "livekit"
+            && f["livekit_service_url"]
+                .as_str()
+                .and_then(|s| Url::parse(s).ok())
+                .is_some_and(|u| {
+                    u.as_str().trim_end_matches('/') == service.as_str().trim_end_matches('/')
+                })
+    })
+}
 pub(super) fn check_dm(state: &[Value], user: &str, peer: &str) -> Result<()> {
     let joined: Vec<_> = state
         .iter()
@@ -912,7 +925,7 @@ struct Media {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
     Dm,
-    Room,
+    Room { join_only: bool },
     GroupDm,
 }
 /// A call's session, and whom a group DM call it starts rings.
@@ -940,7 +953,12 @@ async fn prepare<S: CallSignal>(
             }
         }
         (Place::Dm, None) => return Err("Missing DM recipient."),
-        (Place::Room, _) => channel::check_room(&state, user)?,
+        (Place::Room { join_only }, _) => {
+            channel::check_room(&state, user)?;
+            if join_only && !state.iter().any(active_member) {
+                return Err("The voice chat has ended.");
+            }
+        }
         (Place::GroupDm, _) => {
             check_group_dm(&state, user)?;
             match incoming {
@@ -990,18 +1008,16 @@ async fn prepare<S: CallSignal>(
     let focus = service
         .filter(|s| allowed(s, "https", "http", local))
         .ok_or("No supported MatrixRTC LiveKit service advertised.")?;
-    if let Some(i) = incoming
-        && !state.iter().filter(|e| i.matches_member(e)).any(|e| {
-            crate::rooms::items(&e["content"]["foci_preferred"]).any(|f| {
-                f["type"] == "livekit"
-                    && f["livekit_service_url"]
-                        .as_str()
-                        .and_then(|s| Url::parse(s).ok())
-                        .is_some_and(|u| {
-                            u.as_str().trim_end_matches('/') == focus.as_str().trim_end_matches('/')
-                        })
-            })
-        })
+    if incoming.is_some_and(|i| {
+        !state
+            .iter()
+            .any(|e| i.matches_member(e) && shares_focus(e, &focus))
+    }) || (matches!(place, Place::Room { join_only: true })
+        && state
+            .iter()
+            .filter(|e| active_member(e))
+            .min_by_key(|e| created(e))
+            .is_some_and(|oldest| !shares_focus(oldest, &focus)))
     {
         return Err(
             "The caller is using another call server; multi-server calls are not supported yet.",
@@ -1017,7 +1033,7 @@ async fn prepare<S: CallSignal>(
         local,
     };
     (session.sfu, session.token) = authorize(w, &session).await?;
-    if incoming.is_none() {
+    if incoming.is_none() && !matches!(place, Place::Room { join_only: true }) {
         w.open_slot(&state).await?;
     }
     Ok((session, ring))
@@ -1069,7 +1085,14 @@ pub async fn run_with<S: CallSignal>(
         views,
     } = controls;
     let (place, dm_peer, incoming, video) = match &target {
-        Target::Channel => (Place::Room, None, None, false),
+        Target::Channel | Target::ActiveChannel => (
+            Place::Room {
+                join_only: matches!(target, Target::ActiveChannel),
+            },
+            None,
+            None,
+            false,
+        ),
         Target::Dm {
             peer,
             incoming,
@@ -1131,7 +1154,7 @@ pub async fn run_with<S: CallSignal>(
                 )
                 .await
             }
-            Place::Room | Place::GroupDm => {
+            Place::Room { .. } | Place::GroupDm => {
                 let dm = (place == Place::GroupDm).then_some(channel::GroupDm { ring, video });
                 channel::joined(
                     &mut w,
@@ -2097,6 +2120,39 @@ mod tests {
         let _ = app.update(crate::Msg::Open("!other".into()));
         let _ = app.update(crate::Msg::Open("!call".into()));
         assert!(!app.call.as_ref().unwrap().stage_open);
+    }
+
+    #[test]
+    fn text_channel_opens_chat_and_its_menu_starts_a_quiet_call() {
+        use crate::context_menu::Entry;
+        let (commands, backend) = async_channel::unbounded();
+        let mut app = crate::App::new(commands);
+        app.logged_in = true;
+        app.verified = true;
+        app.connected = true;
+        let room = "!general";
+        app.live.list.insert(
+            room.into(),
+            crate::rooms::Room {
+                encrypted: true,
+                has_metadata: true,
+                ..Default::default()
+            },
+        );
+        let _ = app.update(crate::Msg::Open(room.into()));
+        assert!(app.call.is_none());
+        let _ = app.update(crate::Msg::Open("!other".into()));
+        let start = app
+            .channel_items(room)
+            .into_iter()
+            .find(|i| i.entry == Entry::StartVoiceChat)
+            .unwrap();
+        let _ = app.update(start.msg.unwrap());
+        assert_eq!(app.selected, room);
+        assert!(!app.call.unwrap().stage_open);
+        assert!(std::iter::from_fn(|| backend.try_recv().ok()).any(|cmd| matches!(
+            cmd, crate::backend::Command::Voice { room: r, target: Target::Channel, .. } if r == room
+        )));
     }
 
     #[test]

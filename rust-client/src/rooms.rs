@@ -192,7 +192,13 @@ impl Room {
     pub fn group_dm(&self) -> bool {
         self.dm && self.dm_peer.is_none() && !self.voice && !self.space
     }
-    /// Who is in the room's call: a voice room's, or a DM's.
+    /// An ordinary text channel where the Linux client supports room calls.
+    #[cfg(target_os = "linux")]
+    pub fn text_voice(&self) -> bool {
+        self.encrypted && !self.space && !self.voice && !self.dm
+    }
+
+    /// Who is in the room's call, counting a person on two devices once.
     #[cfg(target_os = "linux")]
     pub fn voice_users(&self) -> BTreeSet<&str> {
         let now = crate::desktop_call::now();
@@ -202,11 +208,10 @@ impl Room {
             .map(|(user, _)| user.as_str())
             .collect()
     }
-    /// `e` is a call member state event in client-server format, from a
-    /// voice room or a DM.
+    /// `e` is a call member state event in client-server format.
     #[cfg(target_os = "linux")]
     pub fn voice_state(&mut self, e: &Value) {
-        if !(self.voice || self.dm) || e["type"] != untethered_iced::rtc_membership::EVENT_TYPE {
+        if e["type"] != untethered_iced::rtc_membership::EVENT_TYPE {
             return;
         }
         let Some(key) = e["state_key"].as_str() else {
@@ -225,8 +230,7 @@ impl Room {
                 .insert(key.into(), (user.into(), expires));
         }
     }
-    /// All of a voice room's or DM's call memberships, as the engine's
-    /// store holds them.
+    /// All of a room's call memberships, as the engine's store holds them.
     #[cfg(target_os = "linux")]
     pub fn replace_voice_members(&mut self, events: &[Value]) {
         self.voice_members.clear();

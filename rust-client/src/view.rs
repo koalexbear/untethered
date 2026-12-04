@@ -1208,6 +1208,32 @@ impl App {
         let mut entry = row![leading, label]
             .spacing(if r.dm { 12 } else { 6 })
             .align_y(Center);
+        #[cfg(target_os = "linux")]
+        if r.text_voice() {
+            let users = r.voice_users();
+            if !users.is_empty() {
+                let mut names = users
+                    .iter()
+                    .take(5)
+                    .map(|id| r.display(id))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if users.len() > 5 {
+                    names.push_str(&format!(" +{}", users.len() - 5));
+                }
+                let hint = format!("In voice: {names}");
+                entry = entry.push(crate::qa_layout::tag(
+                    format!("text-voice:{id}"),
+                    "",
+                    hint.clone(),
+                    icons::with_tip(
+                        icon(Icon::Speaker, 16., pal().positive),
+                        hint,
+                        tooltip::Position::Right,
+                    ),
+                ));
+            }
+        }
         let mentions = if !r.unread {
             0
         } else if r.dm {
@@ -1565,7 +1591,8 @@ impl App {
             column![
                 text(match (c.group, r.dm) {
                     (true, true) => "GROUP CALL",
-                    (true, false) => "VOICE CHANNEL",
+                    (true, false) if r.voice => "VOICE CHANNEL",
+                    (true, false) => "VOICE CHAT",
                     (false, _) => "DIRECT CALL",
                 })
                 .size(11)
@@ -2156,20 +2183,29 @@ impl App {
             && self.verified
             && self.connected
             && self.inbox.ringing.is_none()
-            && let Some(r) =
-                room.filter(|r| r.encrypted && (r.voice || r.dm_peer.is_some() || r.group_dm()))
+            && let Some(r) = room.filter(|r| r.encrypted && !r.space)
         {
-            if r.group_dm() && !r.voice_users().is_empty() {
-                // A group DM's call is running without you: join it, as on
-                // Discord (calls plan C3).
+            let active = r.voice_users().len();
+            if active > 0 && (r.group_dm() || r.text_voice()) {
+                let (label, action) = if r.text_voice() {
+                    (
+                        format!("{active} in voice · Join"),
+                        Msg::TextVoice {
+                            room: self.selected.clone(),
+                            join_only: true,
+                        },
+                    )
+                } else {
+                    ("Join call".to_owned(), Msg::DialDm(false))
+                };
                 tools = tools.push(crate::qa_layout::tag(
                     "join-call",
                     "",
-                    "Join call",
+                    label.clone(),
                     button(
                         row![
                             icon(Icon::Phone, 16., Color::WHITE),
-                            text("Join call").size(14).font(BOLD)
+                            text(label).size(14).font(BOLD)
                         ]
                         .spacing(6)
                         .align_y(Center),
@@ -2188,7 +2224,7 @@ impl App {
                         border: Border::default().rounded(4),
                         ..Default::default()
                     })
-                    .on_press(Msg::DialDm(false)),
+                    .on_press(action),
                 ));
             } else if r.voice {
                 tools = tools.push(self.ptt_control()).push(
@@ -2209,7 +2245,7 @@ impl App {
                         })
                         .on_press(Msg::JoinVoice),
                 );
-            } else {
+            } else if r.dm {
                 tools = tools
                     .push(icon_button(
                         Icon::Phone,

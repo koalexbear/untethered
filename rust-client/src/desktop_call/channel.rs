@@ -77,16 +77,19 @@ pub(super) fn check_room(state: &[Value], user: &str) -> Result<()> {
             .iter()
             .find(|e| e["type"] == kind && e["state_key"] == "")
     };
-    if !has("m.room.create").is_some_and(|e| e["content"]["type"] == crate::rooms::VOICE_ROOM)
-        || !has("m.room.encryption")
-            .is_some_and(|e| e["content"]["algorithm"] == "m.megolm.v1.aes-sha2")
+    if !has("m.room.create").is_some_and(|e| {
+        e["content"].is_object()
+            && (e["content"].get("type").is_none()
+                || e["content"]["type"] == crate::rooms::VOICE_ROOM)
+    }) || !has("m.room.encryption")
+        .is_some_and(|e| e["content"]["algorithm"] == "m.megolm.v1.aes-sha2")
         || !state.iter().any(|e| {
             e["type"] == "m.room.member"
                 && e["state_key"] == user
                 && e["content"]["membership"] == "join"
         })
     {
-        return Err("Join an encrypted voice room before connecting.");
+        return Err("Join an encrypted text or voice channel before connecting.");
     }
     Ok(())
 }
@@ -112,12 +115,7 @@ fn roster(state: &[Value], local: &str, service: &Url) -> Recipients {
                 || device.is_empty()
                 || device == "*"
                 || e["state_key"] != format!("_{user}_{device}_m.call")
-                || !crate::rooms::items(&c["foci_preferred"]).any(|f| {
-                    f["type"] == "livekit"
-                        && f["livekit_service_url"].as_str().is_some_and(|u| {
-                            u.trim_end_matches('/') == service.as_str().trim_end_matches('/')
-                        })
-                })
+                || !shares_focus(e, service)
             {
                 return None;
             }

@@ -217,6 +217,16 @@ actual call controls and measure audio through isolated Linux devices.
 
 ## Group calls and voice rooms
 
+**Linux text channels (experimental):** Opening an encrypted text channel
+always opens its chat. If someone starts a voice chat there, including from
+Element, a speaker icon appears beside the channel name. Hover over it to see
+who's talking together, or choose **3 in voice · Join** (the count varies)
+in the chat header to join. To start one, right-click the channel and choose
+**Start voice chat**. It doesn't ring the room. You can keep reading and
+typing, mute or disconnect from the sidebar, or click the call's room name
+there to expand it. The indicator disappears when the last person leaves.
+The same homeserver and room permission requirements as voice channels apply.
+
 **Linux group DM calls (experimental):** In a group DM (a DM with several
 people, as **New message** starts), the phone and camera icons start a call
 and ring everyone else, in Untethered and in Element: the same card and

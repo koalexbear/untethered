@@ -233,12 +233,9 @@ def test_group_dm(tmp, hs, name, root, backend, seed, http, secret):
             raise
 
 
-def test_group_dm_element(tmp, hs, name, jwt, root, backend, seed, http, service):
-    """One direction with Element (calls plan C3): Alice's Linux desktop calls
-    a group DM of Alice, Bob in Element Web and Carol, who never answers.
-    Bob's Element must ring (its incoming call toast and ringtone), from our
-    ring's content alone, and join; then each side decodes the other's tone.
-    When Bob hangs up, Alice's call carries on, as a voice room's would."""
+def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, service, *, text_room):
+    """Two-way audio with Element: Alice rings the group DM, or Bob starts
+    a voice chat in an ordinary text channel and Alice explicitly joins."""
     import array
     import base64
     import hashlib
@@ -272,15 +269,16 @@ def test_group_dm_element(tmp, hs, name, jwt, root, backend, seed, http, service
         http("PUT", hs+"/_matrix/client/v3/profile/"+quote(user, safe="")+"/displayname",
              headers=hdr, json={"displayname": label})
     room = http("POST", hs+"/_matrix/client/v3/createRoom", headers=ahdr, json={
-        "name": "Huddle", "preset": "trusted_private_chat", "is_direct": True, "invite": [bob, carol],
+        "name": "Huddle", "preset": "trusted_private_chat", "is_direct": not text_room, "invite": [bob, carol],
         "initial_state": [{"type": "m.room.encryption", "state_key": "",
                            "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]}).json()["room_id"]
     api = hs+"/_matrix/client/v3/rooms/"+quote(room, safe="")
     for hdr in headers[1:]:
         http("POST", api+"/join", headers=hdr, json={})
-    for me, hdr in zip(users, headers):
-        http("PUT", hs+"/_matrix/client/v3/user/"+quote(me, safe="")+"/account_data/m.direct",
-             headers=hdr, json={u: [room] for u in users if u != me})
+    if not text_room:
+        for me, hdr in zip(users, headers):
+            http("PUT", hs+"/_matrix/client/v3/user/"+quote(me, safe="")+"/account_data/m.direct",
+                 headers=hdr, json={u: [room] for u in users if u != me})
 
     def members():
         return sorted(e["sender"] for e in http("GET", api+"/state", headers=ahdr).json()
@@ -336,7 +334,7 @@ def test_group_dm_element(tmp, hs, name, jwt, root, backend, seed, http, service
 
         def widget():
             return next((f for f in page.frames if urlsplit(f.url).path.startswith("/widgets/element-call/")), None)
-        try:
+        def join_group_dm():
             desk.click("voice")
             toast = page.locator(".mx_IncomingCallToast_content")
             toast.get_by_text("Incoming voice call", exact=True).wait_for(timeout=25000)
@@ -354,6 +352,33 @@ def test_group_dm_element(tmp, hs, name, jwt, root, backend, seed, http, service
                   "incoming voice call toast for Huddle and started Element's ringtone.", flush=True)
 
             toast.get_by_role("button", name="Join", exact=True).click()
+
+        def open_text_call():
+            # Element 1.12 labels its single call action in rooms with more
+            # than two members "Video call". It's the same room-wide session.
+            page.get_by_role("button", name="Video call", exact=True).click(timeout=15000)
+            def started():
+                w = widget()
+                if w:
+                    join = w.get_by_role("button", name=re.compile(r"^(Start call|Join call|Enter call|Join)$", re.I))
+                    if join.count() and join.first.is_visible():
+                        join.first.click(timeout=2000)
+                return roster() == [bob]
+            wait_for("Bob started the text channel's call in Element", started, 30)
+            row = desk.layout.wait("text-voice:"+room)
+            assert "Bob" in desk.layout.get("text-voice:"+room)["tip"]
+            desk.press(*row)
+            assert members() == [bob] and not desk.layout.get("incoming-card")
+            join = desk.layout.wait("join-call")
+            assert "1 in voice" in desk.layout.text("join-call")
+            evidence([desk], "text-room-join")
+            desk.press(*join)
+
+        try:
+            if text_room:
+                open_text_call()
+            else:
+                join_group_dm()
             wait_for("Alice and Bob in the call", lambda: roster() == sorted([alice, bob]), 25)
             if element_microphone(page, bob, secret):
                 print("Element Call had joined without publishing its microphone; switching it off and on published it.",
@@ -378,9 +403,17 @@ def test_group_dm_element(tmp, hs, name, jwt, root, backend, seed, http, service
                       for p in sfu_participants(secret)}
             assert tracks == {alice: ["GCM"], bob: ["GCM"]}, tracks
             wait_for("Alice's call answered", lambda: not desk.layout.get("call-strip"), 8)
-            evidence([desk], "group-dm-element-call")
-            print(f"Bob joined from Element's toast: Element decoded the desktop's {TONES[0]} Hz and the desktop's "
-                  f"speaker {TONES[1]} Hz from Element; two GCM microphones at the SFU.", flush=True)
+            evidence([desk], "text-room-voice" if text_room else "group-dm-element-call")
+            print(f"Element decoded the desktop's {TONES[0]} Hz and the desktop's "
+                   f"speaker {TONES[1]} Hz from Element; two GCM microphones at the SFU.", flush=True)
+            if text_room:
+                assert not desk.layout.get("stage-tile:"+bob)
+                desk.press(650, 718)
+                desk.cmd("xdotool", "windowfocus", desk.win, "type", "Still chatting in Huddle")
+                desk.cmd("xdotool", "key", "Return")
+                wait_for("Element decrypts the message sent while in voice", lambda: page.evaluate(
+                    """r=>window.mxMatrixClientPeg.get().getRoom(r).getLiveTimeline().getEvents()
+                    .some(e=>e.getContent().body==='Still chatting in Huddle')""", room), 20)
 
             w.get_by_role("button", name="End call", exact=True).click(timeout=8000)
             wait_for("Bob left", lambda: members() == [alice], 20)
@@ -389,6 +422,20 @@ def test_group_dm_element(tmp, hs, name, jwt, root, backend, seed, http, service
             desk.click("leave")
             wait_for("no call memberships", lambda: not members(), 20)
             print("Bob hung up in Element; Alice's call carried on, as a voice room's does, until she left.", flush=True)
+            if text_room:
+                wait_for("idle text channel", lambda: not desk.layout.get("text-voice:"+room)
+                         and not desk.layout.get("join-call"), 12)
+                x, y = next((x, y) for w, x, y in desk.words() if w == "huddle" and x < 310)
+                desk.right_press(x, y)
+                desk.press(*desk.layout.wait("menu-start-voice-chat"))
+                wait_for("Element sees Alice's new voice chat", lambda: roster() == [alice], 25)
+                desk.layout.wait("text-voice:"+room)
+                assert not any(e["type"] == RING and e["sender"] == alice for e in call_events(log))
+                assert not ring_started.is_set() and not page.locator(".mx_IncomingCallToast_content").is_visible()
+                desk.click("leave")
+                wait_for("Alice's quiet call ended", lambda: not roster() and not desk.layout.get("text-voice:"+room), 20)
+                print("Text channel: joining left the composer open; Element received Alice's message. "
+                      "Starting from the channel menu sent no ring, and leaving cleared the indicator.", flush=True)
         except Exception:
             print("Desktop labels:", [w for w, _, _ in desk.words()], desk.layout.missing(), flush=True)
             print("Element roster:", roster(), "toast:", page.locator(".mx_IncomingCallToast_content").all_text_contents(),
