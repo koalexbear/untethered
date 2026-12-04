@@ -5,7 +5,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| vaapi-share-frames | Correct VA-API frame uploads and keyframe reporting for screen shares | vaapi-share-frames | `vaapi-share-frames` | review | 2026-12-04T08:38:20Z | `rust-client/vendor/webrtc-sys/build.rs`, `rust-client/vendor/webrtc-sys/src/vaapi`, `scripts/qa_vaapi_frames.cpp` |
+| vaapi-share-frames | Correct VA-API frame uploads and keyframe reporting for screen shares | vaapi-share-frames | `vaapi-share-frames` | review | 2026-12-04T08:38:22Z | `rust-client/vendor/webrtc-sys/build.rs`, `rust-client/vendor/webrtc-sys/src/vaapi`, `scripts/qa_vaapi_frames.cpp` |
 
 ## Done
 

@@ -44,7 +44,13 @@
   "vaapi-share-frames": {
    "branch": "vaapi-share-frames",
    "claimed": "2026-12-04T08:29:15Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-04T08:38:22Z",
+     "by": "vaapi-share-frames",
+     "text": "2642626: baseline failed byte comparison on padded I420 and the picture-order wrap test; patch passed both, plus periodic/requested IDR and retry checks. The host has no AMD GPU, so the reported stream still needs hardware confirmation."
+    }
+   ],
    "owner": "vaapi-share-frames",
    "paths": [
     "rust-client/vendor/webrtc-sys/build.rs",
@@ -53,7 +59,7 @@
    ],
    "status": "review",
    "title": "Correct VA-API frame uploads and keyframe reporting for screen shares",
-   "updated": "2026-12-04T08:38:20Z",
+   "updated": "2026-12-04T08:38:22Z",
    "worktree": ".opencode/worktrees/vaapi-share-frames"
   }
  },
