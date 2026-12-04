@@ -995,6 +995,11 @@
      "at": "2026-12-04T14:07:56Z",
      "by": "android-chat-prototype",
      "text": "Follow-up QA reproduced a stale invited row immediately after a confirmed revoke. Refresh from authoritative member state in the admin screen."
+    },
+    {
+     "at": "2026-12-04T14:21:20Z",
+     "by": "android-chat-prototype",
+     "text": "AND-14 and AND-16: Android call lifecycle, MatrixRTC media and screen sharing in the existing Android branch."
     }
    ],
    "owner": "android-chat-prototype",
@@ -1005,7 +1010,7 @@
    ],
    "status": "review",
    "title": "Manage Android rooms, channel permissions and moderation",
-   "updated": "2026-12-04T14:10:17Z",
+   "updated": "2026-12-04T14:21:20Z",
    "worktree": ".opencode/worktrees/android-chat-prototype"
   },
   "AND-13": {
