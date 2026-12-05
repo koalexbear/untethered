@@ -91,9 +91,9 @@
    "paths": [
     "docs/android-roadmap.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Verify physical Pixel call routes, camera, lock screen and network recovery",
-   "updated": "2026-12-05T18:44:20Z",
+   "updated": "2026-12-05T18:59:24Z",
    "worktree": ".opencode/worktrees/pixel-call-qa"
   }
  },
