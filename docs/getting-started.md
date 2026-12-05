@@ -108,18 +108,30 @@ docker run -d --name untethered-web --restart unless-stopped \
   -p 127.0.0.1:8080:80 untethered-web
 ```
 
-Open `http://127.0.0.1:8080` for local testing. For a public demo, configure your
-HTTPS reverse proxy to serve a dedicated hostname from the root path (`/`) and
-forward requests to `http://127.0.0.1:8080`. Keep that hostname stable so
-returning browsers can find their existing Matrix session and encryption keys.
+Open `http://127.0.0.1:8080` for local testing.
 
-For example, point `demo.example.com` at the VPS and use this Caddyfile entry:
+For a public demo with Traefik running in Docker, point `demo.example.com`
+at the VPS. This example assumes Traefik has the Docker provider enabled,
+uses a shared Docker network called `proxy`, listens for HTTPS on the
+`websecure` entrypoint and has a certificate resolver named `letsencrypt`.
+Replace those values with the ones from your Traefik setup. For this
+deployment, use the following command in place of the local test command.
 
-```caddyfile
-demo.example.com {
-    reverse_proxy 127.0.0.1:8080
-}
+```sh
+docker run -d --name untethered-web --restart unless-stopped \
+  --network proxy \
+  --label traefik.enable=true \
+  --label traefik.docker.network=proxy \
+  --label 'traefik.http.routers.untethered-web.rule=Host(`demo.example.com`)' \
+  --label traefik.http.routers.untethered-web.entrypoints=websecure \
+  --label traefik.http.routers.untethered-web.tls.certresolver=letsencrypt \
+  --label traefik.http.services.untethered-web.loadbalancer.server.port=80 \
+  untethered-web
 ```
+
+Open `https://demo.example.com/`. Traefik reaches Nginx over the shared
+Docker network. Keep the hostname stable so returning browsers can find
+their existing Matrix session and encryption keys.
 
 The image serves the client, including its worker and browser sign-in callback.
 The browser connects directly to the chosen Matrix homeserver, which needs
