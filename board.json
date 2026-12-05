@@ -82,19 +82,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "pixel-call-qa": {
-   "branch": "pixel-call-qa",
-   "claimed": "2026-12-05T18:44:20Z",
-   "notes": [],
-   "owner": "pixel-call-qa",
-   "paths": [
-    "docs/android-roadmap.md"
-   ],
-   "status": "review",
-   "title": "Verify physical Pixel call routes, camera, lock screen and network recovery",
-   "updated": "2026-12-05T18:59:24Z",
-   "worktree": ".opencode/worktrees/pixel-call-qa"
   }
  },
  "done": [
@@ -1384,6 +1371,15 @@
    "owner": "android-parity-finish",
    "result": "Merged into origin/main as b45a44d; Android preview 0.1-dev.14.",
    "title": "Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade"
+  },
+  {
+   "branch": "pixel-call-qa",
+   "claimed": "2026-12-05T18:44:20Z",
+   "finished": "2026-12-05T19:24:58Z",
+   "id": "pixel-call-qa",
+   "owner": "pixel-call-qa",
+   "result": "Merged into origin/main as 8ddda32; physical Pixel call QA results in docs/android-roadmap.md.",
+   "title": "Verify physical Pixel call routes, camera, lock screen and network recovery"
   }
  ]
 }
