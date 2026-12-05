@@ -82,6 +82,19 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "pixel-call-qa": {
+   "branch": "pixel-call-qa",
+   "claimed": "2026-12-05T18:44:20Z",
+   "notes": [],
+   "owner": "pixel-call-qa",
+   "paths": [
+    "docs/android-roadmap.md"
+   ],
+   "status": "working",
+   "title": "Verify physical Pixel call routes, camera, lock screen and network recovery",
+   "updated": "2026-12-05T18:44:20Z",
+   "worktree": ".opencode/worktrees/pixel-call-qa"
   }
  },
  "done": [
