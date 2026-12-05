@@ -325,6 +325,79 @@ mod tests {
 
     const WINDOW: Size = Size::new(1000., 800.);
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn moving_from_a_hover_row_to_a_quick_reaction_keeps_its_layout() {
+        use iced::advanced::{clipboard, renderer::Headless};
+        use iced::widget::{Space, button, column, container};
+        use iced_runtime::UserInterface;
+
+        let mut renderer = Renderer::new(Default::default(), 16.into(), Some("tiny-skia"))
+            .await
+            .unwrap();
+        let space = |w, h| Space::new().width(w).height(h);
+
+        for via_toolbar in [false, true] {
+            let row = super::super::hover::row(
+                space(300, 60),
+                Space::new(),
+                Some(space(80, 32).into()),
+                false,
+                None,
+                16.,
+            );
+            let like = button("👍").on_press(Msg::ReactionInput("👍".into()));
+            let picker = |anchor| {
+                popover(
+                    anchor,
+                    Some(container(like).into()),
+                    Place::Below,
+                    Msg::Escape,
+                )
+            };
+            // The toolbar can disappear on the picker's own row, or on a
+            // neighboring row as the pointer crosses into the popup.
+            let (root, like_y): (El<'_>, _) = if via_toolbar {
+                (picker(row), 75.)
+            } else {
+                (column![row, picker(space(300, 40).into())].into(), 115.)
+            };
+            let mut ui = UserInterface::build(root, WINDOW, Default::default(), &mut renderer);
+            let mut messages = Vec::new();
+            let mut frame = |point, event| {
+                let cursor = mouse::Cursor::Available(point);
+                ui.update(
+                    &[event],
+                    cursor,
+                    &mut renderer,
+                    &mut clipboard::Null,
+                    &mut messages,
+                );
+                ui.draw(&mut renderer, &Theme::Dark, &Default::default(), cursor);
+            };
+            let redraw = || {
+                Event::Window(iced::window::Event::RedrawRequested(
+                    iced::time::Instant::now(),
+                ))
+            };
+            frame(Point::new(20., 45.), redraw());
+            if via_toolbar {
+                frame(Point::new(250., 8.), redraw());
+            }
+            let like = Point::new(15., like_y);
+            frame(like, redraw());
+            frame(
+                like,
+                Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            );
+            frame(
+                like,
+                Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)),
+            );
+            assert!(matches!(messages.as_slice(), [Msg::ReactionInput(key)] if key == "👍"));
+        }
+    }
+
     #[test]
     fn it_opens_below_and_flips_above_near_the_bottom() {
         let button = Rectangle::new(Point::new(100., 200.), Size::new(30., 24.));

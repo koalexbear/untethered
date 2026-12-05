@@ -254,6 +254,9 @@ impl<Message> Widget<Message, Theme, Renderer> for Row<'_, Message> {
             state.lower();
         }
         if was != state.active() {
+            // Adding or removing the toolbar changes which overlay each
+            // layout belongs to. A redraw alone reuses the old layouts.
+            shell.invalidate_layout();
             shell.request_redraw();
         }
         self.base.as_widget_mut().update(
@@ -376,7 +379,11 @@ impl<Message> overlay::Overlay<Message, Theme, Renderer> for Toolbar<'_, '_, Mes
     ) {
         let over = cursor.is_over(layout.bounds());
         if over != self.state.over_float {
+            let was = self.state.active();
             self.state.over_float = over;
+            if was != self.state.active() {
+                shell.invalidate_layout();
+            }
             shell.request_redraw();
         }
         let inverse = self.transformation.inverse();
