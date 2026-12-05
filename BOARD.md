@@ -6,10 +6,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| fix-reaction-popover | Fix reaction picker overlay layout crash | fix-reaction-popover | `fix-reaction-popover` | review | 2026-12-05T19:57:50Z | `rust-client/src/view/hover.rs`, `rust-client/src/view/popover.rs` |
 
 ## Done
 
+- 2026-12-05 **fix-reaction-popover** Fix reaction picker overlay layout crash (fix-reaction-popover): Merged and verified on origin/main as 82128c7.
 - 2026-12-05 **pixel-call-qa** Verify physical Pixel call routes, camera, lock screen and network recovery (pixel-call-qa): Merged into origin/main as 8ddda32; physical Pixel call QA results in docs/android-roadmap.md.
 - 2026-12-04 **android-parity-finish** Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade (android-parity-finish): Merged into origin/main as b45a44d; Android preview 0.1-dev.14.
 - 2026-12-04 **android-share-marks** Android interoperable touch annotations on screen shares (AND-16 follow-up) (android-share-marks): Merged into origin/main as e6a2506; Android preview 0.1-dev.13.
@@ -39,4 +39,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-01 **S2** Account management: sign out everywhere (codex-account): Landed as 3ce474380718f40f8458f540b4e442f813ea49c6. Alex verified sign-out everywhere with SSO and laptop verification from phone. Synapse, desktop confirmation and cancel, Rust tests, Clippy, Windows and WebAssembly passed.
 - 2026-12-01 **dm-peer-audio** Expose the other caller’s audio controls in direct-call settings and the DM sidebar (dm-peer-audio): merged as 46e5490 and verified on origin/main
 - 2026-12-01 **peer-voice-processing** Per-participant listener-side noise suppression and automatic gain for Linux calls (peer-voice-processing): merged as a548d45 and verified on origin/main
-- 2026-12-01 **threads-timeline** Collapse threads in the chat timeline (#8) (codex-threads): Landed as 82a3630e59dc686173d5be1eb963f537dea67ea1; issue #8 and roadmap updated. Rust tests, Clippy, Windows, WebAssembly, Synapse, and desktop QA passed.

@@ -82,26 +82,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "fix-reaction-popover": {
-   "branch": "fix-reaction-popover",
-   "claimed": "2026-12-05T19:50:36Z",
-   "notes": [
-    {
-     "at": "2026-12-05T19:57:50Z",
-     "by": "fix-reaction-popover",
-     "text": "Ready at 82128c7. Reproduced the exact Dec 5 failure and the Dec 4 container panic on its original build. Both regression paths pass. Live KWin/Synapse: clicked \ud83d\udc4d to add, remove, and add again; server counts 1/0/1 on the intended post. UX fixture, cargo fmt, clippy, tests, wasm and Windows checks passed."
-    }
-   ],
-   "owner": "fix-reaction-popover",
-   "paths": [
-    "rust-client/src/view/hover.rs",
-    "rust-client/src/view/popover.rs"
-   ],
-   "status": "review",
-   "title": "Fix reaction picker overlay layout crash",
-   "updated": "2026-12-05T19:57:50Z",
-   "worktree": ".opencode/worktrees/fix-reaction-popover"
   }
  },
  "done": [
@@ -1400,6 +1380,15 @@
    "owner": "pixel-call-qa",
    "result": "Merged into origin/main as 8ddda32; physical Pixel call QA results in docs/android-roadmap.md.",
    "title": "Verify physical Pixel call routes, camera, lock screen and network recovery"
+  },
+  {
+   "branch": "fix-reaction-popover",
+   "claimed": "2026-12-05T19:50:36Z",
+   "finished": "2026-12-05T21:46:14Z",
+   "id": "fix-reaction-popover",
+   "owner": "fix-reaction-popover",
+   "result": "Merged and verified on origin/main as 82128c7.",
+   "title": "Fix reaction picker overlay layout crash"
   }
  ]
 }
