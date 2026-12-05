@@ -86,7 +86,13 @@
   "fix-reaction-popover": {
    "branch": "fix-reaction-popover",
    "claimed": "2026-12-05T19:50:36Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-05T19:57:50Z",
+     "by": "fix-reaction-popover",
+     "text": "Ready at 82128c7. Reproduced the exact Dec 5 failure and the Dec 4 container panic on its original build. Both regression paths pass. Live KWin/Synapse: clicked \ud83d\udc4d to add, remove, and add again; server counts 1/0/1 on the intended post. UX fixture, cargo fmt, clippy, tests, wasm and Windows checks passed."
+    }
+   ],
    "owner": "fix-reaction-popover",
    "paths": [
     "rust-client/src/view/hover.rs",
@@ -94,7 +100,7 @@
    ],
    "status": "review",
    "title": "Fix reaction picker overlay layout crash",
-   "updated": "2026-12-05T19:57:48Z",
+   "updated": "2026-12-05T19:57:50Z",
    "worktree": ".opencode/worktrees/fix-reaction-popover"
   }
  },
