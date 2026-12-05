@@ -82,6 +82,20 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "fix-reaction-popover": {
+   "branch": "fix-reaction-popover",
+   "claimed": "2026-12-05T19:50:36Z",
+   "notes": [],
+   "owner": "fix-reaction-popover",
+   "paths": [
+    "rust-client/src/view/hover.rs",
+    "rust-client/src/view/popover.rs"
+   ],
+   "status": "working",
+   "title": "Fix reaction picker overlay layout crash",
+   "updated": "2026-12-05T19:50:36Z",
+   "worktree": ".opencode/worktrees/fix-reaction-popover"
   }
  },
  "done": [
