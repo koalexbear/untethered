@@ -94,7 +94,7 @@
    ],
    "status": "working",
    "title": "Fix reaction picker overlay layout crash",
-   "updated": "2026-12-05T19:50:36Z",
+   "updated": "2026-12-05T19:57:20Z",
    "worktree": ".opencode/worktrees/fix-reaction-popover"
   }
  },
