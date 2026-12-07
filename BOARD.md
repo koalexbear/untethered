@@ -6,10 +6,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| sticker-hold-preview | Preview a sticker on left-click hold in the composer picker | sticker-hold-preview | `sticker-hold-preview` | review | 2026-12-07T08:47:12Z | `rust-client/src/emotes.rs`, `rust-client/src/view/emotes.rs`, `rust-client/src/view/emotes/sticker.rs`, `scripts/qa_emotes.py` |
 
 ## Done
 
+- 2026-12-07 **sticker-hold-preview** Preview a sticker on left-click hold in the composer picker (sticker-hold-preview): Merged and verified on origin/main as a102d21.
 - 2026-12-05 **fix-reaction-popover** Fix reaction picker overlay layout crash (fix-reaction-popover): Merged and verified on origin/main as 82128c7.
 - 2026-12-05 **pixel-call-qa** Verify physical Pixel call routes, camera, lock screen and network recovery (pixel-call-qa): Merged into origin/main as 8ddda32; physical Pixel call QA results in docs/android-roadmap.md.
 - 2026-12-04 **android-parity-finish** Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade (android-parity-finish): Merged into origin/main as b45a44d; Android preview 0.1-dev.14.
@@ -39,4 +39,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-01 **share-annotations** Screen share click pings, heatmaps and fading drawing tools with a personal opt-out (share-annotations): Fast-forwarded main to aaec614 and verified on origin/main. Three-client and direct-call annotation QA, Rust tests, formatting, Clippy, Windows and WebAssembly checks passed.
 - 2026-12-01 **S2** Account management: sign out everywhere (codex-account): Landed as 3ce474380718f40f8458f540b4e442f813ea49c6. Alex verified sign-out everywhere with SSO and laptop verification from phone. Synapse, desktop confirmation and cancel, Rust tests, Clippy, Windows and WebAssembly passed.
 - 2026-12-01 **dm-peer-audio** Expose the other caller’s audio controls in direct-call settings and the DM sidebar (dm-peer-audio): merged as 46e5490 and verified on origin/main
-- 2026-12-01 **peer-voice-processing** Per-participant listener-side noise suppression and automatic gain for Linux calls (peer-voice-processing): merged as a548d45 and verified on origin/main

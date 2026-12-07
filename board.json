@@ -82,33 +82,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "sticker-hold-preview": {
-   "branch": "sticker-hold-preview",
-   "claimed": "2026-12-07T08:36:42Z",
-   "notes": [
-    {
-     "at": "2026-12-07T08:45:41Z",
-     "by": "sticker-hold-preview",
-     "text": "a102d21 ready for review. In private KWin, a held sticker enlarged to 200 \u00d7 200 with no m.sticker during or after the hold; clicking the other tile sent exactly that sticker. Cargo fmt, clippy, tests, wasm32 and Windows GNU checks passed."
-    },
-    {
-     "at": "2026-12-07T08:47:12Z",
-     "by": "sticker-hold-preview",
-     "text": "Animated-sticker QA also passed: both enlarged GIF frames were visible during the hold; releasing and dragging off a tile sent nothing. The encrypted-room sticker portion of qa_emotes.py passed as well."
-    }
-   ],
-   "owner": "sticker-hold-preview",
-   "paths": [
-    "rust-client/src/emotes.rs",
-    "rust-client/src/view/emotes.rs",
-    "rust-client/src/view/emotes/sticker.rs",
-    "scripts/qa_emotes.py"
-   ],
-   "status": "review",
-   "title": "Preview a sticker on left-click hold in the composer picker",
-   "updated": "2026-12-07T08:47:12Z",
-   "worktree": ".opencode/worktrees/sticker-hold-preview"
   }
  },
  "done": [
@@ -1416,6 +1389,15 @@
    "owner": "fix-reaction-popover",
    "result": "Merged and verified on origin/main as 82128c7.",
    "title": "Fix reaction picker overlay layout crash"
+  },
+  {
+   "branch": "sticker-hold-preview",
+   "claimed": "2026-12-07T08:36:42Z",
+   "finished": "2026-12-07T10:07:16Z",
+   "id": "sticker-hold-preview",
+   "owner": "sticker-hold-preview",
+   "result": "Merged and verified on origin/main as a102d21.",
+   "title": "Preview a sticker on left-click hold in the composer picker"
   }
  ]
 }
