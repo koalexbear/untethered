@@ -89,13 +89,14 @@
    "notes": [],
    "owner": "sticker-hold-preview",
    "paths": [
+    "rust-client/src/emotes.rs",
     "rust-client/src/view/emotes.rs",
     "rust-client/src/view/emotes/sticker.rs",
     "scripts/qa_emotes.py"
    ],
    "status": "working",
    "title": "Preview a sticker on left-click hold in the composer picker",
-   "updated": "2026-12-07T08:36:42Z",
+   "updated": "2026-12-07T08:39:37Z",
    "worktree": ".opencode/worktrees/sticker-hold-preview"
   }
  },
