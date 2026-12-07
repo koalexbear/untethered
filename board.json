@@ -91,11 +91,12 @@
    "paths": [
     "rust-client/src/context_menu.rs",
     "rust-client/src/view",
-    "rust-client/src/view.rs"
+    "rust-client/src/view.rs",
+    "scripts/qa_context_menus.py"
    ],
    "status": "working",
    "title": "Right-click editing actions in chat and other text fields",
-   "updated": "2026-12-07T21:23:26Z",
+   "updated": "2026-12-07T21:29:35Z",
    "worktree": ".opencode/worktrees/text-edit-menu"
   }
  },
