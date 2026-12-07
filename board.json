@@ -89,12 +89,13 @@
    "notes": [],
    "owner": "text-edit-menu",
    "paths": [
+    "rust-client/src/context_menu.rs",
     "rust-client/src/view",
     "rust-client/src/view.rs"
    ],
    "status": "working",
    "title": "Right-click editing actions in chat and other text fields",
-   "updated": "2026-12-07T21:20:05Z",
+   "updated": "2026-12-07T21:23:26Z",
    "worktree": ".opencode/worktrees/text-edit-menu"
   }
  },
