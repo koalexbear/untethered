@@ -10,12 +10,11 @@ use crate::engine::{
 };
 use crate::media::{Kind as MediaKind, LocalFile, Media, PreviewRef};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     ContentFit, Fill,
-    widget::{
-        button, column, container, image, row, scrollable, text, text_editor, text_input, tooltip,
-    },
+    widget::{button, column, container, image, row, scrollable, text, text_editor, tooltip},
 };
 
 use std::collections::BTreeMap;
@@ -697,6 +696,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
             "thread-composer",
             "Reply in thread".into(),
             can_reply.then_some(on_edit),
+            None,
             |press| {
                 if composer_send_key(&press) {
                     Some(text_editor::Binding::Custom(Msg::Discussion(Action::Send)))
@@ -709,7 +709,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
             panel_view = panel_view.push(emoji_picker::panel(
                 "Emoji",
                 query,
-                text_input("Search emoji", query)
+                edit_input("Search emoji", query)
                     .style(input_style)
                     .on_input(|query| Msg::Discussion(Action::EmojiQuery(query)))
                     .into(),

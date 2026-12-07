@@ -1,6 +1,7 @@
 //! Member cards and account profile editing.
 use super::{App, BOLD, El, Msg, input_style, nav, profile_fields, surface};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     context_menu::Event as Menu,
     engine::profile::{Action, msg},
@@ -8,7 +9,7 @@ use crate::{
 use iced::{
     Alignment::Center,
     Color, Fill,
-    widget::{Space, button, column, container, mouse_area, opaque, row, stack, text, text_input},
+    widget::{Space, button, column, container, mouse_area, opaque, row, stack, text},
 };
 
 pub(super) fn link<'a>(app: &App, user: &str, content: impl Into<El<'a>>) -> El<'a> {
@@ -176,7 +177,7 @@ pub(super) fn settings(app: &App) -> El<'_> {
             .font(BOLD)
             .color(pal().text_normal),
         row![
-            text_input("Display name", name)
+            edit_input("Display name", name)
                 .style(input_style)
                 .padding([7, 9])
                 .on_input_maybe(ready.then_some(|name| msg(Action::Name(name))))

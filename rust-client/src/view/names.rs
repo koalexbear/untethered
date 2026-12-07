@@ -3,10 +3,11 @@
 use super::{App, BOLD, El, Msg, input_style, plain, primary, surface};
 use crate::names::{FIELD, Input, LENGTH, Role};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     Border, Color, Fill,
-    widget::{Space, button, column, container, mouse_area, opaque, row, stack, text, text_input},
+    widget::{Space, button, column, container, mouse_area, opaque, row, stack, text},
 };
 
 /// Light enough to read on every surface, and apart from the red of danger,
@@ -74,7 +75,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
             .size(12)
             .font(BOLD)
             .color(pal().text_muted),
-        text_input(global, &form.input)
+        edit_input(global, &form.input)
             .id(FIELD)
             .size(15)
             .padding([10, 10])

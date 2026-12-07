@@ -6,6 +6,7 @@ use super::{
     surface, thin_scrollbar,
 };
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     context_menu::Event as Menu,
     polls::{ANSWER_LENGTH, Input, MAX_ANSWERS, Poll, QUESTION, answer_field},
@@ -16,7 +17,7 @@ use iced::{
     Border, Color, Fill, Theme,
     widget::{
         Column, Space, button, checkbox, column, container, mouse_area, opaque, progress_bar, row,
-        scrollable, stack, text, text_input, tooltip,
+        scrollable, stack, text, tooltip,
     },
 };
 
@@ -353,7 +354,7 @@ impl App {
         ]
         .align_y(iced::alignment::Vertical::Top);
         let label = |s: &'static str| text(s).size(12).font(BOLD).color(pal().text_secondary);
-        let question = text_input("What question do you want to ask?", &form.question)
+        let question = edit_input("What question do you want to ask?", &form.question)
             .id(QUESTION)
             .size(15)
             .padding([10, 12])
@@ -363,7 +364,7 @@ impl App {
         let mut answers = Column::new().spacing(8);
         for (i, answer) in form.answers.iter().enumerate() {
             let mut line = row![
-                text_input("Type your answer", answer)
+                edit_input("Type your answer", answer)
                     .id(answer_field(i))
                     .size(15)
                     .padding([10, 12])

@@ -4,18 +4,17 @@
 use super::{App, BOLD, El, Icon, Msg, badge, face, icon, input_style, surface};
 use crate::palette::pal;
 use crate::switcher::{Hit, Input, Kind, SEARCH};
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     Border, Fill, Padding,
-    widget::{
-        Column, Space, button, column, container, mouse_area, opaque, row, stack, text, text_input,
-    },
+    widget::{Column, Space, button, column, container, mouse_area, opaque, row, stack, text},
 };
 
 impl App {
     pub(super) fn switcher_view(&self) -> Option<El<'_>> {
         let switcher = self.switcher.as_ref()?;
-        let search = text_input("Where would you like to go?", &switcher.query)
+        let search = edit_input("Where would you like to go?", &switcher.query)
             .id(SEARCH)
             .size(20)
             .padding([12, 14])

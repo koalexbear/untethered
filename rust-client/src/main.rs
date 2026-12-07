@@ -1301,6 +1301,20 @@ impl App {
         Task::batch([task, self.sync_tray()])
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
+        // These window-wide bindings also hear keys captured by a widget.
+        // A field's menu gets them before the dialog or timeline beneath it.
+        if let Some(field) = self.context_menu.text_field.upgrade() {
+            match msg {
+                Msg::Escape | Msg::FreeEscape => {
+                    use view::text_field::{Command, Event};
+                    return Event::Choose((*field).clone(), Command::Close).task();
+                }
+                Msg::Switcher(switcher::Input::Step(_))
+                | Msg::Shortcut(shortcuts::Input::Press(_))
+                | Msg::PageScroll(_) => return Task::none(),
+                _ => {}
+            }
+        }
         if matches!(
             msg,
             Msg::Setup(_) | Msg::Section(_) | Msg::Open(_) | Msg::Account | Msg::OpenMentions

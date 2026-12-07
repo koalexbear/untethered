@@ -6,6 +6,7 @@ which entries each menu offers by sender and by power level, that Copy
 Message Link and Copy Text reach the clipboard, that Mark as Read and Leave
 reach the homeserver (Leave only after its confirmation), and that Shift+F10,
 the arrow keys, Enter, Escape and a click outside the menu work.
+The composer must also paste copied text and cut its selection through its own menu.
 
 Then the media viewer: two pictures and a video in the room, whose menus over
 the viewer offer the media entries (Forward, Copy Image, Save, Copy Message
@@ -201,6 +202,32 @@ def test(tmp, hs, root, backend, seed, http):
                      "menu on your own message")
         press(0, *shown["text"])
         wait_for("message text on the clipboard", lambda: clipboard() == "Sunflower from me", 10)
+
+        field = (CHAT_X + 200, HEIGHT - 52)
+
+        def edit(command):
+            shown = menu(field, (command,), what="composer edit menu")
+            press(0, *shown[command])
+            closed(field, "paste")
+
+        edit("paste")
+        find("sunflower", lambda x, y: x > CHAT_X and y > HEIGHT - 85)
+        edit("select")
+        sp.run(["wl-copy", "--clear"], env=kde.env, check=True, timeout=5)
+        edit("cut")
+        wait_for("cut draft on the clipboard", lambda: clipboard() == "Sunflower from me", 10)
+        assert not any(w == "sunflower" and y > HEIGHT - 85 for w, _, y in words())
+
+        kde.keys(("Down", "\ue009"), ("Down", "k"), ("Up", "k"), ("Up", "\ue009"))
+        search = (WIDTH // 2, TITLE_BAR + 160)
+        shown = menu(search, ("paste",), what="switcher field menu")
+        press(0, *shown["paste"])
+        find("sunflower", lambda x, y: abs(y - search[1]) < 22)
+        menu(search, ("paste",))
+        kde.keys(("Down", ESCAPE), ("Up", ESCAPE))
+        closed(search, "paste")
+        find("sunflower", lambda x, y: abs(y - search[1]) < 22)
+        kde.keys(("Down", ESCAPE), ("Up", ESCAPE))
 
         # Escape and an outside click close the menu without doing anything else.
         menu(orchid, other)

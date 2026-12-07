@@ -9,6 +9,7 @@ use super::{
     secondary, small_button,
 };
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     audit::{
         ADDRESS_FIELD, ADDRESS_LIMIT, Filter, Input, Person, Who, address_link, join_rule_label,
@@ -25,8 +26,7 @@ use iced::{
     Alignment::Center,
     Border, Color, Fill, Font, Theme,
     widget::{
-        Column, Space, button, column, container, pick_list, rich_text, row, span, text,
-        text::Span, text_input,
+        Column, Space, button, column, container, pick_list, rich_text, row, span, text, text::Span,
     },
 };
 
@@ -364,7 +364,7 @@ impl App {
             let valid = crate::audit::valid_local(&draft.address);
             row![
                 text("#").size(16).color(pal().text_secondary),
-                text_input("your-server", &draft.address)
+                edit_input("your-server", &draft.address)
                     .id(ADDRESS_FIELD)
                     .on_input(|v| msg(Input::Address(v)))
                     .on_submit(msg(Input::AddAddress))

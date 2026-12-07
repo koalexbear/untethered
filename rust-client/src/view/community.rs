@@ -2,10 +2,11 @@
 use super::{App, BOLD, El, Icon, Msg, icon, icon_button, input_style, plain, primary};
 use crate::community::{Form, Input, Kind};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     Border, Color, Fill, Padding,
-    widget::{button, column, container, row, text, text_input, tooltip},
+    widget::{button, column, container, row, text, tooltip},
 };
 
 fn field_label(s: &str) -> El<'_> {
@@ -167,7 +168,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
         );
     }
     if f.kind != Kind::Invite {
-        let input = text_input(
+        let input = edit_input(
             if f.parent.is_some() {
                 "new-channel"
             } else {
@@ -238,7 +239,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
                 } else {
                     "MATRIX USER ID"
                 }),
-                text_input(
+                edit_input(
                     if f.kind == Kind::Space {
                         "Invite a Matrix user (optional)"
                     } else {
@@ -260,7 +261,7 @@ pub(super) fn view<'a>(app: &'a App, f: &'a Form) -> El<'a> {
     }
     // As Discord's create window ends: joining with an invite instead.
     if f.parent.is_none() && f.kind == Kind::Space && f.created.is_none() {
-        let address = text_input("https://matrix.to/#/#room:example.org", &app.join_address)
+        let address = edit_input("https://matrix.to/#/#room:example.org", &app.join_address)
             .id("join-address")
             .on_input_maybe((!busy).then_some(Msg::JoinAddressInput))
             .on_submit(Msg::JoinAddress)

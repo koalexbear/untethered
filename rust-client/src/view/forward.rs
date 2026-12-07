@@ -7,6 +7,7 @@ use super::{
 };
 use crate::forward::{Input, MAX_ROOMS, SEARCH, Target};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     Border, Color, Fill,
@@ -77,7 +78,7 @@ impl App {
             );
         }
         field = field.push(
-            text_input("Search", &form.query)
+            edit_input("Search", &form.query)
                 .id(SEARCH)
                 .size(15)
                 .padding([6, 4])
@@ -116,7 +117,7 @@ impl App {
             .height(iced::Length::Fixed(240.))
             .width(Fill);
 
-        let note = text_input("Add an optional message…", &form.note)
+        let note = edit_input("Add an optional message…", &form.note)
             .size(15)
             .padding([10, 12])
             .style(input_style)

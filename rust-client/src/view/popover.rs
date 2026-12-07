@@ -383,6 +383,20 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
         // Above the hover toolbar it was opened from.
         2.
     }
+    fn overlay<'c>(
+        &'c mut self,
+        layout: Layout<'c>,
+        renderer: &Renderer,
+    ) -> Option<overlay::Element<'c, Msg, Theme, Renderer>> {
+        let popup = layout.children().next()?;
+        self.content.as_widget_mut().overlay(
+            self.tree,
+            popup,
+            renderer,
+            &popup.bounds(),
+            Vector::ZERO,
+        )
+    }
 }
 
 /// Choose the first side where the preview fits, otherwise the side that

@@ -34,6 +34,7 @@ mod popout;
 #[cfg(target_os = "linux")]
 mod share_annotations;
 mod switcher;
+pub(crate) mod text_field;
 mod zoom;
 pub(crate) use link_preview::image_source as link_preview_image;
 mod anchored;
@@ -73,6 +74,7 @@ mod voice_panel;
 mod voice_roster;
 #[cfg(target_os = "linux")]
 mod voice_settings;
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     Border, Color, Element, Fill, Font, Length, Padding, Theme, border, font, keyboard,
@@ -291,6 +293,7 @@ fn composer_editor<'a>(
     id: &'static str,
     hint: String,
     on_action: Option<fn(text_editor::Action) -> Msg>,
+    paste: Option<Msg>,
     key_binding: impl Fn(text_editor::KeyPress) -> Option<text_editor::Binding<Msg>> + 'a,
 ) -> El<'a> {
     let editor = text_editor(content)
@@ -308,7 +311,7 @@ fn composer_editor<'a>(
             ..field_style(theme, status)
         });
     match on_action {
-        Some(action) => editor.on_action(action).into(),
+        Some(action) => text_field::editor(editor, content, action, paste),
         None => editor.into(),
     }
 }
@@ -2864,7 +2867,6 @@ impl App {
             if let Some(edit) = editing {
                 let input = text_editor(&edit.input)
                     .id("message-edit")
-                    .on_action(Msg::ChangeEdit)
                     .key_binding(|press| {
                         if let Some(popup) =
                             self.completion_key(crate::autocomplete::Field::Edit, &press)
@@ -2892,8 +2894,8 @@ impl App {
                     && edit.pending.is_none()
                     && !draft.trim().is_empty()
                     && draft != p.text();
-                let input =
-                    self.with_completion_slot(crate::autocomplete::Field::Edit, input.into());
+                let input = text_field::editor(input, &edit.input, Msg::ChangeEdit, None);
+                let input = self.with_completion_slot(crate::autocomplete::Field::Edit, input);
                 message = message.push(input).push(
                     row![
                         text("Escape to").size(12).color(pal().text_normal),
@@ -3186,38 +3188,41 @@ impl App {
             };
             format!("Message {sign}{}", r.name)
         };
-        let editor = composer_editor(&self.editor, "composer", hint, Some(Msg::Draft), |press| {
-            if let Some(popup) = self.completion_key(crate::autocomplete::Field::Composer, &press) {
-                return Some(popup);
-            }
-            // ↑ in an empty composer edits our last message; Escape keeps
-            // the focus and goes on to the app (composer.rs).
-            if let Some(edit) = self.edit_last_key(&press) {
-                return Some(text_editor::Binding::Custom(edit));
-            }
-            if crate::composer::lets_escape_through(&press) {
-                return None;
-            }
-            #[cfg(target_arch = "wasm32")]
-            if press.modifiers.command()
-                && press.key.as_ref() == keyboard::Key::Character("v")
-                && matches!(press.status, text_editor::Status::Focused { .. })
-            {
-                return Some(text_editor::Binding::Custom(Msg::WebPaste(
-                    super::Field::Composer(self.selected.clone()),
-                )));
-            }
-            if composer_send_key(&press) {
-                Some(text_editor::Binding::Custom(Msg::Send))
-            } else {
-                let binding = text_editor::Binding::from_key_press(press);
-                #[cfg(not(target_arch = "wasm32"))]
-                if matches!(binding, Some(text_editor::Binding::Paste)) {
-                    return Some(text_editor::Binding::Custom(Msg::PasteComposer));
+        #[cfg(not(target_arch = "wasm32"))]
+        let paste = Msg::PasteComposer;
+        #[cfg(target_arch = "wasm32")]
+        let paste = Msg::WebPaste(super::Field::Composer(self.selected.clone()));
+        let editor = composer_editor(
+            &self.editor,
+            "composer",
+            hint,
+            Some(Msg::Draft),
+            Some(paste.clone()),
+            move |press| {
+                if let Some(popup) =
+                    self.completion_key(crate::autocomplete::Field::Composer, &press)
+                {
+                    return Some(popup);
                 }
-                binding
-            }
-        });
+                // ↑ in an empty composer edits our last message; Escape keeps
+                // the focus and goes on to the app (composer.rs).
+                if let Some(edit) = self.edit_last_key(&press) {
+                    return Some(text_editor::Binding::Custom(edit));
+                }
+                if crate::composer::lets_escape_through(&press) {
+                    return None;
+                }
+                if composer_send_key(&press) {
+                    Some(text_editor::Binding::Custom(Msg::Send))
+                } else {
+                    let binding = text_editor::Binding::from_key_press(press);
+                    if matches!(binding, Some(text_editor::Binding::Paste)) {
+                        return Some(text_editor::Binding::Custom(paste.clone()));
+                    }
+                    binding
+                }
+            },
+        );
         let sending = self
             .pending
             .values()
@@ -3230,7 +3235,7 @@ impl App {
         if let Some(d) = &self.reporting {
             let busy = self.report_pending();
             let ready = !busy && self.connected && self.verified && !d.reason.trim().is_empty();
-            let input = text_input("Reason for reporting", &d.reason)
+            let input = edit_input("Reason for reporting", &d.reason)
                 .id("report-reason")
                 .on_input_maybe((!busy).then_some(Msg::ReportReason))
                 .on_submit_maybe(ready.then_some(Msg::SubmitReport))
@@ -3572,7 +3577,7 @@ impl App {
         }
         macro_rules! field {
             ($label:expr,$value:expr,$kind:ident) => {{
-                let input = text_input($label, $value)
+                let input = edit_input($label, $value)
                     .on_input(Msg::$kind)
                     .padding(10)
                     .size(16)
@@ -3664,7 +3669,7 @@ impl App {
                         column![
                             // Not the placeholder's words: tests tap "passphrase" to focus the field.
                             caption("RECOVERY KEY"),
-                            text_input("Recovery key or passphrase", &self.recovery)
+                            edit_input("Recovery key or passphrase", &self.recovery)
                                 .on_input(Msg::Recovery)
                                 .padding(10)
                                 .size(16)

@@ -1,5 +1,6 @@
 use super::{App, El, Icon, Msg, icons, input_style, with_tip};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     reactions::{Chip, Toggle, label},
     rooms::Post,
@@ -7,7 +8,7 @@ use crate::{
 use iced::{
     Alignment::Center,
     Border, Color,
-    widget::{Row, button, container, row, text, text_input, tooltip},
+    widget::{Row, button, container, row, text, tooltip},
 };
 
 /// Reaction pills, like Discord's: emoji and count, outlined in blurple when
@@ -156,7 +157,7 @@ pub(super) fn panel<'a>(app: &'a App, post: &'a Post) -> Option<El<'a>> {
     let p = app.reaction_picker.as_ref().filter(|p| &p.target == id)?;
     let key = p.custom.trim();
     let act = action(app, post, key);
-    let input = text_input("Search emoji, or react with text", &p.custom)
+    let input = edit_input("Search emoji, or react with text", &p.custom)
         .id(crate::reactions::SEARCH)
         .width(220)
         .size(14)

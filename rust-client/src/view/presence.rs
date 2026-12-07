@@ -3,13 +3,14 @@
 use super::{App, BOLD, El, Msg, input_style, plain, primary, surface};
 use crate::palette::pal;
 use crate::presence::{Choice, FIELD, Input, MAX_MESSAGE, Status};
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     Border, Color, Fill, Point, Rectangle, Renderer, Theme, Vector, mouse,
     widget::{
         Column, Space, button,
         canvas::{self, Cache, Canvas, Geometry, LineCap, Path, Stroke},
-        column, container, mouse_area, opaque, row, stack, text, text_input,
+        column, container, mouse_area, opaque, row, stack, text,
     },
 };
 use std::cell::Cell;
@@ -293,7 +294,7 @@ pub(super) fn dialog(app: &App) -> Option<El<'_>> {
                 .size(12)
                 .font(BOLD)
                 .color(pal().text_muted),
-            text_input("Support has arrived!", draft)
+            edit_input("Support has arrived!", draft)
                 .id(FIELD)
                 .size(15)
                 .padding([10, 10])

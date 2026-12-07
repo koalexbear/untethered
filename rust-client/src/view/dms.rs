@@ -6,6 +6,7 @@ use super::{
     surface, thin_scrollbar,
 };
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     context_menu::Event as Menu,
     dms::{Input, MAX_PEOPLE, SEARCH},
@@ -83,7 +84,7 @@ impl App {
         let start =
             (self.connected && !busy && !form.picked.is_empty()).then_some(Msg::Dm(Input::Start));
         field = field.push(
-            text_input("Type a name or @user:server", &form.query)
+            edit_input("Type a name or @user:server", &form.query)
                 .id(SEARCH)
                 .size(15)
                 .padding([6, 4])

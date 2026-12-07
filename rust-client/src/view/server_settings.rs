@@ -13,6 +13,7 @@ use super::{
 };
 use crate::engine::packs::ROOM_PACK;
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     engine::{
         packs::Pack,
@@ -28,8 +29,7 @@ use iced::{
     Alignment::Center,
     Border, Color, Fill, Length, Padding, Theme,
     widget::{
-        Column, Space, button, column, container, image, opaque, row, scrollable, text, text_input,
-        tooltip,
+        Column, Space, button, column, container, image, opaque, row, scrollable, text, tooltip,
     },
 };
 
@@ -479,7 +479,7 @@ impl App {
             .align_x(Center)
             .width(140);
         let name_field: El = if self.may_set(id, "m.room.name") {
-            text_input("Server name", &name)
+            edit_input("Server name", &name)
                 .id("server-name")
                 .on_input_maybe((!saving).then_some(|v| msg(Input::Name(v))))
                 .size(16)
@@ -491,7 +491,7 @@ impl App {
         };
         let topic = self.settings_value(Field::Topic);
         let topic_field: El = if self.may_set(id, "m.room.topic") {
-            text_input("What this server is about", &topic)
+            edit_input("What this server is about", &topic)
                 .id("server-topic")
                 .on_input_maybe((!saving).then_some(|v| msg(Input::Topic(v))))
                 .size(16)
@@ -760,7 +760,7 @@ impl App {
             Editor::Personal => crate::server_settings::PERSONAL_RENAME_FIELD,
         };
         let name: El = match renaming {
-            Some(r) => text_input("shortcode", &r.input)
+            Some(r) => edit_input("shortcode", &r.input)
                 .id(field)
                 .on_input(move |v| msg(Input::Shortcode(editor, v)))
                 .on_submit(msg(Input::SaveRename(editor)))
@@ -915,7 +915,7 @@ impl App {
         let name = self.channel_value(room, Field::Name);
         let topic = self.channel_value(room, Field::Topic);
         let name_field: El = if self.may_set(room, "m.room.name") {
-            text_input("channel-name", &name)
+            edit_input("channel-name", &name)
                 .on_input_maybe(
                     (!saving).then_some(move |v| msg(Input::ChannelName(room.to_owned(), v))),
                 )
@@ -927,7 +927,7 @@ impl App {
             value_box(&name, "No name")
         };
         let topic_field: El = if self.may_set(room, "m.room.topic") {
-            text_input("Let everyone know how to use this channel", &topic)
+            edit_input("Let everyone know how to use this channel", &topic)
                 .on_input_maybe(
                     (!saving).then_some(move |v| msg(Input::ChannelTopic(room.to_owned(), v))),
                 )

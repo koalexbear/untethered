@@ -6,11 +6,15 @@ use super::{BOLD, El, Icon, Msg, icon, label, surface, user_settings::Page};
 #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
 use super::{input_style, primary};
 use crate::palette::{Theme, pal};
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+use crate::view::text_field::edit_input;
 use crate::{
     App,
     search::index,
     settings::{Input, Receipts},
 };
+#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+use iced::Color;
 use iced::{
     Alignment::Center,
     Border, Fill,
@@ -19,8 +23,6 @@ use iced::{
         text, toggler,
     },
 };
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
-use iced::{Color, widget::text_input};
 
 /// `content` as a control of the QA control map, which exists on Linux.
 #[cfg(target_os = "linux")]
@@ -444,7 +446,7 @@ impl App {
         let field = tagged(
             "keyword-field",
             "",
-            text_input("Add a keyword", &self.settings.keyword)
+            edit_input("Add a keyword", &self.settings.keyword)
                 .on_input_maybe(can_add.then_some(|s| Msg::Settings(Input::KeywordField(s))))
                 .on_submit_maybe(can_add.then_some(Msg::Settings(Input::AddKeyword)))
                 .padding(9)

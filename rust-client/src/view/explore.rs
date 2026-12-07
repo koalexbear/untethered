@@ -8,6 +8,7 @@ use super::{
     scroll_style, surface, thin_scrollbar, with_tip,
 };
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     engine::explore::{Kind, PublicRoom},
     explore::{Input, Page, SEARCH},
@@ -117,7 +118,7 @@ impl App {
             ),
             Kind::Rooms => ("Find a room to join", format!("Public rooms on {server}.")),
         };
-        let search = text_input("Explore spaces and rooms", &page.query)
+        let search = edit_input("Explore spaces and rooms", &page.query)
             .id(SEARCH)
             .size(16)
             .padding([12, 14])

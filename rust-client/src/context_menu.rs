@@ -52,6 +52,7 @@ pub struct Open {
 #[derive(Default)]
 pub struct State {
     pub open: Option<Open>,
+    pub text_field: std::sync::Weak<iced::advanced::widget::Id>,
     serial: u64,
     /// The room waiting for Leave to be confirmed.
     pub leaving: Option<String>,
@@ -81,6 +82,7 @@ impl State {
 
 #[derive(Clone)]
 pub enum Event {
+    TextField(crate::view::text_field::Event),
     /// Right click, or Shift+F10 / the Menu key, over a menu area.
     Open {
         target: Target,
@@ -926,6 +928,12 @@ impl App {
 
     pub fn context_menu_event(&mut self, e: Event) -> Task<Msg> {
         match e {
+            Event::TextField(event) => {
+                if let crate::view::text_field::Event::Focus(field) = &event {
+                    self.context_menu.text_field = field.clone();
+                }
+                return event.task();
+            }
             Event::Open {
                 target,
                 place,

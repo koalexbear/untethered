@@ -217,9 +217,14 @@ pub(super) fn settings(app: &App) -> El<'_> {
             .style(field_style);
         // Without on_action the editor is read-only.
         let editor = if app.connected && state.saving.is_none() {
-            editor.on_action(|a| Msg::ProfileFields(Input::Bio(a)))
+            super::text_field::editor(
+                editor,
+                &state.bio,
+                |a| Msg::ProfileFields(Input::Bio(a)),
+                None,
+            )
         } else {
-            editor
+            editor.into()
         };
         column![
             label("ABOUT ME"),

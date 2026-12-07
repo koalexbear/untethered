@@ -351,11 +351,6 @@ fn slider_row<'a>(e: Entry, s: &Slider) -> El<'a> {
 /// One entry, styled like the server menu's.
 fn entry<'a>(e: Entry, msg: Option<Msg>, check: Option<bool>) -> El<'a> {
     let enabled = msg.is_some();
-    let accent = if e.danger() {
-        pal().danger
-    } else {
-        pal().text_normal
-    };
     let mut label = row![text(e.label()).size(14).width(Fill)].align_y(Center);
     // A red glyph would vanish on the red hover, so danger entries have none.
     if let Some(ticked) = check {
@@ -380,24 +375,29 @@ fn entry<'a>(e: Entry, msg: Option<Msg>, check: Option<bool>) -> El<'a> {
         .width(Fill)
         .padding([7, 8])
         .on_press_maybe(msg)
-        .style(move |_, s| button::Style {
-            background: (s == button::Status::Hovered || s == button::Status::Pressed).then(|| {
-                if e.danger() {
-                    pal().button_danger
-                } else {
-                    pal().accent_hover
-                }
-                .into()
-            }),
-            text_color: match s {
-                button::Status::Hovered | button::Status::Pressed => Color::WHITE,
-                button::Status::Disabled => pal().icon_off,
-                button::Status::Active => accent,
-            },
-            border: Border::default().rounded(3),
-            ..Default::default()
-        });
+        .style(entry_style(e.danger()));
     tag(qa_name(e), state, "", button)
+}
+
+fn entry_style(danger: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |_, s| button::Style {
+        background: (s == button::Status::Hovered || s == button::Status::Pressed).then(|| {
+            if danger {
+                pal().button_danger
+            } else {
+                pal().accent_hover
+            }
+            .into()
+        }),
+        text_color: match s {
+            button::Status::Hovered | button::Status::Pressed => Color::WHITE,
+            button::Status::Disabled => pal().icon_off,
+            button::Status::Active if danger => pal().danger,
+            button::Status::Active => pal().text_normal,
+        },
+        border: Border::default().rounded(3),
+        ..Default::default()
+    }
 }
 
 /// What the keyboard does on a row of the open menu.
@@ -476,29 +476,33 @@ impl Popup<'_> {
             list = list.push(entry(e, msg.clone(), check));
             rows.push(msg.map_or(RowKeys::Skip, RowKeys::Press));
         }
-        let content = tag(
-            "context-menu",
-            "",
-            "",
-            container(list)
-                .width(220)
-                .padding(6)
-                // No shadow: tiny-skia leaves its edge behind when the menu closes.
-                .style(|_| container::Style {
-                    border: Border {
-                        color: pal().border_floating,
-                        width: 1.,
-                        radius: 6.0.into(),
-                    },
-                    ..surface(pal().bg_floating, 6.)
-                }),
-        );
+        let content = panel("context-menu", list, 220);
         Self {
             open,
             content,
             rows,
         }
     }
+}
+
+fn panel<'a>(name: &'static str, list: Column<'a, Msg>, width: u32) -> El<'a> {
+    tag(
+        name,
+        "",
+        "",
+        container(list)
+            .width(width)
+            .padding(6)
+            // No shadow: tiny-skia leaves its edge behind when the menu closes.
+            .style(|_| container::Style {
+                border: Border {
+                    color: pal().border_floating,
+                    width: 1.,
+                    radius: 6.0.into(),
+                },
+                ..surface(pal().bg_floating, 6.)
+            }),
+    )
 }
 
 /// Content with a right-click menu.
@@ -535,7 +539,7 @@ impl Area<'_> {
 }
 
 /// Shift+F10 or the Menu key, the keyboard's right click.
-fn menu_key(event: &Event) -> bool {
+pub(super) fn menu_key(event: &Event) -> bool {
     match event {
         Event::Keyboard(keyboard::Event::KeyPressed {
             key: keyboard::Key::Named(keyboard::key::Named::F10),
@@ -738,6 +742,8 @@ impl Widget<Msg, Theme, Renderer> for Area<'_> {
             pressed: &mut state.pressed,
             anchor,
             from_right,
+            close: Msg::ContextMenu(Menu::Close),
+            editing: false,
         }));
         Some(match base {
             Some(base) => overlay::Group::with_children(vec![base, menu]).overlay(),
@@ -756,6 +762,8 @@ struct Floating<'a, 'b> {
     anchor: Point,
     /// Its right edge goes at the anchor (opened without a pointer position).
     from_right: bool,
+    close: Msg,
+    editing: bool,
 }
 
 impl Floating<'_, '_> {
@@ -857,7 +865,7 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
             | Event::Touch(iced::touch::Event::FingerPressed { .. })
                 if !inside =>
             {
-                shell.publish(Msg::ContextMenu(Menu::Close));
+                shell.publish(self.close.clone());
                 shell.capture_event();
                 return;
             }
@@ -921,12 +929,18 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
                     }
                     // The same keys again close it, like a second right click
                     // outside would.
-                    _ if menu_key(event) => {
-                        shell.publish(Msg::ContextMenu(Menu::Close));
+                    // The native window-wide Escape binding closes the
+                    // text menu; on the web only uncaptured keys reach it.
+                    _ if menu_key(event)
+                        || (cfg!(target_arch = "wasm32")
+                            && self.editing
+                            && *key == Named::Escape) =>
+                    {
+                        shell.publish(self.close.clone());
                         true
                     }
                     // Escape goes to the App, which closes the topmost layer.
-                    _ => false,
+                    _ => self.editing,
                 };
                 if handled {
                     shell.request_redraw();
@@ -935,6 +949,10 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
                 }
             }
             _ => {}
+        }
+        if self.editing && matches!(event, Event::Keyboard(keyboard::Event::KeyPressed { .. })) {
+            shell.capture_event();
+            return;
         }
         // Presses land where the pointer is; everything else (hover styles)
         // follows the focused row.
@@ -1006,5 +1024,55 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
     fn index(&self) -> f32 {
         // Above the overlays of what it was opened from.
         2.
+    }
+}
+
+/// A field uses the same placement, keyboard navigation and outside-click
+/// handling as a message menu, but owns its open state and edit commands.
+pub(super) struct EditMenu {
+    content: El<'static>,
+    rows: Vec<RowKeys>,
+}
+
+impl EditMenu {
+    pub(super) fn new(entries: impl IntoIterator<Item = (&'static str, Option<Msg>)>) -> Self {
+        let mut list = Column::new().spacing(2);
+        let mut rows = Vec::new();
+        for (label, action) in entries {
+            rows.push(action.clone().map_or(RowKeys::Skip, RowKeys::Press));
+            list = list.push(
+                button(text(label).size(14))
+                    .width(Fill)
+                    .padding([6, 8])
+                    .on_press_maybe(action)
+                    .style(entry_style(false)),
+            );
+        }
+        Self {
+            rows,
+            content: panel("text-edit-menu", list, 160),
+        }
+    }
+
+    pub(super) fn overlay<'a>(
+        &'a mut self,
+        tree: &'a mut Tree,
+        focus: &'a mut Option<usize>,
+        pressed: &'a mut bool,
+        anchor: Point,
+        close: Msg,
+    ) -> overlay::Element<'a, Msg, Theme, Renderer> {
+        tree.diff(&self.content);
+        overlay::Element::new(Box::new(Floating {
+            content: &mut self.content,
+            tree,
+            rows: &self.rows,
+            focus,
+            pressed,
+            anchor,
+            from_right: false,
+            close,
+            editing: true,
+        }))
     }
 }

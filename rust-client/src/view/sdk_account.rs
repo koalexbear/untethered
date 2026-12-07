@@ -4,6 +4,7 @@
 //! current layout and the Discord-style layout share, with that layout's
 //! button and field styles copied here, so they drop into either.
 use super::{BLURPLE, BOLD, CHAT, El, MUTED, RAIL, SIDE, TEXT, label, surface};
+use crate::view::text_field::edit_input;
 use crate::{
     App, Msg,
     engine::{
@@ -117,7 +118,7 @@ fn note<'a>(s: impl text::IntoFragment<'a>) -> El<'a> {
 fn password<'a>(app: &'a App, submit: Action) -> El<'a> {
     column![
         caption("ACCOUNT PASSWORD"),
-        text_input("Account password", &app.sdk_ui.password)
+        edit_input("Account password", &app.sdk_ui.password)
             .on_input(|s| sdk(Action::Password(s)))
             .on_submit(sdk(submit))
             .secure(true)

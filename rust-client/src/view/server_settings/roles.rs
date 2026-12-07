@@ -6,6 +6,7 @@
 //! (Iced keeps state by position).
 use super::{caption, secondary, segment, small_button};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     roles::{
         COLORS, Choice, FILTER_FIELD, Input, LEVEL_FIELD, MODERATOR, NAME_FIELD, Perm, Place,
@@ -21,8 +22,7 @@ use iced::{
     Alignment::Center,
     Border, Color, Fill, Theme,
     widget::{
-        Column, Space, button, column, container, overlay::menu, pick_list, row, text, text_input,
-        tooltip,
+        Column, Space, button, column, container, overlay::menu, pick_list, row, text, tooltip,
     },
 };
 
@@ -296,7 +296,7 @@ impl App {
                 row![
                     column![
                         label("ROLE NAME"),
-                        text_input("New role", &f.name)
+                        edit_input("New role", &f.name)
                             .id(NAME_FIELD)
                             .on_input(|v| msg(Input::Name(v)))
                             .on_submit(msg(Input::Save))
@@ -308,7 +308,7 @@ impl App {
                     .width(Fill),
                     column![
                         label("POWER LEVEL"),
-                        text_input("1–99", &f.level)
+                        edit_input("1–99", &f.level)
                             .id(LEVEL_FIELD)
                             .on_input(|v| msg(Input::Level(v)))
                             .on_submit(msg(Input::Save))
@@ -355,7 +355,7 @@ impl App {
         let total = page.snapshot.as_ref().map_or(0, |s| s.members.len());
         let mut list = column![
             label_owned(format!("MEMBERS — {total}")),
-            text_input("Search members", &page.roles.filter)
+            edit_input("Search members", &page.roles.filter)
                 .id(FILTER_FIELD)
                 .on_input(|v| msg(Input::Filter(v)))
                 .size(14)

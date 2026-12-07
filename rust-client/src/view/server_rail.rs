@@ -14,6 +14,7 @@ use super::{
     input_style, pill, plain, popover, primary, surface,
 };
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     Section,
     rail_order::{self, COLORS, Entry, FIELD, Held, Input, Spot, Zone},
@@ -22,8 +23,7 @@ use iced::{
     Alignment::Center,
     Border, Color, Fill, Padding,
     widget::{
-        Column, Space, button, column, container, mouse_area, opaque, row, stack, text, text_input,
-        tooltip,
+        Column, Space, button, column, container, mouse_area, opaque, row, stack, text, tooltip,
     },
 };
 
@@ -466,7 +466,7 @@ pub(super) fn folder_dialog(app: &App) -> Option<El<'_>> {
         text("Folder Settings").size(20).font(BOLD).color(pal().text_strong),
         column![
             text("FOLDER NAME").size(12).font(BOLD).color(pal().text_muted),
-            text_input(&placeholder, &settings.name)
+            edit_input(&placeholder, &settings.name)
                 .id(FIELD)
                 .size(15)
                 .padding([10, 10])

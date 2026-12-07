@@ -3,10 +3,11 @@
 use super::{App, BOLD, El, Icon, Msg, face, icon, input_style};
 use crate::autocomplete::{Candidate, Field, Input, Trigger};
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use iced::{
     Alignment::Center,
     Border, Fill, Length, Padding, alignment, keyboard,
-    widget::{Column, Space, Stack, button, container, opaque, row, text, text_editor, text_input},
+    widget::{Column, Space, Stack, button, container, opaque, row, text, text_editor},
 };
 
 impl App {
@@ -193,7 +194,7 @@ impl App {
                     .first()
                     .map(|f| f.emoji.to_owned())
             });
-        let input = text_input("Search emoji", search)
+        let input = edit_input("Search emoji", search)
             .id("emoji-search")
             .on_input(|s| Msg::Autocomplete(Input::PickerSearch(s)))
             .on_submit_maybe(first.map(|e| Msg::Autocomplete(Input::PickEmoji(e))))

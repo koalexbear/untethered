@@ -10,13 +10,12 @@ use crate::search::{
     Scope, Search,
     index::{self, Back},
 };
+use crate::view::text_field::edit_input;
 use chrono::{DateTime, Local};
 use iced::{
     Alignment::Center,
     Border, Color, Fill,
-    widget::{
-        Column, button, column, container, pick_list, row, scrollable, text, text_input, toggler,
-    },
+    widget::{Column, button, column, container, pick_list, row, scrollable, text, toggler},
 };
 
 fn date(ms: i64) -> String {
@@ -80,7 +79,7 @@ impl App {
             .spacing(10)
             .align_y(Center),
             row![
-                text_input("Search  ·  from:  in:  has:  before:  after:", &s.input)
+                edit_input("Search  ·  from:  in:  has:  before:  after:", &s.input)
                     .id("room-search-input")
                     .on_input(Msg::SearchInput)
                     .on_submit(Msg::RunSearch)

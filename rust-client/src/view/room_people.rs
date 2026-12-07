@@ -4,6 +4,7 @@ use super::{
     surface, thin_scrollbar,
 };
 use crate::palette::pal;
+use crate::view::text_field::edit_input;
 use crate::{
     moderation::{Action, Kind},
     presence::Support,
@@ -11,7 +12,7 @@ use crate::{
 use iced::{
     Alignment::Center,
     Border, Color, Fill,
-    widget::{Column, Row, button, column, container, row, scrollable, text, text_input, tooltip},
+    widget::{Column, Row, button, column, container, row, scrollable, text, tooltip},
 };
 
 fn action_button<'a>(action: Action, msg: Option<Msg>) -> El<'a> {
@@ -73,7 +74,7 @@ pub(super) fn view(app: &App) -> El<'_> {
     let busy = app.membership_busy();
     let mut panel = column![
         row![
-            text_input("Search members", &d.filter)
+            edit_input("Search members", &d.filter)
                 .on_input(Msg::MemberFilter)
                 .size(14)
                 .padding([6, 8])
@@ -150,7 +151,7 @@ pub(super) fn view(app: &App) -> El<'_> {
         if available {
             card = card
                 .push(
-                    text_input("Reason (optional)", &d.reason)
+                    edit_input("Reason (optional)", &d.reason)
                         .on_input_maybe((!busy).then_some(Msg::MemberReason))
                         .size(14)
                         .padding([6, 8])
