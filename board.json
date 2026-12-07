@@ -86,7 +86,13 @@
   "sticker-scrub-preview": {
    "branch": "sticker-scrub-preview",
    "claimed": "2026-12-07T11:07:04Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-07T11:13:39Z",
+     "by": "sticker-scrub-preview",
+     "text": "f9dbb81: 605 Rust tests passed (15 ignored), cargo fmt and Clippy clean, wasm32 and Windows GNU checks passed. Regression tests cover narrow-window placement and releasing between view rebuilds."
+    }
+   ],
    "owner": "sticker-scrub-preview",
    "paths": [
     "rust-client/src/view/emotes.rs",
@@ -96,7 +102,7 @@
    ],
    "status": "review",
    "title": "Browse sticker previews outside the picker during one mouse hold",
-   "updated": "2026-12-07T11:13:17Z",
+   "updated": "2026-12-07T11:13:39Z",
    "worktree": ".opencode/worktrees/sticker-scrub-preview"
   }
  },
