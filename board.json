@@ -86,7 +86,13 @@
   "sticker-hold-preview": {
    "branch": "sticker-hold-preview",
    "claimed": "2026-12-07T08:36:42Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-07T08:45:41Z",
+     "by": "sticker-hold-preview",
+     "text": "a102d21 ready for review. In private KWin, a held sticker enlarged to 200 \u00d7 200 with no m.sticker during or after the hold; clicking the other tile sent exactly that sticker. Cargo fmt, clippy, tests, wasm32 and Windows GNU checks passed."
+    }
+   ],
    "owner": "sticker-hold-preview",
    "paths": [
     "rust-client/src/emotes.rs",
@@ -96,7 +102,7 @@
    ],
    "status": "review",
    "title": "Preview a sticker on left-click hold in the composer picker",
-   "updated": "2026-12-07T08:44:57Z",
+   "updated": "2026-12-07T08:45:41Z",
    "worktree": ".opencode/worktrees/sticker-hold-preview"
   }
  },
