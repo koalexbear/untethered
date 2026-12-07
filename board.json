@@ -91,6 +91,11 @@
      "at": "2026-12-07T11:13:39Z",
      "by": "sticker-scrub-preview",
      "text": "f9dbb81: 605 Rust tests passed (15 ignored), cargo fmt and Clippy clean, wasm32 and Windows GNU checks passed. Regression tests cover narrow-window placement and releasing between view rebuilds."
+    },
+    {
+     "at": "2026-12-07T11:14:05Z",
+     "by": "sticker-scrub-preview",
+     "text": "Final release build passed live KWin/Synapse QA: the animated preview played outside the stationary picker, switched immediately to the adjacent sticker without a second press, and release produced zero sticker events. A separate quick click sent exactly one."
     }
    ],
    "owner": "sticker-scrub-preview",
@@ -102,7 +107,7 @@
    ],
    "status": "review",
    "title": "Browse sticker previews outside the picker during one mouse hold",
-   "updated": "2026-12-07T11:13:39Z",
+   "updated": "2026-12-07T11:14:05Z",
    "worktree": ".opencode/worktrees/sticker-scrub-preview"
   }
  },
