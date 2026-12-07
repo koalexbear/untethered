@@ -1,6 +1,8 @@
 //! Custom emoji and stickers (emotes.rs) on screen: their pictures, the
 //! packs' sections in the emoji pickers, the composer's sticker picker, and
 //! User Settings' Emoji page for your personal pack.
+mod sticker;
+
 use super::{
     App, BOLD, El, Icon, Msg, icon, icon_button, scroll_style, surface, thin_scrollbar, with_tip,
 };
@@ -285,22 +287,19 @@ impl App {
                     column![
                         self.pack_header(pack),
                         Row::with_children(images.into_iter().map(|image| {
-                            let hint = image
-                                .body
-                                .clone()
-                                .filter(|b| !b.trim().is_empty())
-                                .unwrap_or_else(|| format!(":{}:", image.shortcode));
                             with_tip(
-                                button(self.emote_image(&image.url, 72.))
-                                    .padding(4)
-                                    .on_press(Msg::Emote(Input::Sticker(image.clone())))
-                                    .style(|_, s| button::Style {
-                                        background: (s == button::Status::Hovered)
-                                            .then(|| pal().selected.into()),
-                                        border: Border::default().rounded(8),
-                                        ..Default::default()
-                                    }),
-                                hint,
+                                sticker::Gesture::Tile(image).over(
+                                    button(self.emote_image(&image.url, 72.))
+                                        .padding(4)
+                                        .on_press(Msg::Emote(Input::Sticker(image.clone())))
+                                        .style(|_, s| button::Style {
+                                            background: (s == button::Status::Hovered)
+                                                .then(|| pal().selected.into()),
+                                            border: Border::default().rounded(8),
+                                            ..Default::default()
+                                        }),
+                                ),
+                                sticker_label(image),
                                 tooltip::Position::Top,
                             )
                         }))
@@ -316,7 +315,7 @@ impl App {
                 .height(Length::Shrink)
                 .into()
         };
-        container(
+        let grid = container(
             column![
                 text("STICKERS").size(12).font(BOLD).color(pal().text_muted),
                 body
@@ -324,16 +323,42 @@ impl App {
             .spacing(8),
         )
         .padding(10)
-        .width(360)
-        .max_height(360)
-        .style(|_| iced::widget::container::Style {
-            border: Border {
-                color: pal().border,
-                width: 1.,
-                radius: 8.0.into(),
-            },
-            ..surface(pal().bg_floating, 8.)
-        })
-        .into()
+        .max_height(360);
+        let body = if let Some(image) = &self.emotes.sticker_preview {
+            let preview = container(
+                column![
+                    self.emote_image(&image.url, 200.),
+                    text(sticker_label(image)).size(14).color(pal().text_strong),
+                ]
+                .spacing(8)
+                .align_x(Center),
+            )
+            .padding(12)
+            .center_x(Fill)
+            .style(|_| surface(pal().bg_floating, 8.));
+            iced::widget::stack![sticker::Gesture::Preview.over(preview)].push_under(grid)
+        } else {
+            iced::widget::stack![grid]
+        };
+        container(body)
+            .width(360)
+            .max_height(360)
+            .style(|_| iced::widget::container::Style {
+                border: Border {
+                    color: pal().border,
+                    width: 1.,
+                    radius: 8.0.into(),
+                },
+                ..surface(pal().bg_floating, 8.)
+            })
+            .into()
     }
+}
+
+fn sticker_label(image: &Image) -> String {
+    image
+        .body
+        .clone()
+        .filter(|b| !b.trim().is_empty())
+        .unwrap_or_else(|| format!(":{}:", image.shortcode))
 }

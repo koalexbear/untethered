@@ -36,6 +36,7 @@ pub struct Emotes {
     inflight: BTreeSet<String>,
     /// The composer's sticker picker is open.
     pub stickers: bool,
+    pub sticker_preview: Option<Image>,
 }
 
 impl Emotes {
@@ -60,6 +61,7 @@ pub enum Input {
     },
     ToggleStickers,
     CloseStickers,
+    PreviewSticker(Option<Image>),
     Sticker(Image),
     /// Use a room's pack in every room, or stop.
     Everywhere {
@@ -232,6 +234,7 @@ impl App {
                 self.react_emote(op, shortcode);
             }
             Input::ToggleStickers => {
+                self.emotes.sticker_preview = None;
                 self.emotes.stickers = !self.emotes.stickers && self.can_send_sticker();
                 if self.emotes.stickers {
                     self.completion.picker = None;
@@ -239,6 +242,7 @@ impl App {
                 }
             }
             Input::CloseStickers => self.emotes.stickers = false,
+            Input::PreviewSticker(image) => self.emotes.sticker_preview = image,
             Input::Sticker(image) => {
                 if !self.can_send_sticker() {
                     return;
