@@ -82,6 +82,22 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "sticker-scrub-preview": {
+   "branch": "sticker-scrub-preview",
+   "claimed": "2026-12-07T11:07:04Z",
+   "notes": [],
+   "owner": "sticker-scrub-preview",
+   "paths": [
+    "rust-client/src/view/emotes.rs",
+    "rust-client/src/view/emotes/sticker.rs",
+    "rust-client/src/view/popover.rs",
+    "scripts/qa_emotes.py"
+   ],
+   "status": "working",
+   "title": "Browse sticker previews outside the picker during one mouse hold",
+   "updated": "2026-12-07T11:07:04Z",
+   "worktree": ".opencode/worktrees/sticker-scrub-preview"
   }
  },
  "done": [
