@@ -91,6 +91,11 @@
      "at": "2026-12-07T08:45:41Z",
      "by": "sticker-hold-preview",
      "text": "a102d21 ready for review. In private KWin, a held sticker enlarged to 200 \u00d7 200 with no m.sticker during or after the hold; clicking the other tile sent exactly that sticker. Cargo fmt, clippy, tests, wasm32 and Windows GNU checks passed."
+    },
+    {
+     "at": "2026-12-07T08:47:12Z",
+     "by": "sticker-hold-preview",
+     "text": "Animated-sticker QA also passed: both enlarged GIF frames were visible during the hold; releasing and dragging off a tile sent nothing. The encrypted-room sticker portion of qa_emotes.py passed as well."
     }
    ],
    "owner": "sticker-hold-preview",
@@ -102,7 +107,7 @@
    ],
    "status": "review",
    "title": "Preview a sticker on left-click hold in the composer picker",
-   "updated": "2026-12-07T08:45:41Z",
+   "updated": "2026-12-07T08:47:12Z",
    "worktree": ".opencode/worktrees/sticker-hold-preview"
   }
  },
