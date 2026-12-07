@@ -92,29 +92,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "text-edit-menu": {
-   "branch": "text-edit-menu",
-   "claimed": "2026-12-07T21:20:05Z",
-   "notes": [
-    {
-     "at": "2026-12-07T21:42:07Z",
-     "by": "text-edit-menu",
-     "text": "Ready on text-edit-menu at 46df305. Linux live QA passed composer selected-text cut/copy/replace/delete, image paste, and search-field paste/cut/copy/Escape. Native tests, clippy, formatting and Windows/wasm target checks passed."
-    }
-   ],
-   "owner": "text-edit-menu",
-   "paths": [
-    "rust-client/src/context_menu.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/view",
-    "rust-client/src/view.rs",
-    "scripts/qa_context_menus.py"
-   ],
-   "status": "review",
-   "title": "Right-click editing actions in chat and other text fields",
-   "updated": "2026-12-07T21:42:07Z",
-   "worktree": ".opencode/worktrees/text-edit-menu"
   }
  },
  "done": [
@@ -1440,6 +1417,15 @@
    "owner": "sticker-scrub-preview",
    "result": "Merged and verified on origin/main as f9dbb81.",
    "title": "Browse sticker previews outside the picker during one mouse hold"
+  },
+  {
+   "branch": "text-edit-menu",
+   "claimed": "2026-12-07T21:20:05Z",
+   "finished": "2026-12-07T21:58:13Z",
+   "id": "text-edit-menu",
+   "owner": "text-edit-menu",
+   "result": "Merged and verified on origin/main as b759398 (feature commit 46df305).",
+   "title": "Right-click editing actions in chat and other text fields"
   }
  ]
 }
