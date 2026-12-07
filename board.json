@@ -105,9 +105,9 @@
     "rust-client/src/view.rs",
     "scripts/qa_context_menus.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Right-click editing actions in chat and other text fields",
-   "updated": "2026-12-07T21:40:53Z",
+   "updated": "2026-12-07T21:42:04Z",
    "worktree": ".opencode/worktrees/text-edit-menu"
   }
  },
