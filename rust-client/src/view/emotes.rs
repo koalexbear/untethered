@@ -254,7 +254,8 @@ impl App {
     /// The composer's sticker button, with its picker over the composer.
     pub(super) fn sticker_button(&self, restricted: bool) -> El<'_> {
         let open = self.emotes.stickers;
-        super::popover::popover(
+        let preview = self.emotes.sticker_preview.as_ref().filter(|_| open);
+        super::popover::with_preview(
             icon_button(
                 Icon::Sticker,
                 "Stickers",
@@ -266,12 +267,27 @@ impl App {
             open.then(|| self.sticker_picker()),
             super::popover::Place::Below,
             Msg::Emote(Input::CloseStickers),
+            preview.map(|image| {
+                container(
+                    column![
+                        self.emote_image(&image.url, 200.),
+                        text(sticker_label(image)).size(14).color(pal().text_strong),
+                    ]
+                    .spacing(8)
+                    .align_x(Center),
+                )
+                .padding(12)
+                .center_x(224)
+                .style(sticker_panel)
+                .into()
+            }),
         )
     }
 
     /// Stickers by pack; a click sends one.
     fn sticker_picker(&self) -> El<'_> {
         let packs = self.room_stickers(&self.selected);
+        let gesture = sticker::Gesture::picker(self.emotes.sticker_preview.as_ref());
         let body: El = if packs.is_empty() {
             text(
                 "No stickers here yet. They come from image packs in this room, its \
@@ -288,7 +304,7 @@ impl App {
                         self.pack_header(pack),
                         Row::with_children(images.into_iter().map(|image| {
                             with_tip(
-                                sticker::Gesture::Tile(image).over(
+                                gesture.tile(image).over(
                                     button(self.emote_image(&image.url, 72.))
                                         .padding(4)
                                         .on_press(Msg::Emote(Input::Sticker(image.clone())))
@@ -323,35 +339,21 @@ impl App {
             .spacing(8),
         )
         .padding(10)
-        .max_height(360);
-        let body = if let Some(image) = &self.emotes.sticker_preview {
-            let preview = container(
-                column![
-                    self.emote_image(&image.url, 200.),
-                    text(sticker_label(image)).size(14).color(pal().text_strong),
-                ]
-                .spacing(8)
-                .align_x(Center),
-            )
-            .padding(12)
-            .center_x(Fill)
-            .style(|_| surface(pal().bg_floating, 8.));
-            iced::widget::stack![sticker::Gesture::Preview.over(preview)].push_under(grid)
-        } else {
-            iced::widget::stack![grid]
-        };
-        container(body)
-            .width(360)
-            .max_height(360)
-            .style(|_| iced::widget::container::Style {
-                border: Border {
-                    color: pal().border,
-                    width: 1.,
-                    radius: 8.0.into(),
-                },
-                ..surface(pal().bg_floating, 8.)
-            })
-            .into()
+        .width(360)
+        .max_height(360)
+        .style(sticker_panel);
+        gesture.over(grid)
+    }
+}
+
+fn sticker_panel(_: &iced::Theme) -> container::Style {
+    container::Style {
+        border: Border {
+            color: pal().border,
+            width: 1.,
+            radius: 8.0.into(),
+        },
+        ..surface(pal().bg_floating, 8.)
     }
 }
 

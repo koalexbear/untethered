@@ -35,17 +35,31 @@ pub(super) fn popover<'a>(
     place: Place,
     dismiss: Msg,
 ) -> El<'a> {
+    with_preview(anchor, popup, place, dismiss, None)
+}
+
+/// A read-only preview next to the popup. It never changes the popup's
+/// layout or intercepts input intended for its contents.
+pub(super) fn with_preview<'a>(
+    anchor: impl Into<El<'a>>,
+    popup: Option<El<'a>>,
+    place: Place,
+    dismiss: Msg,
+    preview: Option<El<'a>>,
+) -> El<'a> {
     El::new(Popover {
         anchor: anchor.into(),
         popup,
         place,
         dismiss,
+        preview,
     })
 }
 
 struct Popover<'a> {
     anchor: El<'a>,
     popup: Option<El<'a>>,
+    preview: Option<El<'a>>,
     place: Place,
     dismiss: Msg,
 }
@@ -57,13 +71,17 @@ impl Widget<Msg, Theme, Renderer> for Popover<'_> {
     fn children(&self) -> Vec<Tree> {
         std::iter::once(&self.anchor)
             .chain(&self.popup)
+            .chain(&self.preview)
             .map(Tree::new)
             .collect()
     }
     fn diff(&self, tree: &mut Tree) {
         // The anchor stays the first child, so it keeps its state when the
         // popup comes and goes.
-        let children: Vec<&El<'_>> = std::iter::once(&self.anchor).chain(&self.popup).collect();
+        let children: Vec<_> = std::iter::once(&self.anchor)
+            .chain(&self.popup)
+            .chain(&self.preview)
+            .collect();
         tree.diff_children(&children);
     }
     fn size(&self) -> Size<Length> {
@@ -159,11 +177,7 @@ impl Widget<Msg, Theme, Renderer> for Popover<'_> {
         viewport: &Rectangle,
         translation: Vector,
     ) -> Option<overlay::Element<'b, Msg, Theme, Renderer>> {
-        let (anchor_tree, popup_tree) = match tree.children.as_mut_slice() {
-            [anchor, popup] => (anchor, Some(popup)),
-            [anchor] => (anchor, None),
-            _ => return None,
-        };
+        let (anchor_tree, rest) = tree.children.split_first_mut()?;
         let base = self.anchor.as_widget_mut().overlay(
             anchor_tree,
             layout,
@@ -171,12 +185,14 @@ impl Widget<Msg, Theme, Renderer> for Popover<'_> {
             viewport,
             translation,
         );
-        let (Some(popup), Some(popup_tree)) = (self.popup.as_mut(), popup_tree) else {
+        let (Some(popup), Some((popup_tree, rest))) = (self.popup.as_mut(), rest.split_first_mut())
+        else {
             return base;
         };
         let floating = overlay::Element::new(Box::new(Floating {
             content: popup,
             tree: popup_tree,
+            preview: self.preview.as_mut().zip(rest.first_mut()),
             anchor: layout.bounds() + translation,
             place: self.place,
             dismiss: self.dismiss.clone(),
@@ -191,6 +207,7 @@ impl Widget<Msg, Theme, Renderer> for Popover<'_> {
 struct Floating<'a, 'b> {
     content: &'a mut El<'b>,
     tree: &'a mut Tree,
+    preview: Option<(&'a mut El<'b>, &'a mut Tree)>,
     anchor: Rectangle,
     place: Place,
     dismiss: Msg,
@@ -228,7 +245,27 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
             &layout::Limits::new(Size::ZERO, bounds),
         );
         let at = position(self.anchor, self.place, node.size(), bounds);
-        layout::Node::with_children(bounds, vec![node.move_to(at)])
+        let popup = node.move_to(at);
+        let popup_bounds = popup.bounds();
+        let mut children = vec![popup];
+        if let Some((preview, tree)) = &mut self.preview {
+            let widget = preview.as_widget_mut();
+            let limits = layout::Limits::new(Size::ZERO, bounds);
+            let natural = widget.layout(tree, renderer, &limits);
+            if let Some(panel) = preview_bounds(popup_bounds, natural.size(), bounds) {
+                let node = if panel.size() == natural.size() {
+                    natural
+                } else {
+                    widget.layout(
+                        tree,
+                        renderer,
+                        &layout::Limits::new(Size::ZERO, panel.size()),
+                    )
+                };
+                children.push(node.move_to(panel.position()));
+            }
+        }
+        layout::Node::with_children(bounds, children)
     }
     fn update(
         &mut self,
@@ -239,7 +276,24 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
         clipboard: &mut dyn Clipboard,
         shell: &mut Shell<'_, Msg>,
     ) {
-        let popup = layout.children().next().expect("the popup is laid out");
+        let mut children = layout.children();
+        let popup = children.next().expect("the popup is laid out");
+        if matches!(
+            event,
+            Event::Window(iced::window::Event::RedrawRequested(_))
+        ) && let Some(((preview, tree), panel)) = self.preview.as_mut().zip(children.next())
+        {
+            preview.as_widget_mut().update(
+                tree,
+                event,
+                panel,
+                mouse::Cursor::Unavailable,
+                renderer,
+                clipboard,
+                shell,
+                &panel.bounds(),
+            );
+        }
         let inside = cursor.is_over(popup.bounds());
         if !inside
             && matches!(
@@ -274,7 +328,8 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
         layout: Layout<'_>,
         cursor: mouse::Cursor,
     ) {
-        let popup = layout.children().next().expect("the popup is laid out");
+        let mut children = layout.children();
+        let popup = children.next().expect("the popup is laid out");
         self.content.as_widget().draw(
             self.tree,
             renderer,
@@ -284,6 +339,17 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
             cursor,
             &popup.bounds(),
         );
+        if let Some(((preview, tree), panel)) = self.preview.as_ref().zip(children.next()) {
+            preview.as_widget().draw(
+                tree,
+                renderer,
+                theme,
+                style,
+                panel,
+                mouse::Cursor::Unavailable,
+                &panel.bounds(),
+            );
+        }
     }
     fn mouse_interaction(
         &self,
@@ -319,11 +385,62 @@ impl overlay::Overlay<Msg, Theme, Renderer> for Floating<'_, '_> {
     }
 }
 
+/// Choose the first side where the preview fits, otherwise the side that
+/// needs the least shrinking. Every candidate is outside the picker.
+fn preview_bounds(popup: Rectangle, preview: Size, window: Size) -> Option<Rectangle> {
+    let right = window.width - MARGIN;
+    let bottom = window.height - MARGIN;
+    let avail = |x: f32, y: f32, end_x: f32, end_y: f32| Rectangle {
+        x,
+        y,
+        width: (end_x - x).max(0.),
+        height: (end_y - y).max(0.),
+    };
+    let sides = [
+        avail(MARGIN, MARGIN, popup.x - GAP, bottom),
+        avail(popup.x + popup.width + GAP, MARGIN, right, bottom),
+        avail(MARGIN, MARGIN, right, popup.y - GAP),
+        avail(MARGIN, popup.y + popup.height + GAP, right, bottom),
+    ];
+    let fit = |area: Rectangle| {
+        (area.width / preview.width.max(1.))
+            .min(area.height / preview.height.max(1.))
+            .min(1.)
+    };
+    let area = sides
+        .into_iter()
+        .filter(|area| area.width > 0. && area.height > 0.)
+        .reduce(|best, side| if fit(side) > fit(best) { side } else { best })?;
+    let size = preview.min(area.size());
+    let x = (popup.center_x() - size.width / 2.).clamp(area.x, area.x + (area.width - size.width));
+    let y =
+        (popup.center_y() - size.height / 2.).clamp(area.y, area.y + (area.height - size.height));
+    Some(Rectangle::new(Point::new(x, y), size))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const WINDOW: Size = Size::new(1000., 800.);
+
+    #[test]
+    fn preview_stays_outside_the_picker_even_when_it_only_fits_above() {
+        let size = Size::new(224., 250.);
+        for width in [1000., 480., 370.] {
+            let window = Size::new(width, 600.);
+            let grid = Rectangle::new(Point::new(width - 368., 299.), Size::new(360., 230.));
+            let bounds = preview_bounds(grid, size, window).unwrap();
+            assert_eq!(bounds.size(), size);
+            assert!(!bounds.intersects(&grid));
+            assert!(bounds.is_within(&Rectangle::with_size(window)));
+            if width == 1000. {
+                assert_eq!(bounds.x + size.width + GAP, grid.x);
+            } else {
+                assert_eq!(bounds.y + size.height + GAP, grid.y);
+            }
+        }
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[tokio::test]

@@ -16,7 +16,7 @@ qa_kwin.py needs) must:
 - send one from `:` autocomplete as Cinny reads it: the picture in
   formatted_body (`data-mx-emoticon`), its shortcode in body;
 - react with one from the reaction picker, its shortcode beside the mxc key;
-- preview a sticker while held, release back to the picker, then click to send it as `m.sticker`;
+- browse two enlarged stickers outside the picker in one hold, release, then click to send `m.sticker`;
 - not offer Workshop's emoji in elsewhere, and offer lounge's there once
   "Use everywhere" is ticked, saved under both names;
 - play Enzo's animated :party: (teal and purple) inline, and cost far less
@@ -46,8 +46,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from qa_matrix_sdk import Gomuks, http, register  # noqa: E402
-from qa_media_previews import homeserver, interop, magenta, tap  # noqa: E402
-from qa_ui import Ui, clean, read  # noqa: E402
+from qa_media_previews import homeserver, interop, tap  # noqa: E402
+from qa_ui import Ui, clean, read, regions  # noqa: E402
 
 WINDOW = (0, 0, 1180, 900)
 TITLE_BAR = 28
@@ -325,16 +325,37 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
             wait_for("the sticker picker", lambda: word("stickers", WINDOW) and blobs(MAGENTA, WINDOW), 15)
         finally:
             shot("emote-stickers")
-        x, y = blobs(MAGENTA, WINDOW)[-1]
-        hover((x, y))
+
+        def tiles(im, colour):
+            return regions(im, MAIN, lambda px: near(px, colour), min_height=60)
+
+        def centre(box):
+            x, y, r, b = box
+            return (x + r) // 2, (y + b) // 2
+
+        grid = grab()
+        pink_tile, = tiles(grid, MAGENTA)
+        green_tile, = tiles(grid, GREEN)
+        x, y = centre(pink_tile)
+        gx, gy = centre(green_tile)
+
+        def previewing(colour):
+            im = grab()
+            return (near(im.getpixel((x, y)), MAGENTA) and near(im.getpixel((gx, gy)), GREEN)
+                    and any(b - t > 150 for _, t, _, b in tiles(im, colour)))
+
         with ThreadPoolExecutor(max_workers=1) as pool:
-            held = pool.submit(kde.actions, "pointer", [{"type": "pointerDown", "button": 0},
-                               {"type": "pause", "duration": 4000}, {"type": "pointerUp", "button": 0}])
-            wait_for("the enlarged sticker while held", lambda: magenta(grab()) > 150**2, 3.5)
+            held = pool.submit(kde.actions, "pointer", [
+                {"type": "pointerMove", "x": x, "y": y}, {"type": "pause", "duration": 250},
+                {"type": "pointerDown", "button": 0}, {"type": "pause", "duration": 3000},
+                {"type": "pointerMove", "origin": "pointer", "x": gx - x, "y": gy - y, "duration": 400},
+                {"type": "pause", "duration": 3000}, {"type": "pointerUp", "button": 0}])
+            wait_for("first preview with the grid still visible", lambda: previewing(MAGENTA), 3)
+            wait_for("second preview in the same hold", lambda: previewing(GREEN), 5)
             shot("emote-sticker-preview")
             held.result()
-        wait_for("release back to the sticker picker", lambda: word("stickers", WINDOW)
-                 and near(grab().getpixel((x, y)), MAGENTA) and magenta(grab()) < 100**2, 10)
+        wait_for("release leaves just the original sticker tiles",
+                 lambda: tiles(grab(), MAGENTA) == [pink_tile] and tiles(grab(), GREEN) == [green_tile], 10)
         tap(kde, x, y)
         sticker = peer_event("the sticker", rooms["general"], "m.sticker",
                              lambda e, c: c.get("url") == urls["bigblob"])
