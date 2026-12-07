@@ -96,7 +96,13 @@
   "text-edit-menu": {
    "branch": "text-edit-menu",
    "claimed": "2026-12-07T21:20:05Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-07T21:42:07Z",
+     "by": "text-edit-menu",
+     "text": "Ready on text-edit-menu at 46df305. Linux live QA passed composer selected-text cut/copy/replace/delete, image paste, and search-field paste/cut/copy/Escape. Native tests, clippy, formatting and Windows/wasm target checks passed."
+    }
+   ],
    "owner": "text-edit-menu",
    "paths": [
     "rust-client/src/context_menu.rs",
@@ -107,7 +113,7 @@
    ],
    "status": "review",
    "title": "Right-click editing actions in chat and other text fields",
-   "updated": "2026-12-07T21:42:04Z",
+   "updated": "2026-12-07T21:42:07Z",
    "worktree": ".opencode/worktrees/text-edit-menu"
   }
  },
