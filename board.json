@@ -65,6 +65,11 @@
      "at": "2026-12-04T10:55:20Z",
      "by": "text-room-voice",
      "text": "[text-room-voice] shares rust-client/src/main.rs, scripts/qa_*: main.rs only in call actions; separate from player shutdown"
+    },
+    {
+     "at": "2026-12-07T21:38:42Z",
+     "by": "text-edit-menu",
+     "text": "I need a short guard at the start of App::update in main.rs so the textbox menu handles Escape and navigation before global shortcuts. No player or window lifecycle changes."
     }
    ],
    "owner": "close-window-playback",
