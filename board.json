@@ -82,6 +82,21 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "sticker-hold-preview": {
+   "branch": "sticker-hold-preview",
+   "claimed": "2026-12-07T08:36:42Z",
+   "notes": [],
+   "owner": "sticker-hold-preview",
+   "paths": [
+    "rust-client/src/view/emotes.rs",
+    "rust-client/src/view/emotes/sticker.rs",
+    "scripts/qa_emotes.py"
+   ],
+   "status": "working",
+   "title": "Preview a sticker on left-click hold in the composer picker",
+   "updated": "2026-12-07T08:36:42Z",
+   "worktree": ".opencode/worktrees/sticker-hold-preview"
   }
  },
  "done": [
