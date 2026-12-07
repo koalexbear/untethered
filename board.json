@@ -94,9 +94,9 @@
     "rust-client/src/view/emotes/sticker.rs",
     "scripts/qa_emotes.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Preview a sticker on left-click hold in the composer picker",
-   "updated": "2026-12-07T08:39:37Z",
+   "updated": "2026-12-07T08:44:57Z",
    "worktree": ".opencode/worktrees/sticker-hold-preview"
   }
  },
