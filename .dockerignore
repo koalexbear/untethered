@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!rust-client/
+!rust-client/**
+rust-client/target/
+rust-client/web/dist/
+rust-client/.dev/
+!scripts/
+!scripts/rust-web.sh
+!packaging/
+!packaging/web/
+!packaging/web/nginx.conf
