@@ -70,6 +70,11 @@
      "at": "2026-12-07T21:38:42Z",
      "by": "text-edit-menu",
      "text": "I need a short guard at the start of App::update in main.rs so the textbox menu handles Escape and navigation before global shortcuts. No player or window lifecycle changes."
+    },
+    {
+     "at": "2026-12-07T21:38:57Z",
+     "by": "text-edit-menu",
+     "text": "[text-edit-menu] shares rust-client/src/main.rs: main.rs: only guard application-wide key events while a textbox menu is open; independent of playback lifecycle."
     }
    ],
    "owner": "close-window-playback",
@@ -95,13 +100,14 @@
    "owner": "text-edit-menu",
    "paths": [
     "rust-client/src/context_menu.rs",
+    "rust-client/src/main.rs",
     "rust-client/src/view",
     "rust-client/src/view.rs",
     "scripts/qa_context_menus.py"
    ],
    "status": "working",
    "title": "Right-click editing actions in chat and other text fields",
-   "updated": "2026-12-07T21:29:35Z",
+   "updated": "2026-12-07T21:38:57Z",
    "worktree": ".opencode/worktrees/text-edit-menu"
   }
  },
