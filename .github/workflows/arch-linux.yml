@@ -1,0 +1,49 @@
+name: Yapwing for Arch Linux
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install packaging tools
+        run: pacman -Syu --noconfirm --needed git
+
+      - uses: actions/checkout@v6
+        with:
+          # PKGBUILD derives the package version from the full commit history.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build and test the package
+        run: |
+          useradd --create-home builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          metadata=$(runuser -u builder -- makepkg --printsrcinfo)
+          mapfile -t dependencies < <(awk '$1 == "depends" || $1 == "makedepends" || $1 == "checkdepends" { print $3 }' <<< "$metadata")
+          pacman -S --noconfirm --needed "${dependencies[@]}"
+          runuser -u builder -- makepkg --noconfirm
+
+          # Keep the pacman package identity for in-place upgrades.
+          package=$(runuser -u builder -- makepkg --packagelist)
+          filename=${package##*/}
+          mv -- "$package" "$GITHUB_WORKSPACE/yapwing-${filename#untethered-}"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: yapwing-arch-linux-x86_64
+          path: yapwing-*-x86_64.pkg.tar.zst
+          if-no-files-found: error
