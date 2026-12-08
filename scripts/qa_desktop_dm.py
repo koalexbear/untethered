@@ -28,14 +28,14 @@ from qa_voice_settings import Page as VoicePage, check_persisted
 # client's QA control map (qa_layout.py).
 
 
-def sfu_participants(secret,*,allow_empty=False):
+def sfu_participants(secret,*,allow_empty=False,port=18820):
     def query(method,params,grant):
         def b64(v):
             return base64.urlsafe_b64encode(v).rstrip(b"=")
         claims={"iss":"testkey","exp":int(time.time())+30,"video":grant}
         body=b64(b'{"alg":"HS256","typ":"JWT"}')+b"."+b64(json.dumps(claims).encode())
         token=body+b"."+b64(hmac.digest(secret.encode(),body,hashlib.sha256))
-        r=requests.post("http://127.0.0.1:18820/twirp/livekit.RoomService/"+method,
+        r=requests.post(f"http://127.0.0.1:{port}/twirp/livekit.RoomService/"+method,
                         headers={"Authorization":"Bearer "+token.decode()},json=params,timeout=5)
         r.raise_for_status()
         return r.json()
@@ -43,7 +43,7 @@ def sfu_participants(secret,*,allow_empty=False):
     if not rooms and allow_empty:return []
     assert len(rooms)==1
     name=rooms[0]["name"]
-    peers=query("ListParticipants",{"room":name},{"roomAdmin":True,"room":name})["participants"]
+    peers=query("ListParticipants",{"room":name},{"roomAdmin":True,"room":name}).get("participants",[])
     return peers
 
 
@@ -678,7 +678,7 @@ def audio_controls(widget,click,speaker,streams,secret,sockets,alice,bob,change_
     print("No reconnect: same Element receiver, SSRC and signaling sockets; both original GCM track and participant SIDs retained.",flush=True)
 
 
-def element_microphone(page,user,secret,on=True,settle=6):
+def element_microphone(page,user,secret,on=True,settle=6,*,port=18820):
     """Switch Element Call's microphone on or off, as the SFU sees it.
 
     Element Call (in Element Web 1.12.35) decides its initial mute state when its call view
@@ -691,7 +691,7 @@ def element_microphone(page,user,secret,on=True,settle=6):
     publication gets `settle` seconds to appear first.
     """
     def element():
-        return [p for p in sfu_participants(secret,allow_empty=True) if p["identity"].rsplit(":",1)[0]==user]
+        return [p for p in sfu_participants(secret,allow_empty=True,port=port) if p["identity"].rsplit(":",1)[0]==user]
     def sending():
         return any(t.get("type","AUDIO")=="AUDIO" and t.get("source")=="MICROPHONE" and not t.get("muted",False)
                    for p in element() for t in p.get("tracks",[]))

@@ -37,6 +37,7 @@ mod device_test;
 pub(crate) mod encoding;
 mod go_live;
 mod recovery;
+mod remote_focus;
 mod room_video;
 mod roster;
 mod share_audio;
@@ -809,17 +810,6 @@ fn focus(list: &Value) -> Option<Url> {
         .filter(|t| t["type"] == "livekit")
         .find_map(|t| Url::parse(t["livekit_service_url"].as_str()?).ok())
 }
-fn shares_focus(member: &Value, service: &Url) -> bool {
-    crate::rooms::items(&member["content"]["foci_preferred"]).any(|f| {
-        f["type"] == "livekit"
-            && f["livekit_service_url"]
-                .as_str()
-                .and_then(|s| Url::parse(s).ok())
-                .is_some_and(|u| {
-                    u.as_str().trim_end_matches('/') == service.as_str().trim_end_matches('/')
-                })
-    })
-}
 pub(super) fn check_dm(state: &[Value], user: &str, peer: &str) -> Result<()> {
     let joined: Vec<_> = state
         .iter()
@@ -899,6 +889,7 @@ pub(super) fn active_member(e: &Value) -> bool {
 struct Session {
     user: String,
     device: String,
+    homeserver: Url,
     focus: Url,
     sfu: String,
     token: String,
@@ -986,7 +977,7 @@ async fn prepare<S: CallSignal>(
         let canonical = user
             .split_once(':')
             .and_then(|(_, s)| Url::parse(&format!("https://{s}")).ok());
-        for base in std::iter::once(hs).chain(canonical) {
+        for base in std::iter::once(hs.clone()).chain(canonical) {
             if !allowed(&base, "https", "http", local) {
                 continue;
             }
@@ -1008,24 +999,10 @@ async fn prepare<S: CallSignal>(
     let focus = service
         .filter(|s| allowed(s, "https", "http", local))
         .ok_or("No supported MatrixRTC LiveKit service advertised.")?;
-    if incoming.is_some_and(|i| {
-        !state
-            .iter()
-            .any(|e| i.matches_member(e) && shares_focus(e, &focus))
-    }) || (matches!(place, Place::Room { join_only: true })
-        && state
-            .iter()
-            .filter(|e| active_member(e))
-            .min_by_key(|e| created(e))
-            .is_some_and(|oldest| !shares_focus(oldest, &focus)))
-    {
-        return Err(
-            "The caller is using another call server; multi-server calls are not supported yet.",
-        );
-    }
     let mut session = Session {
         user: user.into(),
         device: device.into(),
+        homeserver: hs,
         focus,
         sfu: String::new(),
         token: String::new(),
@@ -1042,13 +1019,31 @@ async fn prepare<S: CallSignal>(
 /// a new one: the old token may be gone with the old session.
 async fn authorize<S: CallSignal>(w: &mut Wire<'_, S>, s: &Session) -> Result<(String, String)> {
     let openid = w.signal.openid_token().await?;
-    let auth: Value = s
-        .http
+    credentials(
+        &s.http,
+        &s.focus,
+        "sfu/get",
+        json!({"room":w.room,"device_id":s.device,"openid_token":openid}),
+        s.local,
+    )
+    .await
+}
+async fn credentials(
+    http: &reqwest::Client,
+    focus: &Url,
+    endpoint: &str,
+    body: Value,
+    local: bool,
+) -> Result<(String, String)> {
+    if !allowed(focus, "https", "http", local) {
+        return Err("The call service requires a secure connection.");
+    }
+    let auth: Value = http
         .post(format!(
-            "{}/sfu/get",
-            s.focus.as_str().trim_end_matches('/')
+            "{}/{endpoint}",
+            focus.as_str().trim_end_matches('/')
         ))
-        .json(&json!({"room":w.room,"device_id":s.device,"openid_token":openid}))
+        .json(&body)
         .send()
         .await
         .and_then(reqwest::Response::error_for_status)
@@ -1057,7 +1052,7 @@ async fn authorize<S: CallSignal>(w: &mut Wire<'_, S>, s: &Session) -> Result<(S
         .await
         .map_err(|_| "Invalid call server response.")?;
     let sfu = Url::parse(auth["url"].as_str().unwrap_or("")).map_err(|_| "Invalid SFU URL.")?;
-    if !allowed(&sfu, "wss", "ws", s.local) {
+    if !allowed(&sfu, "wss", "ws", local) {
         return Err("The SFU requires a secure connection.");
     }
     let token = auth["jwt"]
@@ -1329,7 +1324,7 @@ async fn answer<S: CallSignal>(
                     if let Some(e)=state.iter().find(|e|e["sender"]==dm_peer && active_member(e) && incoming.is_none_or(|i|i.matches_member(e))){
                         let c=&e["content"];let device=c["device_id"].as_str().unwrap();
                         let id=format!("{dm_peer}:{device}");
-                        return Ok(PeerSession{device:device.to_owned(),member:c["membershipID"].as_str().unwrap_or(&id).to_owned(),
+                        return Ok(PeerSession{focus:remote_focus::service(e),device:device.to_owned(),member:c["membershipID"].as_str().unwrap_or(&id).to_owned(),
                             identity:id,created:created(e).ok_or("Unknown peer session.")?});
                     }
                     if incoming.is_some(){return Err("The caller has left.")}
@@ -1432,11 +1427,28 @@ async fn talk<S: CallSignal>(
         }
     }
     let muted = dm.mode.borrow().mic_off();
-    let (lk, mut rtc, src, publication) =
-        match publish_mic(s, &keys.provider, &mut media.live, true, muted).await {
-            Ok(link) => link,
-            Err(why) => return unready(why),
-        };
+    let mut subscribers = remote_focus::Subscribers::default();
+    let wanted = |peer: &PeerSession| {
+        peer.remote_focus(s)
+            .into_iter()
+            .map(|url| (url.clone(), dm_peer.to_owned()))
+            .collect()
+    };
+    subscribers
+        .reconcile(w, s, &keys.provider, wanted(peer))
+        .await;
+    let (lk, mut rtc, src, publication) = match publish_mic(
+        s,
+        &keys.provider,
+        &mut media.live,
+        peer.remote_focus(s).is_none(),
+        muted,
+    )
+    .await
+    {
+        Ok(link) => link,
+        Err(why) => return unready(why),
+    };
     // Our new participant replaced the parked one at the SFU.
     close(&mut media.parked).await;
     select_key(lk, keys.key.index)?;
@@ -1498,11 +1510,17 @@ async fn talk<S: CallSignal>(
         // The call is up once the authenticated peer is in this Room, whether
         // or not it publishes a microphone: it may have joined muted or have
         // none. Their audio plays whenever its track is subscribed.
+        let remote = peer.remote_focus(s);
+        let receiving = match remote {
+            None => Some(lk),
+            Some(url) => subscribers.room(url),
+        };
         if recovering.is_none()
             && !connected
-            && lk
-                .remote_participants()
-                .contains_key(&peer_id.clone().into())
+            && receiving.is_some_and(|room| {
+                room.remote_participants()
+                    .contains_key(&peer_id.clone().into())
+            })
         {
             connected = true;
             status(events, w.room, "Connected").await;
@@ -1540,7 +1558,8 @@ async fn talk<S: CallSignal>(
         let shown = sight.borrow_and_update().clone();
         let mut people = Roster::new();
         if recovering.is_none()
-            && let Some(p) = lk.remote_participants().get(&peer_id.clone().into())
+            && let Some(room) = receiving
+            && let Some(p) = room.remote_participants().get(&peer_id.clone().into())
         {
             people = roster::merge([(
                 dm_peer.to_owned(),
@@ -1554,14 +1573,23 @@ async fn talk<S: CallSignal>(
                     TrackSource::Screenshare | TrackSource::ScreenshareAudio => !watch,
                     _ => false,
                 };
-                if pubn.is_desired() == hidden {
-                    pubn.set_subscribed(!hidden);
+                let wanted = !hidden && pubn.encryption_type() == EncryptionType::Gcm;
+                if pubn.is_desired() != wanted {
+                    pubn.set_subscribed(wanted);
                 }
-                if pubn.encryption_type() != EncryptionType::Gcm || pubn.is_muted() || hidden {
+                if !wanted || pubn.is_muted() {
                     continue;
                 }
                 let sid = pubn.sid().to_string();
                 match (pubn.source(), pubn.track()) {
+                    (TrackSource::Microphone, Some(RemoteTrack::Audio(track)))
+                        if remote.is_some() =>
+                    {
+                        live.insert(sid.clone());
+                        subscriptions
+                            .entry(sid)
+                            .or_insert_with(|| media_jobs.spawn(playback(track)));
+                    }
                     (
                         source @ (TrackSource::Camera | TrackSource::Screenshare),
                         Some(RemoteTrack::Video(track)),
@@ -1623,7 +1651,29 @@ async fn talk<S: CallSignal>(
             }
             changed=mode.changed()=>{changed.map_err(|_|ENDED)?;false}
             changed=sight.changed()=>{changed.map_err(|_|ENDED)?;false}
-            _=viewer.settled()=>{viewer.repeat(lk);false}
+            _=viewer.settled()=>{
+                viewer.repeat(lk);
+                for (_, room) in subscribers.rooms() {viewer.repeat(room);}
+                false
+            }
+            (_,event)=subscribers.next()=>{
+                match event {
+                    Some(RoomEvent::ParticipantDisconnected(p)) if p.identity().0==peer_id => {
+                        hung_up=p.disconnect_reason()==DisconnectReason::ClientInitiated;
+                        heartbeat.reset_immediately();
+                    }
+                    Some(RoomEvent::TrackSubscribed {publication,..})=>{
+                        if let Some(job)=subscriptions.remove(&publication.sid().to_string()) {job.abort();}
+                        viewer.forget(&publication.sid());
+                    }
+                    None if subscribers.failed()=>{
+                        connected=false;
+                        status(events,w.room,"Could not connect to the other call server; retrying…").await;
+                    }
+                    _=>(),
+                }
+                false
+            }
             update=camera.next()=>{camera.update(update,lk,keys.key.index,events,w.room,&mode).await?;false}
             update=share.next()=>{share.update(update,lk,keys.key.index,events,w.room,&mode).await?;false}
             ended=sound.ended()=>{sound.finish(ended,lk,events,w.room).await?;false}
@@ -1658,6 +1708,7 @@ async fn talk<S: CallSignal>(
                     }
                     PeerState::Valid=>{
                         away=None;
+                        subscribers.reconcile(w, s, &keys.provider, wanted(peer)).await;
                         if owed {
                             // The rejoined device has none of our keys yet.
                             let target=[(dm_peer.to_owned(),peer.device.clone())];
@@ -1673,7 +1724,12 @@ async fn talk<S: CallSignal>(
                         if trace_video && recovering.is_none() {
                             room_video::trace_video_stats(lk).await;
                         }
-                        if restoring && let Some((mic,track))=encrypted_tracks(lk,&my_id,&peer_id)? {
+                        if restoring && remote.is_some() {
+                            if let Some(mic)=recovery::local_mic(lk).filter(|p| p.encryption_type()==EncryptionType::Gcm) {
+                                audio.spawn(capture(mic));
+                                recovering=None;
+                            }
+                        } else if restoring && let Some((mic,track))=encrypted_tracks(lk,&my_id,&peer_id)? {
                             audio.spawn(capture(mic));
                             if let Some(track)=track {audio.spawn(playback(track));playing=true;}
                             recovering=None;
@@ -1689,7 +1745,7 @@ async fn talk<S: CallSignal>(
             },
             event=rtc.recv()=>match event {
                 Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})
-                    if topic.as_deref()==Some(annotations::TOPIC) && p.identity().0==peer_id && recovering.is_none()=>{
+                    if remote.is_none() && topic.as_deref()==Some(annotations::TOPIC) && p.identity().0==peer_id && recovering.is_none()=>{
                     if annotations::receive(previews, dm_peer, &payload) {
                         let _ = events.try_send(json!({"command":"voice_redraw"}));
                     }
@@ -1706,15 +1762,15 @@ async fn talk<S: CallSignal>(
                     if select_one(lk,&publication,keys.key.index).is_err(){return Ok(Talk::Lost(Lost::Media))}
                     false
                 }
-                Some(RoomEvent::TrackSubscribed{track:RemoteTrack::Audio(track),participant,publication,..}) if participant.identity().0==peer_id && publication.source()==TrackSource::Microphone && !playing && recovering.is_none()=>{
+                Some(RoomEvent::TrackSubscribed{track:RemoteTrack::Audio(track),participant,publication,..}) if remote.is_none() && participant.identity().0==peer_id && publication.source()==TrackSource::Microphone && !playing && recovering.is_none()=>{
                     if publication.encryption_type()!=EncryptionType::Gcm{return Err("Peer did not encrypt audio.")}
                     audio.spawn(playback(track));playing=true;false
                 }
-                Some(RoomEvent::TrackUnsubscribed{track:RemoteTrack::Audio(_),participant,publication,..}) if participant.identity().0==peer_id && publication.source()==TrackSource::Microphone=>true,
+                Some(RoomEvent::TrackUnsubscribed{track:RemoteTrack::Audio(_),participant,publication,..}) if remote.is_none() && participant.identity().0==peer_id && publication.source()==TrackSource::Microphone=>true,
                 // A video track subscribed anew starts at the SFU's defaults.
                 Some(RoomEvent::TrackSubscribed{track:RemoteTrack::Video(_),publication,..})=>{viewer.forget(&publication.sid());false}
                 Some(RoomEvent::ParticipantConnected(p)) if p.identity().0==peer_id=>{hung_up=false;false}
-                Some(RoomEvent::ParticipantDisconnected(p)) if p.identity().0==peer_id=>{
+                Some(RoomEvent::ParticipantDisconnected(p)) if remote.is_none() && p.identity().0==peer_id=>{
                     // A hangup leaves LiveKit on request before the membership goes.
                     hung_up=p.disconnect_reason()==DisconnectReason::ClientInitiated;
                     heartbeat.reset_immediately();
@@ -1846,6 +1902,7 @@ async fn trace_selected_ice(lk: &Room) {
 }
 
 struct PeerSession {
+    focus: Option<Url>,
     device: String,
     member: String,
     identity: String,
@@ -1864,16 +1921,7 @@ async fn publish_mic<'a>(
     NativeAudioSource,
     LocalTrackPublication,
 )> {
-    let mut options = RoomOptions::default();
-    options.auto_subscribe = auto_subscribe;
-    // Publishers stop encoding simulcast layers no subscriber asked for.
-    // Layers are asked for explicitly (`room_video::Viewer`), not by
-    // adaptive stream, which relies on a browser's element sizes.
-    options.dynacast = true;
-    options.encryption = Some(E2eeOptions {
-        encryption_type: EncryptionType::Gcm,
-        key_provider: provider.clone(),
-    });
+    let options = room_options(provider, auto_subscribe);
     let (lk, rtc) = time::timeout(SECOND * 12, Room::connect(&s.sfu, &s.token, options))
         .await
         .map_err(|_| "SFU connection timed out.")?
@@ -1909,12 +1957,27 @@ async fn publish_mic<'a>(
     }
     Ok((lk, rtc, src, publication))
 }
+fn room_options(provider: &KeyProvider, auto_subscribe: bool) -> RoomOptions {
+    let mut options = RoomOptions::default();
+    options.auto_subscribe = auto_subscribe;
+    options.dynacast = true;
+    options.encryption = Some(E2eeOptions {
+        encryption_type: EncryptionType::Gcm,
+        key_provider: provider.clone(),
+    });
+    options
+}
 fn created(event: &Value) -> Option<u64> {
     event["content"]["created_ts"]
         .as_u64()
         .or_else(|| event["origin_server_ts"].as_u64())
 }
 impl PeerSession {
+    fn remote_focus(&self, s: &Session) -> Option<&Url> {
+        self.focus
+            .as_ref()
+            .filter(|url| !remote_focus::same(url, &s.focus))
+    }
     // User/device IDs alone could also describe a *new* call after hangup.
     fn matches(&self, user: &str, event: &Value) -> bool {
         let c = &event["content"];
@@ -1934,6 +1997,7 @@ impl PeerSession {
             && c["device_id"] == self.device
             && created > self.created)
             .then(|| Self {
+                focus: remote_focus::service(event),
                 device: self.device.clone(),
                 member: c["membershipID"]
                     .as_str()
@@ -2201,6 +2265,7 @@ mod tests {
     fn recovery_accepts_lease_renewal_but_not_a_new_call_from_the_same_device() {
         let stamp = now();
         let peer = PeerSession {
+            focus: None,
             device: "D".into(),
             member: "@b:chat:D".into(),
             identity: "@b:chat:D".into(),
@@ -2223,6 +2288,7 @@ mod tests {
     fn a_rejoin_is_the_same_device_with_a_newer_membership() {
         let stamp = now();
         let peer = PeerSession {
+            focus: None,
             device: "D".into(),
             member: "@b:chat:D".into(),
             identity: "@b:chat:D".into(),

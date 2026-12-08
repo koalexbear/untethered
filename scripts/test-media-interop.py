@@ -193,7 +193,11 @@ def main():
     args.add_argument("--upload-cancel",action="store_true",help="Test native and browser cancellation against a throttled Matrix upload")
     args.add_argument("--tray",nargs="?",const="watcher",choices=("watcher","plasma"),help="Close the window to the system tray on a private KWin; Element messages and rings it; answer, mute and quit from the tray menu (plasma: draw the icon in Plasma's panel too)")
     args.add_argument("--context-menus",action="store_true",help="Drive the native right-click menus on a private KWin output; check the clipboard and the homeserver")
+    args.add_argument("--split-call-servers", action="store_true",
+                      help="Give Element its own LiveKit server in --text-room-voice or --group-dm element")
     args=args.parse_args()
+    if args.split_call_servers and not (args.text_room_voice or args.group_dm == "element"):
+        raise SystemExit("--split-call-servers requires --text-room-voice or --group-dm element")
     if args.room_kick and (args.room_ban or args.federated_ban):
         raise SystemExit("Run the kick and ban fixtures separately")
     if args.room_layout and (args.room_ptt or args.window_share or args.room_camera):
@@ -244,7 +248,8 @@ def main():
         extra_listeners=extra_settings=""
         if args.rtc_audio:
             from qa_rtc_audio import configure, test as audio_test
-            server_name,extra_listeners,extra_settings,rtc_service=configure(tmp,free_port)
+            element_service = f"http://127.0.0.1:{free_port()}" if args.split_call_servers else None
+            server_name,extra_listeners,extra_settings,rtc_service=configure(tmp,free_port,element_service)
             if args.unsupported_dm:extra_settings=extra_settings.split("extra_well_known_client_content:")[0]
         if chat_test or args.browser_alerts:
             extra_settings="rc_message: {per_second: 1000, burst_count: 1000}\n"
@@ -303,7 +308,8 @@ federation_domain_whitelist: []
                 return
             if args.group_dm=="element" or args.text_room_voice:
                 from qa_group_call import test_element_room_call
-                test_element_room_call(tmp,hs,server_name,rtc_service,ROOT,BACKEND,seed,http,service,text_room=args.text_room_voice)
+                test_element_room_call(tmp,hs,server_name,rtc_service,ROOT,BACKEND,seed,http,service,
+                                       text_room=args.text_room_voice,element_service=element_service)
                 return
             if args.voice_roster:
                 from qa_rtc_audio import call_services

@@ -13,6 +13,7 @@ use tokio::task::AbortHandle;
 
 #[derive(Clone, PartialEq)]
 struct Recipient {
+    focus: Url,
     user: String,
     device: String,
     member: String,
@@ -94,7 +95,7 @@ pub(super) fn check_room(state: &[Value], user: &str) -> Result<()> {
     Ok(())
 }
 
-fn roster(state: &[Value], local: &str, service: &Url) -> Recipients {
+fn roster(state: &[Value], local: &str, allow_loopback: bool) -> Recipients {
     let joined: BTreeSet<_> = state
         .iter()
         .filter(|e| e["type"] == "m.room.member" && e["content"]["membership"] == "join")
@@ -115,7 +116,6 @@ fn roster(state: &[Value], local: &str, service: &Url) -> Recipients {
                 || device.is_empty()
                 || device == "*"
                 || e["state_key"] != format!("_{user}_{device}_m.call")
-                || !shares_focus(e, service)
             {
                 return None;
             }
@@ -123,6 +123,8 @@ fn roster(state: &[Value], local: &str, service: &Url) -> Recipients {
             Some((
                 identity,
                 Recipient {
+                    focus: remote_focus::service(e)
+                        .filter(|url| allowed(url, "https", "http", allow_loopback))?,
                     user: user.into(),
                     device: device.into(),
                     member,
@@ -288,9 +290,9 @@ impl Subscriptions {
     /// off (Disable Video in their menu); a screen share and its sound come
     /// only from those we watch (Watch Stream).
     #[allow(clippy::too_many_arguments)]
-    fn sync(
+    fn sync<'a>(
         &mut self,
-        lk: &Room,
+        rooms: impl Iterator<Item = (&'a Url, &'a Room)>,
         keys: &GroupKeys,
         mixer: &Mixer,
         notices: &DeviceNotices,
@@ -302,11 +304,18 @@ impl Subscriptions {
     ) -> Result<Roster> {
         let mut live = BTreeSet::new();
         let mut devices = Vec::new();
-        for (id, p) in lk.remote_participants() {
+        for (focus, id, p) in rooms.flat_map(|(focus, lk)| {
+            lk.remote_participants()
+                .into_iter()
+                .map(move |(id, p)| (focus, id, p))
+        }) {
             // Speaker notifications may be deltas. Use each device's current
             // flag, and attribute only admitted, encrypted microphone tracks.
             let active = p.is_speaking();
-            let member = keys.members.get(&id.0);
+            let member = keys
+                .members
+                .get(&id.0)
+                .filter(|m| remote_focus::same(&m.focus, focus));
             let mut speaking = false;
             for (sid, publication) in p.track_publications() {
                 let shown = match publication.source() {
@@ -316,7 +325,8 @@ impl Subscriptions {
                     }
                     _ => true,
                 };
-                let wanted = shown
+                let wanted = member.is_some()
+                    && shown
                     && keys.ready.contains(&id.0)
                     && matches!(
                         (publication.kind(), publication.source()),
@@ -534,6 +544,7 @@ async fn live<S: CallSignal>(
     let mut input = JoinSet::new();
     input.spawn(capture(&mic));
     let mut subscriptions = Subscriptions::default();
+    let mut subscribers = remote_focus::Subscribers::default();
     let mut share = room_video::Publisher::new(VideoInput::Window);
     let mut sound = share_audio::Publisher::default();
     let mut camera = room_video::Publisher::new(VideoInput::Camera);
@@ -572,14 +583,31 @@ async fn live<S: CallSignal>(
                 if !recovery::ours(&state, &s.user, &m.event_id) {
                     return Ok(Lost::Lease);
                 }
-                keys.reconcile(w, s, roster(&state, &keys.local, &s.focus), lk, &mic)
+                keys.reconcile(w, s, roster(&state, &keys.local, s.local), lk, &mic)
                     .await?;
+                let wanted = keys
+                    .members
+                    .values()
+                    .map(|m| (m.focus.clone(), m.user.clone()))
+                    .collect();
+                subscribers.reconcile(w, s, &keys.provider, wanted).await;
                 // Someone joined: the ring is answered.
                 if !keys.members.is_empty() {
                     *ringing = None;
                 }
                 let next = match ringing {
                     Some(_) => "Ringing".to_owned(),
+                    None if subscribers.failed() => {
+                        "In voice · Could not connect to a participant’s call server; retrying…"
+                            .into()
+                    }
+                    None if keys.members.values().any(|m| {
+                        !remote_focus::same(&m.focus, &s.focus)
+                            && subscribers.room(&m.focus).is_none()
+                    }) =>
+                    {
+                        "In voice · Connecting to another call server…".into()
+                    }
                     None => format!("In voice · {} connected", keys.members.len() + 1),
                 };
                 if label != next {
@@ -606,10 +634,9 @@ async fn live<S: CallSignal>(
                 let m = mode.borrow();
                 (m.cameras_off().clone(), m.watching.clone())
             };
-            let present = lk.remote_participants();
-            deafened.retain(|id| present.contains_key(&id.to_owned().into()));
+            deafened.retain(|id| keys.members.contains_key(id));
             people = subscriptions.sync(
-                lk,
+                std::iter::once((&s.focus, lk)).chain(subscribers.rooms()),
                 keys,
                 &mixer,
                 &notices,
@@ -683,7 +710,10 @@ async fn live<S: CallSignal>(
             frame=w.pump()=>{frame?;}
             changed=sight.changed()=>{changed.map_err(|_|ENDED)?;}
             _=talking.changed()=>(),
-            _=subscriptions.viewer.settled()=>if online {subscriptions.viewer.repeat(lk)} else {subscriptions.viewer.clear()},
+            _=subscriptions.viewer.settled()=>if online {
+                subscriptions.viewer.repeat(lk);
+                for (_, room) in subscribers.rooms() { subscriptions.viewer.repeat(room); }
+            } else {subscriptions.viewer.clear()},
             // Notice the end of our lease as it happens, not at the next tick.
             _=time::sleep_until(lease.deadline())=>(),
             _=time::sleep_until(ring_ends.unwrap_or_else(Instant::now)),if ring_ends.is_some()=>(),
@@ -701,7 +731,26 @@ async fn live<S: CallSignal>(
                     due=true;
                 }
             }
-            e=rtc.recv()=>match e {
+            (origin,e)=async {
+                tokio::select! {
+                    event=rtc.recv()=>(s.focus.clone(),event),
+                    remote=subscribers.next()=>remote,
+                }
+            }=>match e {
+                Some(RoomEvent::TrackSubscribed{publication,..})=>subscriptions.forget(&publication.sid()),
+                Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})=>{
+                    if let Some(member) = keys.members.get(p.identity().as_str())
+                        .filter(|m| remote_focus::same(&m.focus,&origin)) {
+                        if topic.as_deref()==Some(roster::STATE_TOPIC) {
+                            deafened.receive(p.identity().as_str(),&payload);
+                        } else if online && topic.as_deref()==Some(annotations::TOPIC)
+                            && annotations::receive(&views.previews, &member.user, &payload) {
+                            let _ = events.try_send(json!({"command":"voice_redraw"}));
+                        }
+                    }
+                }
+                // A receive connection reconnects independently of our microphone.
+                _ if origin != s.focus => (),
                 Some(RoomEvent::Reconnecting)=>{
                     // Keep the room, keys, membership and microphone; only
                     // playback stops until the SDK is back.
@@ -735,22 +784,11 @@ async fn live<S: CallSignal>(
                     sound.rebind(&previous_sid,&publication);
                     if select_one(lk,&publication,keys.outbound.index).is_err() {return Ok(Lost::Media);}
                 }
-                // A resubscribed track replaces the one a playback job holds.
-                Some(RoomEvent::TrackSubscribed{publication,..})=>subscriptions.forget(&publication.sid()),
                 // A newcomer hears that we're deafened from us, not from the SFU.
                 Some(RoomEvent::ParticipantConnected(p))=>if online && told {
                     keys.seal_with_ours();
                     let packet=roster::state_packet(true,vec![p.identity()]);
                     let _=time::timeout(SECOND,lk.local_participant().publish_data(packet)).await;
-                }
-                Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})=>{
-                    if topic.as_deref()==Some(roster::STATE_TOPIC) && keys.members.contains_key(p.identity().as_str()) {
-                        deafened.receive(p.identity().as_str(),&payload);
-                    } else if online && topic.as_deref()==Some(annotations::TOPIC)
-                        && let Some(member) = keys.members.get(p.identity().as_str())
-                        && annotations::receive(&views.previews, &member.user, &payload) {
-                        let _ = events.try_send(json!({"command":"voice_redraw"}));
-                    }
                 }
                 Some(RoomEvent::Disconnected{..})|None=>return Ok(Lost::Media),
                 // Remote joins, subscriptions and leaves are reconciled independently.
@@ -820,8 +858,8 @@ mod tests {
             unjoined,
             other_sfu,
         ];
-        let recipients = roster(&state, "@me:example:D", &focus);
-        assert_eq!(recipients.len(), 2);
+        let recipients = roster(&state, "@me:example:D", false);
+        assert_eq!(recipients.len(), 3);
         let key = SenderKey::fresh(0).unwrap();
         let cmd = key.to_devices(
             "!room",
@@ -840,7 +878,7 @@ mod tests {
                 .keys()
                 .map(String::as_str)
                 .collect::<BTreeSet<_>>(),
-            BTreeSet::from(["A", "B"])
+            BTreeSet::from(["A", "B", "F"])
         );
     }
 }

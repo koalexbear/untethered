@@ -22,7 +22,7 @@ from qa_kwin_element import element_server, login_element
 from qa_native_paste import wait_for
 
 
-def configure(tmp, free_port):
+def configure(tmp, free_port, element_service=None):
     links=json.loads(sp.check_output(["ip","-j","link","show"]))
     assert {x["ifname"] for x in links} == {"lo","rtc-test"}, "Run in the private QA network namespace"
     assert "192.0.2.2/24" in sp.check_output(["ip","-br","addr","show","rtc-test"],text=True)
@@ -43,23 +43,26 @@ def configure(tmp, free_port):
     bind_addresses: ["127.0.0.1"]
     resources: [{{names: [openid, client]}}]
 """
+    services = [jwt, element_service] if element_service else [jwt]
+    transports = [{"type":"livekit", "livekit_service_url":url} for url in services]
     settings=f"""tls_certificate_path: {tmp}/tls.crt
 tls_private_key_path: {tmp}/tls.key
 extra_well_known_client_content:
-  org.matrix.msc4143.rtc_foci: [{{type: livekit, livekit_service_url: "{jwt}"}}]
+  org.matrix.msc4143.rtc_foci: {json.dumps(transports)}
 """
     return name,listen,settings,jwt
 
 
 @contextmanager
-def call_services(tmp,name,jwt,service,turn=False):
+def call_services(tmp,name,jwt,service,turn=False,*,port=18820):
     secret=secrets.token_hex(32)
-    (tmp/"lk.yaml").write_text(f"""port: 18820
+    config = tmp/("lk.yaml" if port == 18820 else f"lk-{port}.yaml")
+    config.write_text(f"""port: {port}
 bind_addresses: ["127.0.0.1"]
 keys: {{testkey: "{secret}"}}
 rtc:
-  tcp_port: 18821
-  udp_port: 18822
+  tcp_port: {port+1}
+  udp_port: {port+2}
   node_ip: 192.0.2.2
   enable_loopback_candidate: true
   ips: {{includes: ["192.0.2.2/32"]}}
@@ -68,9 +71,9 @@ rtc:
         if turn:
             from qa_rtc_turn import configure_turn
             configure_turn(tmp,stack,service)
-        stack.enter_context(service([os.environ["LIVEKIT_SERVER"],"--config",str(tmp/"lk.yaml")],tmp))
+        stack.enter_context(service([os.environ["LIVEKIT_SERVER"],"--config",str(config)],tmp))
         auth=stack.enter_context(service([os.environ["LK_JWT_SERVICE"]],tmp,env={**os.environ,
-            "LIVEKIT_JWT_BIND":urlsplit(jwt).netloc,"LIVEKIT_URL":"ws://127.0.0.1:18820","LIVEKIT_KEY":"testkey",
+            "LIVEKIT_JWT_BIND":urlsplit(jwt).netloc,"LIVEKIT_URL":f"ws://127.0.0.1:{port}","LIVEKIT_KEY":"testkey",
             "LIVEKIT_SECRET":secret,"LIVEKIT_FULL_ACCESS_HOMESERVERS":name,"SSL_CERT_FILE":str(tmp/"ca.crt"),
             "LIVEKIT_LOG_LEVEL":"warn"}))
         def ready():

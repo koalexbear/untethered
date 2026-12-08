@@ -233,7 +233,7 @@ def test_group_dm(tmp, hs, name, root, backend, seed, http, secret):
             raise
 
 
-def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, service, *, text_room):
+def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, service, *, text_room, element_service=None):
     """Two-way audio with Element: Alice rings the group DM, or Bob starts
     a voice chat in an ordinary text channel and Alice explicitly joins."""
     import array
@@ -292,7 +292,11 @@ def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, servic
         w.writeframes(array.array("h", (round(8500*math.sin(i*math.tau*TONES[1]/48000)) for i in range(48000))).tobytes())
     log = adir/"call-events.jsonl"
     with call_services(tmp, name, jwt, service) as secret, ExitStack() as stack:
-        web = stack.enter_context(element_server(hs, server_name=name, rtc_service=jwt))
+        element_port, element_secret = 18820, secret
+        if element_service:
+            element_port = 18830
+            element_secret = stack.enter_context(call_services(tmp, name, element_service, service, port=element_port))
+        web = stack.enter_context(element_server(hs, server_name=name, rtc_service=element_service or jwt))
         pw = stack.enter_context(sync_playwright())
         leaf = x509.load_pem_x509_certificate((tmp/"tls.crt").read_bytes())
         spki = leaf.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
@@ -303,6 +307,13 @@ def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, servic
             "--autoplay-policy=no-user-gesture-required"])
         stack.callback(browser.close)
         ctx = browser.new_context(permissions=["microphone", "camera"])
+        if element_service:
+            # Keep the Matrix room and its federation independent of the test
+            # variable: only the service Element discovers differs.
+            transports = [{"type":"livekit", "livekit_service_url":element_service}]
+            ctx.route("**/.well-known/matrix/client*", lambda r: r.fulfill(json={
+                "m.homeserver":{"base_url":hs}, "org.matrix.msc4143.rtc_foci":transports}))
+            ctx.route("**/rtc/transports*", lambda r: r.fulfill(json={"rtc_transports":transports}))
         ctx.add_init_script(path=root/"scripts/qa_rtc_pcm.js")
         page = login_element(ctx, web, bob_f, room)
         ring_started = threading.Event()
@@ -380,7 +391,7 @@ def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, servic
             else:
                 join_group_dm()
             wait_for("Alice and Bob in the call", lambda: roster() == sorted([alice, bob]), 25)
-            if element_microphone(page, bob, secret):
+            if element_microphone(page, bob, element_secret, port=element_port):
                 print("Element Call had joined without publishing its microphone; switching it off and on published it.",
                       flush=True)
             w = wait_for("Element Call widget", widget, 10)
@@ -398,14 +409,19 @@ def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, servic
                 print("SFU identities:", [p["identity"] for p in sfu_participants(secret, allow_empty=True)], flush=True)
                 print("Element key log:", *keylog[-120:], sep="\n  ", flush=True)
                 raise
-            tracks = {p["identity"].rsplit(":", 1)[0]: [t.get("encryption") for t in p.get("tracks", [])
-                                                      if t.get("type", "AUDIO") == "AUDIO"]
-                      for p in sfu_participants(secret)}
-            assert tracks == {alice: ["GCM"], bob: ["GCM"]}, tracks
+            def publishers(secret, port):
+                return {p["identity"].rsplit(":", 1)[0]: tracks for p in sfu_participants(secret, port=port)
+                        if (tracks := [t.get("encryption") for t in p.get("tracks", []) if t.get("source") == "MICROPHONE"])}
+            tracks = publishers(secret, 18820)
+            if element_service:
+                assert tracks == {alice: ["GCM"]}, tracks
+                assert publishers(element_secret, element_port) == {bob: ["GCM"]}
+            else:
+                assert tracks == {alice: ["GCM"], bob: ["GCM"]}, tracks
             wait_for("Alice's call answered", lambda: not desk.layout.get("call-strip"), 8)
             evidence([desk], "text-room-voice" if text_room else "group-dm-element-call")
             print(f"Element decoded the desktop's {TONES[0]} Hz and the desktop's "
-                   f"speaker {TONES[1]} Hz from Element; two GCM microphones at the SFU.", flush=True)
+                   f"speaker {TONES[1]} Hz from Element; both microphones GCM encrypted.", flush=True)
             if text_room:
                 assert not desk.layout.get("stage-tile:"+bob)
                 desk.press(650, 718)
@@ -417,6 +433,9 @@ def test_element_room_call(tmp, hs, name, jwt, root, backend, seed, http, servic
 
             w.get_by_role("button", name="End call", exact=True).click(timeout=8000)
             wait_for("Bob left", lambda: members() == [alice], 20)
+            if element_service:
+                wait_for("last subscriber left Element's SFU", lambda: not sfu_participants(
+                    element_secret, allow_empty=True, port=element_port), 20)
             time.sleep(3)
             assert members() == [alice], "Alice's call ended when Bob hung up"
             desk.click("leave")
