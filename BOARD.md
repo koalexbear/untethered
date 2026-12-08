@@ -7,10 +7,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 | arch-linux-ci | Build the Arch Linux package in GitHub Actions | codex | `codex/arch-linux-ci` | review | 2026-12-08T20:42:08Z | `.github/workflows/arch-linux.yml` |
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| peer-audio-status | Show incoming microphone state per group call device | peer-audio-status | `peer-audio-status` | review | 2026-12-08T20:42:12Z | `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/view/voice_panel.rs` |
 
 ## Done
 
+- 2026-12-08 **peer-audio-status** Show incoming microphone state per group call device (peer-audio-status): Merged and verified on origin/main at 7b32f1c. All 607 enabled tests and both cross-target checks passed.
 - 2026-12-08 **rtc-subscriber-retry** Diagnose and recover remote voice subscriber failures (rtc-subscriber-retry): Merged and verified on origin/main at c5d5fa3; includes subscriber diagnostics and secure HTTPS LiveKit endpoints.
 - 2026-12-08 **element-rtc-fix** Two-way Element audio across MatrixRTC call servers (element-rtc-fix): Merged and verified on origin/main as bd54c40; includes b500930.
 - 2026-12-08 **rtc-interop** Join federated desktop voice calls on a shared MatrixRTC focus (rtc-interop): released: Traced desktop warning and silent-room behavior to single-focus selection and key-recipient filtering. No implementation changes; peer client not yet identified.
@@ -40,4 +40,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-04 **AND-01** Open and save received Matrix media on Android (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **android-chat-prototype** Native Android chat and session prototype (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **text-room-voice** Quiet MatrixRTC voice chats inside text channels (text-room-voice): Fast-forwarded and verified on origin/main as 4411dfa; 602 Rust tests, Linux build, formatting, Clippy, Windows/Wasm checks and live Element text-channel, group-DM and three-person voice-channel QA passed.
-- 2026-12-04 **desktop-panic-backtraces** Log symbolized Linux desktop panic backtraces by default (desktop-panic-backtraces): Merged as 798bd3b and verified on origin/main. The Arch package retains chat drawing symbols and a packaged test panic produced a named stack in the journal. Formatting, Clippy, 601 tests and both cross-target checks passed.

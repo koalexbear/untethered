@@ -105,27 +105,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "peer-audio-status": {
-   "branch": "peer-audio-status",
-   "claimed": "2026-12-08T20:38:11Z",
-   "notes": [
-    {
-     "at": "2026-12-08T20:42:12Z",
-     "by": "peer-audio-status",
-     "text": "Late join QA: Yapwing heard both Element peers on separate federated homeservers and SFUs, and Connection info showed two distinct subscribed microphone device rows. Regression test covers a key arriving while the previous membership is still visible. The real silent matrix.org device remains unverified."
-    }
-   ],
-   "owner": "peer-audio-status",
-   "paths": [
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/channel.rs",
-    "rust-client/src/view/voice_panel.rs"
-   ],
-   "status": "review",
-   "title": "Show incoming microphone state per group call device",
-   "updated": "2026-12-08T20:42:12Z",
-   "worktree": ".opencode/worktrees/peer-audio-status"
   }
  },
  "done": [
@@ -1496,6 +1475,15 @@
    "owner": "rtc-subscriber-retry",
    "result": "Merged and verified on origin/main at c5d5fa3; includes subscriber diagnostics and secure HTTPS LiveKit endpoints.",
    "title": "Diagnose and recover remote voice subscriber failures"
+  },
+  {
+   "branch": "peer-audio-status",
+   "claimed": "2026-12-08T20:38:11Z",
+   "finished": "2026-12-08T20:45:11Z",
+   "id": "peer-audio-status",
+   "owner": "peer-audio-status",
+   "result": "Merged and verified on origin/main at 7b32f1c. All 607 enabled tests and both cross-target checks passed.",
+   "title": "Show incoming microphone state per group call device"
   }
  ]
 }
