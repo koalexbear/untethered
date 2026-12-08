@@ -6,10 +6,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| rtc-interop | Join federated desktop voice calls on a shared MatrixRTC focus | rtc-interop | `rtc-interop` | working | 2026-12-08T19:16:20Z | `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/rtc_membership.rs` |
 
 ## Done
 
+- 2026-12-08 **rtc-interop** Join federated desktop voice calls on a shared MatrixRTC focus (rtc-interop): released: Traced desktop warning and silent-room behavior to single-focus selection and key-recipient filtering. No implementation changes; peer client not yet identified.
 - 2026-12-08 **webm-sticker-import** Import WebM videos as animated WebP stickers (webm-sticker-import): Merged and pushed to origin/main as 6ba1c22; verified Linux picker upload/send and Chromium picker upload with transparent animated WebP.
 - 2026-12-07 **text-edit-menu** Right-click editing actions in chat and other text fields (text-edit-menu): Merged and verified on origin/main as b759398 (feature commit 46df305).
 - 2026-12-07 **sticker-scrub-preview** Browse sticker previews outside the picker during one mouse hold (sticker-scrub-preview): Merged and verified on origin/main as f9dbb81.
@@ -39,4 +39,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-04 **desktop-panic-backtraces** Log symbolized Linux desktop panic backtraces by default (desktop-panic-backtraces): Merged as 798bd3b and verified on origin/main. The Arch package retains chat drawing symbols and a packaged test panic produced a named stack in the journal. Formatting, Clippy, 601 tests and both cross-target checks passed.
 - 2026-12-04 **vaapi-share-frames** Correct VA-API frame uploads and keyframe reporting for screen shares (vaapi-share-frames): Merged as 2642626 and verified on origin/main. Frame layout, picture order and keyframe tests passed, as did 601 Rust tests, formatting, Clippy, Windows and WebAssembly. AMD hardware playback remains unverified.
 - 2026-12-03 **voice-chat-dock** Explicit voice-room text chat and docked chat alongside calls (voice-chat-dock): Merged as 10586ff and verified on origin/main. Voice-room, group-DM and direct-video QA passed; 601 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.
-- 2026-12-01 **annotation-comfort** Time-windowed density heatmap, annotation palette and cleanup controls (annotation-comfort): Merged as 3288a64 and verified on origin/main. Three-client annotation QA passed; 600 Rust tests passed, with formatting, Clippy, Windows and WebAssembly checks clean.
