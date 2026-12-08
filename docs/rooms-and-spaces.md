@@ -159,8 +159,12 @@ Each channel's card counts its own emoji and opens them (**Edit Emoji**, or
 **View Emoji** without permission): a pack in that room, offered only there,
 edited like the server's below.
 **Emoji** lists the space's image packs: **Upload Emoji** and **Upload
-Sticker** add a PNG, JPEG, GIF or WebP (up to 1 MiB) under its file name,
-click a shortcode to rename it, choose what each one is offered as (emoji,
+Sticker** add a PNG, JPEG, GIF or WebP (up to 1 MiB) under its file name.
+On desktop and in the browser, **Upload Sticker** also accepts WebM clips
+up to 10 seconds and 16 MiB. Untethered converts them locally to looping
+WebP, without audio, and tries a smaller size if needed to fit 1 MiB.
+Desktop conversion requires `ffmpeg` on PATH with animated WebP support.
+Click a shortcode to rename it, choose what each one is offered as (emoji,
 sticker or both), or delete it; a space without a pack gets **Create Emoji
 Pack**. Each change reads the pack from the homeserver and writes it back
 with only that image changed, keeping what other clients added, and the

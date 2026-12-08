@@ -41,6 +41,8 @@ use crate::{
 use iced::{Task, widget::operation};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) mod webm;
+
 /// `Msg::Files` from the file picker carries this, then the picker's ID.
 pub const PICKER: &str = "server-settings:";
 pub const RENAME_FIELD: &str = "server-emoji-rename";
@@ -1150,12 +1152,17 @@ impl App {
             Target::Image(_, Usage::Sticker) => "Upload a sticker",
             Target::Image(..) => "Upload an emoji",
         };
+        let sticker = matches!(target, Target::Image(_, Usage::Sticker));
         *slot = Some((id, target));
         let token = format!("{PICKER}{id}");
         #[cfg(target_arch = "wasm32")]
         {
             let _ = title;
-            crate::web_files::pick_avatar(&token);
+            if sticker {
+                crate::web_files::pick_sticker(&token);
+            } else {
+                crate::web_files::pick_avatar(&token);
+            }
             Task::none()
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -1164,11 +1171,14 @@ impl App {
                 async move {
                     #[cfg(target_os = "linux")]
                     crate::app_id::portal_ready().await;
-                    let picked = rfd::AsyncFileDialog::new()
-                        .set_title(title)
-                        .add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp"])
-                        .pick_file()
-                        .await?;
+                    let dialog = rfd::AsyncFileDialog::new().set_title(title);
+                    let dialog = if sticker {
+                        dialog
+                            .add_filter("Stickers", &["png", "jpg", "jpeg", "gif", "webp", "webm"])
+                    } else {
+                        dialog.add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp"])
+                    };
+                    let picked = dialog.pick_file().await?;
                     LocalFile::from_path(picked.path().to_owned())
                 },
                 move |file| Msg::Files(token, file.into_iter().collect()),
@@ -1201,6 +1211,11 @@ impl App {
             _ => (EMOTE_BYTES, EMOTE_SIDE),
         };
         let name = file.name.clone();
+        if matches!(slot, Some((_, Target::Image(_, Usage::Sticker)))) && webm::candidate(&file) {
+            return Task::perform(webm::convert(file), move |result| {
+                msg(Input::Read(id, result, name.clone()))
+            });
+        }
         Task::perform(read_picture(file, limit, side), move |result| {
             msg(Input::Read(id, result, name.clone()))
         })

@@ -344,6 +344,9 @@ impl App {
                 (Ratio::Square, 4096, crate::engine::profile::AVATAR_LIMIT)
             }
             Target::Profile(true, _) => (Ratio::Banner, 4096, crate::engine::profile::AVATAR_LIMIT),
+            Target::Server(id) if crate::server_settings::webm::candidate(&file) => {
+                return self.server_settings_picked(id, Some(file));
+            }
             Target::Server(id) => match self.server_crop(id) {
                 Some(v) => v,
                 None => return Task::none(),

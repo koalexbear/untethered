@@ -113,8 +113,9 @@ pub(super) fn upload_buttons<'a>(at: PackAt, ready: bool) -> El<'a> {
         ]
         .spacing(12),
         caption(
-            "PNG, JPEG, GIF or WebP, up to 1 MiB and 1024 × 1024. The file's name becomes its \
-             shortcode; click a name to change it."
+            "PNG, JPEG, GIF or WebP, up to 1 MiB and 1024 × 1024. For stickers, you can also \
+             choose a WebM up to 10 seconds and 16 MiB. The file's name becomes its shortcode; \
+             click a name to change it."
         ),
     ]
     .spacing(8)

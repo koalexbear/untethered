@@ -27,9 +27,15 @@ export function pick(room) {
     input.click();
 }
 export function pick_avatar(request) {
+    pick_picture(request, "image/png,image/jpeg,image/gif,image/webp");
+}
+export function pick_sticker(request) {
+    pick_picture(request, "image/png,image/jpeg,image/gif,image/webp,video/webm,.webm");
+}
+function pick_picture(request, accept) {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/png,image/jpeg,image/gif,image/webp";
+    input.accept = accept;
     input.onchange = input.oncancel = () => stage(request, input.files);
     input.click();
 }

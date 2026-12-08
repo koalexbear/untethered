@@ -13,6 +13,7 @@ replaces=('gomuks-native' 'unteathered')
 url='https://github.com/koalexbear/untethered'
 license=('AGPL-3.0-or-later' 'OFL-1.1' 'MIT' 'BSD-3-Clause')
 optdepends=('xdg-desktop-portal: file pickers, file drops, window sharing and camera access'
+            'ffmpeg: import WebM clips as animated stickers'
             'gst-plugin-pipewire: read portal-authorized camera and window streams'
             'gst-plugins-good: MP4 and WebM videos in the media viewer'
             'gst-libav: H.264 and other video codecs in the media viewer'
