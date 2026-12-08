@@ -109,7 +109,13 @@
   "peer-audio-status": {
    "branch": "peer-audio-status",
    "claimed": "2026-12-08T20:38:11Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-08T20:42:12Z",
+     "by": "peer-audio-status",
+     "text": "Late join QA: Yapwing heard both Element peers on separate federated homeservers and SFUs, and Connection info showed two distinct subscribed microphone device rows. Regression test covers a key arriving while the previous membership is still visible. The real silent matrix.org device remains unverified."
+    }
+   ],
    "owner": "peer-audio-status",
    "paths": [
     "rust-client/src/desktop_call.rs",
@@ -118,7 +124,7 @@
    ],
    "status": "review",
    "title": "Show incoming microphone state per group call device",
-   "updated": "2026-12-08T20:42:10Z",
+   "updated": "2026-12-08T20:42:12Z",
    "worktree": ".opencode/worktrees/peer-audio-status"
   }
  },
