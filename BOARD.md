@@ -6,6 +6,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
+| webm-sticker-import | Import WebM videos as animated WebP stickers | webm-sticker-import | `webm-sticker-import` | working | 2026-12-08T13:54:54Z | `docs/rooms-and-spaces.md`, `rust-client/src/image_editor.rs`, `rust-client/src/server_settings.rs`, `rust-client/src/server_settings/webm.rs`, `rust-client/src/view/server_settings.rs`, `rust-client/src/web_files.rs`, `rust-client/web/files.js`, `rust-client/web/sticker.js` |
 
 ## Done
 

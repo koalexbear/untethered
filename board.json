@@ -92,6 +92,26 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "webm-sticker-import": {
+   "branch": "webm-sticker-import",
+   "claimed": "2026-12-08T13:54:54Z",
+   "notes": [],
+   "owner": "webm-sticker-import",
+   "paths": [
+    "docs/rooms-and-spaces.md",
+    "rust-client/src/image_editor.rs",
+    "rust-client/src/server_settings.rs",
+    "rust-client/src/server_settings/webm.rs",
+    "rust-client/src/view/server_settings.rs",
+    "rust-client/src/web_files.rs",
+    "rust-client/web/files.js",
+    "rust-client/web/sticker.js"
+   ],
+   "status": "working",
+   "title": "Import WebM videos as animated WebP stickers",
+   "updated": "2026-12-08T13:54:54Z",
+   "worktree": ".opencode/worktrees/webm-sticker-import"
   }
  },
  "done": [
