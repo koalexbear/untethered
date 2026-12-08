@@ -92,6 +92,21 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "rtc-interop": {
+   "branch": "rtc-interop",
+   "claimed": "2026-12-08T19:16:20Z",
+   "notes": [],
+   "owner": "rtc-interop",
+   "paths": [
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/rtc_membership.rs"
+   ],
+   "status": "working",
+   "title": "Join federated desktop voice calls on a shared MatrixRTC focus",
+   "updated": "2026-12-08T19:16:20Z",
+   "worktree": ".opencode/worktrees/rtc-interop"
   }
  },
  "done": [
