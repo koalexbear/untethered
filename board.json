@@ -92,28 +92,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "webm-sticker-import": {
-   "branch": "webm-sticker-import",
-   "claimed": "2026-12-08T13:54:54Z",
-   "notes": [],
-   "owner": "webm-sticker-import",
-   "paths": [
-    "PKGBUILD",
-    "docs/rooms-and-spaces.md",
-    "rust-client/Cargo.toml",
-    "rust-client/src/image_editor.rs",
-    "rust-client/src/server_settings.rs",
-    "rust-client/src/server_settings/webm.rs",
-    "rust-client/src/view/server_settings.rs",
-    "rust-client/src/web_files.rs",
-    "rust-client/web/files.js",
-    "rust-client/web/sticker.js"
-   ],
-   "status": "working",
-   "title": "Import WebM videos as animated WebP stickers",
-   "updated": "2026-12-08T14:03:43Z",
-   "worktree": ".opencode/worktrees/webm-sticker-import"
   }
  },
  "done": [
@@ -1448,6 +1426,15 @@
    "owner": "text-edit-menu",
    "result": "Merged and verified on origin/main as b759398 (feature commit 46df305).",
    "title": "Right-click editing actions in chat and other text fields"
+  },
+  {
+   "branch": "webm-sticker-import",
+   "claimed": "2026-12-08T13:54:54Z",
+   "finished": "2026-12-08T14:04:44Z",
+   "id": "webm-sticker-import",
+   "owner": "webm-sticker-import",
+   "result": "Merged and pushed to origin/main as 6ba1c22; verified Linux picker upload/send and Chromium picker upload with transparent animated WebP.",
+   "title": "Import WebM videos as animated WebP stickers"
   }
  ]
 }
