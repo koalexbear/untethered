@@ -105,27 +105,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "rtc-subscriber-retry": {
-   "branch": "rtc-subscriber-retry",
-   "claimed": "2026-12-08T20:05:24Z",
-   "notes": [
-    {
-     "at": "2026-12-08T20:18:53Z",
-     "by": "rtc-subscriber-retry",
-     "text": "Rebuilt the desktop binary. Two independent federated Synapse + LiveKit pairs configured with HTTPS media endpoints passed encrypted 410/670 Hz in both caller directions. Remote plaintext remains rejected. Not tested with the reported live account."
-    }
-   ],
-   "owner": "rtc-subscriber-retry",
-   "paths": [
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/channel.rs",
-    "rust-client/src/desktop_call/remote_focus.rs"
-   ],
-   "status": "review",
-   "title": "Diagnose and recover remote voice subscriber failures",
-   "updated": "2026-12-08T20:18:53Z",
-   "worktree": ".opencode/worktrees/rtc-subscriber-retry"
   }
  },
  "done": [
@@ -1487,6 +1466,15 @@
    "owner": "element-rtc-fix",
    "result": "Merged and verified on origin/main as bd54c40; includes b500930.",
    "title": "Two-way Element audio across MatrixRTC call servers"
+  },
+  {
+   "branch": "rtc-subscriber-retry",
+   "claimed": "2026-12-08T20:05:24Z",
+   "finished": "2026-12-08T20:23:10Z",
+   "id": "rtc-subscriber-retry",
+   "owner": "rtc-subscriber-retry",
+   "result": "Merged and verified on origin/main at c5d5fa3; includes subscriber diagnostics and secure HTTPS LiveKit endpoints.",
+   "title": "Diagnose and recover remote voice subscriber failures"
   }
  ]
 }
