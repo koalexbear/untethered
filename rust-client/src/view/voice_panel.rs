@@ -326,7 +326,7 @@ impl App {
                 tip,
                 signal,
             ),
-            open.then(|| connection_info(&call.connection.borrow())),
+            open.then(|| connection_info(&call.connection.borrow(), &call.incoming_audio.borrow())),
             popover::Place::Below,
             Msg::VoiceMenu(None),
         )
@@ -860,7 +860,10 @@ fn quality_color(quality: Quality) -> Color {
 /// The signal's popover: the connection's verdict, the last minute's ping,
 /// then ping, loss each way, the server and the route. Each figure is
 /// tagged for the QA control map with its value as the tooltip.
-fn connection_info(link: &Connection) -> El<'static> {
+fn connection_info(
+    link: &Connection,
+    incoming: &crate::desktop_call::IncomingAudio,
+) -> El<'static> {
     let quality = link.quality();
     let verdict = match quality {
         Quality::Good => "Good",
@@ -904,7 +907,7 @@ fn connection_info(link: &Connection) -> El<'static> {
             .spacing(8),
         )
     };
-    let body = column![
+    let mut body = column![
         row![
             text("Connection")
                 .size(14)
@@ -972,6 +975,25 @@ fn connection_info(link: &Connection) -> El<'static> {
         ),
     ]
     .spacing(6);
+    if !incoming.is_empty() {
+        let mut devices = Column::new().spacing(6);
+        for ((user, device), state) in incoming {
+            devices = devices.push(tag(
+                format!("incoming-audio:{user}:{device}"),
+                "",
+                *state,
+                column![
+                    text(user.clone()).size(12),
+                    text(format!("{device} · {state}"))
+                        .size(12)
+                        .color(pal().text_secondary),
+                ],
+            ));
+        }
+        body = body
+            .push(label("INCOMING AUDIO"))
+            .push(container(scrollable(devices)).max_height(144));
+    }
     tag(
         "connection-info",
         quality.name(),

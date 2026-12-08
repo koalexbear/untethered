@@ -242,9 +242,16 @@ impl GroupKeys {
                 continue;
             };
             let id = format!("{user}:{device}");
-            let Some(peer) = self.members.get(&id) else {
-                // The Olm sync can beat the matching room-state sync.
-                if received.elapsed() < SECOND * 8 {
+            let member = c.get("member_id").unwrap_or(&c["member"]["id"]).as_str();
+            let Some(peer) = self
+                .members
+                .get(&id)
+                .filter(|p| Some(p.member.as_str()) == member)
+            else {
+                // Olm can deliver the new session's key while room state still
+                // describes the device's previous session. Wire bounds this
+                // queue; keep the key through a call recovery interval.
+                if member.is_some() && received.elapsed() < RECOVERY_LIMIT {
                     early.push((received, e))
                 }
                 continue;
@@ -301,9 +308,10 @@ impl Subscriptions {
         hidden: &BTreeSet<String>,
         watching: &Watching,
         deafened: &Deafened,
-    ) -> Result<Roster> {
+    ) -> Result<(Roster, IncomingAudio)> {
         let mut live = BTreeSet::new();
         let mut devices = Vec::new();
+        let mut incoming = IncomingAudio::new();
         for (focus, id, p) in rooms.flat_map(|(focus, lk)| {
             lk.remote_participants()
                 .into_iter()
@@ -317,6 +325,7 @@ impl Subscriptions {
                 .get(&id.0)
                 .filter(|m| remote_focus::same(&m.focus, focus));
             let mut speaking = false;
+            let mut microphone = "No microphone published";
             for (sid, publication) in p.track_publications() {
                 let shown = match publication.source() {
                     TrackSource::Camera => member.is_none_or(|m| !hidden.contains(&m.user)),
@@ -343,6 +352,19 @@ impl Subscriptions {
                 }
                 if publication.is_desired() != wanted {
                     publication.set_subscribed(wanted);
+                }
+                if publication.source() == TrackSource::Microphone
+                    && publication.kind() == TrackKind::Audio
+                {
+                    microphone = if publication.is_muted() {
+                        "Microphone muted"
+                    } else if !keys.ready.contains(&id.0) {
+                        "Waiting for encryption key"
+                    } else if publication.track().is_none() {
+                        "Waiting for microphone subscription"
+                    } else {
+                        "Microphone track subscribed"
+                    };
                 }
                 if wanted && let Some(track) = publication.track() {
                     if active
@@ -378,6 +400,7 @@ impl Subscriptions {
             // Mute, camera and screen are known for every member's device,
             // admitted or not yet: the SFU says, not the media.
             if let Some(m) = member {
+                incoming.insert((m.user.clone(), m.device.clone()), microphone);
                 devices.push((m.user.clone(), roster::device(&p, speaking, deafened)));
             }
         }
@@ -390,7 +413,12 @@ impl Subscriptions {
             }
         });
         self.viewer.retain(|sid| live.contains(sid));
-        Ok(roster::merge(devices))
+        for m in keys.members.values() {
+            incoming
+                .entry((m.user.clone(), m.device.clone()))
+                .or_insert("Waiting for device on its call server");
+        }
+        Ok((roster::merge(devices), incoming))
     }
 }
 
@@ -465,6 +493,7 @@ pub(super) async fn joined<S: CallSignal>(
         )
         .await?;
         recovery::trace(format_args!("RTC call lost={lost:?}"));
+        views.incoming_audio.send_replace(IncomingAudio::new());
         close(&mut media.live).await;
         if views.roster.send_if_modified(|shown| {
             let changed = !shown.is_empty();
@@ -627,6 +656,7 @@ async fn live<S: CallSignal>(
         let ring_ends = ringing.as_ref().map(|r| r.until);
         keys.receive(w)?;
         let mut people = Roster::new();
+        let mut incoming = IncomingAudio::new();
         if online {
             let shown = sight.borrow_and_update().clone();
             let (hidden, watching) = {
@@ -634,7 +664,7 @@ async fn live<S: CallSignal>(
                 (m.cameras_off().clone(), m.watching.clone())
             };
             deafened.retain(|id| keys.members.contains_key(id));
-            people = subscriptions.sync(
+            (people, incoming) = subscriptions.sync(
                 std::iter::once((&s.focus, lk)).chain(subscribers.rooms()),
                 keys,
                 &mixer,
@@ -659,13 +689,21 @@ async fn live<S: CallSignal>(
                 due = !matches!(sent, Ok(Ok(())));
             }
         }
+        let audio_changed = views.incoming_audio.send_if_modified(|shown| {
+            if *shown == incoming {
+                return false;
+            }
+            *shown = incoming;
+            true
+        });
         if views.roster.send_if_modified(|shown| {
             if *shown == people {
                 return false;
             }
             *shown = people;
             true
-        }) {
+        }) || audio_changed
+        {
             let _ = events.send(json!({"command":"voice_redraw"})).await;
         }
         if online {
@@ -800,6 +838,50 @@ async fn live<S: CallSignal>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_rejoined_devices_key_can_arrive_before_its_new_membership() {
+        let user = "@speaker:remote.example";
+        let identity = format!("{user}:D");
+        let key = SenderKey::fresh(1).unwrap();
+        let mut keys = GroupKeys {
+            provider: rtc_keys::provider(),
+            local: "@listener:x:L".into(),
+            outbound: SenderKey::fresh(0).unwrap(),
+            ready: BTreeSet::new(),
+            unsent: false,
+            members: BTreeMap::from([(
+                identity.clone(),
+                Recipient {
+                    user: user.into(),
+                    device: "D".into(),
+                    member: "old".into(),
+                    created: 1,
+                    focus: Url::parse("https://rtc.example").unwrap(),
+                },
+            )]),
+        };
+        let mut w = Wire {
+            signal: (),
+            room: "!room",
+            dm_peer: None,
+            roster_dirty: false,
+            declines: VecDeque::new(),
+            keys: vec![(
+                Instant::now() - SECOND * 12,
+                CallKey {
+                    sender: user.into(),
+                    content: key.content("!room", "new", "D"),
+                },
+            )],
+        };
+        keys.receive(&mut w).unwrap();
+        assert!(keys.ready.is_empty());
+        assert_eq!(w.keys.len(), 1);
+        keys.members.get_mut(&identity).unwrap().member = "new".into();
+        keys.receive(&mut w).unwrap();
+        assert!(keys.ready.contains(&identity));
+        assert!(w.keys.is_empty());
+    }
     #[test]
     fn a_group_ring_counts_as_declined_once_everyone_it_rang_declined_it() {
         let ring = Ringing {

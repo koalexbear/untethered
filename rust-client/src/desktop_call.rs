@@ -291,6 +291,7 @@ pub struct ActiveCall {
     /// Each participant of a voice room's call: speaking, muted, deafened,
     /// camera and screen (roster.rs).
     pub roster: watch::Receiver<Roster>,
+    pub(crate) incoming_audio: watch::Receiver<IncomingAudio>,
     /// The volume each participant had before you muted them in their menu,
     /// which unmuting gives back.
     pub unmute_to: std::collections::BTreeMap<String, u8>,
@@ -324,10 +325,14 @@ pub enum Scrolled {
     Offset(f32),
     Extent(f32),
 }
+/// Receive state by Matrix user and device; one user may publish from multiple devices.
+pub(crate) type IncomingAudio = std::collections::BTreeMap<(String, String), &'static str>;
+
 struct GroupViews {
     previews: Previews,
     annotation_rx: Receiver<(std::time::Instant, annotations::Packet)>,
     roster: watch::Sender<Roster>,
+    incoming_audio: watch::Sender<IncomingAudio>,
     level: watch::Sender<InputLevel>,
     connection: watch::Sender<Connection>,
 }
@@ -499,6 +504,7 @@ impl crate::App {
         }
         let (annotation_tx, annotation_rx) = async_channel::bounded(12);
         let (people, roster) = watch::channel(Roster::new());
+        let (audio_status, incoming_audio) = watch::channel(IncomingAudio::new());
         let (level, input) = watch::channel(InputLevel::default());
         let (link, connection) = watch::channel(Connection::default());
         let controls = Controls {
@@ -508,6 +514,7 @@ impl crate::App {
                 previews: previews.clone(),
                 annotation_rx,
                 roster: people,
+                incoming_audio: audio_status,
                 level,
                 connection: link,
             },
@@ -546,6 +553,7 @@ impl crate::App {
                 chat_docked: false,
                 theater: false,
                 roster,
+                incoming_audio,
                 unmute_to: Default::default(),
                 input,
                 stage_scroll: Default::default(),
