@@ -92,6 +92,21 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "element-rtc-fix": {
+   "branch": "element-rtc-fix",
+   "claimed": "2026-12-08T19:28:25Z",
+   "notes": [],
+   "owner": "element-rtc-fix",
+   "paths": [
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/desktop_call/remote_focus.rs"
+   ],
+   "status": "working",
+   "title": "Two-way Element audio across MatrixRTC call servers",
+   "updated": "2026-12-08T19:28:25Z",
+   "worktree": ".opencode/worktrees/element-rtc-fix"
   }
  },
  "done": [
