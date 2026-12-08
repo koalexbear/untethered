@@ -104,7 +104,7 @@ impl ksni::Tray for Item {
         crate::app_id::APP_ID.into()
     }
     fn title(&self) -> String {
-        "Untethered".into()
+        "Yapwing".into()
     }
     fn category(&self) -> ksni::Category {
         ksni::Category::Communications
@@ -144,7 +144,7 @@ impl ksni::Tray for Item {
     }
     fn tool_tip(&self) -> ToolTip {
         ToolTip {
-            title: "Untethered".into(),
+            title: "Yapwing".into(),
             description: self.now().summary(),
             ..Default::default()
         }

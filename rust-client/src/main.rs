@@ -2638,7 +2638,7 @@ impl App {
                 .unwrap_or("Rooms")
         };
         format!(
-            "Untethered  ·  {page}{}",
+            "Yapwing  ·  {page}{}",
             if self.logged_in { "" } else { "  ·  Preview" }
         )
     }

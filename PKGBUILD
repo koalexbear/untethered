@@ -46,6 +46,7 @@ package() {
     install -Dm755 "$srcdir/target/release/untethered-cameras" "$pkgdir/usr/lib/untethered/untethered-cameras"
     install -Dm755 "$srcdir/target/release/untethered-system-audio" "$pkgdir/usr/lib/untethered/untethered-system-audio"
     install -Dm644 io.github.koalexbear.Untethered.desktop "$pkgdir/usr/share/applications/io.github.koalexbear.Untethered.desktop"
+    install -Dm644 packaging/linux/yapwing.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.koalexbear.Untethered.svg"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/untethered/LICENSE"
     install -Dm644 rust-client/assets/LICENSE "$pkgdir/usr/share/licenses/untethered/Liberation-fonts"
     install -Dm644 rust-client/vendor/smithay-clipboard/LICENSE "$pkgdir/usr/share/licenses/untethered/smithay-clipboard"
