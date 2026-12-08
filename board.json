@@ -109,7 +109,13 @@
   "rtc-subscriber-retry": {
    "branch": "rtc-subscriber-retry",
    "claimed": "2026-12-08T20:05:24Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-08T20:18:53Z",
+     "by": "rtc-subscriber-retry",
+     "text": "Rebuilt the desktop binary. Two independent federated Synapse + LiveKit pairs configured with HTTPS media endpoints passed encrypted 410/670 Hz in both caller directions. Remote plaintext remains rejected. Not tested with the reported live account."
+    }
+   ],
    "owner": "rtc-subscriber-retry",
    "paths": [
     "rust-client/src/desktop_call.rs",
@@ -118,7 +124,7 @@
    ],
    "status": "review",
    "title": "Diagnose and recover remote voice subscriber failures",
-   "updated": "2026-12-08T20:18:50Z",
+   "updated": "2026-12-08T20:18:53Z",
    "worktree": ".opencode/worktrees/rtc-subscriber-retry"
   }
  },
