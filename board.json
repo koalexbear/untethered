@@ -100,6 +100,7 @@
    "owner": "webm-sticker-import",
    "paths": [
     "docs/rooms-and-spaces.md",
+    "rust-client/Cargo.toml",
     "rust-client/src/image_editor.rs",
     "rust-client/src/server_settings.rs",
     "rust-client/src/server_settings/webm.rs",
@@ -110,7 +111,7 @@
    ],
    "status": "working",
    "title": "Import WebM videos as animated WebP stickers",
-   "updated": "2026-12-08T13:54:54Z",
+   "updated": "2026-12-08T13:55:40Z",
    "worktree": ".opencode/worktrees/webm-sticker-import"
   }
  },
