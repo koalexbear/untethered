@@ -1,5 +1,18 @@
 {
  "claims": {
+  "arch-linux-ci": {
+   "branch": "codex/arch-linux-ci",
+   "claimed": "2026-12-08T20:14:26Z",
+   "notes": [],
+   "owner": "codex",
+   "paths": [
+    ".github/workflows/arch-linux.yml"
+   ],
+   "status": "working",
+   "title": "Build the Arch Linux package in GitHub Actions",
+   "updated": "2026-12-08T20:14:26Z",
+   "worktree": "../../../../tmp/yapwing-arch-linux-ci"
+  },
   "browser-docker": {
    "branch": "codex/browser-docker",
    "claimed": "2026-12-04T16:59:26Z",
