@@ -804,6 +804,25 @@ fn allowed(url: &Url, tls: &str, local: &str, allow_loopback: bool) -> bool {
                 && url.scheme() == local
                 && matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))))
 }
+/// LiveKit accepts an HTTP(S) base URL as well as a WebSocket URL. Normalize
+/// before applying the transport policy, including for subscriber connections.
+fn sfu_url(address: &str, local: bool) -> Result<Url> {
+    let mut url = Url::parse(address).map_err(|_| "Invalid SFU URL.")?;
+    match url.scheme() {
+        "https" => url.set_scheme("wss"),
+        "http" => url.set_scheme("ws"),
+        "ws" | "wss" => Ok(()),
+        _ => return Err("Unsupported SFU URL scheme."),
+    }
+    .map_err(|_| "Invalid SFU URL.")?;
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("SFU URL contains embedded credentials.");
+    }
+    if !allowed(&url, "wss", "ws", local) {
+        return Err("Call server returned a plaintext SFU address; TLS is required.");
+    }
+    Ok(url)
+}
 fn focus(list: &Value) -> Option<Url> {
     list.as_array()?
         .iter()
@@ -1087,10 +1106,7 @@ async fn credentials(
         .json()
         .await
         .map_err(|_| "Invalid call server response.")?;
-    let sfu = Url::parse(auth["url"].as_str().unwrap_or("")).map_err(|_| "Invalid SFU URL.")?;
-    if !allowed(&sfu, "wss", "ws", local) {
-        return Err("The SFU requires a secure connection.".into());
-    }
+    let sfu = sfu_url(auth["url"].as_str().unwrap_or(""), local)?;
     let token = auth["jwt"]
         .as_str()
         .ok_or("Missing SFU authorization.")?
@@ -2148,6 +2164,27 @@ async fn capture(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn secure_sfu_base_urls_use_tls_websockets_and_preserve_the_route() {
+        let expected = "wss://rtc.example:8443/livekit/sfu?region=one";
+        for address in [expected, "https://rtc.example:8443/livekit/sfu?region=one"] {
+            assert_eq!(sfu_url(address, false).unwrap().as_str(), expected);
+        }
+        for address in [
+            "ws://rtc.example",
+            "http://rtc.example",
+            "https://user:pass@rtc.example",
+            "ftp://rtc.example",
+        ] {
+            assert!(sfu_url(address, true).is_err());
+        }
+        assert!(sfu_url("http://localhost:7880", false).is_err());
+        assert_eq!(
+            sfu_url("http://localhost:7880", true).unwrap().as_str(),
+            "ws://localhost:7880/"
+        );
+    }
 
     #[test]
     fn mute_and_deafen_before_joining_start_the_call_that_way() {
