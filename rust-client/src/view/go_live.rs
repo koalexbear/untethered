@@ -5,7 +5,7 @@
 //! the same sheet is Stream settings, from your own tile on the stage or
 //! the panel's link: it applies a new size, rate, codec or sound to the
 //! share without asking the desktop again. The sound is one app's, or the
-//! entire system's except Untethered's own (calls plan C2). The codec
+//! entire system's except Yapwing's own (calls plan C2). The codec
 //! (calls plan C1) is Auto (H.264 on a hardware encoder, else VP8), H.264,
 //! VP9 or VP8; a line under it says what will encode it (while live, what
 //! does), and 60 FPS warns about CPU only when that's software.
@@ -245,7 +245,7 @@ impl App {
             ));
         }
         let hint = if system {
-            "Everything you hear, except this call and Untethered’s own sounds."
+            "Everything you hear, except this call and Yapwing’s own sounds."
         } else if local.devices.streams.is_empty() {
             "No app is playing sound. Play something, then refresh."
         } else {

@@ -232,7 +232,7 @@ async fn watch(me: Weak<Verifier>, request: VerificationRequest) {
                     let _ = request.cancel().await;
                     return verifier
                         .publish(Stage::Cancelled(
-                            "The other device chose a method Untethered doesn’t support yet. Use emoji."
+                            "The other device chose a method Yapwing doesn’t support yet. Use emoji."
                                 .into(),
                         ))
                         .await;

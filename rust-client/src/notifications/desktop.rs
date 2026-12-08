@@ -107,7 +107,7 @@ async fn notify_message(proxy: &zbus::Proxy<'_>, n: &Notice) -> zbus::Result<Key
         .replace('<', "&lt;")
         .replace('>', "&gt;");
     let args = (
-        "Untethered",
+        "Yapwing",
         0u32,
         "internet-chat",
         &n.title,
@@ -158,7 +158,7 @@ pub(super) async fn call(
             zvariant::Value::from(crate::app_id::APP_ID),
         ),
         ("category", zvariant::Value::from("call.incoming")),
-        // Untethered rings itself (incoming.rs), and only outside DND.
+        // Yapwing rings itself (incoming.rs), and only outside DND.
         ("suppress-sound", zvariant::Value::from(true)),
     ]);
     let body = if n.video {
@@ -168,7 +168,7 @@ pub(super) async fn call(
     };
     // It stays up (timeout 0) until the ring ends, which closes it here.
     let args = (
-        "Untethered",
+        "Yapwing",
         0u32,
         "call-start",
         n.caller,

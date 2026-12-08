@@ -534,14 +534,14 @@ def popout_tray(sender,popout,user):
     kde.command("kdotool","windowactivate",popout)
     wait_for("the popout focused",lambda:active()==popout,10)
     click_icon(kde,lambda:active()==sender.win,"the tray icon raising the main window")
-    assert kde.window("^Untethered")==sender.win and geometry(kde,sender.win)==place,(sender.win,kde.window("^Untethered"),geometry(kde,sender.win),place)
+    assert kde.window("^Yapwing")==sender.win and geometry(kde,sender.win)==place,(sender.win,kde.window("^Yapwing"),geometry(kde,sender.win),place)
     assert popout_window(kde)==popout
     wait_for("the popout keeps playing",lambda:still_moving(kde,SECOND,POP_CONTENT),12)
     kde.command("kdotool","windowclose",sender.win)
-    wait_for("the main window closed to the tray",lambda:not kde.window("^Untethered"),10)
+    wait_for("the main window closed to the tray",lambda:not kde.window("^Yapwing"),10)
     assert sender.kde.native.poll() is None and popout_window(kde)==popout
     wait_for("the popout plays with the main window in the tray",lambda:still_moving(kde,SECOND,POP_CONTENT),12)
-    win=click_icon(kde,lambda:active() if active()==kde.window("^Untethered") else None,
+    win=click_icon(kde,lambda:active() if active()==kde.window("^Yapwing") else None,
                    "the tray icon opening the main window again")
     reopened=geometry(kde,win)
     assert reopened[2:]==place[2:],(reopened,place)
@@ -792,14 +792,14 @@ def window_share(stack,desks,secret,original,publications,users):
     popout=popout_share(sender,alice,FIRST)
     # (4) Clara watches from her LIVE pill; the sharer browses another room.
     sender.click("media-proof")
-    wait_for("sharer is browsing another room",lambda:kde.window("Untethered.*media-proof"))
+    wait_for("sharer is browsing another room",lambda:kde.window("Yapwing.*media-proof"))
     desks[0].tone=3;desks[1].tone=4
     fresh=[{830,1030},{530,1030},{530,830}]
     source.stdin.write(b"change\n");source.stdin.flush()
     wait_for("Bruno renders new Prism pixels after navigation",lambda:area(bruno,SECOND),18)
     wait_for("the popout shows Prism's change while the sharer reads a text channel",lambda:in_box(kde,SECOND,POP_CONTENT),15)
     wait_for("the popout keeps playing",lambda:still_moving(kde,SECOND,POP_CONTENT),12)
-    assert not sender.layout.get(f"popped-screen:{alice}") and kde.window("Untethered.*media-proof")
+    assert not sender.layout.get(f"popped-screen:{alice}") and kde.window("Yapwing.*media-proof")
     print("With the sharer in media-proof (a text channel), the popout followed Prism to its blue/orange pattern and kept playing.",flush=True)
     watch(clara,alice,"voice-live")
     wait_for("Clara's LIVE pill watches and shows the share",lambda:area(clara,SECOND),20)

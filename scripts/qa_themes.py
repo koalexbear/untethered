@@ -179,7 +179,7 @@ class Client:
         self.kde, self.layout, self.layout_file, self.world, self.wait_for = kde, layout, layout_file, world, wait_for
 
     def place(self):
-        win = self.wait_for("the client's window", lambda: self.kde.window("Untethered"), 60)
+        win = self.wait_for("the client's window", lambda: self.kde.window("Yapwing"), 60)
         self.kde.position(win, BOX[0], BOX[1], BOX[2] - BOX[0], BOX[3] - BOX[1])
 
     def restart(self, binary=None):
@@ -519,7 +519,7 @@ def web(shots, world):
             print(f"Browser: Light picked on Appearance applied at once (rail, sidebar, chat "
                   f"{' '.join('#%02x%02x%02x' % x for x in light)}) and is in localStorage", flush=True)
             page.reload(wait_until="commit")
-            page.wait_for_function("document.title.includes('Untethered') && !document.title.includes('Account')",
+            page.wait_for_function("document.title.includes('Yapwing') && !document.title.includes('Account')",
                                    timeout=90000)
             wait_for("lounge after the reload", lambda: any(t == "lounge" for t, x, _ in words(page) if x < RAIL + SIDE),
                      60)

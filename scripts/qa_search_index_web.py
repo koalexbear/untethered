@@ -151,7 +151,7 @@ def look(tmp, hs, hdr, fixture, proxy, shots):
 
         def opened():
             """The page is back with its session, past the preview."""
-            page.wait_for_function("document.title.includes('Untethered') && !document.title.includes('Preview')",
+            page.wait_for_function("document.title.includes('Yapwing') && !document.title.includes('Preview')",
                                    timeout=90000)
 
         def open_search(query):

@@ -4,7 +4,7 @@
 //! its place (view/call_stage.rs); the window has its own hover controls
 //! (view/popout.rs): the person's volume, Full Screen and Return to stage.
 //!
-//! Untethered already runs as an iced daemon for the tray, so a popout is one
+//! Yapwing already runs as an iced daemon for the tray, so a popout is one
 //! more window: the daemon's view and title ask which window they're for
 //! (main.rs). The window reads the feed's newest frame itself at each redraw
 //! and uploads it to its own GPU memory (view/video_frame.rs): the frames the
@@ -220,7 +220,7 @@ impl App {
                 .map_or(p.user.as_str(), |r| r.display(&p.user));
             format!("{name}’s {what}")
         };
-        format!("{whose}  ·  Untethered")
+        format!("{whose}  ·  Yapwing")
     }
 
     /// Whether `p`'s stream still plays, or is only between tracks: a share
@@ -359,7 +359,7 @@ mod tests {
         assert!(app.popout_in(window).is_some());
         assert_eq!(
             app.popout_title(app.popout_in(window).unwrap()),
-            "Your camera  ·  Untethered"
+            "Your camera  ·  Yapwing"
         );
         // Full screen waits for the geometry; Escape in the window leaves it.
         let _ = app.step(Msg::Popout(PopoutMsg::Fullscreen(window, true)));

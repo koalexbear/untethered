@@ -223,14 +223,14 @@ def look(shots, world):
         notices = {"A": notifications(kde.env["DBUS_SESSION_BUS_ADDRESS"]), "B": notifications(b_bus)}
         time.sleep(.5)
 
-        a_win = wait_for("device A's window", lambda: kde.window("Untethered"), 60)
+        a_win = wait_for("device A's window", lambda: kde.window("Yapwing"), 60)
         kde.position(a_win, A_BOX[0], A_BOX[1], A_BOX[2] - A_BOX[0], A_BOX[3] - A_BOX[1])
         stack.enter_context(child([str(release)], {
             **kde.env, "UNTETHERED_PROFILE": str(b_profile), "UNTETHERED_QA_LAYOUT": str(maps[1]),
             "DBUS_SESSION_BUS_ADDRESS": b_bus}))
 
         def other():
-            r = kde.command("kdotool", "search", "--title", "Untethered", check=False)
+            r = kde.command("kdotool", "search", "--title", "Yapwing", check=False)
             return next((w for w in r.stdout.split() if w != a_win), None)
         b_win = wait_for("device B's window", other, 60)
         kde.position(b_win, B_BOX[0], B_BOX[1], B_BOX[2] - B_BOX[0], B_BOX[3] - B_BOX[1])
@@ -497,7 +497,7 @@ def look(shots, world):
             maps[0].unlink(missing_ok=True)
             kde.restart_native()
             a_win = wait_for("device A's window again", lambda: next(
-                (w for w in kde.command("kdotool", "search", "--title", "Untethered", check=False).stdout.split()
+                (w for w in kde.command("kdotool", "search", "--title", "Yapwing", check=False).stdout.split()
                  if w != b_win), None), 60)
             kde.position(a_win, A_BOX[0], A_BOX[1], A_BOX[2] - A_BOX[0], A_BOX[3] - A_BOX[1])
             a.page("appearance", "display-compact")

@@ -30,7 +30,7 @@ The Linux and Windows source launchers store this client's session in `.dev/rust
 
 **Windows installation and updates:** For a packaged release, download and
 open its `Untethered.appinstaller` in Windows App Installer, then launch
-Untethered from Start. Windows checks the feed on launch and in the
+Yapwing from Start. Windows checks the feed on launch and in the
 background. Quit from the tray to let an update replace the running app.
 The packaged default profile is `LocalState\profile` in the package family's
 app-data directory, which survives updates. Uninstalling or resetting the app
@@ -133,7 +133,7 @@ to start.
 
 **Encrypted history:** messages older than this device decrypt with keys
 from your key backup. The first time a room (or an older room it was
-upgraded from) shows messages waiting for keys, Untethered asks the backup
+upgraded from) shows messages waiting for keys, Yapwing asks the backup
 for all of that room's keys at once. A message that can't be decrypted says
 why when the reason is known: sent before you joined, withheld by the
 sender, key backup off, or this device not verified. Otherwise it shows
@@ -163,7 +163,7 @@ browser’s site settings. [Verified in desktop Chromium on Linux](../scripts/ro
 
 **Closed-tab notifications:** On a configured deployment, go to **User Settings →
 Notifications**, allow browser notifications, then choose **Enable push**. With
-the browser running and every Untethered tab closed, a notification opens the
+the browser running and every Yapwing tab closed, a notification opens the
 room when clicked. **Disable push** removes the browser subscription and its
 Matrix pusher. Turning desktop notifications off also disables push.
 

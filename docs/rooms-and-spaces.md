@@ -75,9 +75,9 @@ Discord (see [push to talk](calls.md#push-to-talk) for how the desktop handles t
 [Live test on KWin](../scripts/qa_keybinds.py).
 
 **Where you were:** a room you leave scrolled up into its history opens at
-the same message when you come back, also after restarting Untethered; Jump to
+the same message when you come back, also after restarting Yapwing; Jump to
 present, or scrolling down to the newest messages, makes it open at the newest
-again. Each server opens the channel you last had open there, and Untethered
+again. Each server opens the channel you last had open there, and Yapwing
 starts in the room it closed on. This is remembered on each device.
 
 ## Join rooms and start conversations
@@ -89,7 +89,7 @@ card, with who invited you: **Accept** joins and opens it (a DM stays a DM),
 **Decline** turns it down.
 
 **Joining by link:** Matrix links (`matrix.to` and `matrix:`) and room
-addresses like `#room:example.org` open in Untethered, never the browser. A
+addresses like `#room:example.org` open in Yapwing, never the browser. A
 room you're in opens, at the linked message if there is one; any other shows
 its picture, name, topic and member count with **Join**, which joins and
 opens it. To use a link someone gave you, click **+** at the bottom of the
@@ -120,7 +120,7 @@ here and in other Matrix apps, and they aren't told. Unblock them under
 **Names:** as on Discord, you can have a nickname in each server: click the
 space name and **Edit Server Profile**, or right-click your own name in one
 of its channels, or open your profile card there. Matrix has no per-space
-names, so Untethered sets the nickname as your name in each room of the space
+names, so Yapwing sets the nickname as your name in each room of the space
 (your `m.room.member` event in the space, its subspaces and channels). Element
 and other clients then show it in those rooms only, and your global name
 everywhere else. A channel you join later takes the nickname while it still
@@ -139,9 +139,9 @@ picture back. It shows next to your messages, on your card, in calls and the
 voice roster there. In User Settings → **My Account**, your profile card can
 have a **banner**, an **About Me** and an **accent colour** (a strip and the
 card's border when there's no banner). They are extended profile fields
-(Matrix 1.16) under Untethered's own names
+(Matrix 1.16) under Yapwing's own names
 (`io.github.koalexbear.untethered.banner`, `.bio`, `.accent`; the spec names
-none for them), so only Untethered shows them, as the page says; anyone's
+none for them), so only Yapwing shows them, as the page says; anyone's
 load when their card opens. Where the homeserver's `m.profile_fields`
 capability doesn't allow them, the editors are hidden. Animated GIF and WebP
 pictures and banners play on the desktop ([live test](../scripts/qa_profiles.py)).
@@ -151,7 +151,7 @@ pictures and banners play on the desktop ([live test](../scripts/qa_profiles.py)
 **Server settings:** click the space name and **Server Settings**. Discord's
 layout: **Overview** has the space's name, topic and icon (`m.room.name`,
 `m.room.topic`, `m.room.avatar`, which every client shows) and a banner,
-which Matrix has no event for: Untethered keeps it in its own state event
+which Matrix has no event for: Yapwing keeps it in its own state event
 (`io.github.koalexbear.untethered.banner`) and shows it over the channel
 list, and the page says other clients don't show it. **Channels** renames
 channels and sets their topics; their order is the drag in the channel list.
@@ -161,7 +161,7 @@ edited like the server's below.
 **Emoji** lists the space's image packs: **Upload Emoji** and **Upload
 Sticker** add a PNG, JPEG, GIF or WebP (up to 1 MiB) under its file name.
 On desktop and in the browser, **Upload Sticker** also accepts WebM clips
-up to 10 seconds and 16 MiB. Untethered converts them locally to looping
+up to 10 seconds and 16 MiB. Yapwing converts them locally to looping
 WebP, without audio, and tries a smaller size if needed to fit 1 MiB.
 Desktop conversion requires `ffmpeg` on PATH with animated WebP support.
 Click a shortcode to rename it, choose what each one is offered as (emoji,
@@ -178,8 +178,8 @@ Matrix power levels, which every client shows and the homeserver enforces.
 **Roles** lists Matrix's own Admin (100) and Moderator (50), Member for what
 everyone has, and the creators of a version 12 room as Owner, above every
 level; **Create Role** names a level between, with a colour. Matrix has no
-event for role names, so Untethered keeps them in its own state event on the
-space (`io.github.koalexbear.untethered.roles`), says only Untethered shows
+event for role names, so Yapwing keeps them in its own state event on the
+space (`io.github.koalexbear.untethered.roles`), says only Yapwing shows
 them, and colours the badges in the space's rooms with them. **Members**
 gives someone a role: their power level in the space and in each of its
 rooms you may change, as Matrix keeps power levels per room. **Permissions**
@@ -224,7 +224,7 @@ them the tabs read as pages to look at
 **Report a message:** Hover someone else’s message, click **Report Message**, enter
 a reason, and choose **Submit report**. The report goes to your homeserver
 administrator. In an encrypted room, the administrator can read your reason;
-Untethered does not attach the decrypted message or post the reason to the room.
+Yapwing does not attach the decrypted message or post the reason to the room.
 [Verified on Linux desktop and in Chromium](../scripts/room-permissions.md#verify-message-reports).
 
 **Room posting permissions:** Click the shield (**Posting Permissions**) in the

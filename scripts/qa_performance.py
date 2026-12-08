@@ -738,7 +738,7 @@ class Client:
         return memory(self.proc.pid)
 
     def window(self):
-        wid = self.wait("the client window", lambda: self.kde.window("Untethered"), 60)
+        wid = self.wait("the client window", lambda: self.kde.window("Yapwing"), 60)
         self.kde.position(wid, *WINDOW)
         from qa_media_previews import tap
         tap(self.kde, *COMPOSER)

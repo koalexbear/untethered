@@ -206,13 +206,13 @@ def look(shots, world):
         env = isolated_env(ui, None, "wayland")
         env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off")
         kde = KWin(stack, ui, ROOT, None, env=env)
-        quinn = wait_for("Quinn's window", lambda: kde.window("Untethered"), 60)
+        quinn = wait_for("Quinn's window", lambda: kde.window("Yapwing"), 60)
         kde.position(quinn, QUINN[0], QUINN[1], QUINN[2] - QUINN[0], QUINN[3] - QUINN[1])
         # Rowan's Untethered: the same build on Rowan's profile.
         stack.enter_context(child([str(release)], {**kde.env, "UNTETHERED_PROFILE": str(tmp / "rowan" / "seed")}))
 
         def other():
-            r = kde.command("kdotool", "search", "--title", "Untethered", check=False)
+            r = kde.command("kdotool", "search", "--title", "Yapwing", check=False)
             return next((w for w in r.stdout.split() if w != quinn), None)
 
         rowan_win = wait_for("Rowan's window", other, 60)

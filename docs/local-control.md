@@ -1,15 +1,15 @@
 # Local control (Linux)
 
-The running desktop client accepts authenticated HTTP requests on `127.0.0.1`, including while its window is in the tray. No Matrix login is needed to connect. It controls **Untethered’s** audio settings, not the system microphone. Multiple clients can connect at once.
+The running desktop client accepts authenticated HTTP requests on `127.0.0.1`, including while its window is in the tray. No Matrix login is needed to connect. It controls **Yapwing’s** audio settings, not the system microphone. Multiple clients can connect at once.
 
 ## Find the client
 
 The instance that owns the profile writes `control-v1.json` in that profile with permissions `0600`. It contains a numeric `port` and a bearer `token`, both for this run. Read the file again after a disconnect. A file left after a crash does not mean the client is online.
 
-| How you run Untethered | Discovery file |
+| How you run Yapwing | Discovery file |
 |---|---|
 | Installed Linux app | `$XDG_DATA_HOME/untethered-iced/control-v1.json` (default: `~/.local/share/untethered-iced/control-v1.json`) |
-| `scripts/rust-client.sh` | `.dev/rust-profile/control-v1.json` in the Untethered checkout |
+| `scripts/rust-client.sh` | `.dev/rust-profile/control-v1.json` in the Yapwing checkout |
 | Custom `UNTETHERED_PROFILE` | `control-v1.json` inside that directory |
 
 Send `Authorization: Bearer <token>` on every request. For example, from a source checkout, this reads the current state without putting the token on the command line:
@@ -41,15 +41,15 @@ Example snapshot:
 
 ## Deckhand
 
-Install the external **Untethered** plugin from Deckhand’s `crates/deckhand-untethered` and restart the Deckhand daemon. Assign **Microphone**, **Deafen**, **Do Not Disturb**, **Call Status**, or **Unread and Mentions** to a key and give that action control of the center label. The first three keys act on a short press. The last two display status.
+Install the external **Yapwing** plugin from Deckhand’s `crates/deckhand-untethered` and restart the Deckhand daemon. Assign **Microphone**, **Deafen**, **Do Not Disturb**, **Call Status**, or **Unread and Mentions** to a key and give that action control of the center label. The first three keys act on a short press. The last two display status.
 
-The plugin discovers the installed Linux profile automatically. For a development or custom profile, select its `control-v1.json` in Deckhand’s **Plugins → Untethered** settings. The plugin shares one state stream across keys and shows `OFFLINE` until it reconnects.
+The plugin discovers the installed Linux profile automatically. For a development or custom profile, select its `control-v1.json` in Deckhand’s **Plugins → Yapwing** settings. The plugin shares one state stream across keys and shows `OFFLINE` until it reconnects.
 
 ## Home Assistant (optional)
 
-Enable the MQTT integration and discovery in Home Assistant. Run the bridge **on the Untethered computer**, as the user who can read the discovery file. It connects outward to the same MQTT broker as Home Assistant.
+Enable the MQTT integration and discovery in Home Assistant. Run the bridge **on the Yapwing computer**, as the user who can read the discovery file. It connects outward to the same MQTT broker as Home Assistant.
 
-From the Untethered checkout:
+From the Yapwing checkout:
 
 ```sh
 python3 -m venv ~/.local/share/untethered-mqtt-venv

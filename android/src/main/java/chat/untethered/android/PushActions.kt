@@ -125,7 +125,7 @@ internal object PushActions {
             Notification.Builder(c, RINGS)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
                 .setContentTitle(if (ring.video) "Incoming video call" else "Incoming voice call")
-                .setContentText("Untethered")
+                .setContentText("Yapwing")
                 .setContentIntent(open(false))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setCategory(Notification.CATEGORY_CALL)
@@ -365,7 +365,7 @@ class PushEventWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                             1,
                             Notification.Builder(app, "messages")
                                 .setSmallIcon(android.R.drawable.stat_notify_chat)
-                                .setContentTitle("Untethered")
+                                .setContentTitle("Yapwing")
                                 .setContentText(
                                     "Reply not confirmed. Open the conversation to check."
                                 )

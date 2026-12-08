@@ -162,7 +162,7 @@ async fn finish_sso(client: &Client, query: &str) -> Result<(), Failure> {
     client
         .matrix_auth()
         .login_token(&token)
-        .initial_device_display_name("Untethered")
+        .initial_device_display_name("Yapwing")
         .await
         .map_err(|e| {
             if e.client_api_error_kind().is_some() {
@@ -198,7 +198,7 @@ async fn oauth_url(client: &Client, redirect: &Url, register: bool) -> Result<Ur
         }],
         Localized::new(client_uri, []),
     );
-    metadata.client_name = Some(Localized::new("Untethered".to_owned(), []));
+    metadata.client_name = Some(Localized::new("Yapwing".to_owned(), []));
     let registration =
         ClientRegistrationData::new(Raw::new(&metadata).map_err(|_| Failure::Failed)?);
     let builder = client
@@ -335,8 +335,8 @@ async fn redirected(listener: TcpListener, base: &Url) -> Result<Url, Failure> {
                 .await;
             continue;
         };
-        let page = "<!doctype html><meta charset=utf-8><title>Untethered</title>\
-            <p>You can close this tab and return to Untethered.</p>";
+        let page = "<!doctype html><meta charset=utf-8><title>Yapwing</title>\
+            <p>You can close this tab and return to Yapwing.</p>";
         let _ = stream
             .write_all(
                 format!(
@@ -368,7 +368,7 @@ mod tests {
             .send()
             .await
             .unwrap();
-        assert!(page.text().await.unwrap().contains("return to Untethered"));
+        assert!(page.text().await.unwrap().contains("return to Yapwing"));
         let url = back.await.unwrap().unwrap();
         assert_eq!(url.host_str(), Some("127.0.0.1"));
         assert_eq!(url.query(), Some("code=abc&state=xyz"));

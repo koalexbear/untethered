@@ -112,7 +112,7 @@ impl App {
                 let blocked = match p.join {
                     JoinRule::Open | JoinRule::Members => None,
                     JoinRule::Knock => {
-                        Some("This room asks people to knock first, which Untethered can't do yet.")
+                        Some("This room asks people to knock first, which Yapwing can't do yet.")
                     }
                     JoinRule::Invite => Some("Invite-only: ask a member to invite you."),
                 };

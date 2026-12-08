@@ -37,7 +37,7 @@ def check(tmp, stack):
     (apps / desktop).write_text(re.sub(r"^Exec=.*$", f"Exec={exe}", (ROOT / desktop).read_text(), flags=re.M))
     os.environ["UNTETHERED_QA_UI_CLIENT"] = str(exe)
     kde = KWin(stack, tmp, ROOT, None, env=env, tray="plasma")
-    win = wait_for("client in media-proof", lambda: kde.window("Untethered.*media-proof"), 90)
+    win = wait_for("client in media-proof", lambda: kde.window("Yapwing.*media-proof"), 90)
     kde.position(win, 0, 0, 1180, 880)
     http("POST", api + "/join", headers=hdr, json={})
     def word(rect, text):
@@ -55,7 +55,7 @@ def check(tmp, stack):
         at = wait_for("Plasma popup: " + body, lambda: word((1200, 0, 2100, 1000), body), 15)
         kde.click(*at)
         def active():
-            target = kde.window("Untethered.*orchard")
+            target = kde.window("Yapwing.*orchard")
             return target if target and kde.command("kdotool", "getactivewindow").stdout.strip() == target else None
         target = wait_for("notified room in the active window", active, 20)
         kde.position(target, 0, 0, 1180, 880)
@@ -64,7 +64,7 @@ def check(tmp, stack):
 
     win = send_and_click("Tangerine")
     kde.command("kdotool", "windowclose", win)
-    wait_for("client in tray", lambda: not kde.window("Untethered.*orchard"), 15)
+    wait_for("client in tray", lambda: not kde.window("Yapwing.*orchard"), 15)
     send_and_click("Lemonade")
     print("PASS: clicking each Plasma notification scrolled its room's timeline to the message, including from the tray.")
 

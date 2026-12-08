@@ -173,12 +173,12 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             if (name != null && password != null) {
                 if (!details.supportsPasswordLogin())
                     throw SignInFailure("This homeserver doesn’t offer password sign-in. Choose Use browser sign-in.")
-                matrixIo { auth.client.login(name.trim(), password, "Untethered Android", null) }
+                matrixIo { auth.client.login(name.trim(), password, "Yapwing Android", null) }
                 finish(auth)
             } else {
                 val link = when {
                     create && OAuthPrompt.Create !in details.supportedOauthPrompts() ->
-                        throw SignInFailure("This homeserver doesn’t offer account creation through Untethered.")
+                        throw SignInFailure("This homeserver doesn’t offer account creation through Yapwing.")
                     details.supportsOauthLogin() -> oauthLoginUrl(auth.client, create)
                     details.supportsSsoLogin() -> {
                         nonce = UUID.randomUUID().toString()
@@ -1034,7 +1034,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         private const val OAUTH_CALLBACK = "com.github.koalexbear.untethered.android:/oauth/callback"
 
         internal suspend fun oauthLoginUrl(client: Client, create: Boolean = false): String = matrixIo {
-            val config = OAuthConfiguration("Untethered Android", OAUTH_CALLBACK,
+            val config = OAuthConfiguration("Yapwing Android", OAUTH_CALLBACK,
                 "https://github.com/koalexbear/untethered", null, null, null, emptyMap())
             client.urlForOauth(config, if (create) OAuthPrompt.Create else null, null, null, null).use { it.loginUrl() }
         }

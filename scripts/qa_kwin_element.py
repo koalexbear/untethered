@@ -123,7 +123,7 @@ def round_trip(tmp,hs,gateway,uploads,release,root,backend,seed,plain,web_client
             browser_roundtrip(tmp,hs,browser,f,page,room,alice,bob,headers,uploads,release,events,original,sources,web_client)
             return
         kde=KWin(stack,tmp,root,backend)
-        native=wait_for("Untethered joined room",lambda:kde.window("media-proof"),35)
+        native=wait_for("Yapwing joined room",lambda:kde.window("media-proof"),35)
         kde.position(native,0,0,1180,960)
         trace=stack.enter_context((tmp/"dolphin-wire").open("w"))
         dolphin=stack.enter_context(child(["dolphin","--new-window",str(sources)],{**kde.env,"WAYLAND_DEBUG":"client"},stderr=trace))
@@ -135,7 +135,7 @@ def round_trip(tmp,hs,gateway,uploads,release,root,backend,seed,plain,web_client
                 return next(((x,y) for text,x,y in kde.words((77,107,275,265),6)
                              if name.split("-")[0] in text.lower()),None)
             kde.click(*wait_for("sidebar label "+name,locate))
-            wait_for("native window switched to "+name,lambda:kde.window("Untethered.*"+name))
+            wait_for("native window switched to "+name,lambda:kde.window("Yapwing.*"+name))
         # Check real clients are managed by this compositor, not a parent compositor.
         assert int(kde.command("kdotool","getwindowpid",native).stdout)==kde.native.pid
         assert int(kde.command("kdotool","getwindowpid",dw).stdout)==dolphin.pid

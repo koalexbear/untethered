@@ -102,7 +102,7 @@ def look(tmp, shots):
 
         def place():
             nonlocal win
-            win = wait_for("client window", lambda: kde.window("Untethered"), 60)
+            win = wait_for("client window", lambda: kde.window("Yapwing"), 60)
             kde.position(win, *WINDOW)
             wait_for("the user panel", lambda: layout.get("user-settings"), 90)
             # A new KWin window takes keys only after a click into it: the

@@ -209,7 +209,7 @@ def check_web(dist, fixture, peer, png, room_name="sdk-proof"):
             print("matrix-sdk in Chromium: a browser notification for the other room's message", flush=True)
 
             page.reload(wait_until="commit")
-            page.wait_for_function("document.title.includes('Untethered') && !document.title.includes('Preview')",
+            page.wait_for_function("document.title.includes('Yapwing') && !document.title.includes('Preview')",
                                    timeout=90000)
             if room_name not in page.title():
                 open_room(page, room_name)

@@ -37,7 +37,7 @@ self.addEventListener("push", e => {
         // An open client already evaluates rules against decrypted messages.
         if ((await windows()).length) return;
         if (!await remember(state, event)) return;
-        await self.registration.showNotification("Untethered", {
+        await self.registration.showNotification("Yapwing", {
             body: "New activity in a room", tag: `untethered:${state.user}:${event}`,
             data: {token: state.token, room},
         });

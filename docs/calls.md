@@ -4,15 +4,15 @@
 
 **Linux DM calls (experimental):** Open an encrypted direct message with one
 other joined user and click the phone icon (**Start Voice Call**). Element rings; when the recipient
-accepts, Untethered uses the default microphone and output through `pacat`
+accepts, Yapwing uses the default microphone and output through `pacat`
 (PulseAudio or PipeWire-Pulse). **Disconnect** releases both streams. Calling
 needs a verified Matrix device and a homeserver advertising a LiveKit
 `livekit_service_url` with OpenID authorization. Source builds need Clang for
 the LiveKit SDK. **User Settings → Check call server support** queries the homeserver's
 MSC4143 RTC transports; legacy deployments can also advertise in `.well-known`.
 
-With Untethered open, an incoming DM call (from Element or another
-Untethered) plays a ringtone and shows a card in the middle of the window,
+With Yapwing open, an incoming DM call (from Element or another
+Yapwing) plays a ringtone and shows a card in the middle of the window,
 whatever you have open: the caller's picture in a pulsing ring, their display
 name, **Incoming voice call** or **Incoming video call**, and **Decline**,
 **Accept** and, for a video call, **Accept with video**. The DM's header says
@@ -35,7 +35,7 @@ stage), **Voice Settings**, **Disconnect**, and the **Camera** and **Screen**
 buttons, green while live. On the stage, a control bar at the bottom centre
 has **Camera**, **Screen**, **Mute**, **Deafen**, **Disconnect** and **Full
 Screen**, and each tile's name shows a red muted microphone (and crossed
-headphones for a deafened Untethered user). Click a participant tile to
+headphones for a deafened Yapwing user). Click a participant tile to
 focus it, or hover it for its toolbar: **Focus**/**Unfocus**, **Full
 Screen**, and that person's volume; right-click it for their whole menu.
 The stage's header has **Open Chat**, **Hide Members Without Video**,
@@ -105,22 +105,22 @@ and `parec`.
 
 **To send everything you hear:** choose **Entire system** under **Audio**.
 It sends every app's sound, including apps that start while you stream,
-but never Untethered's own: not the call (so nobody hears themselves back),
+but never Yapwing's own: not the call (so nobody hears themselves back),
 not ringing and not notification sounds. What you hear doesn't change. It
 needs PipeWire: the `untethered-system-audio` helper links each app's
 playback to a virtual sink of its own as well as to your speakers, and
 records that sink. The sink is internal (your sound settings don't list it)
 and goes away, with its links, when the sound or the share stops, the call
-ends, or Untethered quits or crashes. Switch between **No audio**, **Entire
+ends, or Yapwing quits or crashes. Switch between **No audio**, **Entire
 system** and an app in **Stream settings** while you stream; Go Live starts
 with **Entire system** again if your last stream had it.
 
-![Untethered showing the user's own shared playtest board during a call](../experiments/rtc-audio/evidence/own-share-stage.png)
+![Yapwing showing the user's own shared playtest board during a call](../experiments/rtc-audio/evidence/own-share-stage.png)
 
 ## Devices and call quality
 
 Video calls also work with **Element Web** in either caller direction.
-When the other person turns off their camera, Untethered clears their last
+When the other person turns off their camera, Yapwing clears their last
 frame and shows **No incoming video**. Turning the camera back on restores
 the picture without redialing. [Element interoperability test](../experiments/rtc-audio/README.md#verify-video-with-element).
 
@@ -195,7 +195,7 @@ During a network interruption, the Voice Connected panel shows **Reconnecting**.
 A DM call releases the audio devices; a voice room keeps your microphone and
 stops playback. When connectivity returns, encrypted audio resumes on the same
 call membership. After a longer outage (16 seconds or more), the homeserver has
-already ended your membership. Untethered then rejoins on its own with a new
+already ended your membership. Yapwing then rejoins on its own with a new
 membership and a new encryption key, for up to five minutes, and doesn't ring
 again. A DM rejoins only while the other person is still in the call: when they
 hang up, or their client leaves once you have, as Element does, the call ends.
@@ -205,9 +205,9 @@ covers short outages, a blocked SFU and a rejoin.
 
 If direct media is blocked, both clients can use the TURN relay advertised by
 LiveKit. The [relay-only test](../experiments/rtc-audio/README.md#verify-turn-only-calls)
-verified encrypted audio with either Untethered or Element initiating.
+verified encrypted audio with either Yapwing or Element initiating.
 The [two-desktop test](../experiments/rtc-audio/README.md#two-native-linux-desktops)
-also verified calling in both directions between Linux Untethered clients.
+also verified calling in both directions between Linux Yapwing clients.
 An unanswered invitation times out after 45 seconds without opening either
 microphone. A server without a supported call transport shows an error
 before anyone is rung.
@@ -229,7 +229,7 @@ The same homeserver and room permission requirements as voice channels apply.
 
 **Linux group DM calls (experimental):** In a group DM (a DM with several
 people, as **New message** starts), the phone and camera icons start a call
-and ring everyone else, in Untethered and in Element: the same card and
+and ring everyone else, in Yapwing and in Element: the same card and
 desktop notification as a DM call, naming the caller and the group. The DM's
 header says **Calling…** until someone answers, and the call ends if nobody
 does. Declining stops only your own ringing: the call goes on for the others,
@@ -247,7 +247,7 @@ People in voice appear under the room name, with their avatars. While you’re
 connected, each person talking, including you, gets a green ring around their
 avatar, which clears when their microphone goes quiet. At the right of each
 row a red microphone shows whoever is muted, a red headset whoever is
-deafened (you, and other Untethered users: Element doesn't say), a camera
+deafened (you, and other Yapwing users: Element doesn't say), a camera
 whoever has theirs on, and a red **LIVE** pill whoever shares their screen;
 click **LIVE** to watch it on the stage (shares in voice rooms are sent only
 to those who watch). Joining never rings the other
@@ -285,7 +285,7 @@ app** once you record them on the Keybinds page (they start unset; before a
 call they mute or deafen the call to come, as the user panel's buttons do):
 
 - **X11:** hold your key (**Right Ctrl** unless you recorded another).
-  Untethered only listens (XInput2 raw key events), so the focused
+  Yapwing only listens (XInput2 raw key events), so the focused
   application still gets the key too. A toggle fires only with exactly its
   modifiers held.
 - **Wayland:** turning push-to-talk on asks your desktop to bind **Push to
@@ -295,13 +295,13 @@ call they mute or deafen the call to come, as the user panel's buttons do):
   Settings › Shortcuts). It needs the GlobalShortcuts portal (KDE Plasma
   5.27 or later, GNOME 48 or later). The installed package names itself
   to the portal as `io.github.koalexbear.Untethered`, so the dialog says
-  Untethered and later launches reuse your keys without asking again; a run
+  Yapwing and later launches reuse your keys without asking again; a run
   from the checkout has no installed desktop file, and the desktop names the
   app after whatever launched it. The desktop keeps a bound key to
   itself: it no longer reaches the focused application, so choose one you
   don't type with. A modifier on its own, such as Right Ctrl, can't hold
   the microphone open there, because KDE fires those shortcuts on release.
-- Your key (**Right Ctrl** by default) always works while Untethered is
+- Your key (**Right Ctrl** by default) always works while Yapwing is
   focused, and so do the toggles while no desktop-wide listener runs.
   Without a desktop-wide key (no portal, or you cancel the dialog),
   switching applications closes your microphone. On Wayland the desktop

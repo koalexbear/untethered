@@ -394,7 +394,7 @@ impl App {
             }
             Event::Done { id, result } => self.engine_done(id, result),
             Event::Connection(connection) => {
-                const OFFLINE: &str = "Offline. Untethered will reconnect automatically.";
+                const OFFLINE: &str = "Offline. Yapwing will reconnect automatically.";
                 const RETRYING: &str = "Sync stopped after an error. Retrying…";
                 // Who is typing is unknown until the sync is back.
                 if connection != Connection::Online {

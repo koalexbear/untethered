@@ -47,14 +47,14 @@ bar and percentage per answer, unless the poll keeps its results for the
 end. Its creator ends it from the card or its right-click menu (**End Poll
 Now…**), and then everyone sees the final results. Polls are Element's
 (MSC3381, sent under its `org.matrix.msc3381.poll.*` names), so polls and
-votes go both ways between Untethered and Element.
+votes go both ways between Yapwing and Element.
 
 **Replies:** Hover a message, click **Reply**, type your response, and send.
 The bar above the composer shows who you’re replying to; its **×** (Cancel
 reply) keeps your text. Click the quoted line above a reply to jump to the
 exact Matrix event: the timeline scrolls to it and briefly highlights the row.
 The highlight fades in place; you can scroll either way or reply from there.
-If the message is further back than what's loaded, Untethered loads older
+If the message is further back than what's loaded, Yapwing loads older
 messages until it gets there, showing how far back it has reached; **Cancel**
 (or Escape) stops. A message that was deleted,
 or sent before you joined, gets a short notice instead. **Jump to present**
@@ -104,7 +104,7 @@ timeline uses; it clears when they stop or send. Your own typing shows to
 others from the first character of a draft until you send, clear it, switch
 rooms or pause for about five seconds. To stop sending it, turn off
 **User Settings → Privacy → Send typing indicators**; the setting is saved to
-your Matrix account, so it applies on every device running Untethered.
+your Matrix account, so it applies on every device running Yapwing.
 [Element test](../scripts/replies-element.md#typing-indicators).
 
 **Link previews:** A message's first two web links show a preview below it,
@@ -123,7 +123,7 @@ beside its reactions) to choose a quick reaction, search emoji by shortcode,
 or enter your own emoji or text. The picker floats under the button that
 opened it; a click elsewhere or Escape closes it. Click an existing reaction to add yours;
 click a highlighted reaction to remove only yours. Reactions stay on the
-same message when its text is edited. In encrypted rooms, Untethered and Element
+same message when its text is edited. In encrypted rooms, Yapwing and Element
 use standard `m.reaction` events: the reaction key and target ID are visible
 to the homeserver, while the message text remains encrypted.
 
@@ -164,11 +164,11 @@ filters narrow it down: `from:name` (part of a name or a Matrix ID),
 Mira's attachments without any words. Unencrypted rooms are searched on the
 homeserver, all of their history, also what this device never loaded; it
 can't search by date, so `before:` and `after:` filter what it returns, and
-when it has more matches than Untethered reads, the results say `before:`
+when it has more matches than Yapwing reads, the results say `before:`
 may have missed older ones.
 Encrypted rooms are searched on this device, with edits applied, as far back
 as their history is loaded (including the older rooms of an upgraded room).
-Untethered loads it in the background: **Index encrypted rooms in the
+Yapwing loads it in the background: **Index encrypted rooms in the
 background**, on by default in the search panel and **User Settings →
 Privacy**, slowly pages each encrypted
 room's history onto this device, the rooms you search first and then the most
@@ -179,7 +179,7 @@ six months, three months or a month), and goes on where it stopped after a
 restart (or a reload in the browser); switched off, it asks the homeserver
 nothing ([live test on KWin](../scripts/qa_search_index.py),
 [in Chromium](../scripts/qa_search_index_web.py)). Below the query,
-Untethered says which rooms were searched where and how far back (an
+Yapwing says which rooms were searched where and how far back (an
 encrypted room "from its start" once all of it is here), and an open search
 runs again as indexing reaches further. **Load older history** loads more of
 the encrypted ones at once and searches again. Open a result to jump to it in

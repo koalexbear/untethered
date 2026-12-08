@@ -34,7 +34,7 @@ def check_read_state(stack,tmp,hs,backend,room,me,hdr,http,web,peer,web_words):
         p=life.enter_context(child([root/"rust-client/target/debug/untethered-iced"],env))
         def ready():
             assert p.poll() is None
-            return sp.run(["xdotool","search","--all","--pid",str(p.pid),"--onlyvisible","--name","Untethered.*media-proof"],
+            return sp.run(["xdotool","search","--all","--pid",str(p.pid),"--onlyvisible","--name","Yapwing.*media-proof"],
                           env=env,text=True,capture_output=True).stdout.strip()
         win=wait_for("verified native room",ready,35)
         x("windowmove",win,0,0,"windowsize",win,1180,760)

@@ -237,7 +237,7 @@ def look(tmp, shots, rooms, names, stored_name, add_news, badge):
         env = isolated_env(ui, None, "wayland")
         env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off")
         kde = KWin(stack, ui, ROOT, None, env=env)
-        kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+        kde.position(wait_for("client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
 
         def shot(name):
             im = kde.capture().crop(WINDOW).convert("RGB")

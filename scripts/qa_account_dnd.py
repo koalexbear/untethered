@@ -25,7 +25,7 @@ def verify_dnd(stack,tmp,hs,backend,hdr,http,me,room,page,peer,words,click_word,
         proc=life.enter_context(child([root/"rust-client/target/debug/untethered-iced"],env))
         def visible():
             assert proc.poll() is None
-            return sp.run(["xdotool","search","--all","--onlyvisible","--pid",str(proc.pid),"--name","Untethered.*media-proof"],
+            return sp.run(["xdotool","search","--all","--onlyvisible","--pid",str(proc.pid),"--name","Yapwing.*media-proof"],
                           text=True,env=env,capture_output=True).stdout.strip()
         win=wait_for("native receiver in encrypted room",visible,35)
         desk.run("xdotool","windowmove",win,"0","0","windowsize",win,"1180","760");desk.focus(win)

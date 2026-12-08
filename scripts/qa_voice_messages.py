@@ -221,7 +221,7 @@ def look(shots, world):
         print(f"Audio: a private PulseAudio whose microphone plays a {TONE} Hz tone", flush=True)
 
         kde = KWin(stack, ui, ROOT, None, env=env)
-        kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+        kde.position(wait_for("client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
         controls = Layout(map_file, origin=(0, TITLE_BAR))
 
         def grab():
