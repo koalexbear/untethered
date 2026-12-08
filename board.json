@@ -96,7 +96,13 @@
   "element-rtc-fix": {
    "branch": "element-rtc-fix",
    "claimed": "2026-12-08T19:28:25Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-08T19:40:19Z",
+     "by": "element-rtc-fix",
+     "text": "Ready for review at b500930. Element Web 1.12.35 and the Linux client decoded 410/670 Hz in both caller directions on independent federated Synapse + LiveKit pairs. Also passed split-SFU 1:1 DMs (both directions), shared-SFU control, service cleanup, fmt, clippy, tests, wasm and Windows checks. No live matrix.org account used."
+    }
+   ],
    "owner": "element-rtc-fix",
    "paths": [
     "rust-client/src/desktop_call.rs",
@@ -109,7 +115,7 @@
    ],
    "status": "review",
    "title": "Two-way Element audio across MatrixRTC call servers",
-   "updated": "2026-12-08T19:39:02Z",
+   "updated": "2026-12-08T19:40:19Z",
    "worktree": ".opencode/worktrees/element-rtc-fix"
   }
  },

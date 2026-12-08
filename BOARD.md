@@ -6,7 +6,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| element-rtc-fix | Two-way Element audio across MatrixRTC call servers | element-rtc-fix | `element-rtc-fix` | review | 2026-12-08T19:39:02Z | `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/desktop_call/remote_focus.rs`, `scripts/qa_desktop_dm.py`, `scripts/qa_group_call.py`, `scripts/qa_rtc_audio.py`, `scripts/test-media-interop.py` |
+| element-rtc-fix | Two-way Element audio across MatrixRTC call servers | element-rtc-fix | `element-rtc-fix` | review | 2026-12-08T19:40:19Z | `rust-client/src/desktop_call.rs`, `rust-client/src/desktop_call/channel.rs`, `rust-client/src/desktop_call/remote_focus.rs`, `scripts/qa_desktop_dm.py`, `scripts/qa_group_call.py`, `scripts/qa_rtc_audio.py`, `scripts/test-media-interop.py` |
 
 ## Done
 
