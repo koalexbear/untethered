@@ -92,6 +92,21 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "rtc-subscriber-retry": {
+   "branch": "rtc-subscriber-retry",
+   "claimed": "2026-12-08T20:05:24Z",
+   "notes": [],
+   "owner": "rtc-subscriber-retry",
+   "paths": [
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/desktop_call/channel.rs",
+    "rust-client/src/desktop_call/remote_focus.rs"
+   ],
+   "status": "working",
+   "title": "Diagnose and recover remote voice subscriber failures",
+   "updated": "2026-12-08T20:05:24Z",
+   "worktree": ".opencode/worktrees/rtc-subscriber-retry"
   }
  },
  "done": [
