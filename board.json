@@ -8,9 +8,9 @@
    "paths": [
     ".github/workflows/arch-linux.yml"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Build the Arch Linux package in GitHub Actions",
-   "updated": "2026-12-08T20:27:32Z",
+   "updated": "2026-12-08T20:41:04Z",
    "worktree": "../../../../tmp/yapwing-arch-linux-ci"
   },
   "browser-docker": {
