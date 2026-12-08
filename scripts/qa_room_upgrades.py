@@ -211,7 +211,7 @@ def look(tmp, shots):
         kde = KWin(stack, ui, ROOT, None, env=env)
         def window():
             assert kde.native.poll() is None, "the client exited"
-            return kde.window("Untethered")
+            return kde.window("Yapwing")
         wid = wait_for("client window", window, 60)
         kde.position(wid, 0, 0, 1180, 900)
         def shot(name):

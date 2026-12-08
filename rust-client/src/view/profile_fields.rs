@@ -1,5 +1,5 @@
 //! Banners, About Me and accent colours on profile cards, and their editors
-//! in My Account (profile_fields.rs). Only Untethered shows them, and the
+//! in My Account (profile_fields.rs). Only Yapwing shows them, and the
 //! editors say so.
 use super::{App, BOLD, El, Msg, animated, face, field_style, label, nav, surface};
 use crate::palette::pal;
@@ -15,7 +15,7 @@ use iced::{
 
 /// The id of the About Me editor.
 pub const BIO: &str = "profile-bio";
-const UNTETHERED_ONLY: &str = "Only Untethered shows your banner, accent colour and About Me. \
+const UNTETHERED_ONLY: &str = "Only Yapwing shows your banner, accent colour and About Me. \
      Other Matrix apps, such as Element, show your name and picture.";
 
 pub(super) fn accent(rgb: u32) -> Color {

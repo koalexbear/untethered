@@ -82,7 +82,7 @@ const ROOM_LIST_TIMELINE: u32 = 20;
 
 /// Shown on the sign-in screen when gomuks data is here but no matrix-sdk
 /// session (docs/matrix-sdk-migration.md, "Existing gomuks profiles").
-const UPGRADE: &str = "Untethered now uses a new Matrix engine. Sign in once more: this is a new device, and your recovery key restores your encrypted history. Afterwards you can remove the old session under Devices.";
+const UPGRADE: &str = "Yapwing now uses a new Matrix engine. Sign in once more: this is a new device, and your recovery key restores your encrypted history. Afterwards you can remove the old session under Devices.";
 
 /// Requests from the UI. `id` matches `App::pending`; every command with an
 /// `id` is answered by exactly one [`Event::Done`].
@@ -289,7 +289,7 @@ pub enum Command {
         name: Option<String>,
         avatar: Option<String>,
     },
-    /// Profile fields only Untethered shows (ROADMAP M15): load someone's,
+    /// Profile fields only Yapwing shows (ROADMAP M15): load someone's,
     /// or save one of this account's. Answered by [`Event::ProfileFields`].
     ProfileFields {
         id: i64,

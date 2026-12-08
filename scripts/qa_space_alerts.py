@@ -35,7 +35,7 @@ def companion(stack,tmp,backend):
     p=stack.enter_context(child([Path(__file__).resolve().parents[1]/"rust-client/target/debug/untethered-iced"],env))
     def ready():
         assert p.poll() is None
-        return sp.run(["xdotool","search","--all","--onlyvisible","--pid",str(p.pid),"--name","Untethered.*media-proof"],
+        return sp.run(["xdotool","search","--all","--onlyvisible","--pid",str(p.pid),"--name","Yapwing.*media-proof"],
                       env=env,text=True,capture_output=True).stdout.strip()
     win=wait_for("companion Linux receiver",ready,35)
     desk.run("xdotool","windowmove",win,"0","0","windowsize",win,"1180","760")

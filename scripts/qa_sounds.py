@@ -297,7 +297,7 @@ def look(tmp, shots, world):
             "[General]\nShouldShow=false\nLastSeenVersion=6.8.3\n")
         kde = KWin(stack, ui, ROOT, None, env=env, tray=True)
         tray = Tray(kde)
-        win = wait_for("client window", lambda: kde.window("^Untethered"), 60)
+        win = wait_for("client window", lambda: kde.window("^Yapwing"), 60)
         kde.position(win, 0, 0, WIDTH, HEIGHT)
 
         def title():

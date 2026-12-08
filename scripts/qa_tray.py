@@ -38,7 +38,7 @@ class Tray:
         assert len(item) == 1, item
         self.service, path = item[0].split("/", 1)
         self.path = "/" + path
-        assert self.prop("Id") == "io.github.koalexbear.Untethered" and self.prop("Title") == "Untethered"
+        assert self.prop("Id") == "io.github.koalexbear.Untethered" and self.prop("Title") == "Yapwing"
         self.menu = self.prop("Menu")
 
     def busctl(self, verb, *args, check=True):
@@ -152,7 +152,7 @@ def tray_call(stack, tmp, page, room, root, backend, alice, bob, secret, host="w
     tray = Tray(kde)
     def window():
         assert kde.native.poll() is None, "desktop exited"
-        return kde.window("Untethered.*media-proof")
+        return kde.window("Yapwing.*media-proof")
     win = wait_for("desktop window on the verified DM", window, 90)
     print(f"Tray item {tray.service}{tray.path} registered with KDE's StatusNotifierWatcher"
           f"{' and shown by Plasma' if host == 'plasma' else ''}.", flush=True)
@@ -275,7 +275,7 @@ def settings_persist(kde):
     env = kde.env
     def window():
         # Any page: the title names the room, or Account in User Settings.
-        return kde.window("^Untethered")
+        return kde.window("^Yapwing")
     saved = Path(env["UNTETHERED_PROFILE"]) / "desktop.json"
     entry = Path(env["XDG_CONFIG_HOME"]) / "autostart/io.github.koalexbear.Untethered.desktop"
     assert not saved.exists() and not entry.exists()
@@ -395,12 +395,12 @@ def edge_cases(root):
             kde.native = stack.enter_context(child([*binary, *args], child_env, stderr=stderr))
         return kde
     def window(kde):
-        return kde.window("^Untethered")
+        return kde.window("^Yapwing")
     def focused(kde):
         win = window(kde)
         return win if win and kde.command("kdotool", "getactivewindow", check=False).stdout.strip() == win else None
     def windows(kde):
-        return kde.command("kdotool", "search", "--title", "^Untethered", check=False).stdout.split()
+        return kde.command("kdotool", "search", "--title", "^Yapwing", check=False).stdout.split()
     with ExitStack() as stack:
         kde = session(stack, False)
         win = wait_for("window", lambda: window(kde), 30)
@@ -534,7 +534,7 @@ def raise_in_place(root):
             return kde.command("kdotool", "getactivewindow", check=False).stdout.strip()
 
         def windows():
-            return kde.command("kdotool", "search", "--title", "^Untethered", check=False).stdout.split()
+            return kde.command("kdotool", "search", "--title", "^Yapwing", check=False).stdout.split()
 
         def click():
             return click_icon(kde, lambda: active() if active() in windows() else None,

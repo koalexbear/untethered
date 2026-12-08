@@ -196,7 +196,7 @@ def look(tmp, shots, hs, hdr, me, peer, rooms, urls, hello):
         env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off",
                    UNTETHERED_QA_LAYOUT=str(ui / "layout.json"))
         kde = KWin(stack, ui, ROOT, None, env=env)
-        kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+        kde.position(wait_for("client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
         layout = Layout(ui / "layout.json", origin=(0, TITLE_BAR))
 
         def grab():

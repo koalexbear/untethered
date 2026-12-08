@@ -112,7 +112,7 @@ def check_upgrade(tmp,hs,port,backend,seed,http,old_pkg,new_pkg):
             proc=stack.enter_context(child([pkg.exe],env))
             def visible():
                 assert proc.poll() is None,"packaged GUI exited"
-                p=sp.run(["xdotool","search","--all","--onlyvisible","--pid",str(proc.pid),"--name","Untethered"],
+                p=sp.run(["xdotool","search","--all","--onlyvisible","--pid",str(proc.pid),"--name","Untethered|Yapwing"],
                          env=env,text=True,capture_output=True)
                 return p.stdout.splitlines()[-1] if p.returncode==0 else None
             window=wait_for("packaged Untethered window",visible,35)

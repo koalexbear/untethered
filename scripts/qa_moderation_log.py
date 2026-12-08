@@ -196,7 +196,7 @@ def look(tmp, shots, rooms, people, calls):
         env = isolated_env(ui, None, "wayland")
         env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off")
         kde = KWin(stack, ui, ROOT, None, env=env)
-        client = wait_for("client window", lambda: kde.window("Untethered"), 60)
+        client = wait_for("client window", lambda: kde.window("Yapwing"), 60)
         kde.position(client, *WINDOW)
 
         def grab():

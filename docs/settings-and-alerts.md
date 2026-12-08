@@ -23,7 +23,7 @@ directory, or the browser's storage on the web; the theme suits a screen
 and a room, and it shows before you sign in);
 Compact, read receipts and typing indicators in your account
 (`io.github.koalexbear.untethered.*` account data, where values an earlier
-Untethered saved as `com.untethered.*` move on first start); the group room
+Yapwing saved as `com.untethered.*` move on first start); the group room
 default and keywords in your account's push rules (`.m.rule.message` and
 `.m.rule.encrypted`, content rules), and the link preview default where
 Element keeps it, so other Matrix apps and devices follow them. Every colour
@@ -43,7 +43,7 @@ while higher-priority Matrix rules, such as direct mentions, still apply.
 Notifications**: all messages or only mentions and keywords in group rooms
 (direct messages always notify). A keyword there notifies you as a mention
 does, in any room. The settings sync with your Matrix account. **Enable
-desktop notifications** turns this device's popups off or on. While Untethered is running, alerts go to the desktop
+desktop notifications** turns this device's popups off or on. While Yapwing is running, alerts go to the desktop
 notification service; the room you’re currently viewing in a focused
 window doesn’t also show a popup. Click a Plasma message notification to
 open the message in its room, even when the window is closed to the tray.
@@ -56,7 +56,7 @@ takes priority. **Inherit** removes the space preference; the nearest
 configured parent applies, or your account defaults if there is none.
 For a shared room with equally close space settings, mute wins. Direct
 mentions still follow your Matrix mention rule, and Do Not Disturb still
-wins. Untethered updates the underlying Matrix push rules as it syncs
+wins. Yapwing updates the underlying Matrix push rules as it syncs
 changes to space membership. [Linux and browser tests](../scripts/room-alerts.md#verify-space-alerts).
 
 **Do Not Disturb:** Click your name at the bottom left and choose **Do Not
@@ -79,14 +79,14 @@ without your custom status), and **Set Custom Status**. Online turns Idle
 after five minutes without input in the window, and back on your next input.
 Your status and custom status follow you to your other devices. Matrix has
 no Do Not Disturb, so other apps show you as online then. Many large
-homeservers, matrix.org among them, turn presence off: Untethered notices,
+homeservers, matrix.org among them, turn presence off: Yapwing notices,
 shows no dots and offers only Do Not Disturb. Sliding sync carries no
-presence, so Untethered publishes yours every 20 seconds and reads the people
+presence, so Yapwing publishes yours every 20 seconds and reads the people
 on screen every 40 ([live test](../scripts/qa_presence.py)).
 
 ## Tray and sounds
 
-**System tray:** On Linux and Windows Untethered keeps an icon in the system
+**System tray:** On Linux and Windows Yapwing keeps an icon in the system
 tray: a chat bubble with a red dot for mentions (every unread direct message
 counts, as on the server rail) or a white dot for other unread messages, and a
 green dot at the bottom during a call or while one rings (grey while you're
@@ -96,24 +96,24 @@ virtual desktop. Closed to the tray, the window opens again at its last size
 (and on X11 and Windows where it was; on Wayland the desktop places it). On
 Wayland an app may bring its window forward only with an activation token
 from the click, which KDE Plasma's panel sends; with panels that don't send
-one, the window opens anew in front instead. Its menu has **Open Untethered**, **Mute**, **Deafen**, **Do Not
-Disturb** and **Quit Untethered**, plus **Answer** and **Decline** while a call
-rings. Closing the window keeps Untethered running in the tray, as on Discord,
+one, the window opens anew in front instead. Its menu has **Open Yapwing**, **Mute**, **Deafen**, **Do Not
+Disturb** and **Quit Yapwing**, plus **Answer** and **Decline** while a call
+rings. Closing the window keeps Yapwing running in the tray, as on Discord,
 so sync, notifications, ringing and calls carry on; **Quit** leaves any call
 and exits. **User Settings → System tray** has the two switches: **Close to
 tray** (on by default) and **Start at sign-in** (off by default), which adds an
 XDG autostart entry (`~/.config/autostart/io.github.koalexbear.Untethered.desktop`)
-or a Windows Run key entry that starts Untethered in the tray. Close to tray is
+or a Windows Run key entry that starts Yapwing in the tray. Close to tray is
 kept in the profile directory (`desktop.json`); the autostart entry is its own
 record. On Linux the icon is a StatusNotifierItem: KDE Plasma and most panels
 show it, GNOME needs the AppIndicator extension. On a desktop without a tray,
-closing the window quits. Untethered runs once per profile: launching it again
+closing the window quits. Yapwing runs once per profile: launching it again
 shows the running window instead of starting a second copy, and a start at
 sign-in leaves a running one alone. Windows has no calls or notifications yet, so there
 the menu's Mute, Deafen and Do Not Disturb stay disabled.
 [Live test on KWin and Plasma](../scripts/tray.md).
 
-**Sounds:** On Linux Untethered chimes for a message and, brighter, for a
+**Sounds:** On Linux Yapwing chimes for a message and, brighter, for a
 mention, and plays short tones when you join or leave a call or someone joins
 or leaves yours, and when you mute, unmute, deafen or undeafen. The tones are
 generated by the client (no sound files) and play on the call's speaker during
@@ -125,5 +125,5 @@ sounds play under Do Not Disturb too, as on Discord; deafened, you don't hear
 people come and go. **User Settings → Notifications → Sounds** has a switch for each (Message,
 Mention, Voice join, Voice leave, Mute and unmute, Deafen and undeafen), all on
 by default and kept on this computer (`sounds.json` in the profile directory).
-Desktop notifications from Untethered no longer ask the desktop for a sound of
+Desktop notifications from Yapwing no longer ask the desktop for a sound of
 its own. [Live test on KWin](../scripts/qa_sounds.py).

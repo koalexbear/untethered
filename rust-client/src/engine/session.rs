@@ -466,7 +466,7 @@ pub async fn login(
         client
             .matrix_auth()
             .login_username(username, password)
-            .initial_device_display_name("Untethered")
+            .initial_device_display_name("Yapwing")
             .await
             .map_err(|e| match e.client_api_error_kind() {
                 Some(

@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
             UnifiedPush.saveDistributor(this, distributor)
             chat.account.pushVault.write("$id-push-off", null)
             chat.account.pushVault.write("$id-push-status", "Waiting for the distributor’s endpoint…")
-            UnifiedPush.register(this, id, "Untethered messages")
+            UnifiedPush.register(this, id, "Yapwing messages")
         }
         when (choices.size) {
             0 -> chat.status = "Install a Matrix-compatible UnifiedPush distributor such as ntfy, then try again."

@@ -98,7 +98,7 @@ impl App {
         let intro = text(
             "Roles are Matrix power levels, which every client shows and the server enforces: \
              Admin (100), Moderator (50), and Member for everyone. Custom roles name the levels \
-             between; only Untethered shows their names and colours.",
+             between; only Yapwing shows their names and colours.",
         )
         .size(14)
         .color(pal().text_secondary);
@@ -199,7 +199,7 @@ impl App {
                 levels.iter().filter(|l| **l == level).count()
             };
             let source = if custom {
-                "Untethered name"
+                "Yapwing name"
             } else if owner {
                 "Creators of this server: above every role"
             } else if level == everyone {
@@ -323,7 +323,7 @@ impl App {
                 column![label("ROLE COLOUR"), swatches].spacing(6),
                 caption(
                     "Members with at least this power level show the role, unless a higher one \
-                     applies. Only Untethered shows the name and colour.",
+                     applies. Only Yapwing shows the name and colour.",
                 ),
                 row![
                     Space::new().width(Fill),

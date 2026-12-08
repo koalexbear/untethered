@@ -92,7 +92,7 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
                 from qa_community_setup import check_setup
                 def restart():
                     client.reload()
-                    client.wait_for_function("document.title.includes('Untethered') && !document.title.includes('Preview') && !document.title.includes('Account')",timeout=45000)
+                    client.wait_for_function("document.title.includes('Yapwing') && !document.title.includes('Preview') && !document.title.includes('Account')",timeout=45000)
                 check_setup(hs,http,hdr,bh,page,locate,lambda pos:client.mouse.click(*pos,delay=60),
                             lambda s:client.keyboard.type(s,delay=5),restart,paths,ui)
                 return
@@ -127,7 +127,7 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
             desktop=NotificationDesktop(stack,tmp,env)
         native_life=stack.enter_context(ExitStack())
         def x(*args):return sp.check_output(["xdotool",*args],env=env,text=True,timeout=6).strip()
-        def launch(title="Untethered.*media-proof"):
+        def launch(title="Yapwing.*media-proof"):
             p=native_life.enter_context(child([root/"rust-client/target/debug/untethered-iced"],env))
             def visible():
                 assert p.poll() is None
@@ -149,7 +149,7 @@ def test_replies(tmp,hs,root,backend,seed,http,port,*,rich=False,reactions=False
             from qa_community_setup import check_setup
             def restart_setup():
                 nonlocal win
-                native_life.close();win=launch("Untethered.*(Lounge|Workshop|media-proof)")
+                native_life.close();win=launch("Yapwing.*(Lounge|Workshop|media-proof)")
             check_setup(hs,http,hdr,bh,page,locate,click,lambda s:x("type","--clearmodifiers",s),restart_setup,paths,ui)
             return
         if spaces:

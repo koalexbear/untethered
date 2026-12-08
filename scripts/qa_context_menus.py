@@ -86,7 +86,7 @@ def test(tmp, hs, root, backend, seed, http):
         os.environ["UNTETHERED_QA_CLIENT"] = ui_client
     with ExitStack() as stack:
         kde = KWin(stack, tmp, root, backend)
-        win = wait_for("client window", lambda: kde.window("Untethered"), 45)
+        win = wait_for("client window", lambda: kde.window("Yapwing"), 45)
         kde.position(win, 0, 0, WIDTH, HEIGHT)
 
         def words():

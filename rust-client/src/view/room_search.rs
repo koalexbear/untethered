@@ -106,7 +106,7 @@ impl App {
         for bad in &s.unknown {
             panel = panel.push(
                 text(format!(
-                    "“{bad}” isn't a filter Untethered knows, so it was left out."
+                    "“{bad}” isn't a filter Yapwing knows, so it was left out."
                 ))
                 .size(13)
                 .color(pal().text_warning),

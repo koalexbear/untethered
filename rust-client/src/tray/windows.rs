@@ -70,9 +70,9 @@ fn apply(tray: &TrayIcon, e: &Entries, now: &Snapshot) {
     let _ = tray.set_icon(picture(now));
     let summary = now.summary();
     let tip = if summary.is_empty() {
-        "Untethered".to_owned()
+        "Yapwing".to_owned()
     } else {
-        format!("Untethered\n{summary}")
+        format!("Yapwing\n{summary}")
     };
     let _ = tray.set_tooltip(Some(tip));
     let call = now.call.as_ref();
@@ -92,7 +92,7 @@ fn apply(tray: &TrayIcon, e: &Entries, now: &Snapshot) {
 }
 
 fn run(events: Sender<Event>, shown: Arc<Mutex<Snapshot>>, ready: Sender<Option<u32>>) {
-    let open = MenuItem::new("Open Untethered", true, None);
+    let open = MenuItem::new("Open Yapwing", true, None);
     let entries = Entries {
         answer: MenuItem::new("Answer call", false, None),
         decline: MenuItem::new("Decline", false, None),
@@ -100,7 +100,7 @@ fn run(events: Sender<Event>, shown: Arc<Mutex<Snapshot>>, ready: Sender<Option<
         deafen: CheckMenuItem::new("Deafen", false, false, None),
         dnd: CheckMenuItem::new("Do Not Disturb", false, false, None),
     };
-    let quit = MenuItem::new("Quit Untethered", true, None);
+    let quit = MenuItem::new("Quit Yapwing", true, None);
     let menu = Menu::new();
     let built = menu.append_items(&[
         &open,
@@ -118,7 +118,7 @@ fn run(events: Sender<Event>, shown: Arc<Mutex<Snapshot>>, ready: Sender<Option<
         TrayIconBuilder::new()
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
-            .with_tooltip("Untethered")
+            .with_tooltip("Yapwing")
             .with_icon(picture(&Snapshot::default())?)
             .build()
             .ok()

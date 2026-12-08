@@ -138,7 +138,7 @@ export async function configure_push(user, enable, register) {
             localStorage.setItem(storageKey(), JSON.stringify({user, token, pushkey: keys.p256dh, enabled: false}));
         }
         await register(JSON.stringify({
-            kind: "http", app_id: appId, app_display_name: "Untethered", device_display_name: "Web browser",
+            kind: "http", app_id: appId, app_display_name: "Yapwing", device_display_name: "Web browser",
             append: true, lang: navigator.language, pushkey: keys.p256dh,
             data: {url: cfg.url, format: "event_id_only", endpoint, auth: keys.auth,
                 events_only: true, default_payload: {untethered_token: token}},

@@ -255,7 +255,7 @@ def look(tmp, shots, me, enzo, polls, poll, ids, send_raw, moderator_end):
         env.update(UNTETHERED_PROFILE=str(tmp / "seed"), UNTETHERED_KEYRING="off",
                    UNTETHERED_QA_LAYOUT=str(map_file))
         kde = KWin(stack, ui, ROOT, None, env=env)
-        kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+        kde.position(wait_for("client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
         controls = Layout(map_file, origin=(0, TITLE_BAR))
 
         def shot(name):

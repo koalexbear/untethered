@@ -2638,7 +2638,7 @@ impl App {
                 .unwrap_or("Rooms")
         };
         format!(
-            "Untethered  ·  {page}{}",
+            "Yapwing  ·  {page}{}",
             if self.logged_in { "" } else { "  ·  Preview" }
         )
     }
@@ -2728,7 +2728,7 @@ fn main() -> iced::Result {
     let instance = match instance::start(std::env::args().any(|a| a == tray::HIDDEN_FLAG)) {
         instance::Start::First(instance) => Some(instance),
         instance::Start::Handed => {
-            eprintln!("Untethered is running already.");
+            eprintln!("Yapwing is running already.");
             return Ok(());
         }
         instance::Start::Unguarded => None,

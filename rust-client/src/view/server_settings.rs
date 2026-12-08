@@ -526,7 +526,7 @@ impl App {
         ]
         .spacing(4);
 
-        // The banner: Untethered's own state event.
+        // The banner: Yapwing's own state event.
         let banner_url = page.snapshot.as_ref().and_then(|s| s.banner.as_deref());
         let preview: El = match banner_url
             .and_then(|u| self.server_settings.picture(u))
@@ -572,7 +572,7 @@ impl App {
         let banner = column![
             label("SERVER BANNER BACKGROUND"),
             caption(
-                "Untethered only: other Matrix clients don't show banners. It shows at the top \
+                "Yapwing only: other Matrix clients don't show banners. It shows at the top \
                  of the channel list here."
             ),
             container(preview)

@@ -22,9 +22,9 @@ impl App {
         let close = match t.host {
             Host::Missing => "This desktop has no system tray, so closing the window quits.",
             _ if t.settings.close_to_tray => {
-                "Closing the window keeps Untethered running in the system tray, so messages, notifications and calls carry on. Quit from the tray’s menu."
+                "Closing the window keeps Yapwing running in the system tray, so messages, notifications and calls carry on. Quit from the tray’s menu."
             }
-            _ => "Closing the window quits Untethered.",
+            _ => "Closing the window quits Yapwing.",
         };
         let mut rows = vec![
             setting(
@@ -34,7 +34,7 @@ impl App {
             ),
             setting(
                 "Start at sign-in",
-                "Open Untethered in the system tray when you sign in to this computer.".into(),
+                "Open Yapwing in the system tray when you sign in to this computer.".into(),
                 switch(t.start_at_login, Event::StartAtLogin),
             ),
         ];

@@ -480,7 +480,7 @@ pub(super) fn folder_dialog(app: &App) -> Option<El<'_>> {
             swatches,
         ]
         .spacing(8),
-        text("Only Untethered shows folders. Other Matrix apps such as Element show these servers in the same order.")
+        text("Only Yapwing shows folders. Other Matrix apps such as Element show these servers in the same order.")
             .size(13)
             .color(pal().text_secondary),
     ]

@@ -7,7 +7,7 @@
 //!
 //! What they're doing is known only while you're in that call yourself
 //! (`desktop_call/roster.rs`): outside it, rows have names and avatars
-//! only. Deafen shows for you and for other Untethered users; MatrixRTC and
+//! only. Deafen shows for you and for other Yapwing users; MatrixRTC and
 //! Element don't signal it.
 //!
 //! Right-click opens their user menu, which in the call has User Volume,

@@ -104,7 +104,7 @@ impl ksni::Tray for Item {
         crate::app_id::APP_ID.into()
     }
     fn title(&self) -> String {
-        "Untethered".into()
+        "Yapwing".into()
     }
     fn category(&self) -> ksni::Category {
         ksni::Category::Communications
@@ -144,7 +144,7 @@ impl ksni::Tray for Item {
     }
     fn tool_tip(&self) -> ToolTip {
         ToolTip {
-            title: "Untethered".into(),
+            title: "Yapwing".into(),
             description: self.now().summary(),
             ..Default::default()
         }
@@ -157,7 +157,7 @@ impl ksni::Tray for Item {
         let call = now.call.as_ref();
         let mut items = vec![
             StandardItem {
-                label: "Open Untethered".into(),
+                label: "Open Yapwing".into(),
                 activate: send_shown(Event::Open),
                 ..Default::default()
             }
@@ -210,7 +210,7 @@ impl ksni::Tray for Item {
             .into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Quit Untethered".into(),
+                label: "Quit Yapwing".into(),
                 icon_name: "application-exit".into(),
                 activate: send(Event::Quit),
                 ..Default::default()

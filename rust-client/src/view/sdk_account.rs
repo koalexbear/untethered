@@ -195,7 +195,7 @@ impl App {
             return Some(card(column![
                 heading(
                     "Save your recovery key",
-                    "Keep it somewhere safe, like a password manager. You need it to verify a new device and read encrypted history. Untethered won’t show it again.".into()
+                    "Keep it somewhere safe, like a password manager. You need it to verify a new device and read encrypted history. Yapwing won’t show it again.".into()
                 ),
                 container(text(key).font(Font::MONOSPACE).size(18).color(TEXT))
                     .padding(14)
@@ -233,7 +233,7 @@ impl App {
             Stage::Waiting => column![
                 heading(
                     "Verify this device",
-                    "Accept the request on a device that’s already verified, in Untethered or Element.".into()
+                    "Accept the request on a device that’s already verified, in Yapwing or Element.".into()
                 ),
                 cancel(),
             ],
@@ -549,9 +549,7 @@ impl App {
         let ui = &self.sdk_ui;
         if ui.browser {
             return column![
-                note(
-                    "Finish signing in in your browser. Untethered is waiting for the homeserver."
-                ),
+                note("Finish signing in in your browser. Yapwing is waiting for the homeserver."),
                 link_button("Cancel", Some(sdk(Action::CancelBrowserLogin))),
             ]
             .spacing(8)

@@ -56,7 +56,7 @@ class Sibling:
         gui=stack.enter_context(child([root/"rust-client/target/debug/untethered-iced"],env))
         def window():
             assert gui.poll() is None
-            return self.cmd("xdotool","search","--all","--onlyvisible","--pid",str(gui.pid),"--name","Untethered",check=False).stdout.strip()
+            return self.cmd("xdotool","search","--all","--onlyvisible","--pid",str(gui.pid),"--name","Yapwing",check=False).stdout.strip()
         self.win=wait_for("second Linux window",window)
         self.cmd("xdotool","windowsize",self.win,"1180","760","windowfocus",self.win)
         self.click(162,728);self.label("welcome")

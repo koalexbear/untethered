@@ -212,7 +212,7 @@ def look(tmp, shots, rooms, state, media, pictures, tiny_skia=False):
         if tiny_skia:
             env.update(ICED_BACKEND="tiny-skia")
         kde = KWin(stack, ui, ROOT, None, env=env)
-        client = wait_for("client window", lambda: kde.window("Untethered"), 60)
+        client = wait_for("client window", lambda: kde.window("Yapwing"), 60)
         kde.position(client, *WINDOW)
         layout = Layout(ui / "layout.json", origin=(0, TITLE_BAR))
 
@@ -643,7 +643,7 @@ def second(stack, tmp, shots, rooms):
     env = isolated_env(ui, None, "wayland")
     env.update(UNTETHERED_PROFILE=str(tmp / "bo" / "seed"), UNTETHERED_KEYRING="off")
     kde = KWin(stack, ui, ROOT, None, env=env)
-    kde.position(wait_for("Bo's client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+    kde.position(wait_for("Bo's client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
     picker = (330, 200, 1180, 840)
 
     def grab():

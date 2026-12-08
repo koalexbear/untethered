@@ -1,4 +1,4 @@
-# Untethered guides
+# Yapwing guides
 
 - [Getting started](getting-started.md) — Run the app on Linux, Windows or the web, sign in, and recover your history. Also covers packaging, hosting and performance tests.
 - [Rooms, spaces and people](rooms-and-spaces.md) — Find a community, invite someone, customize a profile, or manage a space.

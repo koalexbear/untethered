@@ -86,7 +86,7 @@ def look(tmp, shots):
         kde = KWin(stack, ui, ROOT, None, env=env)
 
         def place_window():
-            kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+            kde.position(wait_for("client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
         place_window()
 
         def shot(name):

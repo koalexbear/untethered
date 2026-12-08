@@ -221,7 +221,7 @@ def look(tmp, shots):
 
         def window():
             assert kde.native.poll() is None, "the client exited"
-            return kde.window("Untethered")
+            return kde.window("Yapwing")
         kde.position(wait_for("client window", window, 60), *WINDOW)
 
         def shot(name, im=None):

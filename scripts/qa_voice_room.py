@@ -104,7 +104,7 @@ class Desktop:
         self.client=stack.enter_context(child([*prefix,"taskset","-c",",".join(map(str,cores)),binary],env,stderr=log))
         def window():
             assert self.client.poll() is None,f"client {i+1} exited"
-            return self.cmd("xdotool","search","--onlyvisible","--name","Untethered",check=False).strip()
+            return self.cmd("xdotool","search","--onlyvisible","--name","Yapwing",check=False).strip()
         self.win=wait_for(f"client {i+1} window",window,35).splitlines()[0]
         self.show(room,f"client {i+1}")
         self.cmd("xdotool","windowmove",self.win,"0","0")
@@ -116,7 +116,7 @@ class Desktop:
         self.client=kde.native
         def opened():
             assert self.client.poll() is None,"Wayland client exited"
-            return kde.window("^Untethered")
+            return kde.window("^Yapwing")
         self.win=wait_for("Wayland call window",opened,35)
         kde.position(self.win,0,0,1180,850)
         self.show(room,"Wayland client")

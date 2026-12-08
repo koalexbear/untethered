@@ -67,7 +67,7 @@ class MatrixPush : PushService() {
             .setSmallIcon(android.R.drawable.stat_notify_chat)
             .setGroup(room)
             .addExtras(android.os.Bundle().apply { putString("event",event) })
-            .setContentTitle("Untethered").setContentText("New activity in a room")
+            .setContentTitle("Yapwing").setContentText("New activity in a room")
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(open).setAutoCancel(true)
             .addAction(PushActions.reply(this, instance, room, event)).build()
@@ -129,7 +129,7 @@ class PushRegistration(context: Context, params: WorkerParameters) : CoroutineWo
                 val gateway = endpoint.buildUpon().path("/_matrix/push/v1/notify").clearQuery().fragment(null).build()
                 client.setPusher(PusherIdentifiers(desired, APP_ID),
                     PusherKind.Http(HttpPusherData(gateway.toString(), PushFormat.EVENT_ID_ONLY, null)),
-                    "Untethered", "Android", null, "en", false)
+                    "Yapwing", "Android", null, "en", false)
             }
             if (old != null) client.deletePusher(PusherIdentifiers(old, APP_ID))
             if (account.profile == id) {

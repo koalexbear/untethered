@@ -1,8 +1,8 @@
-//! Starting Untethered when you sign in, minimised to the tray: an XDG
+//! Starting Yapwing when you sign in, minimised to the tray: an XDG
 //! autostart entry on Linux, the Run key on Windows. The entry itself is the
 //! setting, so removing it in the desktop's own settings shows in ours too.
 
-/// The argument the entry starts Untethered with: stay in the tray.
+/// The argument the entry starts Yapwing with: stay in the tray.
 pub const HIDDEN_FLAG: &str = "--start-minimized";
 
 /// This program, as the entry should start it. A package upgrade can replace
@@ -27,7 +27,7 @@ mod imp {
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))?;
         // Named after the app's desktop file, so the desktop's autostart
-        // settings show it as Untethered.
+        // settings show it as Yapwing.
         Some(config.join("autostart").join(format!("{APP_ID}.desktop")))
     }
 
@@ -72,8 +72,8 @@ mod imp {
         format!(
             "[Desktop Entry]\n\
              Type=Application\n\
-             Name=Untethered\n\
-             Comment=Start Untethered in the system tray\n\
+             Name=Yapwing\n\
+             Comment=Start Yapwing in the system tray\n\
              Exec={} {HIDDEN_FLAG}\n\
              Icon=internet-chat\n\
              Terminal=false\n\
@@ -108,7 +108,7 @@ mod imp {
         },
     };
 
-    const FAILED: &str = "Couldn’t change Untethered’s entry in the Run key.";
+    const FAILED: &str = "Couldn’t change Yapwing’s entry in the Run key.";
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const NAME: &str = "Untethered";
 
@@ -152,7 +152,7 @@ mod imp {
     pub fn set(on: bool) -> Result<(), &'static str> {
         use windows::ApplicationModel::StartupTaskState as State;
         if let Some(task) = packaged_task() {
-            let task = task.map_err(|_| "Couldn’t open Untethered’s Windows startup task.")?;
+            let task = task.map_err(|_| "Couldn’t open Yapwing’s Windows startup task.")?;
             if !on {
                 return task
                     .Disable()
@@ -160,7 +160,7 @@ mod imp {
             }
             return match task.RequestEnableAsync().and_then(|op| op.get()) {
                 Ok(State::Enabled | State::EnabledByPolicy) => Ok(()),
-                _ => Err("Allow Untethered in Windows Settings → Apps → Startup."),
+                _ => Err("Allow Yapwing in Windows Settings → Apps → Startup."),
             };
         }
         let (key, name) = (wide(RUN), wide(NAME));

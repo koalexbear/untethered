@@ -178,7 +178,7 @@ def look(tmp, shots, files, sent_video, media):
                                            "--load=module-null-sink sink_name=Out channels=2 rate=48000"], env))
         wait_for("private audio server", lambda: pulse.poll() is None and sock.is_socket(), 20)
         kde = KWin(stack, ui, ROOT, None, env=env)
-        kde.position(wait_for("client window", lambda: kde.window("Untethered"), 60), *WINDOW)
+        kde.position(wait_for("client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
         pid = kde.native.pid
 
         def shot(name):

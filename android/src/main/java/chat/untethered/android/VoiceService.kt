@@ -49,7 +49,7 @@ class VoiceService : Service() {
         val notice =
             Notification.Builder(this, channel)
                 .setSmallIcon(android.R.drawable.sym_call_outgoing)
-                .setContentTitle("Untethered voice call")
+                .setContentTitle("Yapwing voice call")
                 .setOngoing(true)
                 .setCategory(Notification.CATEGORY_CALL)
                 .setContentIntent(open)
@@ -111,7 +111,7 @@ class VoiceService : Service() {
                 )
             return Notification.Builder(app, channel)
                 .setSmallIcon(android.R.drawable.ic_menu_share)
-                .setContentTitle("Untethered is sharing your screen")
+                .setContentTitle("Yapwing is sharing your screen")
                 .setOngoing(true)
                 .addAction(Notification.Action.Builder(null, "Stop sharing", stop).build())
                 .build()

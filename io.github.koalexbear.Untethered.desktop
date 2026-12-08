@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Untethered
+Name=Yapwing
 Comment=Native Matrix chat prototype
 Exec=untethered
-Icon=internet-chat
+Icon=io.github.koalexbear.Untethered
 Categories=Network;InstantMessaging;
 Terminal=false
 StartupWMClass=io.github.koalexbear.Untethered

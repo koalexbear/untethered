@@ -145,7 +145,7 @@ def desktop_call(stack,tmp,page,room,root,backend,alice,bob,secret,*,incoming=Fa
     client=win=None
     def window():
         assert client.poll() is None,"desktop exited"
-        return cmd("xdotool","search","--onlyvisible","--name","Untethered.*media-proof",text=True).stdout.strip()
+        return cmd("xdotool","search","--onlyvisible","--name","Yapwing.*media-proof",text=True).stdout.strip()
     def start_client():
         # Again after a quit, on the same profile (qa_voice_settings).
         nonlocal client,win

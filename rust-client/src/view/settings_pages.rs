@@ -318,7 +318,7 @@ impl App {
         #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
         let mut desktop_rows = vec![setting(
             "Enable desktop notifications",
-            "New messages, and incoming calls while Untethered isn’t in front. Kept on this device."
+            "New messages, and incoming calls while Yapwing isn’t in front. Kept on this device."
                 .into(),
             switch(
                 "desktop-notifications",
@@ -329,7 +329,7 @@ impl App {
         #[cfg(target_arch = "wasm32")]
         if desktop {
             let (state, can_ask) = match crate::notifications::browser::permission().as_str() {
-                "granted" => ("Your browser lets Untethered show notifications.", false),
+                "granted" => ("Your browser lets Yapwing show notifications.", false),
                 "denied" => (
                     "Your browser blocks notifications from this site. Allow them in its site settings.",
                     false,
@@ -358,7 +358,7 @@ impl App {
                 } else if self.alerts.push_busy {
                     "Updating the browser subscription…"
                 } else {
-                    "Show room activity when all Untethered tabs are closed. Requires browser permission."
+                    "Show room activity when all Yapwing tabs are closed. Requires browser permission."
                 };
                 desktop_rows.push(setting(
                     "Closed-tab notifications",

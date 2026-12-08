@@ -19,7 +19,7 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure, prelude::wasm_bindgen};
 use web_sys::{DedicatedWorkerGlobalScope, MessageEvent, Worker, WorkerOptions, WorkerType};
 
-const WAITING: &str = "Another Untethered tab is using this Matrix device. Use that tab, or close it and this one will connect automatically.";
+const WAITING: &str = "Another Yapwing tab is using this Matrix device. Use that tab, or close it and this one will connect automatically.";
 const START: &str =
     "The matrix-sdk engine couldn’t start in a browser worker. Reload this tab to retry.";
 const CRASHED: &str = "The matrix-sdk engine’s browser worker stopped. Reload this tab to retry.";
