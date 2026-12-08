@@ -107,9 +107,9 @@
     "scripts/qa_rtc_audio.py",
     "scripts/test-media-interop.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Two-way Element audio across MatrixRTC call servers",
-   "updated": "2026-12-08T19:32:31Z",
+   "updated": "2026-12-08T19:39:02Z",
    "worktree": ".opencode/worktrees/element-rtc-fix"
   }
  },
