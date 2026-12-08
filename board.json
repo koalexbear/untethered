@@ -101,11 +101,15 @@
    "paths": [
     "rust-client/src/desktop_call.rs",
     "rust-client/src/desktop_call/channel.rs",
-    "rust-client/src/desktop_call/remote_focus.rs"
+    "rust-client/src/desktop_call/remote_focus.rs",
+    "scripts/qa_desktop_dm.py",
+    "scripts/qa_group_call.py",
+    "scripts/qa_rtc_audio.py",
+    "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Two-way Element audio across MatrixRTC call servers",
-   "updated": "2026-12-08T19:28:25Z",
+   "updated": "2026-12-08T19:32:31Z",
    "worktree": ".opencode/worktrees/element-rtc-fix"
   }
  },
