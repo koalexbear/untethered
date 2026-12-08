@@ -116,9 +116,9 @@
     "rust-client/src/desktop_call/channel.rs",
     "rust-client/src/desktop_call/remote_focus.rs"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Diagnose and recover remote voice subscriber failures",
-   "updated": "2026-12-08T20:16:09Z",
+   "updated": "2026-12-08T20:18:50Z",
    "worktree": ".opencode/worktrees/rtc-subscriber-retry"
   }
  },
