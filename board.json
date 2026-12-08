@@ -10,7 +10,7 @@
    ],
    "status": "working",
    "title": "Build the Arch Linux package in GitHub Actions",
-   "updated": "2026-12-08T20:21:09Z",
+   "updated": "2026-12-08T20:27:32Z",
    "worktree": "../../../../tmp/yapwing-arch-linux-ci"
   },
   "browser-docker": {
