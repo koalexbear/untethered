@@ -37,14 +37,14 @@ impl Drop for Subscriber {
 enum Update {
     Ready(Subscriber),
     Event(RoomEvent),
-    Ended,
+    Ended(String),
 }
 
 #[derive(Default)]
 pub(super) struct Subscribers {
     streams: StreamMap<Url, BoxStream<'static, Update>>,
     rooms: BTreeMap<Url, Subscriber>,
-    retry: BTreeMap<Url, Instant>,
+    retry: BTreeMap<Url, (Instant, String)>,
 }
 
 impl Subscribers {
@@ -56,8 +56,12 @@ impl Subscribers {
         self.rooms.get(url).map(|sub| sub.0.as_ref())
     }
 
-    pub(super) fn failed(&self) -> bool {
-        !self.retry.is_empty()
+    pub(super) fn failure(&self) -> Option<&str> {
+        self.retry.values().next().map(|(_, why)| why.as_str())
+    }
+
+    fn retry(&mut self, url: Url, why: String) {
+        self.retry.insert(url, (Instant::now() + SECOND * 8, why));
     }
 
     /// Drop obsolete rooms immediately and start at most one new authorization
@@ -83,16 +87,31 @@ impl Subscribers {
         let Some((url, user)) = wanted.into_iter().find(|(url, _)| {
             !same(url, &s.focus)
                 && !self.streams.contains_key(url)
-                && self.retry.get(url).is_none_or(|t| *t <= Instant::now())
+                && self
+                    .retry
+                    .get(url)
+                    .is_none_or(|(t, _)| *t <= Instant::now())
         }) else {
             return;
         };
         let Some(discovery) = discovery(&user, s) else {
+            self.retry(url, "Invalid participant homeserver".into());
             return;
         };
-        let Ok(Ok(openid)) = time::timeout(SECOND * 3, w.signal.openid_token()).await else {
-            self.retry.insert(url, Instant::now() + SECOND * 8);
-            return;
+        let openid = match time::timeout(SECOND * 5, w.signal.openid_token()).await {
+            Ok(Ok(token)) => token,
+            error => {
+                self.retry(
+                    url,
+                    if error.is_err() {
+                        "Our homeserver timed out issuing an OpenID token"
+                    } else {
+                        "Our homeserver did not issue an OpenID token"
+                    }
+                    .into(),
+                );
+                return;
+            }
         };
         let body = json!({"room_id":w.room,"slot_id":SLOT_ID,"openid_token":openid,
             "member":{"id":s.identity(),"claimed_user_id":s.user,"claimed_device_id":s.device}});
@@ -112,12 +131,17 @@ impl Subscribers {
                 .get(discovery)
                 .send()
                 .await
-                .ok()?
+                .map_err(|_| "Could not reach participant’s homeserver for call discovery")?
                 .error_for_status()
-                .ok()?
+                .map_err(|e| {
+                    format!(
+                        "Call discovery failed (HTTP {})",
+                        e.status().unwrap().as_u16()
+                    )
+                })?
                 .json()
                 .await
-                .ok()?;
+                .map_err(|_| "Invalid call discovery response")?;
             if !crate::rooms::items(&well_known["org.matrix.msc4143.rtc_foci"]).any(|f| {
                 f["type"] == "livekit"
                     && f["livekit_service_url"]
@@ -125,26 +149,27 @@ impl Subscribers {
                         .and_then(|v| Url::parse(v).ok())
                         .is_some_and(|v| same(&v, &service))
             }) {
-                return None;
+                return Err("Participant’s homeserver does not advertise this call service".into());
             }
             let (sfu, token) = credentials(&http, &service, "get_token", body, local)
                 .await
-                .ok()?;
-            time::timeout(SECOND * 12, Room::connect(&sfu, &token, options))
+                .map_err(|why| why.to_string())?;
+            time::timeout(SECOND * 30, Room::connect(&sfu, &token, options))
                 .await
-                .ok()?
-                .ok()
+                .map_err(|_| "Media connection to participant’s server timed out")?
+                .map_err(|_| "Could not establish media connection to participant’s server".into())
         };
-        let events = stream::once(connect)
-            .flat_map(|connected| -> BoxStream<'static, Update> {
-                match connected {
-                    Some((room, rx)) => stream::iter([Update::Ready(Subscriber(Arc::new(room)))])
-                        .chain(UnboundedReceiverStream::new(rx).map(Update::Event))
-                        .boxed(),
-                    None => stream::empty().boxed(),
-                }
-            })
-            .chain(stream::iter([Update::Ended]));
+        let events = stream::once(connect).flat_map(|connected| -> BoxStream<'static, Update> {
+            match connected {
+                Ok((room, rx)) => stream::iter([Update::Ready(Subscriber(Arc::new(room)))])
+                    .chain(UnboundedReceiverStream::new(rx).map(Update::Event))
+                    .chain(stream::iter([Update::Ended(
+                        "Participant’s media connection closed".into(),
+                    )]))
+                    .boxed(),
+                Err(why) => stream::iter([Update::Ended(why)]).boxed(),
+            }
+        });
         self.streams.insert(url, events.boxed());
     }
 
@@ -159,10 +184,14 @@ impl Subscribers {
                 self.rooms.insert(url.clone(), room);
                 None
             }
-            Update::Ended | Update::Event(RoomEvent::Disconnected { .. }) => {
+            Update::Event(RoomEvent::Disconnected { .. }) | Update::Ended(_) => {
                 self.streams.remove(&url);
                 self.rooms.remove(&url);
-                self.retry.insert(url.clone(), Instant::now() + SECOND * 8);
+                let why = match update {
+                    Update::Ended(why) => why,
+                    _ => "Participant’s media connection closed".into(),
+                };
+                self.retry(url.clone(), why);
                 None
             }
             Update::Event(e) => Some(e),

@@ -597,9 +597,8 @@ async fn live<S: CallSignal>(
                 }
                 let next = match ringing {
                     Some(_) => "Ringing".to_owned(),
-                    None if subscribers.failed() => {
-                        "In voice · Could not connect to a participant’s call server; retrying…"
-                            .into()
+                    None if let Some(why) = subscribers.failure() => {
+                        format!("In voice · {why}; retrying…")
                     }
                     None if keys.members.values().any(|m| {
                         !remote_focus::same(&m.focus, &s.focus)

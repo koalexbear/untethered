@@ -1027,6 +1027,29 @@ async fn authorize<S: CallSignal>(w: &mut Wire<'_, S>, s: &Session) -> Result<(S
         s.local,
     )
     .await
+    .map_err(|why| why.summary)
+}
+/// Only client-written text and HTTP status codes may reach the call UI.
+struct CredentialError {
+    summary: &'static str,
+    status: Option<reqwest::StatusCode>,
+}
+impl From<&'static str> for CredentialError {
+    fn from(summary: &'static str) -> Self {
+        Self {
+            summary,
+            status: None,
+        }
+    }
+}
+impl std::fmt::Display for CredentialError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.summary.trim_end_matches('.'))?;
+        if let Some(code) = self.status {
+            write!(f, " (HTTP {})", code.as_u16())?;
+        }
+        Ok(())
+    }
 }
 async fn credentials(
     http: &reqwest::Client,
@@ -1034,9 +1057,9 @@ async fn credentials(
     endpoint: &str,
     body: Value,
     local: bool,
-) -> Result<(String, String)> {
+) -> std::result::Result<(String, String), CredentialError> {
     if !allowed(focus, "https", "http", local) {
-        return Err("The call service requires a secure connection.");
+        return Err("The call service requires a secure connection.".into());
     }
     let auth: Value = http
         .post(format!(
@@ -1044,16 +1067,29 @@ async fn credentials(
             focus.as_str().trim_end_matches('/')
         ))
         .json(&body)
+        // A remote service may need to discover and contact our homeserver
+        // to validate the OpenID token before it can return a media token.
+        .timeout(SECOND * 20)
         .send()
         .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|_| "Call server authorization failed.")?
+        .map_err(|e| {
+            if e.is_timeout() {
+                "Call server authorization timed out."
+            } else {
+                "Could not reach the call authorization service."
+            }
+        })?
+        .error_for_status()
+        .map_err(|e| CredentialError {
+            summary: "Call server rejected authorization.",
+            status: e.status(),
+        })?
         .json()
         .await
         .map_err(|_| "Invalid call server response.")?;
     let sfu = Url::parse(auth["url"].as_str().unwrap_or("")).map_err(|_| "Invalid SFU URL.")?;
     if !allowed(&sfu, "wss", "ws", local) {
-        return Err("The SFU requires a secure connection.");
+        return Err("The SFU requires a secure connection.".into());
     }
     let token = auth["jwt"]
         .as_str()
@@ -1490,6 +1526,7 @@ async fn talk<S: CallSignal>(
     let mut playing = false;
     // Whether the dock says "Connected" for this connection.
     let mut connected = false;
+    let mut last_subscriber_error = None;
     let mut recovering: Option<Instant> = None;
     let mut rtc_up = true;
     // The peer's membership is gone, but it did not hang up: it may rejoin.
@@ -1510,6 +1547,14 @@ async fn talk<S: CallSignal>(
         // The call is up once the authenticated peer is in this Room, whether
         // or not it publishes a microphone: it may have joined muted or have
         // none. Their audio plays whenever its track is subscribed.
+        let failure = subscribers.failure();
+        if failure != last_subscriber_error.as_deref() {
+            if let Some(why) = failure {
+                connected = false;
+                status(events, w.room, &format!("{why}; retrying…")).await;
+            }
+            last_subscriber_error = failure.map(str::to_owned);
+        }
         let remote = peer.remote_focus(s);
         let receiving = match remote {
             None => Some(lk),
@@ -1665,10 +1710,6 @@ async fn talk<S: CallSignal>(
                     Some(RoomEvent::TrackSubscribed {publication,..})=>{
                         if let Some(job)=subscriptions.remove(&publication.sid().to_string()) {job.abort();}
                         viewer.forget(&publication.sid());
-                    }
-                    None if subscribers.failed()=>{
-                        connected=false;
-                        status(events,w.room,"Could not connect to the other call server; retrying…").await;
                     }
                     _=>(),
                 }
