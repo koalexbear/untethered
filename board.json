@@ -116,9 +116,9 @@
     "rust-client/src/desktop_call/channel.rs",
     "rust-client/src/view/voice_panel.rs"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Show incoming microphone state per group call device",
-   "updated": "2026-12-08T20:38:11Z",
+   "updated": "2026-12-08T20:42:10Z",
    "worktree": ".opencode/worktrees/peer-audio-status"
   }
  },
