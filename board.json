@@ -92,31 +92,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "element-rtc-fix": {
-   "branch": "element-rtc-fix",
-   "claimed": "2026-12-08T19:28:25Z",
-   "notes": [
-    {
-     "at": "2026-12-08T19:40:19Z",
-     "by": "element-rtc-fix",
-     "text": "Ready for review at b500930. Element Web 1.12.35 and the Linux client decoded 410/670 Hz in both caller directions on independent federated Synapse + LiveKit pairs. Also passed split-SFU 1:1 DMs (both directions), shared-SFU control, service cleanup, fmt, clippy, tests, wasm and Windows checks. No live matrix.org account used."
-    }
-   ],
-   "owner": "element-rtc-fix",
-   "paths": [
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/desktop_call/channel.rs",
-    "rust-client/src/desktop_call/remote_focus.rs",
-    "scripts/qa_desktop_dm.py",
-    "scripts/qa_group_call.py",
-    "scripts/qa_rtc_audio.py",
-    "scripts/test-media-interop.py"
-   ],
-   "status": "review",
-   "title": "Two-way Element audio across MatrixRTC call servers",
-   "updated": "2026-12-08T19:40:19Z",
-   "worktree": ".opencode/worktrees/element-rtc-fix"
   }
  },
  "done": [
@@ -1469,6 +1444,15 @@
    "owner": "rtc-interop",
    "result": "released: Traced desktop warning and silent-room behavior to single-focus selection and key-recipient filtering. No implementation changes; peer client not yet identified.",
    "title": "Join federated desktop voice calls on a shared MatrixRTC focus"
+  },
+  {
+   "branch": "element-rtc-fix",
+   "claimed": "2026-12-08T19:28:25Z",
+   "finished": "2026-12-08T19:46:37Z",
+   "id": "element-rtc-fix",
+   "owner": "element-rtc-fix",
+   "result": "Merged and verified on origin/main as bd54c40; includes b500930.",
+   "title": "Two-way Element audio across MatrixRTC call servers"
   }
  ]
 }
