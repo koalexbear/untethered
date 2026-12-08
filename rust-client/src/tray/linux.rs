@@ -157,7 +157,7 @@ impl ksni::Tray for Item {
         let call = now.call.as_ref();
         let mut items = vec![
             StandardItem {
-                label: "Open Untethered".into(),
+                label: "Open Yapwing".into(),
                 activate: send_shown(Event::Open),
                 ..Default::default()
             }
@@ -210,7 +210,7 @@ impl ksni::Tray for Item {
             .into(),
             MenuItem::Separator,
             StandardItem {
-                label: "Quit Untethered".into(),
+                label: "Quit Yapwing".into(),
                 icon_name: "application-exit".into(),
                 activate: send(Event::Quit),
                 ..Default::default()

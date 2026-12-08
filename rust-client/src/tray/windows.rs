@@ -92,7 +92,7 @@ fn apply(tray: &TrayIcon, e: &Entries, now: &Snapshot) {
 }
 
 fn run(events: Sender<Event>, shown: Arc<Mutex<Snapshot>>, ready: Sender<Option<u32>>) {
-    let open = MenuItem::new("Open Untethered", true, None);
+    let open = MenuItem::new("Open Yapwing", true, None);
     let entries = Entries {
         answer: MenuItem::new("Answer call", false, None),
         decline: MenuItem::new("Decline", false, None),
@@ -100,7 +100,7 @@ fn run(events: Sender<Event>, shown: Arc<Mutex<Snapshot>>, ready: Sender<Option<
         deafen: CheckMenuItem::new("Deafen", false, false, None),
         dnd: CheckMenuItem::new("Do Not Disturb", false, false, None),
     };
-    let quit = MenuItem::new("Quit Untethered", true, None);
+    let quit = MenuItem::new("Quit Yapwing", true, None);
     let menu = Menu::new();
     let built = menu.append_items(&[
         &open,

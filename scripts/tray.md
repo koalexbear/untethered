@@ -40,7 +40,7 @@ Plasma's logs.
 | **Answer …** | Both join; the window opens; Element decodes the desktop's 480 Hz and the desktop plays Element's 960 Hz. |
 | Close during the call, Element sends another DM | Both tones carry on for 12 fresh 100 ms windows; tooltip `In a call: media-proof` and `1 mention`; red and green dots. |
 | **Mute** | Element measures silence for 12 fresh windows; capture closes; Mute is checked; the call dot turns grey; both stay in the call. |
-| **Quit Untethered** | Exit status 0 well inside the 10 s deadline; Element's roster loses the desktop and Element ends the call. |
+| **Quit Yapwing** | Exit status 0 well inside the 10 s deadline; Element's roster loses the desktop and Element ends the call. |
 | User Settings → System tray | Defaults: Close to tray on, Start at sign-in off. Switching both writes `desktop.json` (`{"close_to_tray": false}`) and the autostart entry, whose `Exec` ends in `--start-minimized`. |
 | Close with Close to tray off | Quits with status 0, at once and again after a restart. |
 | Run the entry's `Exec` | No window; the item registers; **Activate** opens the window; both switches kept their state; switching Start at sign-in off removes the entry. |

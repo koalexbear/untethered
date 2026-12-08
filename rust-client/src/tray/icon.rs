@@ -1,15 +1,8 @@
-//! The tray icon, drawn at whatever size the tray asks for: a chat bubble in
-//! the app's blurple, a red dot for mentions or a white one for other unread
-//! messages at the top right, and the call at the bottom right (green while
-//! you can talk, grey while muted or deafened, also green while a call rings).
-//!
-//! Untethered has no icon of its own yet (the desktop file names the theme's
-//! `internet-chat`), and a themed icon can't carry two marks: tray hosts put
-//! an overlay in one corner only. So the icon is drawn, the same on every
-//! desktop and on Windows.
+//! The monochrome Yapwing swift, with unread and call marks in the corners.
+//! Rendered at the requested size for Linux tray hosts and Windows.
 use super::{Badge, Snapshot};
 
-const BLURPLE: [u8; 3] = [0x58, 0x65, 0xf2];
+const LIME: [u8; 3] = [0xb9, 0xf3, 0x43];
 const WHITE: [u8; 3] = [0xff, 0xff, 0xff];
 const RED: [u8; 3] = [0xf2, 0x3f, 0x43];
 const GREEN: [u8; 3] = [0x23, 0xa5, 0x5a];
@@ -22,7 +15,7 @@ pub struct Image {
 }
 
 /// A mark in a corner: its centre, radius and colour, and the clear gap
-/// around it that keeps it apart from the bubble.
+/// around it that keeps it apart from the swift.
 struct Dot {
     x: f32,
     y: f32,
@@ -96,14 +89,20 @@ fn sample(x: f32, y: f32, badge: Option<&Dot>, call: Option<&Dot>) -> Option<[u8
             return None;
         }
     }
-    // Two lines of text on the bubble.
-    if rounded(x, y, (0.26, 0.29, 0.74, 0.37), 0.04) || rounded(x, y, (0.26, 0.46, 0.6, 0.54), 0.04)
-    {
-        return Some(WHITE);
-    }
-    let body = rounded(x, y, (0.06, 0.1, 0.94, 0.72), 0.2);
-    let tail = triangle((x, y), (0.2, 0.66), (0.44, 0.66), (0.14, 0.93));
-    (body || tail).then_some(BLURPLE)
+    let point = (x, y);
+    let wing = triangle(point, (0.13, 0.21), (0.66, 0.39), (0.62, 0.65));
+    let tail = triangle(point, (0.04, 0.43), (0.53, 0.44), (0.59, 0.67))
+        || triangle(point, (0.14, 0.76), (0.50, 0.48), (0.64, 0.66));
+    let body = rounded(x, y, (0.38, 0.38, 0.84, 0.72), 0.15);
+    let head = rounded(x, y, (0.66, 0.32, 0.87, 0.54), 0.10);
+    let beak = triangle(point, (0.82, 0.37), (0.96, 0.43), (0.82, 0.48));
+
+    // The speech bubble is cut out of the silhouette, leaving a single dot.
+    let bubble = rounded(x, y, (0.50, 0.49, 0.75, 0.65), 0.07)
+        || triangle(point, (0.55, 0.60), (0.64, 0.63), (0.54, 0.70));
+    let speech_dot = rounded(x, y, (0.59, 0.53, 0.67, 0.61), 0.04);
+    let eye = rounded(x, y, (0.76, 0.36, 0.82, 0.42), 0.03);
+    ((wing || tail || body || head || beak) && (!bubble || speech_dot) && !eye).then_some(LIME)
 }
 
 /// Draw the icon `size` pixels square, smoothing edges with 4×4 samples.
@@ -153,8 +152,14 @@ mod tests {
     #[test]
     fn marks_follow_the_badge_and_the_call() {
         let plain = draw(32, &Snapshot::default());
-        assert_eq!(pixel(&plain, 0.78, 0.22), [0x58, 0x65, 0xf2, 255], "bubble");
-        assert_eq!(pixel(&plain, 0.02, 0.98)[3], 0, "clear outside the bubble");
+        assert_eq!(pixel(&plain, 0.44, 0.44), [0xb9, 0xf3, 0x43, 255], "swift");
+        assert_eq!(pixel(&plain, 0.55, 0.55)[3], 0, "speech bubble cutout");
+        assert_eq!(
+            pixel(&plain, 0.63, 0.57),
+            [0xb9, 0xf3, 0x43, 255],
+            "speech dot"
+        );
+        assert_eq!(pixel(&plain, 0.02, 0.98)[3], 0, "clear outside the swift");
 
         let busy = Snapshot {
             badge: Badge::Mentions(2),
