@@ -26,6 +26,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -63,6 +64,10 @@ class Pages:
                                                     None).encode()),
             "/wide.png": ("image/png", png(1200, 630, (30, 200, 180))),
             "/plain.png": ("image/png", png(600, 400, (225, 30, 190))),
+            "/clip.mp4": ("video/mp4", subprocess.check_output([
+                "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=lime:s=160x90:r=5",
+                "-t", "2", "-c:v", "libx264", "-movflags", "frag_keyframe+empty_moov",
+                "-f", "mp4", "pipe:1"])),
         }
         site = self
 
@@ -203,6 +208,20 @@ def look(tmp, shots, pages, say, switch):
             shot("shown-again")
         assert switch().get("disable") is False, switch()
         print("UI: Show Link Previews brought them back and previewed the new link", flush=True)
+
+        say(pages.url("/clip.mp4"))
+        play = wait_for("the direct video's Play button", lambda: next(
+            ((x, y) for w, x, y in kde.words(FEED) if w.lower() == "play"), None), 30)
+        assert "/clip.mp4" not in pages.asked, "video fetched before Play"
+        tap(kde, *play)
+
+        def playing():
+            colors = kde.capture().crop(FEED).convert("RGB").getcolors(FEED[2] * FEED[3])
+            return sum(n for n, (r, g, b) in colors if g > 200 and r < 50 and b < 50) > 20000
+        wait_for("decoded green frames in the timeline", playing, 30)
+        assert pages.asked.count("/clip.mp4") == 1, pages.asked
+        shot("video-playing")
+        print("UI: the direct MP4 stayed unfetched until Play, then played in the timeline", flush=True)
 
 
 if __name__ == "__main__":

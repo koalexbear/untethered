@@ -480,6 +480,7 @@ enum Msg {
     /// Playing a video or audio file in the timeline (inline_player.rs).
     #[cfg(any(target_os = "linux", windows))]
     PlayInline(String, media::Media),
+    PlayLinkVideo(String, String),
     #[cfg(any(target_os = "linux", windows))]
     InlineFetched(u64, bool),
     #[cfg(any(target_os = "linux", windows))]
@@ -1477,7 +1478,23 @@ impl App {
             #[cfg(any(target_os = "linux", windows))]
             Msg::PlayerControl(control) => self.player_control(control),
             #[cfg(any(target_os = "linux", windows))]
-            Msg::PlayInline(event, media) => return self.play_inline(event, media),
+            Msg::PlayInline(event, media) => {
+                return self.play_inline(event, inline_player::Source::Attachment(media));
+            }
+            Msg::PlayLinkVideo(key, url) => {
+                #[cfg(any(target_os = "linux", windows))]
+                return self.play_inline(key, inline_player::Source::Link(url));
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let _ = key;
+                    crate::web_files::show_video_link(&url);
+                }
+                #[cfg(not(any(target_os = "linux", windows, target_arch = "wasm32")))]
+                {
+                    let _ = key;
+                    return Task::done(Msg::OpenLink(url));
+                }
+            }
             #[cfg(any(target_os = "linux", windows))]
             Msg::InlineFetched(epoch, ok) => self.inline_fetched(epoch, ok),
             #[cfg(any(target_os = "linux", windows))]

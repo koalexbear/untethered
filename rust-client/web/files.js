@@ -101,6 +101,31 @@ export function show_video(bytes, name) {
     document.body.append(video);
 }
 let video_bottom = 40;
+// Cross-origin CDNs need not offer CORS: let the browser play the resource
+// directly, only after the user presses Play in the timeline.
+export function show_video_link(url) {
+    const dialog = document.createElement("dialog");
+    const player = document.createElement("video");
+    player.controls = true;
+    player.autoplay = true;
+    player.playsInline = true;
+    Object.assign(player.style, {display: "block", maxWidth: "85vw", maxHeight: "75vh"});
+    const close = document.createElement("button");
+    close.textContent = "Close video";
+    close.onclick = () => dialog.close();
+    dialog.setAttribute("aria-label", "Linked video");
+    dialog.append(close, player);
+    dialog.onclose = () => {
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+        dialog.remove();
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    player.src = url;
+}
+
 export function place_video(bottom) {
     video_bottom = bottom;
     if (video) {

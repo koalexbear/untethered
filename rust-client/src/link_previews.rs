@@ -62,6 +62,24 @@ fn doc_links(doc: &crate::rich::Doc) -> Vec<String> {
     found
 }
 
+/// Direct video files don't need Open Graph metadata. Inspect only the path:
+/// signed CDN URLs often have a query string after the filename.
+pub fn video_link(link: &str) -> Option<url::Url> {
+    let url = url::Url::parse(link).ok()?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    let name = url.path_segments()?.next_back()?;
+    let (_, ext) = name.rsplit_once('.')?;
+    ["mp4", "webm", "m4v"]
+        .iter()
+        .any(|kind| ext.eq_ignore_ascii_case(kind))
+        .then_some(url)
+}
+
 fn collect(blocks: &[Block], found: &mut Vec<String>) {
     for block in blocks {
         if found.len() >= PER_MESSAGE {
@@ -96,6 +114,12 @@ fn collect(blocks: &[Block], found: &mut Vec<String>) {
 impl App {
     /// Ask for the previews of the links the open room shows.
     pub fn schedule_link_previews(&mut self) {
+        #[cfg(any(target_os = "linux", windows))]
+        if self.inline_player.as_ref().is_some_and(|p| {
+            p.link && !self.live.list.get(&p.room).is_some_and(|r| r.link_previews)
+        }) {
+            self.stop_inline();
+        }
         if !self.connected {
             // Answers to questions asked before won't come now.
             self.link_previews.asked.clear();
@@ -121,7 +145,8 @@ impl App {
             .map(str::to_owned)
             .chain(history.posts_in(range).rev().flat_map(links));
         for url in urls {
-            if !previews.cache.contains_key(&url)
+            if video_link(&url).is_none()
+                && !previews.cache.contains_key(&url)
                 && !previews.asked.contains(&url)
                 && !wanted.contains(&url)
             {
@@ -207,6 +232,22 @@ mod tests {
             None,
         );
         assert_eq!(found, ["https://example.org/a", "https://example.org/b"]);
+    }
+
+    #[test]
+    fn direct_video_links_use_the_web_path_not_the_query_or_fragment() {
+        let reported = "https://img-9gag-fun.9cache.com/photo/abe5yX9_460svav1.mp4";
+        assert_eq!(message_links(reported, None), [reported]);
+        assert!(video_link(reported).is_some());
+        assert!(video_link("https://cdn.example/a.WEBM?token=x#t=1").is_some());
+        for other in [
+            "https://example.org/watch?q=.mp4",
+            "https://example.org/#x.mp4",
+            "file:///tmp/a.mp4",
+            "https://user:pass@example.org/a.mp4",
+        ] {
+            assert!(video_link(other).is_none(), "{other}");
+        }
     }
 
     #[test]

@@ -12,17 +12,25 @@ use crate::{
     player::{Control, Event, Player},
 };
 use iced::Task;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 /// How long a playing video's controls stay after the pointer last moved
 /// over it, as on Discord.
 const PEEK: Duration = Duration::from_millis(2500);
 
+pub enum Source {
+    Attachment(Media),
+    Link(String),
+}
+
 pub struct InlinePlayer {
     pub room: String,
     pub event: String,
     pub player: Option<Player>,
     pub failed: bool,
+    pub link: bool,
+    download: Option<iced::task::Handle>,
     epoch: u64,
     file: Option<tempfile::TempPath>,
     /// Until when the controls show while it plays.
@@ -37,7 +45,7 @@ fn controls_shown(playing: bool, peek_until: Option<Instant>, now: Instant) -> b
 
 impl App {
     /// Play `media` (the message `event`'s) in place, or pause and resume it.
-    pub fn play_inline(&mut self, event: String, media: Media) -> Task<Msg> {
+    pub fn play_inline(&mut self, event: String, source: Source) -> Task<Msg> {
         if let Some(p) = self
             .inline_player
             .as_mut()
@@ -50,15 +58,17 @@ impl App {
             return Task::none();
         }
         crate::player::warm_up();
-        let epoch = self.inline_player.as_ref().map_or(0, |p| p.epoch) + 1;
+        // A completion can arrive after stopping, including after a room switch.
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let epoch = NEXT.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::var_os("XDG_RUNTIME_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(std::env::temp_dir);
         let file = tempfile::Builder::new()
             .prefix("untethered-play-")
             .tempfile_in(dir)
-            .ok()
-            .map(tempfile::NamedTempFile::into_temp_path);
+            .ok();
+        let (writer, file) = file.map(|f| f.into_parts()).unzip();
         let destination = file.as_ref().map(|f| f.to_path_buf());
         // Dropping the old one stops it and removes its file.
         self.inline_player = Some(InlinePlayer {
@@ -66,6 +76,8 @@ impl App {
             event,
             player: None,
             failed: destination.is_none(),
+            link: matches!(source, Source::Link(_)),
+            download: None,
             epoch,
             file,
             // It was just clicked: the pointer is over it.
@@ -73,6 +85,22 @@ impl App {
         });
         let Some(destination) = destination else {
             return Task::none();
+        };
+        let media = match source {
+            Source::Attachment(media) => media,
+            Source::Link(url) => {
+                let Some(writer) = writer else {
+                    return Task::none();
+                };
+                let (task, handle) = Task::perform(fetch_link(url, writer), move |ok| {
+                    Msg::InlineFetched(epoch, ok)
+                })
+                .abortable();
+                if let Some(player) = &mut self.inline_player {
+                    player.download = Some(handle.abort_on_drop());
+                }
+                return task;
+            }
         };
         let (tx, rx) = async_channel::bounded(1);
         if self
@@ -183,6 +211,54 @@ impl App {
     pub fn stop_inline(&mut self) {
         self.inline_player = None;
     }
+}
+
+/// Fetch only on Play, without the Matrix client's credentials. Bound both
+/// the streamed bytes and elapsed time, including for chunked responses.
+async fn fetch_link(url: String, writer: std::fs::File) -> bool {
+    use tokio::io::AsyncWriteExt;
+    let mut file = tokio::fs::File::from_std(writer);
+    let Ok(client) = reqwest_sdk::Client::builder()
+        .referer(false)
+        .https_only(url.starts_with("https://"))
+        .timeout(Duration::from_secs(90))
+        .build()
+    else {
+        return false;
+    };
+    let Ok(mut response) = client
+        .get(url)
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+    else {
+        return false;
+    };
+    let limit = crate::media::MAX_BYTES;
+    if response.content_length().is_some_and(|size| size > limit) {
+        return false;
+    }
+    let mut bytes = 0;
+    let mut header = Vec::with_capacity(12);
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                bytes += chunk.len() as u64;
+                if bytes > limit {
+                    return false;
+                }
+                header.extend_from_slice(&chunk[..(12 - header.len()).min(chunk.len())]);
+                if file.write_all(&chunk).await.is_err() {
+                    return false;
+                }
+            }
+            Ok(None) => break,
+            Err(_) => return false,
+        }
+    }
+    // Don't hand HTML error pages or playlists to the platform player.
+    (header.get(4..8) == Some(b"ftyp") || header.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]))
+        && file.flush().await.is_ok()
 }
 
 #[cfg(test)]

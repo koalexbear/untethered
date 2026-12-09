@@ -110,8 +110,10 @@ your Matrix account, so it applies on every device running Yapwing.
 **Link previews:** A message's first two web links show a preview below it,
 as Discord's embeds do: the site, the page's title as a link, its
 description and its image; a link straight to an image shows the picture.
-Your homeserver fetches the pages (its `preview_url`), so the sites never
-see you. Right-click a channel for **Show Link Previews** or **Hide Link
+Your homeserver fetches those previews (its `preview_url`), so the sites never
+see you. Direct MP4, M4V and WebM links show a **Play video** button instead.
+Only clicking it connects your device to the video host. Right-click a channel
+for **Show Link Previews** or **Hide Link
 Previews**: unencrypted rooms show them unless you turn them off, encrypted
 rooms only once you turn them on, because asking tells your homeserver the
 link. The switch is stored where Element keeps it, so both clients agree.

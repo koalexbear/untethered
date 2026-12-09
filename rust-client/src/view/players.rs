@@ -184,7 +184,7 @@ impl App {
 
     /// The bar along a playing video's bottom edge: play/pause, the time
     /// (when there's room), a seek bar, mute and Open in viewer.
-    fn video_bar<'a>(&'a self, event: &str, width: f32) -> El<'a> {
+    fn video_bar<'a>(&'a self, event: &str, width: f32, expand: bool) -> El<'a> {
         use crate::player::clock;
         let p = self.progress(event);
         let mut bar = row![glyph(
@@ -201,13 +201,13 @@ impl App {
                     .wrapping(text::Wrapping::None),
             );
         }
-        bar = bar
-            .push(Self::seek_bar(p.at))
-            .push(glyph(
-                if p.muted { Icon::Muted } else { Icon::Speaker },
-                Msg::InlineControl(Control::Mute),
-            ))
-            .push(glyph(Icon::Expand, Msg::OpenViewer(event.to_owned())));
+        bar = bar.push(Self::seek_bar(p.at)).push(glyph(
+            if p.muted { Icon::Muted } else { Icon::Speaker },
+            Msg::InlineControl(Control::Mute),
+        ));
+        if expand {
+            bar = bar.push(glyph(Icon::Expand, Msg::OpenViewer(event.to_owned())));
+        }
         container(bar)
             .padding([4, 8])
             .width(Fill)
@@ -266,7 +266,7 @@ impl App {
             Space::new().into()
         };
         let bar: El = if self.inline_controls(event) {
-            self.video_bar(event, w)
+            self.video_bar(event, w, !playing.link)
         } else {
             Space::new().into()
         };

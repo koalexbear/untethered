@@ -30,6 +30,7 @@ extern "C" {
     /// Play a video's bytes over the media viewer's stage, `bottom` pixels
     /// above the window's foot, and take it away again (ROADMAP P4).
     pub fn show_video(bytes: &[u8], name: &str);
+    pub fn show_video_link(url: &str);
     pub fn place_video(bottom: f64);
     pub fn hide_video();
 }

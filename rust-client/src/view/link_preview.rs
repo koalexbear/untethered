@@ -26,17 +26,61 @@ const DESCRIPTION: usize = 350;
 /// The previews of `post`'s links that the homeserver had, if any.
 pub(super) fn view<'a>(app: &'a App, post: &'a Post) -> Option<El<'a>> {
     let urls = crate::link_previews::links(post);
-    view_links(app, urls.iter().map(String::as_str), WIDTH)
+    view_links(
+        app,
+        post.event_id.as_deref(),
+        urls.iter().map(String::as_str),
+        WIDTH,
+    )
 }
 
 pub(super) fn view_links<'a, 'url>(
     app: &'a App,
+    event: Option<&str>,
     urls: impl Iterator<Item = &'url str>,
     width: f32,
 ) -> Option<El<'a>> {
     let cards: Vec<El<'a>> = urls
-        .filter_map(|url| app.link_previews.get(url))
-        .map(|preview| card(app, preview, width))
+        .filter_map(|url| {
+            if let Some(video) = crate::link_previews::video_link(url) {
+                let key = format!("link:{} {url}", event.unwrap_or_default());
+                let w = width.min(IMAGE.0);
+                let size = (w, w * 9. / 16.);
+                #[cfg(any(target_os = "linux", windows))]
+                if let Some(player) = app.inline_video(&key, size, None) {
+                    return Some(player);
+                }
+                let label = column![
+                    super::icon(super::Icon::Play, 26., pal().text_strong),
+                    text("Play video").size(15).font(BOLD),
+                    text(video.host_str()?.to_owned()).size(12),
+                ]
+                .spacing(4)
+                .align_x(iced::Center);
+                return Some(
+                    button(container(label).center_x(size.0).center_y(size.1))
+                        .padding(0)
+                        .on_press(Msg::PlayLinkVideo(key, url.to_owned()))
+                        .style(|_, status| button::Style {
+                            background: Some(
+                                if status == button::Status::Hovered {
+                                    pal().hover
+                                } else {
+                                    pal().bg_secondary
+                                }
+                                .into(),
+                            ),
+                            text_color: pal().text_secondary,
+                            border: Border::default().rounded(8),
+                            ..Default::default()
+                        })
+                        .into(),
+                );
+            }
+            app.link_previews
+                .get(url)
+                .map(|preview| card(app, preview, width))
+        })
         .collect();
     (!cards.is_empty()).then(|| Column::with_children(cards).spacing(6).into())
 }

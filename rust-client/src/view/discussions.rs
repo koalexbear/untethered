@@ -494,6 +494,7 @@ fn thread_message<'a>(app: &'a App, item: &'a Message) -> El<'a> {
         .is_some_and(|room| room.link_previews)
         && let Some(cards) = link_preview::view_links(
             app,
+            item.event_id.as_deref(),
             app.discussions.links(item).iter().map(String::as_str),
             270.,
         )
