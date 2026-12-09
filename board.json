@@ -93,6 +93,11 @@
      "at": "2026-12-09T19:22:51Z",
      "by": "direct-video-embed",
      "text": "Adding click-to-play external video links: new message and inline fetch source only in main.rs/inline_player.rs. Will keep player lifecycle edits localized."
+    },
+    {
+     "at": "2026-12-09T19:22:54Z",
+     "by": "direct-video-embed",
+     "text": "[direct-video-embed] shares rust-client/src/inline_player.rs, rust-client/src/main.rs: main.rs and inline_player.rs: route play clicks to a bounded external video fetch; keep window lifecycle separate."
     }
    ],
    "owner": "close-window-playback",
@@ -110,6 +115,29 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "direct-video-embed": {
+   "branch": "direct-video-embed",
+   "claimed": "2026-12-09T19:22:54Z",
+   "notes": [],
+   "owner": "direct-video-embed",
+   "paths": [
+    "docs/messaging.md",
+    "rust-client/src/inline_player.rs",
+    "rust-client/src/link_previews.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/discussions.rs",
+    "rust-client/src/view/link_preview.rs",
+    "rust-client/src/view/players.rs",
+    "rust-client/src/web_files.rs",
+    "rust-client/web/files.js",
+    "scripts/qa_link_previews.py"
+   ],
+   "status": "working",
+   "title": "Play direct video links in message previews",
+   "updated": "2026-12-09T19:22:54Z",
+   "worktree": ".opencode/worktrees/direct-video-embed"
   }
  },
  "done": [
