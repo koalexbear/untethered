@@ -115,29 +115,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "direct-video-embed": {
-   "branch": "direct-video-embed",
-   "claimed": "2026-12-09T19:22:54Z",
-   "notes": [],
-   "owner": "direct-video-embed",
-   "paths": [
-    "docs/messaging.md",
-    "rust-client/src/inline_player.rs",
-    "rust-client/src/link_previews.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/discussions.rs",
-    "rust-client/src/view/link_preview.rs",
-    "rust-client/src/view/players.rs",
-    "rust-client/src/web_files.rs",
-    "rust-client/web/files.js",
-    "scripts/qa_link_previews.py"
-   ],
-   "status": "review",
-   "title": "Play direct video links in message previews",
-   "updated": "2026-12-09T19:27:29Z",
-   "worktree": ".opencode/worktrees/direct-video-embed"
   }
  },
  "done": [
@@ -1517,6 +1494,15 @@
    "owner": "peer-audio-status",
    "result": "Merged and verified on origin/main at 7b32f1c. All 607 enabled tests and both cross-target checks passed.",
    "title": "Show incoming microphone state per group call device"
+  },
+  {
+   "branch": "direct-video-embed",
+   "claimed": "2026-12-09T19:22:54Z",
+   "finished": "2026-12-09T19:32:40Z",
+   "id": "direct-video-embed",
+   "owner": "direct-video-embed",
+   "result": "Merged and verified on origin/main at cea7d94; all 608 enabled tests and both cross-target checks passed.",
+   "title": "Play direct video links in message previews"
   }
  ]
 }
