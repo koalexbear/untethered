@@ -88,6 +88,11 @@
      "at": "2026-12-07T21:38:57Z",
      "by": "text-edit-menu",
      "text": "[text-edit-menu] shares rust-client/src/main.rs: main.rs: only guard application-wide key events while a textbox menu is open; independent of playback lifecycle."
+    },
+    {
+     "at": "2026-12-09T19:22:51Z",
+     "by": "direct-video-embed",
+     "text": "Adding click-to-play external video links: new message and inline fetch source only in main.rs/inline_player.rs. Will keep player lifecycle edits localized."
     }
    ],
    "owner": "close-window-playback",
