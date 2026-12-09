@@ -134,9 +134,9 @@
     "rust-client/web/files.js",
     "scripts/qa_link_previews.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Play direct video links in message previews",
-   "updated": "2026-12-09T19:22:54Z",
+   "updated": "2026-12-09T19:27:29Z",
    "worktree": ".opencode/worktrees/direct-video-embed"
   }
  },
