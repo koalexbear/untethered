@@ -33,8 +33,31 @@ jobs:
           chown -R builder:builder "$GITHUB_WORKSPACE"
           metadata=$(runuser -u builder -- makepkg --printsrcinfo)
           mapfile -t dependencies < <(awk '$1 == "depends" || $1 == "makedepends" || $1 == "checkdepends" { print $3 }' <<< "$metadata")
-          pacman -S --noconfirm --needed "${dependencies[@]}"
-          runuser -u builder -- makepkg --noconfirm
+          pacman -S --noconfirm --needed "${dependencies[@]}" libva curl
+
+          # WebRTC needs the CUDA headers at build time and loads GPU drivers at runtime.
+          cuda_archive=cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz
+          cuda_sha256=1f6ad42d4f530b24bfa35894ccf6b7209d2354f59101fd62ec4a6192a184ce99
+          cuda_dir=$(mktemp -d)
+          trap 'rm -rf -- "$cuda_dir"' EXIT
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/linux-x86_64/$cuda_archive" \
+            --output "$cuda_dir/$cuda_archive"
+          echo "$cuda_sha256  $cuda_dir/$cuda_archive" | sha256sum --check
+          tar -xJf "$cuda_dir/$cuda_archive" --strip-components=1 -C "$cuda_dir" "${cuda_archive%.tar.xz}/include"
+          chmod 755 "$cuda_dir"
+
+          runuser -u builder -- env CUDA_HOME="$cuda_dir" makepkg --noconfirm
+
+          # A successful software-only build would otherwise still upload a package.
+          codec_archive=$(find src/target/release -name libwebrtcsys-cxx.a -print -quit)
+          codec_objects=$(ar t "$codec_archive")
+          for codec in vaapi_encoder_factory nvidia_encoder_factory nvidia_decoder_factory; do
+            if ! grep -Eq -- "(^|-)${codec}\.o$" <<< "$codec_objects"; then
+              echo "::error::WebRTC did not compile $codec"
+              exit 1
+            fi
+          done
 
           # Keep the pacman package identity for in-place upgrades.
           package=$(runuser -u builder -- makepkg --packagelist)
