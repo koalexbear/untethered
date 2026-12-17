@@ -331,14 +331,16 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }) { Text("Copy (${selected.size})") }
         ActionButton(onClick = { selectionStart = null; selectionEnd = null }) { Text("Cancel") }
     }
-    val list = rememberLazyListState()
+    // A newly opened timeline (including a notification for this same
+    // conversation) must not inherit the last list's numeric scroll index.
+    val list = key(chat.timelineRevision) { rememberLazyListState() }
     TrackScroll(chat, list)
     var highlighted by remember(room.id) { mutableStateOf<String?>(null) }
     val groups = remember(chat.lines,chat.unreadMarker) { galleryRows(chat.lines,chat.unreadMarker) }
     val currentGroups by rememberUpdatedState(groups)
     val fade = remember(room.id) { Animatable(0f) }
     val scrollTarget = chat.scrollTarget
-    LaunchedEffect(scrollTarget) {
+    LaunchedEffect(list, scrollTarget) {
         if (scrollTarget == null) return@LaunchedEffect
         while (true) {
             val index = snapshotFlow {
@@ -346,6 +348,9 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 val i = rows.indexOfLast { group -> group.any { it.eventId == scrollTarget.position.event } }
                 if (i < 0 || list.layoutInfo.totalItemsCount != rows.size + 1) -1 else rows.lastIndex - i
             }.first { it >= 0 }
+            // If newer messages arrived while opening the alert, highlight it
+            // in place rather than scrolling away from the live bottom.
+            if (scrollTarget.fromAlert && list.layoutInfo.visibleItemsInfo.any { it.index == index }) break
             list.scrollToItem(index, scrollTarget.position.offset)
             if (list.firstVisibleItemIndex >= index || chat.history != HistoryState.Ready) break
             // Compose clamps scrollToItem if a short context page wouldn't fill
@@ -373,21 +378,27 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             else ReadingPosition(line.eventId, list.firstVisibleItemScrollOffset, line.sourceRoom)
         }.filterNotNull().collect { chat.rememberReading(it.takeIf { pos -> pos.event.isNotEmpty() }) }
     }
-    // LazyColumn anchors the first visible key on inserts. That's right while
-    // reading history, but at the live end it would hide the message just sent.
-    val latestKey = groups.lastOrNull()?.first()?.id
-    var previousLatest by remember(room.id) { mutableStateOf<String?>(null) }
+    // Opt out of LazyColumn's key anchoring at the live edge. More than one
+    // snapshot may arrive before the list measures, so the previous message
+    // key isn't a reliable way to tell if we were following the conversation.
+    val latestKey = groups.lastOrNull()?.last()?.id
+    var previousLatest by remember(list) { mutableStateOf<String?>(null) }
     SideEffect {
         if (latestKey != previousLatest) {
-            if (chat.focusedEvent == null && chat.scrollTarget == null && previousLatest != null && list.firstVisibleItemScrollOffset == 0 &&
-                list.layoutInfo.visibleItemsInfo.firstOrNull()?.key == previousLatest && !list.isScrollInProgress)
+            if (previousLatest != null && latestKey != null && chat.focusedEvent == null &&
+                (scrollTarget == null || scrollTarget.fromAlert) &&
+                !list.canScrollBackward && !list.isScrollInProgress)
                 list.requestScrollToItem(0)
             previousLatest = latestKey
         }
     }
     val newest = chat.lines.lastOrNull { it.eventId != null }?.eventId
-    val atBottom by remember { derivedStateOf { !list.canScrollBackward } }
-    LaunchedEffect(room.id, newest, atBottom) { if (atBottom && newest != null) chat.readThrough(newest) }
+    val atBottom by remember(list) { derivedStateOf { !list.canScrollBackward && !list.isScrollInProgress } }
+    LaunchedEffect(list, newest, atBottom, scrollTarget) {
+        if (atBottom && newest != null && scrollTarget == null) {
+            if (chat.focusedEvent != null) chat.followContextEnd() else chat.readThrough(newest)
+        }
+    }
     LaunchedEffect(room.id, list) {
         snapshotFlow {
             val lines = chat.lines
@@ -441,10 +452,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
     Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        val awayFromPresent by remember { derivedStateOf { list.firstVisibleItemIndex >= 12 } }
+        val awayFromPresent by remember(list) { derivedStateOf { list.firstVisibleItemIndex >= 12 } }
         if (chat.focusedEvent != null || awayFromPresent || chat.returnToReading) Row {
             if (chat.returnToReading) ActionButton(onClick = chat::returnFromJump) { Text("Return to reading") }
-            ActionButton(onClick = chat::present) { Text("Jump to present") }
+            if (chat.focusedEvent != null || list.canScrollBackward)
+                ActionButton(onClick = chat::present) { Text("Jump to present") }
         }
         if (chat.typing.isNotEmpty()) Text(chat.typing.take(3).joinToString(", ") { it.removePrefix("@").substringBefore(':') } +
             if (chat.typing.size == 1) " is typing…" else " are typing…", color = Muted, fontSize = 12.sp)

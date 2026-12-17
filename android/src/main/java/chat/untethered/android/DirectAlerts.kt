@@ -135,7 +135,11 @@ internal class DirectListener(
             if (app.directProfile != profile || app.chatVisible) return
             val event = (notification.event as? NotificationEvent.Timeline)?.event ?: return
             if (event.senderId() == user || notification.actions?.none { it is Action.Notify } == true) return
-            MatrixPush.post(app, profile, roomId, event.eventId(), checkRing = false)
+            val sender = notification.senderInfo
+            val room = notification.roomInfo
+            val title = room.displayName.takeUnless { (room.isDirect || room.isDm) && room.joinedMembersCount <= 2u }
+            MatrixPush.post(app, profile, roomId, event.eventId(),
+                event.preview(sender.displayName, sender.isNameAmbiguous, title))
         } catch (e: Exception) {
             // Never propagate an Android notification failure through the native SDK callback.
             Log.w("DirectAlerts", "Couldn’t post alert: ${e.javaClass.simpleName}")

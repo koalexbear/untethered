@@ -69,8 +69,15 @@ def main():
             send(i)
         text(name).click(timeout=20)
         assert device(textStartsWith="History row 149", packageName=args.package).wait(timeout=15)
+        # A burst can deliver several snapshots before Compose measures the list.
+        # At the live edge it must follow the newest row rather than its old key.
+        for i in range(150, 158):
+            send(i)
+        assert device(textStartsWith="History row 157", packageName=args.package).wait(timeout=10)
+        assert not text("Jump to present").exists
         width, height = device.window_size()
         checked_anchor = False
+        requested_start = False
         for _ in range(90):
             visible, start = viewport()
             if visible and min(visible) < 70 and not checked_anchor:
@@ -79,20 +86,26 @@ def main():
                 time.sleep(0.5)
                 before, _ = viewport()
                 anchor = sorted(before)[len(before) // 2]
-                send(150)
+                send(158)
                 time.sleep(1.5)
                 after, _ = viewport()
                 assert after.get(anchor) == before[anchor], "Live insert shifted the reading position."
                 checked_anchor = True
             if 0 in visible and start:
                 break
+            if 0 in visible and not requested_start and text("Load older messages").exists:
+                # The SDK may have delivered the oldest text before it has
+                # exhausted overlapping sync pages containing only state.
+                text("Load older messages").click()
+                requested_start = True
+                continue
             device.swipe(width // 2, int(height * .30), width // 2, int(height * .70), duration=.5)
         else:
             raise AssertionError("Did not reach the first message and the history-start marker.")
         assert checked_anchor
         icon("Back to rooms").click()
-        assert device(textContains="You: History row 150", packageName=args.package).wait(timeout=15)
-        print("Reached the beginning across multiple pages; a live message preserved the reading position.")
+        assert device(textContains="You: History row 158", packageName=args.package).wait(timeout=15)
+        print("Followed a live burst, preserved a scrolled anchor on arrival and paged to the beginning.")
     finally:
         request("POST", path + "/leave", json={})
 

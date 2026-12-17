@@ -46,7 +46,7 @@ internal object PushActions {
             .build()
     }
 
-    fun checkRing(c: Context, profile: String, room: String, event: String) {
+    fun resolveEvent(c: Context, profile: String, room: String, event: String) {
         val job =
             OneTimeWorkRequestBuilder<PushEventWorker>()
                 .setInputData(
@@ -141,7 +141,7 @@ internal object PushActions {
                     .build()
             )
         manager.notify(NOTICE, notice.build())
-        // Replace only the generic room notification for this same event.
+        // Replace only the room notification for this same event.
         if (
             manager.activeNotifications.any {
                 it.tag == ring.room &&
@@ -315,15 +315,29 @@ class PushEventWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                                             )
                                             ?.let(received::complete)
                                 }
-                                val offer =
-                                    withTimeoutOrNull(1200) { received.await() } ?: return@use
-                                CallController.validateCallOffer(c, offer)?.let {
-                                    PushActions.show(app, id, it)
+                                val offer = withTimeoutOrNull(1200) { received.await() }
+                                if (offer != null) {
+                                    CallController.validateCallOffer(c, offer)?.let {
+                                        PushActions.show(app, id, it)
+                                    }
+                                    return@use
                                 }
                             } finally {
                                 listener.cancel()
                                 listener.close()
                             }
+                        }
+                    }
+                    if (event != null && reply == null && decline == null &&
+                        app.account.pushVault.read("$id-push-off") == null) {
+                        // UnifiedPush delivers IDs only. Resolve the matching event with
+                        // this session's SDK after sync has had a chance to import keys.
+                        r.loadOrFetchEvent(event).use preview@{ item ->
+                            if (item.eventId() != event || item.senderId() == c.userId()) return@preview
+                            val member = r.member(item.senderId())
+                            val title = if (r.isDirect() && r.joinedMembersCount() <= 2u) null else r.displayName()
+                            MatrixPush.updatePreview(app, id, rid, event,
+                                item.preview(member?.displayName, member?.isNameAmbiguous == true, title))
                         }
                     }
                     Unit

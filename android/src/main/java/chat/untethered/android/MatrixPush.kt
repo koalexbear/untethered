@@ -49,7 +49,7 @@ class MatrixPush : PushService() {
         val payload = json.optJSONObject("notification") ?: json
         val room = payload.optString("room_id").takeIf { it.startsWith("!") } ?: return
         val event = payload.optString("event_id").takeIf { it.startsWith('$') && it.length <= 1024 } ?: return
-        post(application as Untethered, instance, room, event, checkRing = true)
+        post(application as Untethered, instance, room, event)
     }
 
     companion object {
@@ -63,7 +63,7 @@ class MatrixPush : PushService() {
 
         // A distributor and an in-flight direct sync can overlap while switching modes.
         @Synchronized
-        internal fun post(app: Untethered, instance: String, room: String, event: String, checkRing: Boolean) {
+        internal fun post(app: Untethered, instance: String, room: String, event: String, preview: MessagePreview? = null) {
             val account = app.account
             if (account.profile != instance || account.pushVault.read("$instance-push-off") != null) return
             val recentKey = "$instance-push-events"
@@ -79,19 +79,40 @@ class MatrixPush : PushService() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val open = PendingIntent.getActivity(app, 0, intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            // Neither transport puts a sender or message text on the lock screen.
+            val redacted = Notification.Builder(app, CHANNEL)
+                .setSmallIcon(R.drawable.yapwing)
+                .setContentTitle(app.getString(R.string.app_name)).setContentText("New message").build()
             val notification = Notification.Builder(app, CHANNEL)
                 .setSmallIcon(R.drawable.yapwing)
                 .setGroup(room)
                 .addExtras(android.os.Bundle().apply { putString("event", event) })
-                .setContentTitle(app.getString(R.string.app_name)).setContentText("New activity in a room")
-                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(redacted)
                 .setContentIntent(open).setAutoCancel(true)
-                .addAction(PushActions.reply(app, instance, room, event)).build()
-            manager.notify(room, 1, notification)
+                .addAction(PushActions.reply(app, instance, room, event))
+            if (preview != null) {
+                val previous = manager.activeNotifications.firstOrNull { it.tag == room && it.id == 1 }
+                notification.setStyle(preview.style(app, previous?.notification))
+            } else {
+                notification.setContentTitle(app.getString(R.string.app_name)).setContentText("New message")
+            }
+            manager.notify(room, 1, notification.build())
             if (recent.length() >= 128) recent.remove(0)
             account.pushVault.write(recentKey, recent.put(event).toString())
-            if (checkRing && !app.chatVisible) PushActions.checkRing(app, instance, room, event)
+            if (preview == null) PushActions.resolveEvent(app, instance, room, event)
+        }
+
+        /** A slow push lookup must not resurrect a dismissed notification or replace a newer one. */
+        @Synchronized
+        internal fun updatePreview(app: Untethered, instance: String, room: String, event: String, preview: MessagePreview) {
+            if (app.account.profile != instance || app.account.pushVault.read("$instance-push-off") != null) return
+            val manager = app.getSystemService(NotificationManager::class.java)
+            val current = manager.activeNotifications.firstOrNull {
+                it.tag == room && it.id == 1 && it.notification.extras.getString("event") == event
+            } ?: return
+            val updated = Notification.Builder.recoverBuilder(app, current.notification)
+                .setOnlyAlertOnce(true).setStyle(preview.style(app, null)).build()
+            manager.notify(room, 1, updated)
         }
 
         fun forget(context: Context, id: String) {

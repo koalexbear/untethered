@@ -133,8 +133,11 @@ class MainActivity : ComponentActivity() {
             else chat.callback(uri)
         }
         if (intent.action == MatrixPush.OPEN_ROOM && uri.scheme == "room" &&
-            intent.getStringExtra("profile") == chat.account.profile && chat.account.profile != null)
+            intent.getStringExtra("profile") == chat.account.profile && chat.account.profile != null) {
             chat.openNotification(uri.schemeSpecificPart, intent.getStringExtra("event"))
+            // Rotation shouldn't repeat the tap after the user has scrolled elsewhere.
+            setIntent(Intent(this, MainActivity::class.java))
+        }
     }
 
     private fun enableAlerts(direct: Boolean) {

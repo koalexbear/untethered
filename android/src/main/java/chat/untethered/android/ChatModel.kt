@@ -116,11 +116,12 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private var requestedOldest: String? = null
     private var lastReadEvent: String? = null
     private var pendingRoom: String? = null
-    private var pendingEvent: String? = null
+    private var pendingEvent: ScrollTarget? = null
     private var readingPlaces: ReadingPlaces? = null
     private var reading: ReadingPosition? = null
     internal var scrollTarget by mutableStateOf<ScrollTarget?>(null); private set
     internal var focusedEvent by mutableStateOf<String?>(null); private set
+    internal var timelineRevision by mutableIntStateOf(0); private set
     internal var returnToReading by mutableStateOf(false); private set
     internal var unreadMarker by mutableStateOf<String?>(null); private set
     internal var threadRoot by mutableStateOf<String?>(null); private set
@@ -338,7 +339,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             val event = pendingEvent
             pendingEvent = null
             if (it.space) { back(); activeSpace = it.id } else if (event != null) {
-                if (room?.id == it.id) jump(event) else open(it, ScrollTarget(ReadingPosition(event), true))
+                if (!event.fromAlert && room?.id == it.id) jump(event.position.event) else open(it, event)
             } else open(it)
         }
     }
@@ -358,7 +359,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             return
         }
         pendingRoom = id
-        pendingEvent = event
+        pendingEvent = event?.let { ScrollTarget(ReadingPosition(it), true) }
         openPendingRoom()
         client?.let { refreshRooms(it, setOf(id)) }
     }
@@ -479,15 +480,16 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openNotification(id: String, event: String?) {
-        if (room?.id == id) { event?.let(::jump); return }
+        if (room?.id == id && event == null) return
         pendingRoom = id
-        pendingEvent = event
+        pendingEvent = event?.let { ScrollTarget(ReadingPosition(it), highlight = true, fromAlert = true) }
         openPendingRoom()
     }
 
     internal fun open(target: Channel, at: ScrollTarget? = null, restore: Boolean = true, thread: String? = null) {
         getApplication<Application>().getSystemService(NotificationManager::class.java).cancel(target.id, 1)
         closeTimeline()
+        timelineRevision++
         previousPosition = null
         returnToReading = false
         room = target
@@ -501,7 +503,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 val destination = at ?: if (restore && thread == null) readingPlaces?.position(target.id)?.let { ScrollTarget(it, false) } else null
                 if (room !== target) return@launch
                 val source = destination?.position?.source ?: target.id
-                focusedEvent = destination?.position?.event
+                // Event focus is a finite /context window. An alert is normally
+                // for the live tail, even when it arrives before the next sync.
+                focusedEvent = destination?.takeUnless { it.fromAlert }?.position?.event
                 scrollTarget = destination
                 reading = destination?.position
                 viewingArchive = source != target.id || target.successor != null
@@ -524,7 +528,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 val t = checkNotNull(client?.getRoom(source)).use { r ->
                     matrixIo { when {
                         thread != null -> r.discussionTimeline(TimelineFocus.Thread(thread))
-                        destination != null -> r.around(destination.position.event)
+                        destination != null && !destination.fromAlert -> r.around(destination.position.event)
                         else -> r.discussionTimeline(TimelineFocus.Live(true))
                     } }
                 }
@@ -538,7 +542,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                         for (snapshot in snapshots) if (timeline === t) {
                             recentRows = snapshot
                             publishHistory()
-                            if (destination != null && snapshot.isNotEmpty() &&
+                            if (destination != null && !destination.fromAlert && snapshot.isNotEmpty() &&
                                 scrollTarget == destination && snapshot.none { it.eventId == destination.position.event }) {
                                 status = "This message is unavailable or has been deleted."
                                 scrollTarget = null
@@ -557,7 +561,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 }) }
                 if (timeline !== t) { handle.cancel(); handle.close(); return@launch }
                 listener = handle
-                if (destination == null) fetchOlder(t) else {
+                if (destination == null || destination.fromAlert) {
+                    if (destination != null) resolveAlert(t, target, destination)
+                    fetchOlder(t)
+                } else {
                     history = HistoryState.Ready
                     viewModelScope.launch {
                         kotlinx.coroutines.delay(8000)
@@ -570,9 +577,41 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { if (room === target) {
                 history = HistoryState.Failed
-                if (focusedEvent != null) { status = "Couldn’t open this message. It may be inaccessible."; scrollTarget = null }
+                if (scrollTarget != null) { status = "Couldn’t open this message. It may be inaccessible."; scrollTarget = null }
             } }
         }
+    }
+
+    private fun resolveAlert(t: Timeline, target: Channel, alert: ScrollTarget) {
+        val event = alert.position.event
+        viewModelScope.launch {
+            // The listener may start empty, or deliver cached rows before the
+            // notified event. Don't treat either as proof we need history.
+            withTimeoutOrNull(4000) {
+                snapshotFlow { scrollTarget !== alert || lines.any { it.eventId == event } }.first { it }
+            }
+            if (timeline !== t || scrollTarget !== alert || lines.any { it.eventId == event }) return@launch
+            val older = try {
+                matrixIo {
+                    client?.getRoom(target.id)?.use { r ->
+                        r.loadOrFetchEvent(event).use { it.timestamp().toLong() }
+                    }
+                }?.let { stamp -> lines.firstOrNull()?.let { stamp < it.time } } == true
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+            if (timeline !== t || scrollTarget !== alert || lines.any { it.eventId == event }) return@launch
+            if (older) open(target, alert.copy(fromAlert = false)) else scrollTarget = null
+        }
+    }
+
+    // At the bottom of a restored or quoted context, check whether this is
+    // actually the live edge. A short room may already fit entirely on screen.
+    internal suspend fun followContextEnd() {
+        val t = timeline ?: return
+        if (focusedEvent == null || viewingArchive || scrollTarget != null || threadRoot != null) return
+        val last = lines.lastOrNull()?.id ?: return
+        val atEnd = try { matrixIo { t.paginateForwards(1u) } }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { return }
+        if (atEnd && timeline === t && scrollTarget == null && lines.lastOrNull()?.id == last) present()
     }
 
     internal fun rememberReading(position: ReadingPosition?) {
@@ -915,8 +954,12 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back() {
+        val leaving = room?.id
         readingPlaces?.store("lastRoom", null)
         closeTimeline()
+        // The SDK's room summary can lag the timeline diff. When reading
+        // history there's no live-edge read receipt to refresh it for us.
+        if (leaving != null) client?.let { refreshRooms(it, setOf(leaving)) }
     }
     private fun closeTimeline() {
         preferences?.clearRoom()
@@ -962,7 +1005,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal fun signOut(everywhere: Boolean) = action("Sign-out failed. Your session is still saved.") {
         val id = account.profile
         calls?.active?.endAndWait()
-        back()
+        readingPlaces?.store("lastRoom", null)
+        closeTimeline()
         stopSync()
         try { account.logout(everywhere) } catch (e: Exception) { syncIfVisible(); throw e }
         emojiVerification?.close()
@@ -991,6 +1035,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         user = null
         verified = false
         pendingRoom = null
+        pendingEvent = null
         places = emptyList()
         activeSpace = null
         link = null

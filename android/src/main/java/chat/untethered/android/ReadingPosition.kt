@@ -9,7 +9,7 @@ import uniffi.matrix_sdk_ui.TimelineEventFocusThreadMode
 import uniffi.matrix_sdk_ui.TimelineReadReceiptTracking
 
 internal data class ReadingPosition(val event: String, val offset: Int = 0, val source: String? = null)
-internal data class ScrollTarget(val position: ReadingPosition, val highlight: Boolean)
+internal data class ScrollTarget(val position: ReadingPosition, val highlight: Boolean, val fromAlert: Boolean = false)
 
 internal suspend fun Room.around(event: String): Timeline = timelineWithConfiguration(TimelineConfiguration(
     // /context splits its limit between before and after the target. Leave enough
