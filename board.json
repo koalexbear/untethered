@@ -1,20 +1,5 @@
 {
  "claims": {
-  "android-live": {
-   "branch": "android-live",
-   "claimed": "2026-12-17T17:53:35Z",
-   "notes": [],
-   "owner": "android-live",
-   "paths": [
-    "android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Show Android sender and message alerts and follow the live conversation on arrival",
-   "updated": "2026-12-17T18:18:19Z",
-   "worktree": ".opencode/worktrees/android-live"
-  },
   "arch-linux-ci": {
    "branch": "codex/arch-linux-ci",
    "claimed": "2026-12-08T20:14:26Z",
@@ -1527,6 +1512,15 @@
    "owner": "android-yapwing",
    "result": "Merged and verified on origin/main at e2b8d6f. Android 0.1-dev.17; Pixel and emulator share, call and direct alert checks passed, as did Android instrumentation, lint and all required desktop checks.",
    "title": "Yapwing Android preview: branding, share and call UI, notification registration and recovery"
+  },
+  {
+   "branch": "android-live",
+   "claimed": "2026-12-17T17:53:35Z",
+   "finished": "2026-12-17T18:58:22Z",
+   "id": "android-live",
+   "owner": "android-live",
+   "result": "Merged and verified on origin/main at f9b2601. Android dev.18 sender previews and live chat verified on Pixel and emulator; history fixture, Android instrumentation, lint and all required desktop checks passed.",
+   "title": "Show Android sender and message alerts and follow the live conversation on arrival"
   }
  ]
 }
