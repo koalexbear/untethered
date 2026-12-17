@@ -1,5 +1,20 @@
 {
  "claims": {
+  "android-live": {
+   "branch": "android-live",
+   "claimed": "2026-12-17T17:53:35Z",
+   "notes": [],
+   "owner": "android-live",
+   "paths": [
+    "android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Show Android sender and message alerts and follow the live conversation on arrival",
+   "updated": "2026-12-17T17:53:35Z",
+   "worktree": ".opencode/worktrees/android-live"
+  },
   "arch-linux-ci": {
    "branch": "codex/arch-linux-ci",
    "claimed": "2026-12-08T20:14:26Z",
