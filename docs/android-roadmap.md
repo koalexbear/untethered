@@ -14,6 +14,8 @@
 
 ## Milestones
 
+**`0.1-dev.17` · Direct alerts:** On a Pixel 10a running Android 17, notification permission was granted but the installed ntfy distributor supplied an HTTP endpoint that Yapwing rejected. In a separate install with disposable Synapse accounts, **Use direct alerts** delivered two background notifications, one each for an ordinary DM and an encrypted DM. Opening each room cleared its alert and displayed the message. Matrix Do Not Disturb suppressed both; turning it off restored encrypted delivery. **Stop direct alerts** removed the ongoing notification and the next DM produced no alert. On the API 36.1 emulator, tapping an alert opened the decrypted message, and relaunching the app after a force-stop restored direct delivery. These were short foreground-service checks, not overnight idle or incoming-call tests.
+
 **`0.1-dev.16` · Destinations and call controls:** On an API 36.1 emulator, a disposable Synapse account had both a DM with Alex and a room called Alex in The Workshop. Sharing a PNG to each opened the correct draft without sending. The space picker and forwarding sheet also distinguished them. Forwarding an encrypted message to the unencrypted Alex room required approval; Synapse then recorded one message in that room and none in the DM.
 
 In a single-participant encrypted voice channel on local LiveKit, the compact bar muted and unmuted, the expanded panel toggled deafen, hold-to-talk, camera and the participant preview, and minimizing returned to chat before hang-up. Checked the route, share-quality and connection controls, light and dark themes, landscape and 150% text. This checked the controls, not remote audio or video.

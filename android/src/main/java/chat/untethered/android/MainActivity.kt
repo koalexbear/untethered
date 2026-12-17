@@ -1,11 +1,13 @@
 package chat.untethered.android
 
 import android.Manifest
+import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -28,23 +30,31 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import org.unifiedpush.android.connector.UnifiedPush
 
 class MainActivity : ComponentActivity() {
     internal var notificationRing by mutableStateOf<Pair<CallOffer,Boolean>?>(null)
     private val chat by viewModels<ChatModel>()
+    private var requestDirect = false
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) pickDistributor() else chat.status = "Notifications are off. Allow notifications in Android’s app settings to receive alerts."
+        if (allowed) enableAlerts(requestDirect)
+        else chat.status = "Notifications are off. Allow notifications in Android’s app settings to receive alerts."
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestDirect = savedInstanceState?.getBoolean("requestDirect") == true
         if (savedInstanceState == null || intent.action == MatrixPush.OPEN_ROOM) receive(intent)
         setContent {
             CompositionLocalProvider(LocalPalette provides chat.theme) { MaterialTheme(colorScheme = chatColors) {
@@ -58,7 +68,7 @@ class MainActivity : ComponentActivity() {
                             when {
                                 chat.user == null -> Login(chat)
                                 chat.room != null -> screens.SaveableStateProvider(chat.room!!.id) { Conversation(chat) }
-                                else -> screens.SaveableStateProvider("inbox") { Rooms(chat, ::enablePush) }
+                                else -> screens.SaveableStateProvider("inbox") { Rooms(chat, ::enableAlerts) }
                             }
                         }
                     }
@@ -82,8 +92,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("requestDirect", requestDirect)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); receive(intent) }
-    override fun onStart() { super.onStart(); (application as Untethered).chatVisible = true; chat.visibility(true) }
+    override fun onStart() {
+        super.onStart()
+        (application as Untethered).chatVisible = true
+        chat.visibility(true)
+        val id = chat.account.profile ?: return
+        if (chat.account.pushVault.read("$id-direct-alerts") != null &&
+            getSystemService(NotificationManager::class.java).areNotificationsEnabled())
+            DirectAlerts.start(this, id)
+    }
     override fun onStop() { (application as Untethered).chatVisible = false; chat.visibility(false); super.onStop() }
 
     private fun receive(intent: Intent) {
@@ -114,10 +137,15 @@ class MainActivity : ComponentActivity() {
             chat.openNotification(uri.schemeSpecificPart, intent.getStringExtra("event"))
     }
 
-    private fun enablePush() {
+    private fun enableAlerts(direct: Boolean) {
+        requestDirect = direct
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else pickDistributor()
+        else {
+            MatrixPush.channel(this)
+            if (direct) chat.account.profile?.let { DirectAlerts.start(this, it) }
+            else pickDistributor()
+        }
     }
 
     private fun pickDistributor() {
@@ -131,7 +159,7 @@ class MainActivity : ComponentActivity() {
             UnifiedPush.register(this, id, "${getString(R.string.app_name)} messages")
         }
         when (choices.size) {
-            0 -> chat.status = "Install a Matrix-compatible UnifiedPush distributor such as ntfy, then try again."
+            0 -> chat.account.pushVault.write("$id-push-status", "No push distributor found. Install ntfy or use direct alerts.")
             1 -> register(choices.single())
             else -> android.app.AlertDialog.Builder(this).setTitle("Choose push distributor")
                 .setItems(choices.toTypedArray()) { _, index -> register(choices[index]) }.show()
@@ -184,7 +212,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun ColumnScope.Rooms(chat: ChatModel, push: () -> Unit) {
+@Composable private fun ColumnScope.Rooms(chat: ChatModel, enableAlerts: (Boolean) -> Unit) {
     var settings by rememberSaveable { mutableStateOf(false) }
     var key by remember { mutableStateOf("") }
     var useRecoveryKey by rememberSaveable { mutableStateOf(false) }
@@ -227,16 +255,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         item { Spacer(Modifier.height(8.dp)); Kicker("NOTIFICATIONS") }
-        item { ActionRow("Enable notifications", Icons.Default.Notifications, onClick = push) }
-        item {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            ActionRow("Disable notifications", Icons.Default.Close) { chat.account.profile?.let { MatrixPush.disable(context, it) } }
-        }
-        item {
-            val updates = remember(chat.user) { chat.account.pushVault.observe("${chat.account.profile}-push-status") }
-            val pushStatus by updates.collectAsState(initial = null)
-            pushStatus?.let { Text(it) }
-        }
+        item { NotificationSettings(chat, enableAlerts) }
         item { ActionRow("Sign out", Icons.AutoMirrored.Filled.ExitToApp, enabled = !chat.busy,
             destructive = true, onClick = chat::logout) }
     }
@@ -244,4 +263,67 @@ class MainActivity : ComponentActivity() {
     if (moreSettings) chat.preferences?.let { AccountPreferences(chat, it) { moreSettings = false } }
     if (sessionSettings) chat.security?.let { SecurityScreen(chat, it) { sessionSettings = false } }
     if (personalPack) PackPicker(chat,null,null){personalPack=false}
+}
+
+@Composable
+private fun NotificationSettings(chat: ChatModel, enable: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext as Untethered
+    val id = remember(chat.user) { chat.account.profile } ?: return
+    val vault = chat.account.pushVault
+    val status by remember(id) { vault.observe("$id-push-status") }.collectAsState(initial = null)
+    val registered by remember(id) { vault.observe("$id-registered") }.collectAsState(initial = null)
+    val direct = app.directProfile == id
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val owner = LocalView.current.findViewTreeLifecycleOwner()
+    var allowed by remember { mutableStateOf(manager.areNotificationsEnabled()) }
+    var channelBlocked by remember { mutableStateOf(false) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                allowed = manager.areNotificationsEnabled()
+                channelBlocked = manager.getNotificationChannel(MatrixPush.CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
+    val issue = when {
+        !allowed -> "Android notifications are off."
+        channelBlocked -> "Android has blocked the Messages channel."
+        direct -> null
+        status?.startsWith("This distributor returned a non-HTTPS endpoint") == true ->
+            "Push setup failed: the distributor supplied an HTTP address. Use direct alerts or configure HTTPS in the distributor, then disable and re-enable notifications."
+        else -> status?.takeUnless { it == "Notifications registered." || it == "Notifications disabled." }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(when {
+            !allowed || channelBlocked -> "Message alerts blocked"
+            direct -> "Direct alerts on"
+            registered != null -> "Notifications registered."
+            else -> "Background alerts off"
+        }, color = Strong, fontWeight = FontWeight.Bold)
+        issue?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+        if (!allowed || channelBlocked) {
+            ActionRow("Android notification settings", Icons.Default.Settings) {
+                val action = if (allowed) Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS else Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                context.startActivity(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, MatrixPush.CHANNEL))
+            }
+        }
+        if (direct) {
+            Text("Yapwing checks your homeserver for messages in the background. Android shows an ongoing notification.", color = Muted)
+            ActionRow("Stop direct alerts", Icons.Default.Close) { DirectAlerts.stop(context, id) }
+        } else {
+            if (registered == null) {
+                Text("Direct alerts work without a push distributor. They keep a notification visible and can use more battery.",
+                    color = Muted, style = MaterialTheme.typography.bodyMedium)
+                ActionRow("Use direct alerts", Icons.Default.Notifications) { enable(true) }
+            }
+            ActionRow(if (registered == null) "Enable notifications via UnifiedPush" else "Refresh registration",
+                Icons.Default.Notifications) { enable(false) }
+            if (registered != null || issue != null)
+                ActionRow("Disable notifications", Icons.Default.Close) { MatrixPush.disable(context, id) }
+        }
+    }
 }

@@ -49,39 +49,53 @@ class MatrixPush : PushService() {
         val payload = json.optJSONObject("notification") ?: json
         val room = payload.optString("room_id").takeIf { it.startsWith("!") } ?: return
         val event = payload.optString("event_id").takeIf { it.startsWith('$') && it.length <= 1024 } ?: return
-        val recentKey = "$instance-push-events"
-        val recent = JSONArray(account.pushVault.read(recentKey) ?: "[]")
-        if ((0 until recent.length()).any { recent.optString(it) == event }) return
-        val manager = getSystemService(NotificationManager::class.java)
-        if (!manager.areNotificationsEnabled()) return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Messages", NotificationManager.IMPORTANCE_DEFAULT))
-        val intent = Intent(this, MainActivity::class.java)
-            .setAction(OPEN_ROOM).setData(Uri.fromParts("room", room, null))
-            .putExtra("profile", instance)
-            .putExtra("event", event)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val open = PendingIntent.getActivity(this, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        // Do not display untrusted push text or wake the encrypted store for a preview.
-        val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.yapwing)
-            .setGroup(room)
-            .addExtras(android.os.Bundle().apply { putString("event",event) })
-            .setContentTitle(getString(R.string.app_name)).setContentText("New activity in a room")
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setContentIntent(open).setAutoCancel(true)
-            .addAction(PushActions.reply(this, instance, room, event)).build()
-        manager.notify(room, 1, notification)
-        if (recent.length() >= 128) recent.remove(0)
-        account.pushVault.write(recentKey, recent.put(event).toString())
-        if (!(application as Untethered).chatVisible) PushActions.checkRing(this,instance,room,event)
+        post(application as Untethered, instance, room, event, checkRing = true)
     }
 
     companion object {
         const val OPEN_ROOM = "chat.untethered.android.OPEN_ROOM"
-        private const val CHANNEL = "messages"
+        const val CHANNEL = "messages"
+
+        fun channel(context: Context) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL, "Messages", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+
+        // A distributor and an in-flight direct sync can overlap while switching modes.
+        @Synchronized
+        internal fun post(app: Untethered, instance: String, room: String, event: String, checkRing: Boolean) {
+            val account = app.account
+            if (account.profile != instance || account.pushVault.read("$instance-push-off") != null) return
+            val recentKey = "$instance-push-events"
+            val recent = JSONArray(account.pushVault.read(recentKey) ?: "[]")
+            if ((0 until recent.length()).any { recent.optString(it) == event }) return
+            val manager = app.getSystemService(NotificationManager::class.java)
+            if (!manager.areNotificationsEnabled()) return
+            channel(app)
+            val intent = Intent(app, MainActivity::class.java)
+                .setAction(OPEN_ROOM).setData(Uri.fromParts("room", room, null))
+                .putExtra("profile", instance)
+                .putExtra("event", event)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val open = PendingIntent.getActivity(app, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            // Neither transport puts a sender or message text on the lock screen.
+            val notification = Notification.Builder(app, CHANNEL)
+                .setSmallIcon(R.drawable.yapwing)
+                .setGroup(room)
+                .addExtras(android.os.Bundle().apply { putString("event", event) })
+                .setContentTitle(app.getString(R.string.app_name)).setContentText("New activity in a room")
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(open).setAutoCancel(true)
+                .addAction(PushActions.reply(app, instance, room, event)).build()
+            manager.notify(room, 1, notification)
+            if (recent.length() >= 128) recent.remove(0)
+            account.pushVault.write(recentKey, recent.put(event).toString())
+            if (checkRing && !app.chatVisible) PushActions.checkRing(app, instance, room, event)
+        }
 
         fun forget(context: Context, id: String) {
+            DirectAlerts.stop(context, id)
             UnifiedPush.unregister(context, id)
             val vault = (context.applicationContext as Untethered).account.pushVault
             vault.removePrefix("$id-reply-")
@@ -92,6 +106,7 @@ class MatrixPush : PushService() {
         fun disable(context: Context, id: String) {
             val vault = (context.applicationContext as Untethered).account.pushVault
             vault.write("$id-push-off", "yes")
+            DirectAlerts.stop(context, id)
             vault.write("$id-endpoint", null)
             vault.write("$id-ring",null)
             vault.write("$id-push-status", "Notifications disabled.")
@@ -110,8 +125,8 @@ class PushRegistration(context: Context, params: WorkerParameters) : CoroutineWo
         val vault = account.pushVault
         val desired = vault.read("$id-endpoint")
         val old = vault.read("$id-registered")
-        if (desired == old) {
-            vault.write("$id-push-status", if (desired == null) "Notifications disabled." else "Notifications registered.")
+        if (desired == null && old == null) {
+            vault.write("$id-push-status", "Notifications disabled.")
             return Result.success()
         }
         return try {
@@ -131,7 +146,7 @@ class PushRegistration(context: Context, params: WorkerParameters) : CoroutineWo
                     PusherKind.Http(HttpPusherData(gateway.toString(), PushFormat.EVENT_ID_ONLY, null)),
                     applicationContext.getString(R.string.app_name), "Android", null, "en", false)
             }
-            if (old != null) client.deletePusher(PusherIdentifiers(old, APP_ID))
+            if (old != null && old != desired) client.deletePusher(PusherIdentifiers(old, APP_ID))
             if (account.profile == id) {
                 vault.write("$id-registered", desired)
                 vault.write("$id-push-status", if (desired == null) "Notifications disabled." else "Notifications registered.")

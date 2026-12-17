@@ -90,6 +90,15 @@ class Account(private val app: Application) {
     private val mutex = Mutex()
     private val sync = Mutex()
     internal val syncedFromPush = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var alertListenerInstalled = false
+
+    // The SDK keeps handlers for the lifetime of the Client, across service restarts.
+    internal suspend fun listenForAlerts(client: Client, id: String) = mutex.withLock {
+        if (client !== active || profile != id || alertListenerInstalled) return@withLock
+        matrixIo { client.registerNotificationHandler(DirectListener(app as Untethered, id, client.userId())) }
+        alertListenerInstalled = true
+    }
+
     internal suspend fun sync(client: Client, timeout: ULong) = sync.withLock {
         matrixIo { client.syncOnceV2(SyncSettingsV2(timeoutMs = timeout)) }.also {
             if (timeout == 0uL) syncedFromPush.set(true)
@@ -199,6 +208,7 @@ class Account(private val app: Application) {
         vault.write("profile", null)
         active?.close()
         active = null
+        alertListenerInstalled = false
         vault.write("$id-session", null)
         vault.write("$id-key", null)
         File(base, id).deleteRecursively()
@@ -211,7 +221,8 @@ class Account(private val app: Application) {
 class Untethered : Application() {
     val account by lazy { Account(this) }
     internal var ongoingCall by androidx.compose.runtime.mutableStateOf<AndroidCall?>(null)
-    @Volatile internal var chatVisible = false
+    internal var chatVisible by androidx.compose.runtime.mutableStateOf(false)
+    internal var directProfile by androidx.compose.runtime.mutableStateOf<String?>(null)
 
     override fun onCreate() {
         super.onCreate()
