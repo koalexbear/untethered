@@ -10,9 +10,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Yapwing Android preview: branding, share and call UI, notification registration and recovery",
-   "updated": "2026-12-17T17:29:41Z",
+   "updated": "2026-12-17T17:47:15Z",
    "worktree": ".opencode/worktrees/android-yapwing"
   },
   "arch-linux-ci": {
