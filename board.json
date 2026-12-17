@@ -10,9 +10,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Yapwing Android preview: launcher and in-app branding, touch sticker browsing",
-   "updated": "2026-12-17T16:24:34Z",
+   "updated": "2026-12-17T16:41:15Z",
    "worktree": ".opencode/worktrees/android-yapwing"
   },
   "arch-linux-ci": {
