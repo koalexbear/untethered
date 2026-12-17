@@ -1,20 +1,5 @@
 {
  "claims": {
-  "android-yapwing": {
-   "branch": "android-yapwing",
-   "claimed": "2026-12-17T16:24:34Z",
-   "notes": [],
-   "owner": "android-yapwing",
-   "paths": [
-    "android",
-    "docs/android-roadmap.md",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Yapwing Android preview: branding, share and call UI, notification registration and recovery",
-   "updated": "2026-12-17T17:47:15Z",
-   "worktree": ".opencode/worktrees/android-yapwing"
-  },
   "arch-linux-ci": {
    "branch": "codex/arch-linux-ci",
    "claimed": "2026-12-08T20:14:26Z",
@@ -1518,6 +1503,15 @@
    "owner": "direct-video-embed",
    "result": "Merged and verified on origin/main at cea7d94; all 608 enabled tests and both cross-target checks passed.",
    "title": "Play direct video links in message previews"
+  },
+  {
+   "branch": "android-yapwing",
+   "claimed": "2026-12-17T16:24:34Z",
+   "finished": "2026-12-17T17:50:30Z",
+   "id": "android-yapwing",
+   "owner": "android-yapwing",
+   "result": "Merged and verified on origin/main at e2b8d6f. Android 0.1-dev.17; Pixel and emulator share, call and direct alert checks passed, as did Android instrumentation, lint and all required desktop checks.",
+   "title": "Yapwing Android preview: branding, share and call UI, notification registration and recovery"
   }
  ]
 }
