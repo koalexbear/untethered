@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
                 if (media.thumbnail != null) Box(Modifier.fillMaxWidth().height(130.dp).clickable(onClick = play), contentAlignment = Alignment.Center) {
                     MediaPicture(reader, media, full = false)
                 }
-                TextButton(onClick = play) { Text("Play ${media.name}") }
+                ActionButton(onClick = play) { Text("Play ${media.name}") }
             }
         }
         Row(Modifier.clip(RoundedCornerShape(8.dp)).background(Side).clickable(onClick = open)
@@ -88,7 +88,7 @@ import kotlinx.coroutines.launch
     when {
         image != null && full -> ZoomImage(image, media.name)
         image != null -> Image(image.asImageBitmap(), media.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        failed -> TextButton(onClick = { attempt++ }) { Text(if (full) "Retry image" else "Retry preview") }
+        failed -> ActionButton(onClick = { attempt++ }) { Text(if (full) "Retry image" else "Retry preview") }
         else -> Text("Loading image…", color = Muted)
     }
 }
@@ -139,12 +139,12 @@ import kotlinx.coroutines.launch
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(Rail).safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = close) { Text("Back") }
+                ActionButton(onClick = close) { Text("Back") }
                 Text(media.name, Modifier.weight(1f), color = Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = !working, onClick = { save.launch(media.safeName) }) { Text("Save original") }
-                TextButton(enabled = !working, onClick = {
+                ActionButton(enabled = !working, onClick = {
                     transfer("Couldn’t share the original. Try again.") {
                         val uri = reader.share(media)
                         val intent = Intent(Intent.ACTION_SEND).setType(media.contentType)
@@ -157,8 +157,8 @@ import kotlinx.coroutines.launch
             }
             if (status.isNotEmpty()) Text(status, Modifier.padding(horizontal = 16.dp), color = Muted)
             if (previous != null || next != null) Row {
-                TextButton(enabled = previous != null, onClick = { previous?.invoke() }) { Text("Previous") }
-                TextButton(enabled = next != null, onClick = { next?.invoke() }) { Text("Next") }
+                ActionButton(enabled = previous != null, onClick = { previous?.invoke() }) { Text("Previous") }
+                ActionButton(enabled = next != null, onClick = { next?.invoke() }) { Text("Next") }
             }
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 if (media.image) MediaPicture(reader, media, full = true)

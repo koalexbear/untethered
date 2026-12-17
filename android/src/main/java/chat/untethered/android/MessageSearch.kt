@@ -167,30 +167,32 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
         LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item { OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search messages") }) }
             item { Text("Filters: from:  in:  has:  before:  after:", color = Muted) }
-            item { Row {
-                for (choice in listOfNotNull("All", room?.let { "Room" }, chat.activeSpace?.let { "Space" })) {
-                    TextButton(onClick = { scope = choice }) { Text(choice, color = if (scope == choice) BrandText else Muted) }
-                }
-                TextButton(onClick = { mentions = !mentions; scope = "All" }) { Text(if (mentions) "All messages" else "Mentions") }
-            } }
-            if (serverAllowed) item { TextButton(onClick = { server = !server }) { Text(
+            item {
+                ChoiceButtons(listOfNotNull("All", room?.let { "Room" }, chat.activeSpace?.let { "Space" }), scope) { scope = it }
+                ActionButton(onClick = { mentions = !mentions; scope = "All" }, active = mentions) { Text(if (mentions) "All messages" else "Mentions") }
+            }
+            if (serverAllowed) item { ActionButton(onClick = { server = !server }) { Text(
                 if (server) "Use local search instead" else "Send query to homeserver for full room history") } }
             item { Text(if (remote) "Searching this unencrypted room on the homeserver. ${hits.size} results loaded."
                 else "Search covers history indexed on this device. ${hits.size} candidates loaded.", color = Muted) }
-            item { TextButton(onClick = { chat.indexHistory(!chat.indexEnabled) }) { Text(if (chat.indexEnabled) "Pause history indexing" else "Index older history") } }
+            item { ActionButton(onClick = { chat.indexHistory(!chat.indexEnabled) }) { Text(if (chat.indexEnabled) "Pause history indexing" else "Index older history") } }
             if (filters == null) item { Text("Use dates like 2026-12-04.") }
             if (error.isNotBlank()) item { Text(error) }
             if (loading) item { Text("Searching…") }
             if (matches.isEmpty() && !loading && (query.isNotBlank() || mentions)) item { Text("No matches in these results.") }
             items(matches, key = { "${it.room}/${it.event}" }) { hit ->
-                TextButton(onClick = {
+                ActionButton(modifier = Modifier.fillMaxWidth(), onClick = {
                     chat.lastSearchQuery = query; chat.lastSearchScope = scope; chat.lastSearchMentions = mentions
                     close(); chat.goTo(hit.room, hit.event); chat.fromSearch = true
                 }) {
-                    Column { Kicker(names[hit.room] ?: hit.room); Text(hit.body, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                    Column(Modifier.fillMaxWidth()) {
+                        val target = chat.channels.find { it.id == hit.room }
+                        Kicker(target?.let { "${it.name} · ${it.kind}" } ?: hit.room)
+                        Text(hit.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
-            if (remote && token != null && !finished && room != null) item { TextButton(enabled = !loading, onClick = {
+            if (remote && token != null && !finished && room != null) item { ActionButton(enabled = !loading, onClick = {
                 val next = token
                 loading = true
                 ui.launch {
@@ -201,8 +203,8 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
                     finally { loading = false }
                 }
             }) { Text("More results") } }
-            if (!remote && active != null && !finished) item { TextButton(enabled = !loading, onClick = {
-                val service = active ?: return@TextButton
+            if (!remote && active != null && !finished) item { ActionButton(enabled = !loading, onClick = {
+                val service = active ?: return@ActionButton
                 loading = true
                 ui.launch {
                     try {
@@ -213,5 +215,5 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
                 }
             }) { Text("More results") } }
         }
-    }, confirmButton = { TextButton(onClick = close) { Text("Close") } })
+    }, confirmButton = { ActionButton(onClick = close) { Text("Close") } })
 }

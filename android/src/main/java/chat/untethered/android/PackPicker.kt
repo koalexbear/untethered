@@ -144,7 +144,7 @@ internal fun PackPicker(
                 }
                 if (error.isNotBlank()) {
                     Text(error)
-                    if (!loaded) TextButton(onClick = { error = ""; revision++ }) { Text("Retry") }
+                    if (!loaded) ActionButton(onClick = { error = ""; revision++ }) { Text("Retry") }
                 }
                 if ((!loaded && error.isBlank()) || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (tab == PickerTab.Stickers) {
@@ -155,28 +155,29 @@ internal fun PackPicker(
                         val matches = p.items.filter { it.code.contains(search, true) && (edit || it.emoji) }
                         if (matches.isEmpty() && (!edit || !p.editable)) continue
                         item {
-                            TextButton(onClick = { selected = if (selected == p.id) null else p.id }) {
+                            ActionButton(active = selected == p.id, onClick = { selected = if (selected == p.id) null else p.id }) {
                                 Text(p.name + if (p.id.key.isEmpty()) "" else " · ${p.id.key}")
                             }
                         }
                         if (selected != null && selected != p.id) continue
                         if (edit && p.editable) item {
-                            TextButton(onClick = { old = null; editing = p }) {
+                            ActionButton(onClick = { old = null; editing = p }) {
                                 Text("Add image to ${p.name}")
                             }
                         }
                         items(matches) { image ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                PackThumbnail(chat, image.url, null, Modifier.size(36.dp))
-                                TextButton(enabled = !edit || p.editable, onClick = {
-                                    if (edit) {
-                                        old = image
-                                        editing = p
-                                    } else {
-                                        choose?.invoke(image)
-                                        close()
-                                    }
-                                }) { Text(":${image.code}:") }
+                            ActionButton(enabled = !edit || p.editable, modifier = Modifier.fillMaxWidth(), onClick = {
+                                if (edit) {
+                                    old = image
+                                    editing = p
+                                } else {
+                                    choose?.invoke(image)
+                                    close()
+                                }
+                            }) {
+                                PackThumbnail(chat, image.url, null, Modifier.size(32.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(":${image.code}:", Modifier.weight(1f))
                             }
                         }
                     }
@@ -253,7 +254,7 @@ private fun PackImageEditor(
                         singleLine = true,
                         label = { Text("Shortcode") },
                     )
-                    TextButton(
+                    ActionButton(
                         onClick = {
                             picker.launch(
                                 arrayOf("image/png", "image/jpeg", "image/gif", "image/webp")
@@ -269,7 +270,7 @@ private fun PackImageEditor(
                         Text("Sticker")
                     }
                     if (old != null)
-                        TextButton(onClick = { delete = true }) { Text("Remove image") }
+                        ActionButton(onClick = { delete = true }, destructive = true) { Text("Remove image") }
                 }
                 if (error.isNotBlank()) Text(error)
             }
@@ -287,6 +288,6 @@ private fun PackImageEditor(
                 Text(if (delete) "Confirm removal" else "Save image")
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = close) { Text("Cancel") } },
+        dismissButton = { ActionButton(enabled = !busy, onClick = close) { Text("Cancel") } },
     )
 }

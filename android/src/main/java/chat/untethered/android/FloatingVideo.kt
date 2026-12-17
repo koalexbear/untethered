@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 internal fun FloatingButton(call: AndroidCall, target: String) {
     val context = LocalContext.current
     if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
-        TextButton(
+        ActionButton(
             onClick = {
                 call.floating(target)
                 context.startActivity(
@@ -79,7 +78,7 @@ class FloatingVideo : ComponentActivity() {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CallVideo(room, track, "Call video", modifier = Modifier.aspectRatio(ratio))
                     if (!small)
-                        TextButton(
+                        ActionButton(
                             onClick = {
                                 startActivity(Intent(this@FloatingVideo, MainActivity::class.java))
                                 finishAndRemoveTask()

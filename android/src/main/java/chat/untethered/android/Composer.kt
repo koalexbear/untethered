@@ -6,7 +6,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.TextFieldValue
@@ -42,7 +41,7 @@ private val emojiNames = mapOf("smile" to "😄", "heart" to "❤️", "thumbsup
         }
     }
     if (options.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
-        options.forEach { (target, label) -> TextButton(onClick = {
+        options.forEach { (target, label) -> ActionButton(onClick = {
             val token = if (kind == '@') target else label
             val next = chat.draft.replace(value.text.replaceRange(start, end, "$token "))
             val picks = if (target.isBlank()) next.pills else next.pills + Pill(start, token, target)

@@ -36,8 +36,8 @@ android {
         applicationId = "chat.untethered.android"
         minSdk = 28
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.1-dev.15"
+        versionCode = 16
+        versionName = "0.1-dev.16"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

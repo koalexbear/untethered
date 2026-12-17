@@ -209,5 +209,5 @@ internal fun Rect.pixels(image: Bitmap): android.graphics.Rect {
                 finally { saving = false }
             }
         }) { Text(if (saving) "Applying…" else "Apply crop") }
-    }, dismissButton = { TextButton(enabled = !saving, onClick = close) { Text("Use original") } })
+    }, dismissButton = { ActionButton(enabled = !saving, onClick = close) { Text("Use original") } })
 }

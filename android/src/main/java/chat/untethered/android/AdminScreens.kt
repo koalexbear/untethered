@@ -2,11 +2,11 @@ package chat.untethered.android
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,17 +33,10 @@ internal fun CreatePlace(chat: ChatModel, parent: Channel?, close: () -> Unit) {
         onDismissRequest = { if (!busy) close() },
         title = { Text(if (parent == null) "Create space" else "Create in ${parent.name}") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (parent != null)
-                    Row {
-                        ChannelKind.entries.forEach { option ->
-                            TextButton(
-                                enabled = !busy && created == null,
-                                onClick = { kind = option },
-                            ) {
-                                Text((if (kind == option) "✓ " else "") + option.name)
-                            }
-                        }
+                    ChoiceButtons(ChannelKind.entries.map { it.name }, kind.name, !busy && created == null) {
+                        kind = ChannelKind.valueOf(it)
                     }
                 OutlinedTextField(
                     name,
@@ -101,7 +94,7 @@ internal fun CreatePlace(chat: ChatModel, parent: Channel?, close: () -> Unit) {
                 Text(if (created != null) "Retry linking" else "Create")
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = close) { Text("Close") } },
+        dismissButton = { ActionButton(enabled = !busy, onClick = close) { Text("Close") } },
     )
 }
 
@@ -193,11 +186,11 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
     if (removingAlias) {
         AlertDialog(onDismissRequest = { removingAlias = false }, title = { Text("Remove $alias?") },
             text = { Text("Links using this address will stop opening the room.") },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { ActionButton(destructive = true, onClick = {
                 removingAlias = false
                 apply { admin.removeAlias(channel.id, alias.trim()); alias = "" }
             }) { Text("Remove address") } },
-            dismissButton = { TextButton(onClick = { removingAlias = false }) { Text("Cancel") } })
+            dismissButton = { ActionButton(onClick = { removingAlias = false }) { Text("Cancel") } })
         return
     }
     val action = memberAction
@@ -243,7 +236,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                 }
             },
             dismissButton = {
-                TextButton(enabled = !busy, onClick = { memberAction = null }) { Text("Cancel") }
+                ActionButton(enabled = !busy, onClick = { memberAction = null }) { Text("Cancel") }
             },
         )
         return
@@ -257,29 +250,15 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 item {
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        listOfNotNull(
-                                "Details",
-                                "Permissions".takeIf { rights.powers },
-                                "Members",
-                                "Audit",
-                            )
-                            .forEach { label ->
-                                TextButton(
-                                    enabled = !busy,
-                                    onClick = {
-                                        tab = label
-                                        person = null
-                                    },
-                                ) {
-                                    Text(label, color = if (tab == label) BrandText else Muted)
-                                }
-                            }
+                    ChoiceButtons(listOfNotNull("Details", "Permissions".takeIf { rights.powers },
+                        "Members", "Audit"), tab, !busy) {
+                        tab = it
+                        person = null
                     }
                 }
                 if (note.isNotBlank()) item { Text(note) }
                 if (channel.space) item {
-                    TextButton(onClick = { spaceTools = true }) { Text("Space-wide roles and activity") }
+                    ActionButton(onClick = { spaceTools = true }) { Text("Space-wide roles and activity") }
                 }
                 when (tab) {
                     "Details" -> {
@@ -291,7 +270,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                                     label = { Text("Room name") },
                                     singleLine = true,
                                 )
-                                TextButton(
+                                ActionButton(
                                     enabled = !busy && name.isNotBlank(),
                                     onClick = { apply { admin.name(channel.id, name) } },
                                 ) {
@@ -301,7 +280,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                         if (rights.topic)
                             item {
                                 OutlinedTextField(topic, { topic = it }, label = { Text("Topic") })
-                                TextButton(
+                                ActionButton(
                                     enabled = !busy,
                                     onClick = { apply { admin.setTopic(channel.id, topic) } },
                                 ) {
@@ -310,7 +289,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                             }
                         if (rights.picture)
                             item {
-                                TextButton(
+                                ActionButton(
                                     enabled = !busy,
                                     onClick = { picture.launch(arrayOf("image/*")) },
                                 ) {
@@ -325,19 +304,19 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                                     label = { Text("Local room alias") },
                                     singleLine = true,
                                 )
-                                TextButton(
+                                ActionButton(
                                     enabled = !busy && alias.isNotBlank(),
                                     onClick = { apply { admin.canonical(channel.id, alias) } },
                                 ) {
                                     Text("Publish canonical alias")
                                 }
-                                TextButton(enabled = !busy && alias.isNotBlank(), onClick = { removingAlias = true }) {
+                                ActionButton(enabled = !busy && alias.isNotBlank(), destructive = true, onClick = { removingAlias = true }) {
                                     Text("Remove room address")
                                 }
                             }
                         if (rights.channels && channel.space)
                             item {
-                                TextButton(onClick = { creating = true }) {
+                                ActionButton(onClick = { creating = true }) {
                                     Text("Create channel or category")
                                 }
                             }
@@ -346,7 +325,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                         document?.let { doc ->
                             val locked = doc.has(RoomAdmin.RESTORE)
                             item {
-                                TextButton(
+                                ActionButton(
                                     enabled = !busy,
                                     onClick = {
                                         apply {
@@ -360,12 +339,12 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                             }
                             item {
                                 Kicker("REQUIRED POWER LEVEL")
-                                TextButton(enabled = !busy, onClick = { apply { document = admin.power(channel.id) } }) {
+                                ActionButton(enabled = !busy, onClick = { apply { document = admin.power(channel.id) } }) {
                                     Text("Reload permissions")
                                 }
                             }
                             items(RoomAdmin.thresholds) { key ->
-                                TextButton(enabled = !busy, onClick = { field = key }) {
+                                ActionButton(enabled = !busy, active = key == field, onClick = { field = key }) {
                                     Text(
                                         (if (key == field) "✓ " else "") +
                                             "$key · ${RoomAdmin.required(doc,key)}"
@@ -429,7 +408,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                                     }
                             )
                                 item {
-                                    TextButton(onClick = { memberAction = MemberAction.Invite }) {
+                                    ActionButton(onClick = { memberAction = MemberAction.Invite }) {
                                         Text("Invite $query")
                                     }
                                 }
@@ -452,7 +431,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                                         MembershipState.Invite -> "invited"
                                         else -> "joined"
                                     }
-                                TextButton(
+                                ActionButton(
                                     onClick = {
                                         person = member
                                         level = member.rank.toString()
@@ -477,7 +456,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                                             singleLine = true,
                                         )
                                         val value = level.toLongOrNull()
-                                        TextButton(
+                                        ActionButton(
                                             enabled =
                                                 !busy &&
                                                     value != null &&
@@ -514,13 +493,13 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                                         add(MemberAction.Unban)
                                 }
                                 items(actions) { op ->
-                                    TextButton(enabled = !busy, onClick = { memberAction = op }) {
+                                    ActionButton(enabled = !busy, onClick = { memberAction = op }) {
                                         Text(op.name)
                                     }
                                 }
                             }
                             item {
-                                TextButton(onClick = { person = null }) { Text("Back to members") }
+                                ActionButton(onClick = { person = null }) { Text("Back to members") }
                             }
                         }
                     }
@@ -536,7 +515,7 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                         }
                         next?.let { cursor ->
                             item {
-                                TextButton(
+                                ActionButton(
                                     enabled = !busy,
                                     onClick = {
                                         apply {
@@ -554,6 +533,6 @@ internal fun RoomAdministration(chat: ChatModel, channel: Channel, close: () -> 
                 }
             }
         },
-        confirmButton = { TextButton(enabled = !busy, onClick = close) { Text("Done") } },
+        confirmButton = { ActionButton(enabled = !busy, onClick = close) { Text("Done") } },
     )
 }

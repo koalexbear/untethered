@@ -25,6 +25,15 @@ internal data class SpaceSection(val parent: String, val title: String, val edge
 internal data class Folder(val id: String, val name: String, val rooms: List<String>)
 
 internal class Spaces(private val client: Client) {
+    /** A room may be listed in several joined spaces, independently of the current view. */
+    suspend fun destinationSpaces(places: List<Channel>): Map<String, List<String>> = matrixIo {
+        val names = mutableMapOf<String, MutableList<String>>()
+        for (space in places.filter { it.space && !it.invited }) {
+            for (edge in children(space.id)) names.getOrPut(edge.child) { mutableListOf() }.add(space.name)
+        }
+        names
+    }
+
     private suspend fun children(id: String): List<ChildEdge> = client.getRoom(id)?.use { r ->
         r.stateEvents(StateEventType.SpaceChild).mapNotNull { event ->
             val content = JSONObject(event.contentJson)
@@ -140,6 +149,7 @@ internal class Spaces(private val client: Client) {
 @Composable internal fun SpacePicker(chat: ChatModel, close: () -> Unit) {
     val spaces = chat.spaces ?: return
     val joined = chat.places.filter { it.space && !it.invited }
+    val destinations = rememberDestinations(chat)
     var folders by remember { mutableStateOf(emptyList<Folder>()) }
     var query by rememberSaveable { mutableStateOf("") }
     var folderRoom by remember { mutableStateOf<Channel?>(null) }
@@ -153,33 +163,35 @@ internal class Spaces(private val client: Client) {
             Text(editing.name)
             OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Folder name") })
             Text("Leave blank to remove from its folder.", color = Muted)
-            TextButton(onClick = { scope.launch {
+            ActionButton(onClick = { scope.launch {
                 try { spaces.folder(editing.id, name.trim().ifBlank { null }); folders = spaces.folders(); folderRoom = null }
                 catch (e: CancellationException) { throw e } catch (_: Exception) { error = "Couldn’t save the folder." }
             } }) { Text("Save folder") }
         } else LazyColumn(Modifier.heightIn(max = 400.dp)) {
             item { OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Find a space or conversation") }) }
-            item { TextButton(onClick = { chat.chooseSpace(null); close() }) { Text("All rooms") } }
+            item { ActionButton(onClick = { chat.chooseSpace(null); close() }, modifier = Modifier.fillMaxWidth(),
+                active = chat.activeSpace == null) { Text("All rooms") } }
             val groups = joined.filter { it.name.contains(query, true) }.groupBy { s -> folders.firstOrNull { s.id in it.rooms } }
             groups.forEach { (folder, rooms) ->
                 if (folder != null) item { Kicker(folder.name) }
                 items(rooms.sortedBy { it.name.lowercase() }, key = { it.id }) { s ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(modifier = Modifier.weight(1f), onClick = { chat.chooseSpace(s.id); close() }) { Text(s.name) }
+                        ActionButton(modifier = Modifier.weight(1f), active = chat.activeSpace == s.id,
+                            onClick = { chat.chooseSpace(s.id); close() }) { Text(s.name) }
                         IconButton(onClick = { folderRoom = s; name = folder?.name.orEmpty() }) { Icon(Icons.Default.MoreVert, "Folder for ${s.name}") }
                     }
                 }
             }
             if (query.isNotBlank()) {
-                val matches = chat.channels.filter { it.name.contains(query.trim(), true) }
-                    .sortedWith(compareByDescending<Channel> { it.mentions }.thenByDescending { it.hasUnread }.thenByDescending { it.time })
-                items(matches, key = { it.id }) { channel ->
-                    TextButton(onClick = { chat.open(channel); close() }) { Text((if (channel.voice) "♪  " else if (channel.direct) "@ " else "#  ") + channel.name) }
+                val matches = destinations.filter { it.room.matches(query.trim()) || it.identity.contains(query.trim(), true) }
+                    .sortedWith(compareByDescending<Destination> { it.room.mentions }.thenByDescending { it.room.hasUnread }.thenByDescending { it.room.time })
+                items(matches, key = { it.room.id }) { (channel, identity) ->
+                    DestinationRow(chat, channel, identity, enabled = true) { chat.open(channel); close() }
                 }
             }
         }
         if (error.isNotBlank()) Text(error)
-    }, confirmButton = { TextButton(onClick = close) { Text("Close") } })
+    }, confirmButton = { ActionButton(onClick = close) { Text("Close") } })
 }
 
 @Composable internal fun ColumnScope.SpaceBrowser(chat: ChatModel, space: Channel, switch: () -> Unit) {
@@ -198,7 +210,7 @@ internal class Spaces(private val client: Client) {
     }
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Kicker("SPACE", BrandText); Text(space.name, style = MaterialTheme.typography.titleLarge) }
-        TextButton(onClick = switch) { Text("Switch space") }
+        ActionButton(onClick = switch) { Text("Switch space") }
         IconButton(onClick = { settings = true }) { Icon(Icons.Default.MoreVert,"Space settings") }
     }
     if (settings) chat.preferences?.let { pref -> SpacePreferences(chat,pref,space,sections) { settings=false } }
@@ -207,7 +219,7 @@ internal class Spaces(private val client: Client) {
         catch(e:CancellationException){throw e}catch(_:Exception){value=null}
     }
     banner?.let { PackThumbnail(chat,it,"Space banner",Modifier.fillMaxWidth().height(76.dp)) }
-    if (error.isNotBlank()) TextButton(onClick = { refresh++ }) { Text("$error Retry") }
+    if (error.isNotBlank()) ActionButton(onClick = { refresh++ }) { Text("$error Retry") }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     TrackScroll(chat, list)
     LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 12.dp)) {
@@ -216,7 +228,7 @@ internal class Spaces(private val client: Client) {
                 val edges = section.edges.filter { (known[it.child]?.voice == true) == voice }
                 if (edges.isEmpty()) continue
                 val k = "${section.parent}:$voice"
-                item(key = k) { TextButton(onClick = {
+                item(key = k) { ActionButton(modifier = Modifier.fillMaxWidth(), onClick = {
                     collapsed = if (k in collapsed) ArrayList(collapsed - k) else ArrayList(collapsed + k)
                 }) { Text((if (k in collapsed) "▸ " else "▾ ") +
                     (if (section.parent == space.id) "" else "${section.title} · ") + if (voice) "Voice channels" else "Text channels") } }
@@ -240,12 +252,12 @@ internal class Spaces(private val client: Client) {
         } }
         AlertDialog(onDismissRequest = { edit = null }, title = { Text("Arrange channel") }, text = {
             LazyColumn(Modifier.heightIn(max = 350.dp)) {
-                item { TextButton(onClick = { change { service.reorder(section.parent, child.child, -1) } }) { Text("Move up") } }
-                item { TextButton(onClick = { change { service.reorder(section.parent, child.child, 1) } }) { Text("Move down") } }
+                item { ActionButton(onClick = { change { service.reorder(section.parent, child.child, -1) } }) { Text("Move up") } }
+                item { ActionButton(onClick = { change { service.reorder(section.parent, child.child, 1) } }) { Text("Move down") } }
                 items(sections.filter { it.editable && it.parent != section.parent }, key = { it.parent }) { dest ->
-                    TextButton(onClick = { change { service.move(child.child, section.parent, dest.parent) } }) { Text("Move to ${dest.title}") }
+                    ActionButton(onClick = { change { service.move(child.child, section.parent, dest.parent) } }) { Text("Move to ${dest.title}") }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { edit = null }) { Text("Cancel") } })
+        }, confirmButton = { ActionButton(onClick = { edit = null }) { Text("Cancel") } })
     }
 }

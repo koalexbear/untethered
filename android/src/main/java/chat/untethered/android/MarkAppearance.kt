@@ -64,7 +64,7 @@ internal fun AppearanceDialog(a: MarkAppearance, close: () -> Unit) {
                     Text("Show recent click density")
                 }
                 Row {
-                    for (s in listOf(10, 30, 60)) TextButton(onClick = { a.history(s) }) {
+                    for (s in listOf(10, 30, 60)) ActionButton(onClick = { a.history(s) }, active = a.history == s) {
                         Text((if (a.history == s) "✓ " else "") + "${s}s")
                     }
                 }
@@ -80,7 +80,7 @@ internal fun AppearanceDialog(a: MarkAppearance, close: () -> Unit) {
                 Slider(a.opacity, a::opacity, valueRange = .2f..1f)
             }
         },
-        confirmButton = { TextButton(onClick = close) { Text("Done") } },
+        confirmButton = { ActionButton(onClick = close) { Text("Done") } },
     )
 }
 

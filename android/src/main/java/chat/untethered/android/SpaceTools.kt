@@ -85,25 +85,9 @@ internal fun SpaceTools(chat: ChatModel, space: Channel, close: () -> Unit) {
         text = {
             LazyColumn(Modifier.heightIn(max = 530.dp)) {
                 item {
-                    Row {
-                        TextButton(
-                            enabled = !busy,
-                            onClick = {
-                                audit = true
-                                notes = emptyList()
-                            },
-                        ) {
-                            Text("Activity")
-                        }
-                        TextButton(
-                            enabled = !busy,
-                            onClick = {
-                                audit = false
-                                notes = emptyList()
-                            },
-                        ) {
-                            Text("Roles")
-                        }
+                    ChoiceButtons(listOf("Activity", "Roles"), if (audit) "Activity" else "Roles", !busy) {
+                        audit = it == "Activity"
+                        notes = emptyList()
                     }
                 }
                 if (audit) {
@@ -113,7 +97,7 @@ internal fun SpaceTools(chat: ChatModel, space: Channel, close: () -> Unit) {
                             { filter = it },
                             label = { Text("Filter by room, member or action") },
                         )
-                        TextButton(
+                        ActionButton(
                             enabled =
                                 !busy && rooms.any { it.id !in cursors || cursors[it.id] != null },
                             onClick = ::older,
@@ -157,7 +141,7 @@ internal fun SpaceTools(chat: ChatModel, space: Channel, close: () -> Unit) {
                             label = { Text("New power level (0–100)") },
                         )
                         val wanted = level.toLongOrNull()
-                        TextButton(
+                        ActionButton(
                             enabled =
                                 !busy &&
                                     rooms.isNotEmpty() &&
@@ -246,6 +230,6 @@ internal fun SpaceTools(chat: ChatModel, space: Channel, close: () -> Unit) {
                 items(notes) { Text(it) }
             }
         },
-        confirmButton = { TextButton(enabled = !busy, onClick = close) { Text("Done") } },
+        confirmButton = { ActionButton(enabled = !busy, onClick = close) { Text("Done") } },
     )
 }

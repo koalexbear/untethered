@@ -110,7 +110,8 @@ internal fun StickerGrid(
             val image = cell.image
             if (image == null) {
                 val pack = cell.pack
-                TextButton(onClick = { select(if (selected == pack.id) null else pack.id) }, enabled = enabled) {
+                ActionButton(onClick = { select(if (selected == pack.id) null else pack.id) },
+                    enabled = enabled, active = selected == pack.id) {
                     Text(pack.name + if (pack.id.key.isEmpty()) "" else " · ${pack.id.key}")
                 }
             } else {

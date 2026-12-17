@@ -66,7 +66,7 @@ internal val chatColors: ColorScheme @Composable get() = (if (LocalPalette.curre
     Kicker(stringResource(R.string.app_name).uppercase(), BrandText)
 }
 
-@Composable private fun Face(chat: ChatModel, name: String, url: String?, size: Dp, channel: Boolean = false) {
+@Composable internal fun Face(chat: ChatModel, name: String, url: String?, size: Dp, channel: Boolean = false, voice: Boolean = false) {
     val bitmap = if (url == null) null else key(chat.user, url) {
         produceState(chat.cachedAvatar(url)) { if (value == null) value = chat.avatar(url) }.value
     }
@@ -77,6 +77,7 @@ internal val chatColors: ColorScheme @Composable get() = (if (LocalPalette.curre
         .background(color).clearAndSetSemantics {},
         contentAlignment = Alignment.Center) {
         if (bitmap != null) Image(remember(bitmap) { bitmap.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else if (voice) Icon(painterResource(R.drawable.ic_volume), null, Modifier.size(size * .58f), tint = Muted)
         else Text(if (channel) "#" else remember(name) { initials(name) }, color = if (channel) Muted else Color.White,
             fontSize = (size.value * if (channel) .60f else .39f).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
@@ -106,7 +107,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var messages by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     val visible = remember(chat.channels, filter, query) { chat.channels.filter {
-        it.name.contains(query.trim(), ignoreCase = true) && when (filter) {
+        it.matches(query.trim()) && when (filter) {
             InboxFilter.All -> true
             InboxFilter.Direct -> it.direct
             InboxFilter.Unread -> it.hasUnread
@@ -141,7 +142,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
         if (searching) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search rooms") }, singleLine = true)
-            TextButton(onClick = { messages = true }) { Text("Search messages and mentions") }
+            ActionButton(onClick = { messages = true }, modifier = Modifier.fillMaxWidth()) { Text("Search messages and mentions") }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,8 +180,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                     Text(invite.name, color = Strong)
                     invite.inviter?.let { Text("From $it", color = Muted, fontSize = 12.sp) }
                     Row {
-                        TextButton(enabled = !chat.busy, onClick = { chat.answerInvite(invite.id, true) }) { Text("Accept") }
-                        TextButton(enabled = !chat.busy, onClick = { chat.answerInvite(invite.id, false) }) { Text("Decline") }
+                        ActionButton(enabled = !chat.busy, active = true, onClick = { chat.answerInvite(invite.id, true) }) { Text("Accept") }
+                        ActionButton(enabled = !chat.busy, destructive = true, onClick = { chat.answerInvite(invite.id, false) }) { Text("Decline") }
                     }
                 }
             }
@@ -204,11 +205,16 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         Box(Modifier.width(10.dp)) {
             if (room.hasUnread) Box(Modifier.size(5.dp).background(Strong, CircleShape))
         }
-        Face(chat, room.name, room.avatar, 44.dp, channel = !room.direct)
+        Face(chat, room.name, room.avatar, 44.dp, channel = !room.direct, voice = room.voice)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(room.name, color = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                fontSize = 16.sp, fontWeight = if (room.hasUnread) FontWeight.Bold else FontWeight.Medium)
-            Text(room.preview.ifBlank { if (room.direct) "Direct message" else "Room" },
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(room.name, Modifier.weight(1f, fill = false), color = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontSize = 16.sp, fontWeight = if (room.hasUnread) FontWeight.Bold else FontWeight.Medium)
+                if (room.direct || room.voice)
+                    Text(if (room.direct) "DM" else "VOICE", Modifier.background(Input, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 5.dp), color = BrandText, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+            }
+            Text(room.preview.ifBlank { room.identity().ifBlank { room.kind } },
                 color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -281,17 +287,23 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         IconButton(onClick = { if (chat.threadRoot == null) chat.back() else chat.closeThread() }) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, if (chat.threadRoot == null) "Back to rooms" else "Back to conversation")
         }
-        Face(chat, current.name, current.avatar, 36.dp, !current.direct)
-        Column(Modifier.weight(1f).clickable(onClickLabel = "People and room settings") { roomSettings = true }.padding(start = 10.dp)) {
-            Text(current.name, color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (chat.threadRoot != null) "Thread" else if (current.direct) "Direct message" else if (current.voice) "Voice channel chat" else "Text channel", color = Muted, fontSize = 12.sp)
+        Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(ActionShape).clickable(
+            role = Role.Button, onClickLabel = "People and room settings") { roomSettings = true },
+            verticalAlignment = Alignment.CenterVertically) {
+            Face(chat, current.name, current.avatar, 36.dp, !current.direct, current.voice)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(current.name, color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (chat.threadRoot != null) "Thread" else current.kind, color = Muted, fontSize = 12.sp)
+            }
+            Icon(Icons.Default.ArrowDropDown, "People and room settings", tint = Muted)
         }
         if (chat.threadRoot == null) IconButton(onClick = { discussions = true }) { Icon(Icons.Default.MoreVert, "Room discussions") }
         IconButton(onClick = { searchMessages = true }) { Icon(Icons.Default.Search, "Search messages") }
-        TextButton(onClick = { leave = true }) { Text("Leave") }
     }
     if (discussions) Discussions(chat, current) { discussions = false }
-    if (roomSettings) chat.preferences?.let { RoomPreferences(chat, it, current) { roomSettings = false } }
+    if (roomSettings) chat.preferences?.let {
+        RoomPreferences(chat, it, current, leave = { roomSettings = false; leave = true }) { roomSettings = false }
+    }
     if (showPacks) PackPicker(chat,current,{image ->
         val start=fieldValue.selection.min
         val end=fieldValue.selection.max
@@ -309,15 +321,15 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     if (searchMessages) SearchMessages(chat) { searchMessages = false }
     if (leave) AlertDialog(onDismissRequest = { leave = false }, title = { Text("Leave ${current.name}?") },
         text = { Text("You may need another invitation to rejoin.") },
-        confirmButton = { TextButton(onClick = { leave = false; chat.leaveChannel(room.id) }) { Text("Leave room") } },
-        dismissButton = { TextButton(onClick = { leave = false }) { Text("Cancel") } })
+        confirmButton = { ActionButton(onClick = { leave = false; chat.leaveChannel(room.id) }, destructive = true) { Text("Leave room") } },
+        dismissButton = { ActionButton(onClick = { leave = false }) { Text("Cancel") } })
     if (selectionStart != null) Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Tap the last message", Modifier.weight(1f).padding(start = 12.dp), color = Muted)
-        TextButton(enabled = selected.isNotEmpty(), onClick = {
+        ActionButton(enabled = selected.isNotEmpty(), onClick = {
             context.copyMessage(selected.joinToString("\n") { it.text })
             selectionStart = null; selectionEnd = null
         }) { Text("Copy (${selected.size})") }
-        TextButton(onClick = { selectionStart = null; selectionEnd = null }) { Text("Cancel") }
+        ActionButton(onClick = { selectionStart = null; selectionEnd = null }) { Text("Cancel") }
     }
     val list = rememberLazyListState()
     TrackScroll(chat, list)
@@ -431,8 +443,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
         val awayFromPresent by remember { derivedStateOf { list.firstVisibleItemIndex >= 12 } }
         if (chat.focusedEvent != null || awayFromPresent || chat.returnToReading) Row {
-            if (chat.returnToReading) TextButton(onClick = chat::returnFromJump) { Text("Return to reading") }
-            TextButton(onClick = chat::present) { Text("Jump to present") }
+            if (chat.returnToReading) ActionButton(onClick = chat::returnFromJump) { Text("Return to reading") }
+            ActionButton(onClick = chat::present) { Text("Jump to present") }
         }
         if (chat.typing.isNotEmpty()) Text(chat.typing.take(3).joinToString(", ") { it.removePrefix("@").substringBefore(':') } +
             if (chat.typing.size == 1) " is typing…" else " are typing…", color = Muted, fontSize = 12.sp)
@@ -447,6 +459,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             val target = remember(replyId, chat.lines) { chat.lines.find { it.eventId == replyId } }
             ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { chat.updateDraft(draft.copy(reply = null)) }
         }
+        if (draft.files.isNotEmpty()) {
+            Text("To: ${current.name} · ${current.kind}" + current.identity().takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
+                Modifier.padding(horizontal = 8.dp), color = BrandText, style = MaterialTheme.typography.labelMedium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         if (draft.files.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
             draft.files.forEach { raw -> key(raw) {
                 val uri = remember(raw) { Uri.parse(raw) }
@@ -454,7 +471,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                     try { value = matrixIo { PickedFile.inspect(context.contentResolver, uri) } }
                     catch (e: CancellationException) { throw e } catch (_: Exception) { /* Can remove an unreadable document. */ }
                 }
-                Column(Modifier.width(180.dp).padding(4.dp)) {
+                Column(Modifier.width(210.dp).padding(4.dp)) {
                     Text(file?.name ?: "Attachment", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (file?.mime?.startsWith("image/") == true) {
                         val preview by produceState<android.graphics.Bitmap?>(null, uri) {
@@ -463,9 +480,9 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                         preview?.let { Image(it.asImageBitmap(), "Staged preview", Modifier.height(56.dp)) }
                     }
                     Row {
-                        if (file?.mime?.startsWith("image/") == true) TextButton(enabled = upload == null,
+                        if (file?.mime?.startsWith("image/") == true) ActionButton(enabled = upload == null, modifier = Modifier.weight(1f),
                             onClick = { editing = file }) { Text("Edit image") }
-                        TextButton(enabled = upload == null, onClick = {
+                        ActionButton(enabled = upload == null, destructive = true, modifier = Modifier.weight(1f), onClick = {
                             chat.updateDraft(chat.draft.copy(files = chat.draft.files - raw)); StagedFiles.discard(context, uri)
                         }) { Text("Remove") }
                     }
@@ -478,8 +495,9 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         else if (error != null && draft.files.isNotEmpty()) Text(error, color = Muted)
         Row(Modifier.fillMaxWidth().background(Input, RoundedCornerShape(16.dp)), verticalAlignment = Alignment.CenterVertically) {
             IconButton(enabled = !chat.busy && upload == null && canCompose, onClick = { picker.launch(arrayOf("*/*")) }) { Icon(Icons.Default.Add, "Attach a file", tint = Muted) }
-            TextButton(enabled=canCompose && upload==null,onClick={showPacks=true},
-                contentPadding=PaddingValues(0.dp),modifier=Modifier.width(40.dp).semantics { contentDescription="Emoji and stickers" }) { Text("☺") }
+            IconButton(enabled = canCompose && upload == null, onClick = { showPacks = true }) {
+                Icon(Icons.Default.Face, "Emoji and stickers")
+            }
             BasicTextField(fieldValue, {
                 fieldValue = it
                 chat.updateDraft(draft.replace(it.text))
@@ -492,8 +510,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                     field()
                 } })
             val ready = !chat.busy && upload == null && canCompose && (draft.text.isNotBlank() || draft.files.isNotEmpty())
-            if (!ready && upload == null && draft.text.isBlank() && draft.files.isEmpty()) TextButton(enabled = canCompose && !chat.busy,
-                onClick = { voice = true }) { Text("Voice") }
+            if (!ready && upload == null && draft.text.isBlank() && draft.files.isEmpty())
+                FilledTonalIconButton(enabled = canCompose && !chat.busy, onClick = { voice = true },
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Side, contentColor = Strong)) {
+                    Icon(painterResource(R.drawable.ic_mic), "Record voice message")
+                }
             else
             IconButton(enabled = ready, onClick = {
                 chat.send(draft) { if (chat.draft == draft) chat.updateDraft(RoomDraft()) }
@@ -530,8 +551,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         when (state) {
             HistoryState.Opening, HistoryState.Loading -> Text(if (empty) "Loading messages…" else "Loading older messages…", color = Muted)
             HistoryState.Start -> Text(if (empty) "No messages to show" else "Beginning of available history", color = Muted)
-            HistoryState.Ready -> TextButton(onClick = load) { Text("Load older messages") }
-            HistoryState.Failed -> TextButton(onClick = load) { Text("Couldn’t load messages · Retry") }
+            HistoryState.Ready -> ActionButton(onClick = load) { Text("Load older messages") }
+            HistoryState.Failed -> ActionButton(onClick = load) { Text("Couldn’t load messages · Retry") }
         }
     }
 }
@@ -584,11 +605,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 }
             }
             if (line.threadReplies > 0u && chat.threadRoot == null && line.eventId != null && line.sourceRoom == chat.room?.id)
-                TextButton(onClick = { chat.thread(line.eventId) }) { Text("Thread · ${line.threadReplies} replies") }
+                ActionButton(onClick = { chat.thread(line.eventId) }) { Text("Thread · ${line.threadReplies} replies") }
             if (line.failed) Text("Not sent", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
             if (line.edited) Text("Edited", color = Muted, fontSize = 11.sp)
             if (line.reactions.isNotEmpty() && line.eventId != null) Row(Modifier.horizontalScroll(rememberScrollState())) {
-                line.reactions.forEach { reaction -> TextButton(enabled = line.sourceRoom == chat.room?.id && !chat.viewingArchive && rights.react,
+                line.reactions.forEach { reaction -> ActionButton(enabled = line.sourceRoom == chat.room?.id && !chat.viewingArchive && rights.react,
                     onClick = { chat.reaction(line.eventId, reaction.key) }) {
                     Text("${reaction.key} ${reaction.count}", color = if (reaction.mine) BrandText else Normal)
                 } }

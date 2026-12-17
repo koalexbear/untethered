@@ -84,7 +84,7 @@ internal fun ProfileArt(chat: ChatModel, user: String, avatar: String?, editable
     }
     if (editable && ProfileAppearance.BIO in fields) {
         OutlinedTextField(bio, { bio = it }, label = { Text("About me") }, maxLines = 4)
-        TextButton(
+        ActionButton(
             enabled = !busy && bio.codePointCount(0, bio.length) <= 190,
             onClick = { apply { service.save(ProfileAppearance.BIO, bio) } },
         ) {
@@ -98,7 +98,7 @@ internal fun ProfileArt(chat: ChatModel, user: String, avatar: String?, editable
             label = { Text("Accent (#RRGGBB)") },
             singleLine = true,
         )
-        TextButton(
+        ActionButton(
             enabled = !busy && (accent.isBlank() || ProfileAppearance.color.matches(accent)),
             onClick = { apply { service.save(ProfileAppearance.ACCENT, accent) } },
         ) {
@@ -106,11 +106,12 @@ internal fun ProfileArt(chat: ChatModel, user: String, avatar: String?, editable
         }
     }
     if (editable && ProfileAppearance.BANNER in fields) {
-        TextButton(enabled = !busy, onClick = { picker.launch(arrayOf("image/*")) }) {
+        ActionButton(enabled = !busy, onClick = { picker.launch(arrayOf("image/*")) }) {
             Text("Choose profile banner")
         }
         if (profile?.banner != null)
-            TextButton(
+            ActionButton(
+                destructive = true,
                 enabled = !busy,
                 onClick = { apply { service.save(ProfileAppearance.BANNER, null) } },
             ) {
@@ -181,14 +182,15 @@ internal fun SpaceArt(chat: ChatModel, space: Channel, close: () -> Unit) {
                         )
                     }
                     if (allowBanner)
-                        TextButton(
+                        ActionButton(
                             enabled = !busy,
                             onClick = { picker.launch(arrayOf("image/*")) },
                         ) {
                             Text("Choose space banner")
                         }
                     if (allowBanner && banner != null)
-                        TextButton(
+                        ActionButton(
+                            destructive = true,
                             enabled = !busy,
                             onClick = { apply { service.setBanner(space.id, null) } },
                         ) {
@@ -198,7 +200,7 @@ internal fun SpaceArt(chat: ChatModel, space: Channel, close: () -> Unit) {
                 }
                 items(roles.size) { i ->
                     val role = roles[i]
-                    TextButton(
+                    ActionButton(
                         enabled = allowRoles,
                         onClick = {
                             level = role.level.toString()
@@ -233,7 +235,7 @@ internal fun SpaceArt(chat: ChatModel, space: Channel, close: () -> Unit) {
                             singleLine = true,
                         )
                         val n = level.toLongOrNull()
-                        TextButton(
+                        ActionButton(
                             enabled =
                                 !busy &&
                                     n != null &&
@@ -251,6 +253,6 @@ internal fun SpaceArt(chat: ChatModel, space: Channel, close: () -> Unit) {
                 if (note.isNotBlank()) item { Text(note) }
             }
         },
-        confirmButton = { TextButton(enabled = !busy, onClick = close) { Text("Done") } },
+        confirmButton = { ActionButton(enabled = !busy, onClick = close) { Text("Done") } },
     )
 }

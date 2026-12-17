@@ -1,5 +1,6 @@
 package chat.untethered.android
 
+import kotlinx.coroutines.CancellationException
 import org.matrix.rustcomponents.sdk.*
 import uniffi.matrix_sdk_base.EncryptionState
 
@@ -11,9 +12,18 @@ internal data class Channel(
     val invited: Boolean = false, val space: Boolean = false, val inviter: String? = null,
     val alias: String? = null, val readMarker: String? = null, val successor: String? = null, val predecessor: String? = null,
     val voice: Boolean = false, val pins: List<String> = emptyList(), val canPin: Boolean = false,
-    val rights: RoomRights = RoomRights.from(null, true), val hasCall: Boolean = false
+    val rights: RoomRights = RoomRights.from(null, true), val hasCall: Boolean = false,
+    val peerIds: List<String> = emptyList(), val memberCount: ULong = 0u,
 ) {
     val hasUnread get() = markedUnread || unread > 0u || mentions > 0u
+    val kind get() = when {
+        direct && (memberCount > 2u || peerIds.size > 1) -> "Group DM"
+        direct -> "Direct message"
+        voice -> "Voice channel"
+        else -> "Room"
+    }
+    fun matches(query: String) = name.contains(query, true) || alias?.contains(query, true) == true ||
+        peerIds.any { it.contains(query, true) } || id.contains(query, true)
 }
 
 internal data class Quote(val name: String, val body: String, val eventId: String)
@@ -87,8 +97,22 @@ internal suspend fun Room.channel(knownVoice: Boolean?): Channel? {
     val info = roomInfo()
     try {
         val direct = info.isDirect || info.isDm
+        val peers = if (!direct) emptyList() else {
+            val me = ownUserId()
+            info.heroes.map { it.userId }.filterNot { it == me }.ifEmpty {
+                // Named DMs don't always have heroes. Only consult already synced members.
+                try {
+                    activeHumanMemberIdsNoSync().filterNot { it == me }.take(9)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: ClientException) {
+                    emptyList()
+                }
+            }
+        }
         val base = Channel(info.id, info.displayName ?: displayName() ?: info.id, direct,
             info.avatarUrl ?: info.heroes.singleOrNull()?.avatarUrl?.takeIf { direct },
+            peerIds = peers, memberCount = info.activeMembersCount,
             unread = maxOf(info.numUnreadMessages, info.notificationCount),
             mentions = maxOf(info.numUnreadMentions, info.highlightCount), markedUnread = info.isMarkedUnread,
             encryption = info.encryptionState, canRedactOthers = info.powerLevels?.canOwnUserRedactOther() == true,

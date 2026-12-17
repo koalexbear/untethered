@@ -42,7 +42,7 @@ import org.matrix.rustcomponents.sdk.*
                 finally { busy = false }
             }
         }) { Text("Join") }
-    }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
+    }, dismissButton = { ActionButton(onClick = close) { Text("Cancel") } })
 }
 
 @Composable internal fun FindConversation(chat: ChatModel, close: () -> Unit) {
@@ -73,27 +73,23 @@ import org.matrix.rustcomponents.sdk.*
     }
     AlertDialog(onDismissRequest = close, title = { Text("Find a conversation") }, text = {
         LazyColumn(Modifier.heightIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item { Row {
-                listOf("New message", "Join", "Explore").forEach {
-                    TextButton(onClick = { tab = it; query = "" }) { Text(it, color = if (tab == it) BrandText else Muted) }
-                }
-            } }
+            item { ChoiceButtons(listOf("New message", "Join", "Explore"), tab) { tab = it; query = "" } }
             item { OutlinedTextField(query, { query = it }, singleLine = true,
                 label = { Text(when (tab) { "Join" -> "Room link or alias"; "Explore" -> "Public directory"; else -> "Name or Matrix ID" }) }) }
             if (error.isNotEmpty()) item { Text(error) }
-            if (tab == "Join") item { TextButton(enabled = chat.verified,onClick = { create = true }) { Text("Create a space") } }
+            if (tab == "Join") item { ActionButton(enabled = chat.verified,onClick = { create = true }) { Text("Create a space") } }
             when (tab) {
                 "New message" -> {
-                    items(picked) { id -> TextButton(onClick = { picked = ArrayList(picked - id) }) { Text("Remove $id") } }
+                    items(picked) { id -> ActionButton(onClick = { picked = ArrayList(picked - id) }) { Text("Remove $id") } }
                     val full = query.trim()
                     if (full.startsWith('@') && ':' in full && full != chat.user && full !in picked)
-                        item { TextButton(onClick = { pick(full) }) { Text("Add $full") } }
+                        item { ActionButton(onClick = { pick(full) }) { Text("Add $full") } }
                     items(people.filter { it.userId !in picked }, key = { it.userId }) { person ->
-                        TextButton(onClick = { pick(person.userId) }) { Text("${person.displayName.orEmpty()} ${person.userId}") }
+                        ActionButton(onClick = { pick(person.userId) }) { Text("${person.displayName.orEmpty()} ${person.userId}") }
                     }
                 }
                 "Explore" -> items(rooms, key = { it.roomId }) { room ->
-                    TextButton(onClick = { preview(RoomAddress(room.alias ?: room.roomId)) }) {
+                    ActionButton(onClick = { preview(RoomAddress(room.alias ?: room.roomId)) }) {
                         Text("${room.name ?: room.alias ?: room.roomId} · ${room.joinedMembers}")
                     }
                 }
@@ -113,7 +109,7 @@ import org.matrix.rustcomponents.sdk.*
                 finally { busy = false }
             }
         }) { Text("Start chat") }
-    }, dismissButton = { TextButton(onClick = close) { Text("Close") } })
+    }, dismissButton = { ActionButton(onClick = close) { Text("Close") } })
 }
 
 @Composable internal fun BlockedPeople(nav: RoomNavigation, close: () -> Unit) {
@@ -141,9 +137,9 @@ import org.matrix.rustcomponents.sdk.*
         LazyColumn(Modifier.heightIn(max = 350.dp)) {
             item { Text("Blocking hides this person’s messages and invitations across your Matrix account.") }
             item { OutlinedTextField(id, { id = it }, label = { Text("Full Matrix ID") }, singleLine = true) }
-            item { TextButton(enabled = loaded && !busy && id.trim().startsWith('@') && ':' in id, onClick = { change(id.trim(), true) }) { Text("Block person") } }
-            items(blocked, key = { it }) { user -> TextButton(enabled = !busy, onClick = { change(user, false) }) { Text("Unblock $user") } }
+            item { ActionButton(enabled = loaded && !busy && id.trim().startsWith('@') && ':' in id, onClick = { change(id.trim(), true) }) { Text("Block person") } }
+            items(blocked, key = { it }) { user -> ActionButton(enabled = !busy, onClick = { change(user, false) }) { Text("Unblock $user") } }
             if (error.isNotEmpty()) item { Text(error) }
         }
-    }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
+    }, confirmButton = { ActionButton(onClick = close) { Text("Done") } })
 }

@@ -29,7 +29,7 @@ internal suspend fun Room.discussionTimeline(focus: TimelineFocus) = timelineWit
     Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Kicker(if (poll.ended) "POLL ENDED" else "POLL", BrandText)
         Text(poll.question, color = Strong)
-        for (answer in poll.options) TextButton(enabled = !poll.ended && !readOnly && id != null, onClick = {
+        for (answer in poll.options) ActionButton(enabled = !poll.ended && !readOnly && id != null, onClick = {
             selected = when {
                 answer.id in selected -> selected - answer.id
                 poll.max == 1 -> listOf(answer.id)
@@ -42,17 +42,17 @@ internal suspend fun Room.discussionTimeline(focus: TimelineFocus) = timelineWit
         if (poll.hidden && !poll.ended) Text("Results hidden until the poll ends.", color = Muted)
         if (!poll.ended && !readOnly && id != null) {
             Row {
-                TextButton(enabled = selected != mine && !chat.busy, onClick = { chat.vote(id, selected) }) {
+                ActionButton(enabled = selected != mine && !chat.busy, onClick = { chat.vote(id, selected) }) {
                     Text(if (selected.isEmpty() && mine.isNotEmpty()) "Remove vote" else "Submit vote")
                 }
-                if (line.sender == chat.user) TextButton(onClick = { confirmEnd = true }) { Text("End poll") }
+                if (line.sender == chat.user) ActionButton(onClick = { confirmEnd = true }) { Text("End poll") }
             }
         }
     }
     if (confirmEnd && id != null) AlertDialog(onDismissRequest = { confirmEnd = false }, title = { Text("End this poll?") },
         text = { Text("No more votes will be accepted and everyone will see the results.") },
-        confirmButton = { TextButton(onClick = { confirmEnd = false; chat.endPoll(id) }) { Text("End poll now") } },
-        dismissButton = { TextButton(onClick = { confirmEnd = false }) { Text("Cancel") } })
+        confirmButton = { ActionButton(onClick = { confirmEnd = false; chat.endPoll(id) }) { Text("End poll now") } },
+        dismissButton = { ActionButton(onClick = { confirmEnd = false }) { Text("Cancel") } })
 }
 
 @Composable internal fun Discussions(chat: ChatModel, channel: Channel, close: () -> Unit) {
@@ -73,16 +73,15 @@ internal suspend fun Room.discussionTimeline(focus: TimelineFocus) = timelineWit
     }
     AlertDialog(onDismissRequest = close, title = { Text("Room discussions") }, text = {
         LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            item { Row {
-                listOfNotNull("Pinned messages", "Threads", "New poll".takeIf { channel.rights.post && !chat.viewingArchive }).forEach { label ->
-                    TextButton(onClick = { tab = label; error = "" }) { Text(label) }
-                }
-            } }
+            item {
+                ChoiceButtons(listOfNotNull("Pinned messages", "Threads",
+                    "New poll".takeIf { channel.rights.post && !chat.viewingArchive }), tab) { tab = it; error = "" }
+            }
             when (tab) {
                 "Pinned messages" -> {
                     if (channel.pins.isEmpty()) item { Text("No pinned messages.") }
                     items(channel.pins, key = { it }) { id ->
-                        TextButton(onClick = { close(); chat.jump(id) }) {
+                        ActionButton(onClick = { close(); chat.jump(id) }) {
                             Text(chat.lines.find { it.eventId == id }?.text ?: id, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -92,7 +91,7 @@ internal suspend fun Room.discussionTimeline(focus: TimelineFocus) = timelineWit
                         .map { it.eventId!! to it.text }).distinctBy { it.first }
                     if (known.isEmpty()) item { Text("No threads found.") }
                     items(known, key = { it.first }) { (id, body) ->
-                        TextButton(onClick = { close(); chat.thread(id) }) { Text(body, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                        ActionButton(onClick = { close(); chat.thread(id) }) { Text(body, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 "New poll" -> {
@@ -107,5 +106,5 @@ internal suspend fun Room.discussionTimeline(focus: TimelineFocus) = timelineWit
             }
             if (error.isNotBlank()) item { Text(error) }
         }
-    }, confirmButton = { TextButton(onClick = close) { Text("Close") } })
+    }, confirmButton = { ActionButton(onClick = close) { Text("Close") } })
 }

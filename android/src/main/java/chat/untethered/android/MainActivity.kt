@@ -18,6 +18,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,13 +65,8 @@ class MainActivity : ComponentActivity() {
                 }
                 chat.emojiVerification?.let { VerificationDialog(it) }
                 chat.link?.let { RoomLinkDialog(chat, it, chat::closeRoomLink) }
-                if (chat.incomingFiles.isNotEmpty() && chat.user != null) AlertDialog(
-                    onDismissRequest = chat::dismissShare, title = { Text("Share to a conversation") },
-                    text = { LazyColumn(Modifier.heightIn(max = 400.dp)) {
-                        items(chat.channels.size) { i -> val target = chat.channels[i]
-                            TextButton(enabled = !chat.busy, onClick = { chat.importShare(target) }) { Text(target.name) }
-                        }
-                    } }, confirmButton = { TextButton(onClick = chat::dismissShare) { Text("Cancel") } })
+                if (chat.incomingFiles.isNotEmpty() && chat.user != null)
+                    key(chat.user, chat.incomingFiles) { DestinationPicker(chat, chat::dismissShare) }
             } }
             val url = chat.browserUrl
             LaunchedEffect(url) {
@@ -161,7 +159,7 @@ class MainActivity : ComponentActivity() {
                 placeholder = { Text("matrix.org") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             if (chat.awaitingBrowser) {
                 Text("Finish signing in in your browser.")
-                TextButton(onClick = chat::cancelBrowser) { Text("Cancel sign-in") }
+                ActionButton(onClick = chat::cancelBrowser) { Text("Cancel sign-in") }
             } else {
                 if (passwordMode) {
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Username") })
@@ -176,10 +174,10 @@ class MainActivity : ComponentActivity() {
                         if (passwordMode) { chat.login(server, name, password); password = "" }
                         else chat.login(server, null, null)
                     }) { Text(if (passwordMode) "Sign in" else "Continue in browser") }
-                TextButton(onClick = { passwordMode = !passwordMode }) {
+                ActionButton(onClick = { passwordMode = !passwordMode }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (passwordMode) "Use browser sign-in" else "Use password instead")
                 }
-                if (!passwordMode) TextButton(enabled = !chat.busy && server.isNotBlank(),
+                if (!passwordMode) ActionButton(enabled = !chat.busy && server.isNotBlank(), modifier = Modifier.fillMaxWidth(),
                     onClick = { chat.login(server, null, null, create = true) }) { Text("Create an account") }
             }
         }
@@ -202,18 +200,24 @@ class MainActivity : ComponentActivity() {
     Row(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         Column { BrandLabel(); Text("Account", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Strong) }
-        TextButton(onClick = { settings = false }) { Text("Rooms") }
+        ActionButton(onClick = { settings = false }) { Text("Rooms") }
     }
-    LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { Text(chat.user.orEmpty(), color = Strong, style = MaterialTheme.typography.titleMedium) }
-        item { TextButton(onClick = { moreSettings = true }) { Text("Profile, appearance and privacy") } }
-        item { TextButton(onClick={personalPack=true}){Text("Personal emoji and stickers")} }
-        item { Kicker("DEVICE SECURITY") }
-        item { TextButton(onClick = { sessionSettings = true }) { Text("Sessions and recovery") } }
-        item { Text(if (chat.verified) "Device verified" else "Verify this device") }
+        item { ActionRow("Profile, appearance and privacy", Icons.Default.Settings, opensPage = true) { moreSettings = true } }
+        item { ActionRow("Personal emoji and stickers", Icons.Default.Face, opensPage = true) { personalPack = true } }
+        item { ActionRow("Blocked people", Icons.Default.Person, opensPage = true) { showBlocked = true } }
+        item { Spacer(Modifier.height(8.dp)); Kicker("DEVICE SECURITY") }
+        item { ActionRow("Sessions and recovery", Icons.Default.Lock, opensPage = true) { sessionSettings = true } }
+        item {
+            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(if (chat.verified) Icons.Default.CheckCircle else Icons.Default.Warning, null, tint = BrandText)
+                Text(if (chat.verified) "Device verified" else "Verify this device")
+            }
+        }
         if (!chat.verified) {
             item { Button(enabled = !chat.busy, onClick = { chat.emojiVerification?.request() }) { Text("Verify with another device") } }
-            item { TextButton(onClick = { useRecoveryKey = !useRecoveryKey; key = "" }) {
+            item { ActionButton(onClick = { useRecoveryKey = !useRecoveryKey; key = "" }) {
                 Text(if (useRecoveryKey) "Hide recovery key" else "Use recovery key instead")
             } }
             if (useRecoveryKey) {
@@ -222,19 +226,19 @@ class MainActivity : ComponentActivity() {
                 item { Button(enabled = key.isNotBlank() && !chat.busy, onClick = { chat.recover(key); key = "" }) { Text("Verify device") } }
             }
         }
-        item { TextButton(onClick = { showBlocked = true }) { Text("Blocked people") } }
-        item { HorizontalDivider(); Spacer(Modifier.height(16.dp)); Kicker("NOTIFICATIONS") }
-        item { TextButton(onClick = push) { Text("Enable notifications") } }
+        item { Spacer(Modifier.height(8.dp)); Kicker("NOTIFICATIONS") }
+        item { ActionRow("Enable notifications", Icons.Default.Notifications, onClick = push) }
         item {
             val context = androidx.compose.ui.platform.LocalContext.current
-            TextButton(onClick = { chat.account.profile?.let { MatrixPush.disable(context, it) } }) { Text("Disable notifications") }
+            ActionRow("Disable notifications", Icons.Default.Close) { chat.account.profile?.let { MatrixPush.disable(context, it) } }
         }
         item {
             val updates = remember(chat.user) { chat.account.pushVault.observe("${chat.account.profile}-push-status") }
             val pushStatus by updates.collectAsState(initial = null)
             pushStatus?.let { Text(it) }
         }
-        item { TextButton(enabled = !chat.busy, onClick = chat::logout) { Text("Sign out") } }
+        item { ActionRow("Sign out", Icons.AutoMirrored.Filled.ExitToApp, enabled = !chat.busy,
+            destructive = true, onClick = chat::logout) }
     }
     if (showBlocked) chat.navigation?.let { BlockedPeople(it) { showBlocked = false } }
     if (moreSettings) chat.preferences?.let { AccountPreferences(chat, it) { moreSettings = false } }

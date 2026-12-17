@@ -43,17 +43,17 @@ import androidx.compose.ui.unit.dp
             when (step) {
                 is VerificationStep.Incoming -> Button(enabled = !verification.busy, onClick = verification::accept) { Text("Accept") }
                 is VerificationStep.Compare -> Button(enabled = !verification.busy, onClick = { verification.compare(step, true) }) { Text("They match") }
-                is VerificationStep.Ended -> TextButton(enabled = !verification.busy, onClick = verification::dismiss) { Text("Done") }
+                is VerificationStep.Ended -> ActionButton(enabled = !verification.busy, onClick = verification::dismiss) { Text("Done") }
                 else -> Unit
             }
         },
         dismissButton = {
             when (step) {
-                is VerificationStep.Compare -> TextButton(enabled = !verification.busy, onClick = { verification.compare(step, false) }) {
+                is VerificationStep.Compare -> ActionButton(enabled = !verification.busy, destructive = true, onClick = { verification.compare(step, false) }) {
                     Text("They don’t match")
                 }
                 is VerificationStep.Ended -> Unit
-                else -> TextButton(enabled = !verification.busy, onClick = verification::cancel) { Text("Cancel") }
+                else -> ActionButton(enabled = !verification.busy, onClick = verification::cancel) { Text("Cancel") }
             }
         }
     )

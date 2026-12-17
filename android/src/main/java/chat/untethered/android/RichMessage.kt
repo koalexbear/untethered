@@ -77,5 +77,5 @@ private data class RichText(val text: AnnotatedString, val images: Map<String,Pa
     }}
     Text(rich?.text ?: AnnotatedString(if (hasSpoiler) "[Spoiler]" else line.text), inlineContent=inline,
         style = MaterialTheme.typography.bodyLarge, fontSize = fontSize.sp, color = Normal)
-    if (hasSpoiler) TextButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide spoiler" else "Show spoiler") }
+    if (hasSpoiler) ActionButton(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide spoiler" else "Show spoiler") }
 }

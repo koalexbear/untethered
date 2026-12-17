@@ -87,7 +87,7 @@ import kotlinx.coroutines.*
                 drawLine(waveColor, Offset((i + .5f) * w, center.y - h), Offset((i + .5f) * w, center.y + h), w * .65f)
             }
         }
-        if (error) TextButton(onClick = { attempt++ }) { Text("Retry playback") }
+        if (error) ActionButton(onClick = { attempt++ }) { Text("Retry playback") }
         else AndroidView(factory = { PlayerView(it).apply { useController = true; controllerShowTimeoutMs = 0 } },
             update = { it.player = player },
             modifier = Modifier.fillMaxWidth().height(if (media.mime?.startsWith("video/") == true) 190.dp else 80.dp))

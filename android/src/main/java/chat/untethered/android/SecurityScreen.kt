@@ -47,13 +47,13 @@ private enum class SecurityChange { Revoke, Rotate, Reset, SignOutAll }
         AlertDialog(onDismissRequest = {}, properties = secure, title = { Text("Approve encryption reset") }, text = {
             Column {
                 Text("Approve the new identity with your account provider, then return here. The old backup has already been removed.")
-                TextButton(onClick = { browser(approval) }) { Text("Open approval page") }
+                ActionButton(onClick = { browser(approval) }) { Text("Open approval page") }
                 Text(security.error)
             }
         }, confirmButton = {
             Button(enabled = !security.busy, onClick = { security.perform("Approval is not complete. Try again after approving.") { security.finishApproval() } }) { Text("Finish reset") }
         }, dismissButton = {
-            TextButton(enabled = !security.busy, onClick = { security.perform("Couldn’t cancel approval.") { security.cancelApproval() } }) { Text("Cancel approval") }
+            ActionButton(enabled = !security.busy, onClick = { security.perform("Couldn’t cancel approval.") { security.cancelApproval() } }) { Text("Cancel approval") }
         })
         return
     }
@@ -95,7 +95,7 @@ private enum class SecurityChange { Revoke, Rotate, Reset, SignOutAll }
                     SecurityChange.SignOutAll -> { close(); chat.signOut(true) }
                 }
             }) { Text("Confirm") }
-        }, dismissButton = { TextButton(onClick = { change = null }) { Text("Cancel") } })
+        }, dismissButton = { ActionButton(onClick = { change = null }) { Text("Cancel") } })
         return
     }
     AlertDialog(onDismissRequest = { if (!security.busy) close() }, title = { Text("Sessions and recovery") }, text = {
@@ -105,16 +105,16 @@ private enum class SecurityChange { Revoke, Rotate, Reset, SignOutAll }
                 Text("Recovery: ${security.recovery.name.lowercase()} · Local backup: ${security.backup.name.lowercase()}")
                 security.serverBackup?.let { Text(if (it) "A backup exists on the homeserver." else "No backup on the homeserver.") }
                 if (security.error.isNotBlank()) Text(security.error)
-                if (security.busy) LinearProgressIndicator() else TextButton(onClick = ::refresh) { Text("Refresh security details") }
+                if (security.busy) LinearProgressIndicator() else ActionButton(onClick = ::refresh) { Text("Refresh security details") }
             }
             if (chat.verified && security.recovery == RecoveryState.DISABLED) item {
                 Button(enabled = !security.busy, onClick = { security.perform("Couldn’t set up recovery.") { security.recoveryKey(false) } }) { Text("Set up recovery") }
             }
             if (chat.verified && security.recovery == RecoveryState.ENABLED) item {
-                TextButton(enabled = !security.busy, onClick = { change = SecurityChange.Rotate }) { Text("Change recovery key") }
+                ActionButton(enabled = !security.busy, onClick = { change = SecurityChange.Rotate }) { Text("Change recovery key") }
             }
             item {
-                TextButton(enabled = !security.busy, onClick = { change = SecurityChange.Reset }) { Text("Reset encryption identity") }
+                ActionButton(enabled = !security.busy, destructive = true, onClick = { change = SecurityChange.Reset }) { Text("Reset encryption identity") }
                 Kicker("SIGNED-IN DEVICES")
             }
             items(security.devices, key = { it.id }) { device ->
@@ -123,16 +123,16 @@ private enum class SecurityChange { Revoke, Rotate, Reset, SignOutAll }
                     Text(device.name.ifBlank { device.id } + if (current) " · This device" else "")
                     Text(device.id, color = Muted)
                     device.lastSeen?.let { Text("Last seen ${DateFormat.getDateTimeInstance().format(Date(it))}", color = Muted) }
-                    if (!current) TextButton(modifier = Modifier.semantics { contentDescription = "Sign out device ${device.id}" },
+                    if (!current) ActionButton(destructive = true, modifier = Modifier.semantics { contentDescription = "Sign out device ${device.id}" },
                         enabled = !security.busy, onClick = { selected = device; change = SecurityChange.Revoke }) { Text("Sign out device") }
                 }
             }
             item {
-                if (security.delegated) TextButton(enabled = !security.busy, onClick = {
+                if (security.delegated) ActionButton(enabled = !security.busy, onClick = {
                     security.perform("Couldn’t open session management.") { browser(security.management(AccountManagementAction.DevicesList)) }
                 }) { Text("Manage all sessions with account provider") }
-                else TextButton(enabled = !security.busy, onClick = { change = SecurityChange.SignOutAll }) { Text("Sign out everywhere") }
+                else ActionButton(enabled = !security.busy, destructive = true, onClick = { change = SecurityChange.SignOutAll }) { Text("Sign out everywhere") }
             }
         }
-    }, confirmButton = { TextButton(enabled = !security.busy, onClick = close) { Text("Done") } })
+    }, confirmButton = { ActionButton(enabled = !security.busy, onClick = close) { Text("Done") } })
 }

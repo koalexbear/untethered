@@ -36,6 +36,7 @@ internal fun IntSize.markPoint(at: Offset): MarkPoint? {
     return MarkPoint((at.x / width * 65535).roundToInt(), (at.y / height * 65535).roundToInt())
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ShareViewer(
     call: AndroidCall,
@@ -59,9 +60,9 @@ internal fun ShareViewer(
             if (appearance) AppearanceDialog(call.markAppearance) { appearance = false }
             Surface(Modifier.fillMaxSize()) {
                 Column(Modifier.safeDrawingPadding()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Box {
-                            TextButton(onClick = { menu = true }) {
+                            ActionButton(onClick = { menu = true }, active = sheet.mode != MarkMode.Watch) {
                                 Text("Marks: ${sheet.mode.name}")
                             }
                             DropdownMenu(menu, { menu = false }) {
@@ -124,9 +125,8 @@ internal fun ShareViewer(
                                     )
                             }
                         }
-                        Spacer(Modifier.weight(1f))
                         if (sheet === call.watchedMarks) FloatingButton(call, sheet.sid)
-                        TextButton(onClick = close) { Text(closeLabel) }
+                        ActionButton(onClick = close) { Text(closeLabel) }
                     }
                     if (call.controlError.isNotEmpty())
                         Text(call.controlError, Modifier.padding(horizontal = 12.dp))

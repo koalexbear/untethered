@@ -7,21 +7,22 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -163,100 +164,37 @@ internal fun CallControls(chat: ChatModel) {
                 call.visibleCameras(false)
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-            Row {
-                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
-                    Text("${call.status} · ${call.channel.name}", maxLines = 1)
-                }
-                TextButton(onClick = call::end) { Text("Hang up") }
+        CallBar(call) { expanded = true }
+        if (expanded && call.live) {
+            val hasCamera = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+            val canSwitch = remember(call.cameraOn) {
+                call.cameraOn && runCatching {
+                    context.getSystemService(android.hardware.camera2.CameraManager::class.java).cameraIdList.size > 1
+                }.getOrDefault(false)
             }
-            if (expanded && call.live) {
-                if (call.controlError.isNotEmpty()) Text(call.controlError)
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    if (!call.pushToTalk)
-                        TextButton(onClick = { call.audio(mute = !call.muted) }) {
-                            Text(if (call.muted) "Unmute" else "Mute")
-                        }
-                    else
-                        Box(
-                            Modifier.pointerInput(call, call.deafened) {
-                                    detectTapGestures(
-                                        onPress = {
-                                            call.pressToTalk(true)
-                                            try {
-                                                tryAwaitRelease()
-                                            } finally {
-                                                call.pressToTalk(false)
-                                            }
-                                        }
-                                    )
-                                }
-                                .padding(12.dp)
-                        ) {
-                            Text("Hold to talk")
-                        }
-                    TextButton(onClick = { call.toggleTalkMode() }) {
-                        Text(if (call.pushToTalk) "Use open mic" else "Use hold to talk")
-                    }
-                    TextButton(onClick = { call.audio(deafen = !call.deafened) }) {
-                        Text(if (call.deafened) "Undeafen" else "Deafen")
-                    }
-                    TextButton(onClick = { routing = !routing }) { Text("Audio route") }
+            fun camera() {
+                if (call.cameraOn) call.camera(false)
+                else if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+                    call.camera(true)
+                else {
+                    cameraRequest = call.token
+                    cameraPermission.launch(Manifest.permission.CAMERA)
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    TextButton(
-                        enabled = !call.sharePending && requestedProjection == null,
-                        onClick = { if (call.sharing) call.screen(null) else settings = true },
-                    ) {
-                        Text(if (call.sharing) "Stop sharing" else "Share screen")
-                    }
-                    if (call.localMarks != null)
-                        TextButton(onClick = { preview = call.localMarks?.sid }) {
-                            Text("Your share")
-                        }
-                    TextButton(onClick = { details = !details }) { Text("Call details") }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    if (
-                        context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
-                    ) {
-                        TextButton(
-                            enabled = !call.cameraBusy,
-                            onClick = {
-                                if (call.cameraOn) call.camera(false)
-                                else if (
-                                    context.checkSelfPermission(Manifest.permission.CAMERA) ==
-                                        PackageManager.PERMISSION_GRANTED
-                                )
-                                    call.camera(true)
-                                else {
-                                    cameraRequest = call.token
-                                    cameraPermission.launch(Manifest.permission.CAMERA)
-                                }
-                            },
-                        ) {
-                            Text(if (call.cameraOn) "Turn camera off" else "Turn camera on")
-                        }
-                        val canSwitch =
-                            remember(call.cameraOn) {
-                                call.cameraOn &&
-                                    runCatching {
-                                            context
-                                                .getSystemService(
-                                                    android.hardware.camera2.CameraManager::class
-                                                        .java
-                                                )
-                                                .cameraIdList
-                                                .size > 1
-                                        }
-                                        .getOrDefault(false)
-                            }
-                        if (canSwitch)
-                            TextButton(onClick = call::flipCamera) { Text("Switch camera") }
-                    }
-                    TextButton(onClick = { participants = !participants }) {
-                        Text("People · ${call.people.size+1}")
-                    }
+            }
+            CallPanel(
+                call, close = { expanded = false; participants = false; routing = false; preview = null },
+                camera = if (hasCamera) ::camera else null, canSwitch = canSwitch,
+                shareEnabled = !call.sharePending && requestedProjection == null,
+                share = { if (call.sharing) call.screen(null) else settings = true },
+                preview = { preview = call.localMarks?.sid },
+                peopleOpen = participants, people = { participants = !participants },
+                routesOpen = routing, routes = { routing = !routing },
+            ) {
+                ActionButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth(), active = details) {
+                    Icon(Icons.Default.Info, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Text("Call details", Modifier.weight(1f))
+                    Icon(if (details) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
                 }
                 if (settings)
                     ShareSettings(call.shareQuality, { settings = false }) { quality, audio ->
@@ -277,7 +215,6 @@ internal fun CallControls(chat: ChatModel) {
                                 " · ${call.shareQuality.label} · ${if(call.playbackAudio) "Playback audio included" else "Video only"}"
                             else ""
                     )
-                if (participants) CallPeople(call)
                 val localSheet = call.localMarks
                 val room = call.media
                 val localVideo =
@@ -299,37 +236,10 @@ internal fun CallControls(chat: ChatModel) {
                     ) {
                         preview = null
                     }
-                if (routing) {
-                    val bluetooth =
-                        rememberLauncherForActivityResult(
-                            ActivityResultContracts.RequestPermission()
-                        ) {}
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        for (route in call.routes) TextButton(
-                            onClick = {
-                                call.selectRoute(route)
-                                routing = false
-                            }
-                        ) {
-                            Text(if (call.route == route) "✓ $route" else route)
-                        }
-                        if (
-                            Build.VERSION.SDK_INT >= 31 &&
-                                context.checkSelfPermission(
-                                    Manifest.permission.BLUETOOTH_CONNECT
-                                ) != PackageManager.PERMISSION_GRANTED
-                        )
-                            TextButton(
-                                onClick = {
-                                    bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
-                                }
-                            ) {
-                                Text("Allow Bluetooth")
-                            }
-                    }
-                }
                 for (screen in call.screens) {
-                    TextButton(
+                    ActionButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        active = call.watching == screen.sid,
                         onClick = {
                             call.watch(if (call.watching == screen.sid) null else screen.sid)
                         }
@@ -387,12 +297,12 @@ internal fun CallControls(chat: ChatModel) {
                 Column {
                     Button(onClick = { begin(incoming, offer) }) { Text("Answer") }
                     if (offer.video)
-                        TextButton(onClick = { begin(incoming, offer, true) }) {
+                        ActionButton(onClick = { begin(incoming, offer, true) }) {
                             Text("Answer with video")
                         }
                 }
             },
-            dismissButton = { TextButton(onClick = controller::decline) { Text("Decline") } },
+            dismissButton = { ActionButton(onClick = controller::decline, destructive = true) { Text("Decline") } },
         )
     } else if (
         selected != null &&
@@ -401,8 +311,10 @@ internal fun CallControls(chat: ChatModel) {
             chat.threadRoot == null &&
             selected.encryption == EncryptionState.ENCRYPTED
     ) {
-        Row {
-            TextButton(onClick = { begin(selected, null) }) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).height(IntrinsicSize.Min)) {
+            ActionButton(onClick = { begin(selected, null) }, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Icon(Icons.Default.Call, null, Modifier.size(19.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     when {
                         selected.hasCall -> "Join voice"
@@ -413,9 +325,28 @@ internal fun CallControls(chat: ChatModel) {
                 )
             }
             if (selected.direct && !selected.hasCall)
-                TextButton(onClick = { begin(selected, null, true) }) { Text("Start video call") }
+                ActionButton(onClick = { begin(selected, null, true) }, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Icon(painterResource(R.drawable.ic_camera), null, Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Start video call")
+                }
         }
     }
+}
+
+@Composable
+internal fun AudioRoutes(call: AndroidCall, close: () -> Unit) {
+    val context = LocalContext.current
+    val bluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    for (route in call.routes) {
+        ActionButton(onClick = { call.selectRoute(route); close() }, modifier = Modifier.fillMaxWidth(),
+            active = call.route == route) {
+            Text(if (call.route == route) "✓ $route" else route)
+        }
+    }
+    if (Build.VERSION.SDK_INT >= 31 &&
+        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+        ActionButton(onClick = { bluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT) }) { Text("Allow Bluetooth") }
 }
 
 @Composable
@@ -432,16 +363,19 @@ private fun ShareSettings(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Capture quality")
-                for (option in ShareQuality.entries) TextButton(onClick = { quality = option }) {
+                for (option in ShareQuality.entries) ActionButton(onClick = { quality = option },
+                    modifier = Modifier.fillMaxWidth(), active = quality == option) {
                     Text((if (quality == option) "✓ " else "") + option.label)
                 }
                 if (Build.VERSION.SDK_INT >= 29) {
                     Row(
-                        Modifier.toggleable(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
                             value = audio,
                             role = Role.Checkbox,
                             onValueChange = { audio = it },
-                        )
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Checkbox(audio, null)
                         Text("Include device playback audio")
@@ -455,14 +389,15 @@ private fun ShareSettings(
         confirmButton = {
             Button(onClick = { choose(quality, audio) }) { Text("Choose what to share") }
         },
-        dismissButton = { TextButton(onClick = close) { Text("Cancel") } },
+        dismissButton = { ActionButton(onClick = close) { Text("Cancel") } },
     )
 }
 
 @Composable
-private fun CallPeople(call: AndroidCall) {
+internal fun CallPeople(call: AndroidCall) {
     val room = call.media ?: return
     LazyColumn(Modifier.heightIn(max = 220.dp)) {
+        if (call.people.isEmpty() && !call.cameraOn) item { Text("You’re the only one here.", Modifier.padding(12.dp), color = Muted) }
         if (call.cameraOn)
             item(key = "local-camera") {
                 val track =
@@ -475,8 +410,8 @@ private fun CallPeople(call: AndroidCall) {
             }
         items(call.people, key = { it.identity }) { peer ->
             Text(peer.identity + if (peer.speaking) " · Speaking" else "")
-            Row {
-                TextButton(onClick = { call.toggleRemoteCamera(peer.identity) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ActionButton(onClick = { call.toggleRemoteCamera(peer.identity) }) {
                     Text(if (call.showsCamera(peer.identity)) "Hide video" else "Show video")
                 }
                 Text("Volume ${(call.volume(peer.identity)*100).toInt()}%")

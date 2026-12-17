@@ -14,6 +14,10 @@
 
 ## Milestones
 
+**`0.1-dev.16` · Destinations and call controls:** On an API 36.1 emulator, a disposable Synapse account had both a DM with Alex and a room called Alex in The Workshop. Sharing a PNG to each opened the correct draft without sending. The space picker and forwarding sheet also distinguished them. Forwarding an encrypted message to the unencrypted Alex room required approval; Synapse then recorded one message in that room and none in the DM.
+
+In a single-participant encrypted voice channel on local LiveKit, the compact bar muted and unmuted, the expanded panel toggled deafen, hold-to-talk, camera and the participant preview, and minimizing returned to chat before hang-up. Checked the route, share-quality and connection controls, light and dark themes, landscape and 150% text. This checked the controls, not remote audio or video.
+
 **`0.1-dev.15` · Yapwing and sticker previews:** On the API 36.1 emulator, installing over `0.1-dev.14` kept the verified account, Matrix device list, room history and unsent draft. The launcher and Rooms showed the new bird. With a disposable Synapse account and an 18-image pack, one hold moved across three stickers, including a playing animated WebP, without moving the grid. Neither releasing in place nor releasing after sliding sent an event. A separate tap posted exactly one `m.sticker`. The picker also kept its filter through rotation.
 
 **`0.1-dev.14` follow-up:** Android now supports cold incoming-call notifications, direct notification replies, video invitations and answers, hold-to-talk, and picture-in-picture. On the API 36.1 emulator, native Linux rang a killed app through Synapse and ntfy; Decline and Answer both worked. Linux decrypted a reply sent from the notification, linked to the original event. Starting a video call published a GCM camera. The call server reported microphone mute → unmute → mute across press and release; a live Linux screen share remained visible in Android PiP over Home.

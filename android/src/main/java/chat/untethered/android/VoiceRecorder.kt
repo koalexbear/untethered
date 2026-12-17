@@ -100,5 +100,5 @@ private class Recording(val context: Context) {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
             else permission.launch(Manifest.permission.RECORD_AUDIO)
         }) { Text("Record") }
-    }, dismissButton = { TextButton(onClick = ::cancel) { Text("Discard") } })
+    }, dismissButton = { ActionButton(onClick = ::cancel, destructive = true) { Text("Discard") } })
 }
