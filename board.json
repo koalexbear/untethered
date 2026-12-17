@@ -10,9 +10,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Yapwing Android preview: branding, sticker browsing, distinct share targets and visible call and chat actions",
-   "updated": "2026-12-17T16:45:44Z",
+   "updated": "2026-12-17T17:12:16Z",
    "worktree": ".opencode/worktrees/android-yapwing"
   },
   "arch-linux-ci": {
