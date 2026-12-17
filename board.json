@@ -1,5 +1,20 @@
 {
  "claims": {
+  "android-yapwing": {
+   "branch": "android-yapwing",
+   "claimed": "2026-12-17T16:24:34Z",
+   "notes": [],
+   "owner": "android-yapwing",
+   "paths": [
+    "android",
+    "docs/android-roadmap.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Yapwing Android preview: launcher and in-app branding, touch sticker browsing",
+   "updated": "2026-12-17T16:24:34Z",
+   "worktree": ".opencode/worktrees/android-yapwing"
+  },
   "arch-linux-ci": {
    "branch": "codex/arch-linux-ci",
    "claimed": "2026-12-08T20:14:26Z",
