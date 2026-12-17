@@ -48,8 +48,8 @@ class VoiceService : Service() {
             )
         val notice =
             Notification.Builder(this, channel)
-                .setSmallIcon(android.R.drawable.sym_call_outgoing)
-                .setContentTitle("Yapwing voice call")
+                .setSmallIcon(R.drawable.yapwing)
+                .setContentTitle("${getString(R.string.app_name)} voice call")
                 .setOngoing(true)
                 .setCategory(Notification.CATEGORY_CALL)
                 .setContentIntent(open)
@@ -110,8 +110,8 @@ class VoiceService : Service() {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
             return Notification.Builder(app, channel)
-                .setSmallIcon(android.R.drawable.ic_menu_share)
-                .setContentTitle("Yapwing is sharing your screen")
+                .setSmallIcon(R.drawable.yapwing)
+                .setContentTitle("${app.getString(R.string.app_name)} is sharing your screen")
                 .setOngoing(true)
                 .addAction(Notification.Action.Builder(null, "Stop sharing", stop).build())
                 .build()

@@ -1,8 +1,8 @@
-# Android roadmap: parity with desktop Untethered
+# Android roadmap: parity with desktop Yapwing
 
 **Current branch:** daily chat, navigation, media and account settings have landed on the Android development branch. The milestone rows below distinguish verified behavior from remaining checks.
 
-**Baseline, 2026-12-04:** Android preview `0.1-dev.6` (`62e9a30`) against desktop `main` at `4411dfa`. Use Linux as the reference where desktop platforms differ, especially for calls. The target is the same things a person can do with the same Matrix account, with Untethered’s desktop look and a layout built for touch. The [desktop roadmap](../ROADMAP.md) remains the reference for desktop work; this one tracks Android.
+**Baseline, 2026-12-04:** Android preview `0.1-dev.6` (`62e9a30`) against desktop `main` at `4411dfa`. Use Linux as the reference where desktop platforms differ, especially for calls. The target is the same things a person can do with the same Matrix account, with Yapwing’s desktop look and a layout built for touch. The [desktop roadmap](../ROADMAP.md) remains the reference for desktop work; this one tracks Android.
 
 ## Baseline before AND-01
 
@@ -13,6 +13,8 @@
 - **Performance:** The optimized Pixel preview measured 7–8 ms at the 95th percentile in controlled room-list and conversation scrolls. A history test recorded zero missed deadlines across 1,055 frames. Keep these as comparison runs, not a promise for every account or phone. See the [Android guide and QA commands](android.md).
 
 ## Milestones
+
+**`0.1-dev.15` · Yapwing and sticker previews:** On the API 36.1 emulator, installing over `0.1-dev.14` kept the verified account, Matrix device list, room history and unsent draft. The launcher and Rooms showed the new bird. With a disposable Synapse account and an 18-image pack, one hold moved across three stickers, including a playing animated WebP, without moving the grid. Neither releasing in place nor releasing after sliding sent an event. A separate tap posted exactly one `m.sticker`. The picker also kept its filter through rotation.
 
 **`0.1-dev.14` follow-up:** Android now supports cold incoming-call notifications, direct notification replies, video invitations and answers, hold-to-talk, and picture-in-picture. On the API 36.1 emulator, native Linux rang a killed app through Synapse and ntfy; Decline and Answer both worked. Linux decrypted a reply sent from the notification, linked to the original event. Starting a video call published a GCM camera. The call server reported microphone mute → unmute → mute across press and release; a live Linux screen share remained visible in Android PiP over Home.
 

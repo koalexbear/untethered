@@ -1,0 +1,15 @@
+<!-- The swift from packaging/linux/yapwing.svg. Keep the eye and bubble transparent
+     so the same silhouette works for themed icons and notification masks. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="128" android:viewportHeight="128">
+    <path
+        android:fillColor="@color/yapwing_navy"
+        android:fillType="evenOdd"
+        android:pathData="M22 30c31 3 53 13 63 26 6-7 16-9 22-2l8 5-9 4c-4 3-4 12-9 20-6 10-17 14-29 13l-12 8 2-12c-12 6-26 8-38 8 12-6 23-13 30-20-17-2-29-8-38-16 17 4 33 4 47-1-12-13-25-23-37-33z
+            M70 74c-9 0-15 4-15 10 0 3 2 6 6 7l-1 7 9-6h7c8 0 13-4 13-9s-5-9-13-9z
+            M96 57a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z
+            M61.9 83a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0z
+            M69.9 83a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0z
+            M77.9 83a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0z" />
+</vector>

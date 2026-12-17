@@ -74,7 +74,7 @@ internal fun ProfileArt(chat: ChatModel, user: String, avatar: String?, editable
         val image by
             produceState<AnimatedImageDrawable?>(null, avatar) {
                 try {
-                    value = service.animatedAvatar(avatar)
+                    value = service.smallImage(avatar, 160) as? AnimatedImageDrawable
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {}

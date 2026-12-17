@@ -123,9 +123,9 @@ internal object PushActions {
         )
         val notice =
             Notification.Builder(c, RINGS)
-                .setSmallIcon(android.R.drawable.sym_call_incoming)
+                .setSmallIcon(R.drawable.yapwing)
                 .setContentTitle(if (ring.video) "Incoming video call" else "Incoming voice call")
-                .setContentText("Yapwing")
+                .setContentText(c.getString(R.string.app_name))
                 .setContentIntent(open(false))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setCategory(Notification.CATEGORY_CALL)
@@ -364,8 +364,8 @@ class PushEventWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                             rid,
                             1,
                             Notification.Builder(app, "messages")
-                                .setSmallIcon(android.R.drawable.stat_notify_chat)
-                                .setContentTitle("Yapwing")
+                                .setSmallIcon(R.drawable.yapwing)
+                                .setContentTitle(app.getString(R.string.app_name))
                                 .setContentText(
                                     "Reply not confirmed. Open the conversation to check."
                                 )

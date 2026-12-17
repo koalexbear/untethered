@@ -1,4 +1,4 @@
-"""Measure Android frame deadlines while scrolling the currently open Untethered list.
+"""Measure Android frame deadlines while scrolling the currently open Yapwing list.
 
 Open a scrollable room list or conversation first. Use the same device, screen,
 content and starting position when comparing APKs. Does not read message text.

@@ -733,7 +733,12 @@ internal class AndroidCall(
         val mic =
             participant.getTrackPublication(Track.Source.MICROPHONE)?.track as? LocalAudioTrack
         val screen = participant.getTrackPublication(Track.Source.SCREEN_SHARE)?.track
-        val capture = ScreenAudioCapturer.createFromScreenShareTrack(screen)
+        val capture = try {
+            ScreenAudioCapturer.createFromScreenShareTrack(screen)
+        } catch (_: SecurityException) {
+            // Recording permission may have changed while the projection picker was open.
+            null
+        }
         if (mic == null || capture == null) {
             capture?.releaseAudioResources()
             controlError = "Sharing video only: playback audio is unavailable."
@@ -756,7 +761,7 @@ internal class AndroidCall(
                     bytesRead: Int,
                     captureTimeNs: Long,
                 ): BufferResponse? {
-                    val response =
+                    val response = try {
                         capture.onBufferRequest(
                             originalBuffer,
                             audioFormat,
@@ -765,6 +770,10 @@ internal class AndroidCall(
                             bytesRead,
                             captureTimeNs,
                         )
+                    } catch (_: SecurityException) {
+                        // AudioRecord can also reject the first read. Use the video-only fallback below.
+                        null
+                    }
                     if (response != null) {
                         missed = 0
                         if (!confirmed) {

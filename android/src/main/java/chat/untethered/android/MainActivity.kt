@@ -25,6 +25,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -128,7 +130,7 @@ class MainActivity : ComponentActivity() {
             UnifiedPush.saveDistributor(this, distributor)
             chat.account.pushVault.write("$id-push-off", null)
             chat.account.pushVault.write("$id-push-status", "Waiting for the distributor’s endpoint…")
-            UnifiedPush.register(this, id, "Yapwing messages")
+            UnifiedPush.register(this, id, "${getString(R.string.app_name)} messages")
         }
         when (choices.size) {
             0 -> chat.status = "Install a Matrix-compatible UnifiedPush distributor such as ntfy, then try again."
@@ -144,12 +146,16 @@ class MainActivity : ComponentActivity() {
     var passwordMode by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Accent, Rail)))
+    val navy = colorResource(R.color.yapwing_navy)
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(navy, Rail)))
         .verticalScroll(rememberScrollState()).padding(20.dp), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().background(Chat, RoundedCornerShape(16.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Kicker("UNTETHERED", BrandText)
-            Text("Welcome back", style = MaterialTheme.typography.headlineMedium, color = Strong, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                BrandLogo(52.dp)
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge,
+                    color = Strong, fontWeight = FontWeight.Bold)
+            }
             Text("Sign in to your Matrix account", color = Muted)
             OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), label = { Text("Homeserver") }, singleLine = true,
                 placeholder = { Text("matrix.org") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
@@ -163,7 +169,8 @@ class MainActivity : ComponentActivity() {
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 }
-                Button(modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Strong),
+                Button(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colorResource(R.color.yapwing_lime), contentColor = navy),
                     enabled = !chat.busy && server.isNotBlank() && (!passwordMode || (name.isNotBlank() && password.isNotEmpty())),
                     onClick = {
                         if (passwordMode) { chat.login(server, name, password); password = "" }
@@ -194,7 +201,7 @@ class MainActivity : ComponentActivity() {
     }
     Row(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Column { Kicker("UNTETHERED", BrandText); Text("Account", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Strong) }
+        Column { BrandLabel(); Text("Account", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Strong) }
         TextButton(onClick = { settings = false }) { Text("Rooms") }
     }
     LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

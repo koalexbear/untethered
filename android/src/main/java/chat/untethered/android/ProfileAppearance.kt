@@ -1,7 +1,7 @@
 package chat.untethered.android
 
 import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.util.LruCache
 import java.io.ByteArrayOutputStream
@@ -19,7 +19,7 @@ internal data class ExtraProfile(val bio: String, val banner: String?, val accen
 internal class ProfileAppearance(private val client: Client, private val packs: ImagePacks) {
     val me = client.userId()
     private val api = MatrixEndpoint(client)
-    private val avatarData =
+    private val imageData =
         object : LruCache<String, ByteArray>(6 * 1024 * 1024) {
             override fun sizeOf(key: String, value: ByteArray) = value.size.coerceAtLeast(64)
         }
@@ -146,15 +146,15 @@ internal class ProfileAppearance(private val client: Client, private val packs: 
     }
 
     /**
-     * Profile cards can animate small authenticated avatars. Cap the transfer even when the server
+     * Profile cards and held stickers can animate small authenticated images. Cap the transfer even when the server
      * omits Content-Length, and keep only compressed data in cache.
      */
-    suspend fun animatedAvatar(url: String): AnimatedImageDrawable? = matrixIo {
+    suspend fun smallImage(url: String, maxPixels: Int): Drawable? = matrixIo {
         val mxc = Uri.parse(url)
         if (mxc.scheme != "mxc" || mxc.authority == null || mxc.pathSegments.size != 1)
             return@matrixIo null
         val bytes =
-            avatarData.get(url)
+            imageData.get(url)
                 ?: run {
                     val session = client.session()
                     val base = Uri.parse(session.homeserverUrl)
@@ -193,7 +193,7 @@ internal class ProfileAppearance(private val client: Client, private val packs: 
                                 out.write(buffer, 0, n)
                             }
                         }
-                        out.toByteArray().also { avatarData.put(url, it) }
+                        out.toByteArray().also { imageData.put(url, it) }
                     } finally {
                         conn.disconnect()
                     }
@@ -202,12 +202,12 @@ internal class ProfileAppearance(private val client: Client, private val packs: 
             decoder,
             info,
             _ ->
-            val ratio = (160.0 / maxOf(info.size.width, info.size.height)).coerceAtMost(1.0)
+            val ratio = (maxPixels.toDouble() / maxOf(info.size.width, info.size.height)).coerceAtMost(1.0)
             decoder.setTargetSize(
                 (info.size.width * ratio).toInt().coerceAtLeast(1),
                 (info.size.height * ratio).toInt().coerceAtLeast(1),
             )
-        } as? AnimatedImageDrawable
+        }
     }
 
     companion object {

@@ -1,0 +1,3 @@
+<!-- Adaptive icons add 18dp on each side of the visible 72dp square for motion. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/yapwing" android:inset="16.667%" />

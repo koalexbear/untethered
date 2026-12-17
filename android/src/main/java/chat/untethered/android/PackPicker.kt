@@ -4,28 +4,61 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun PackThumbnail(chat: ChatModel, url: String, description: String?, modifier: Modifier) {
-    val bitmap by
-        produceState(chat.cachedAvatar(url), chat.user, url) {
-            value = chat.cachedAvatar(url) ?: chat.avatar(url)
+    key(chat.user, url) {
+        val bitmap by produceState(chat.cachedAvatar(url)) {
+            if (value == null) value = chat.avatar(url)
         }
-    bitmap?.let { Image(it.asImageBitmap(), description, modifier) } ?: Spacer(modifier)
+        bitmap?.let { Image(it.asImageBitmap(), description, modifier) } ?: Spacer(modifier)
+    }
+}
+
+private enum class PickerTab { Emoji, Stickers, Manage }
+
+@Composable
+private fun PickerTabs(tab: PickerTab?, enabled: Boolean, change: (PickerTab) -> Unit, close: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (tab == null) {
+            Text("Manage image packs", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        } else {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                for (option in PickerTab.entries) {
+                    val active = option == tab
+                    TextButton(
+                        modifier = Modifier.semantics { selected = active },
+                        enabled = enabled,
+                        colors = if (active) ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White)
+                            else ButtonDefaults.textButtonColors(),
+                        onClick = { change(option) },
+                    ) { Text(option.name) }
+                }
+            }
+        }
+        IconButton(enabled = enabled, onClick = close) { Icon(Icons.Default.Close, "Done") }
+    }
 }
 
 @Composable
@@ -41,9 +74,9 @@ internal fun PackPicker(
     var packs by remember { mutableStateOf(emptyList<ImagePack>()) }
     var selected by remember { mutableStateOf<PackId?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
-    var edit by rememberSaveable { mutableStateOf(choose == null) }
-    var stickers by rememberSaveable { mutableStateOf(false) }
-    val catalog = if (!edit && !stickers && unicode != null) unicodeEmoji() else emptyList()
+    var tab by rememberSaveable { mutableStateOf(if (choose == null) PickerTab.Manage else PickerTab.Emoji) }
+    val edit = tab == PickerTab.Manage
+    val catalog = if (tab == PickerTab.Emoji && unicode != null) unicodeEmoji() else emptyList()
     val matchesUnicode = remember(catalog,search) { catalog.filter { it.matches(search.trim()) }.chunked(5) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -70,124 +103,98 @@ internal fun PackPicker(
         }
         return
     }
-    AlertDialog(
-        onDismissRequest = { if (!busy) close() },
-        title = { Text(if (edit) "Manage image packs" else "Emoji and stickers") },
-        text = {
-            LazyColumn(
-                Modifier.heightIn(max = 500.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (choose != null)
-                    item {
-                        Row {
-                            for (tab in listOf("Emoji", "Stickers", "Manage")) TextButton(
-                                enabled = !busy,
-                                onClick = {
-                                    edit = tab == "Manage"
-                                    stickers = tab == "Stickers"
-                                    selected = null
-                                },
-                            ) {
-                                Text(tab)
-                            }
-                        }
+    fun sendSticker(image: PackImage) {
+        if (room == null || busy) return
+        busy = true
+        error = ""
+        scope.launch {
+            try {
+                service.sticker(room.id, image, chat.threadRoot, chat.draft.reply)
+                close()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = "Couldn’t send the sticker. Tap it to try again."
+            } finally {
+                busy = false
+            }
+        }
+    }
+    var preview by remember(tab, search, selected) { mutableStateOf<PackImage?>(null) }
+    Dialog(onDismissRequest = { if (!busy) close() }) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = Side) {
+            // Keep the tabs in place when packs arrive or the search narrows.
+            Column(Modifier.fillMaxWidth().height(560.dp).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The preview takes over the controls, never the grid under the finger.
+                Box {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PickerTabs(if (choose == null) null else tab, !busy, change = {
+                            tab = it
+                            selected = null
+                            if (loaded) error = ""
+                        }, close = close)
+                        OutlinedTextField(search, { search = it; selected = null }, Modifier.fillMaxWidth(),
+                            singleLine = true, label = { Text("Find shortcode") })
+                        if (tab == PickerTab.Stickers)
+                            Text("Tap to send · Hold and slide to preview",
+                                style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
-                if (error.isNotBlank())
-                    item {
-                        Text(error)
-                        TextButton(
-                            onClick = {
-                                error = ""
-                                revision++
-                            }
-                        ) {
-                            Text("Retry")
-                        }
-                    }
-                if (!loaded && error.isBlank()) item { LinearProgressIndicator() }
-                item {
-                    OutlinedTextField(
-                        search,
-                        { search = it },
-                        singleLine = true,
-                        label = { Text("Find shortcode") },
-                    )
+                    preview?.let { StickerPreview(chat, it, Modifier.matchParentSize()) }
                 }
-                for (p in packs) {
-                    val matches =
-                        p.items.filter {
-                            it.code.contains(search, true) &&
-                                (edit || if (stickers) it.sticker else it.emoji)
-                        }
-                    if (matches.isEmpty() && (!edit || !p.editable)) continue
-                    item {
-                        TextButton(onClick = { selected = if (selected == p.id) null else p.id }) {
-                            Text(p.name + if (p.id.key.isEmpty()) "" else " · ${p.id.key}")
-                        }
-                    }
-                    if (selected != null && selected != p.id) continue
-                    if (edit && p.editable)
+                if (error.isNotBlank()) {
+                    Text(error)
+                    if (!loaded) TextButton(onClick = { error = ""; revision++ }) { Text("Retry") }
+                }
+                if ((!loaded && error.isBlank()) || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (tab == PickerTab.Stickers) {
+                    if (loaded) StickerGrid(chat, packs, search, selected, !busy,
+                        select = { selected = it }, preview = { preview = it }, send = ::sendSticker)
+                } else LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (p in packs) {
+                        val matches = p.items.filter { it.code.contains(search, true) && (edit || it.emoji) }
+                        if (matches.isEmpty() && (!edit || !p.editable)) continue
                         item {
-                            TextButton(
-                                onClick = {
-                                    old = null
-                                    editing = p
-                                }
-                            ) {
+                            TextButton(onClick = { selected = if (selected == p.id) null else p.id }) {
+                                Text(p.name + if (p.id.key.isEmpty()) "" else " · ${p.id.key}")
+                            }
+                        }
+                        if (selected != null && selected != p.id) continue
+                        if (edit && p.editable) item {
+                            TextButton(onClick = { old = null; editing = p }) {
                                 Text("Add image to ${p.name}")
                             }
                         }
-                    items(matches) { image ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            PackThumbnail(chat, image.url, null, Modifier.size(36.dp))
-                            TextButton(
-                                enabled = !busy && (!edit || p.editable),
-                                onClick = {
+                        items(matches) { image ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                PackThumbnail(chat, image.url, null, Modifier.size(36.dp))
+                                TextButton(enabled = !edit || p.editable, onClick = {
                                     if (edit) {
                                         old = image
                                         editing = p
-                                    } else if (stickers && room != null) {
-                                        busy = true
-                                        scope.launch {
-                                            try {
-                                                service.sticker(
-                                                    room.id,
-                                                    image,
-                                                    chat.threadRoot,
-                                                    chat.draft.reply,
-                                                )
-                                                close()
-                                            } catch (e: CancellationException) {
-                                                throw e
-                                            } catch (_: Exception) {
-                                                error = "Couldn’t send the sticker."
-                                            } finally {
-                                                busy = false
-                                            }
-                                        }
                                     } else {
                                         choose?.invoke(image)
                                         close()
                                     }
-                                },
-                            ) {
-                                Text(":${image.code}:")
+                                }) { Text(":${image.code}:") }
+                            }
+                        }
+                    }
+                    if (matchesUnicode.isNotEmpty()) item { Kicker("UNICODE EMOJI") }
+                    items(matchesUnicode) { row ->
+                        Row {
+                            for (entry in row) {
+                                TextButton(onClick = { unicode?.invoke(entry.glyph); close() },
+                                    modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
+                                    Text(entry.glyph, Modifier.semantics { contentDescription = entry.name })
+                                }
                             }
                         }
                     }
                 }
-                if (matchesUnicode.isNotEmpty()) item { Kicker("UNICODE EMOJI") }
-                items(matchesUnicode) { row ->
-                    Row { row.forEach { entry ->
-                        TextButton(onClick = { unicode?.invoke(entry.glyph); close() }, modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(0.dp)) { Text(entry.glyph, modifier = Modifier.semantics { contentDescription = entry.name }) }
-                    } }
-                }
             }
-        },
-        confirmButton = { TextButton(enabled = !busy, onClick = close) { Text("Done") } },
-    )
+        }
+    }
 }
 
 @Composable

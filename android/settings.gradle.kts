@@ -16,4 +16,4 @@ dependencyResolutionManagement {
         }
     }
 }
-rootProject.name = "UntetheredAndroid"
+rootProject.name = "YapwingAndroid"

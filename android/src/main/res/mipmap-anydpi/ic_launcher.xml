@@ -1,0 +1,5 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/yapwing_lime" />
+    <foreground android:drawable="@drawable/yapwing_foreground" />
+    <monochrome android:drawable="@drawable/yapwing_foreground" />
+</adaptive-icon>

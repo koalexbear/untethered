@@ -64,10 +64,10 @@ class MatrixPush : PushService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // Do not display untrusted push text or wake the encrypted store for a preview.
         val notification = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setSmallIcon(R.drawable.yapwing)
             .setGroup(room)
             .addExtras(android.os.Bundle().apply { putString("event",event) })
-            .setContentTitle("Yapwing").setContentText("New activity in a room")
+            .setContentTitle(getString(R.string.app_name)).setContentText("New activity in a room")
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(open).setAutoCancel(true)
             .addAction(PushActions.reply(this, instance, room, event)).build()
@@ -129,7 +129,7 @@ class PushRegistration(context: Context, params: WorkerParameters) : CoroutineWo
                 val gateway = endpoint.buildUpon().path("/_matrix/push/v1/notify").clearQuery().fragment(null).build()
                 client.setPusher(PusherIdentifiers(desired, APP_ID),
                     PusherKind.Http(HttpPusherData(gateway.toString(), PushFormat.EVENT_ID_ONLY, null)),
-                    "Yapwing", "Android", null, "en", false)
+                    applicationContext.getString(R.string.app_name), "Android", null, "en", false)
             }
             if (old != null) client.deletePusher(PusherIdentifiers(old, APP_ID))
             if (account.profile == id) {

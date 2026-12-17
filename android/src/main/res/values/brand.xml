@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name" translatable="false">Yapwing</string>
+    <color name="yapwing_lime">#B9F343</color>
+    <color name="yapwing_navy">#14213C</color>
+</resources>

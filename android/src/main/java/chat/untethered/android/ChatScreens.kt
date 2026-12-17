@@ -28,7 +28,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
@@ -53,6 +55,15 @@ internal val chatColors: ColorScheme @Composable get() = (if (LocalPalette.curre
 
 @Composable internal fun Kicker(text: String, color: Color = Muted) {
     Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+}
+
+@Composable internal fun BrandLogo(size: Dp) {
+    Image(painterResource(R.drawable.yapwing), null,
+        Modifier.size(size).background(colorResource(R.color.yapwing_lime), RoundedCornerShape(20)))
+}
+
+@Composable internal fun BrandLabel() {
+    Kicker(stringResource(R.string.app_name).uppercase(), BrandText)
 }
 
 @Composable private fun Face(chat: ChatModel, name: String, url: String?, size: Dp, channel: Boolean = false) {
@@ -111,11 +122,14 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     BackHandler(searching) { searching = false; query = "" }
     Column(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.untethered), null, Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
-            Column(Modifier.weight(1f).clickable(onClickLabel = "Switch space") { picker = true }.padding(start = 12.dp)) {
-                Kicker("UNTETHERED", BrandText)
-                Text("Rooms", color = Strong, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                if (chat.places.any { it.space }) Text("Switch space ▾", color = BrandText, fontSize = 12.sp)
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Switch space") { picker = true },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BrandLogo(40.dp)
+                Column {
+                    BrandLabel()
+                    Text("Rooms", color = Strong, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    if (chat.places.any { it.space }) Text("Switch space ▾", color = BrandText, fontSize = 12.sp)
+                }
             }
             IconButton(onClick = { discover = true }) { Icon(Icons.Default.Add, "Find a conversation") }
             IconButton(onClick = { searching = !searching; query = "" }) {

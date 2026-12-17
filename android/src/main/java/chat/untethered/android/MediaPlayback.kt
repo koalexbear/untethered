@@ -47,6 +47,7 @@ import kotlinx.coroutines.*
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable internal fun MediaPlayback(reader: MediaReader, media: ReceivedMedia) {
     val context = LocalContext.current
     val owner = LocalView.current.findViewTreeLifecycleOwner()
