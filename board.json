@@ -10,9 +10,9 @@
     "docs/android-roadmap.md",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Show Android sender and message alerts and follow the live conversation on arrival",
-   "updated": "2026-12-17T17:53:35Z",
+   "updated": "2026-12-17T18:18:19Z",
    "worktree": ".opencode/worktrees/android-live"
   },
   "arch-linux-ci": {
