@@ -46,6 +46,7 @@
     "android/src/androidTest/java/chat/untethered/android/ReviewRegressionTest.kt",
     "android/src/main/java/chat/untethered/android/AndroidCall.kt",
     "android/src/main/java/chat/untethered/android/CallControls.kt",
+    "android/src/main/java/chat/untethered/android/CallPanel.kt",
     "android/src/main/java/chat/untethered/android/CallSignal.kt",
     "android/src/main/java/chat/untethered/android/ChatModel.kt",
     "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
@@ -85,7 +86,7 @@
    ],
    "status": "working",
    "title": "Resolve 11 cross-client findings and review the fixes",
-   "updated": "2026-12-19T16:11:30Z",
+   "updated": "2026-12-19T16:23:31Z",
    "worktree": ".opencode/worktrees/client-review-fixes"
   },
   "close-window-playback": {
