@@ -212,6 +212,8 @@ enum Msg {
     #[cfg(target_os = "linux")]
     JoinVoice,
     #[cfg(target_os = "linux")]
+    JoinGroupCall(String),
+    #[cfg(target_os = "linux")]
     TextVoice {
         room: String,
         join_only: bool,
@@ -1302,6 +1304,16 @@ impl App {
         Task::batch([task, self.sync_tray()])
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
+        #[cfg(any(target_os = "linux", windows))]
+        let was_open = self.window_open();
+        let task = self.handle_message(msg);
+        #[cfg(any(target_os = "linux", windows))]
+        self.discard_hidden_recording(was_open && !self.window_open());
+        #[cfg(target_arch = "wasm32")]
+        self.discard_hidden_recording(false);
+        task
+    }
+    fn handle_message(&mut self, msg: Msg) -> Task<Msg> {
         // These window-wide bindings also hear keys captured by a widget.
         // A field's menu gets them before the dialog or timeline beneath it.
         if let Some(field) = self.context_menu.text_field.upgrade() {
@@ -1374,6 +1386,10 @@ impl App {
                 event,
                 token,
             } if self.verified && self.matrix_id == user && self.live.list.contains_key(&room) => {
+                if self.selected != room && self.discussions.has_pending_work() {
+                    self.status = "Finish your thread reply before switching rooms.".into();
+                    return self.raise_from_notice(token);
+                }
                 let open = self.open_notice_room(room);
                 // Before raising: a window opened anew scrolls to it too.
                 let jump = self.jump(event);
@@ -1627,6 +1643,21 @@ impl App {
                 {
                     self.clear_ring();
                 }
+            }
+            #[cfg(target_os = "linux")]
+            Msg::JoinGroupCall(room)
+                if self.call.is_none()
+                    && self.inbox.ringing.is_none()
+                    && self.verified
+                    && self.connected
+                    && room == self.selected
+                    && self
+                        .live
+                        .list
+                        .get(&room)
+                        .is_some_and(|r| r.encrypted && r.group_dm()) =>
+            {
+                self.start_voice(room, desktop_call::Target::ActiveGroup);
             }
             #[cfg(target_os = "linux")]
             Msg::DialDm(video)
@@ -2572,6 +2603,7 @@ impl App {
         let task = Task::batch([
             snap,
             jump,
+            self.reveal_thread_reply(),
             self.schedule_inline(),
             self.keep_paging(),
             self.bound_history(),

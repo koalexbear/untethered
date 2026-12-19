@@ -2199,7 +2199,10 @@ impl App {
                         },
                     )
                 } else {
-                    ("Join call".to_owned(), Msg::DialDm(false))
+                    (
+                        "Join call".to_owned(),
+                        Msg::JoinGroupCall(self.selected.clone()),
+                    )
                 };
                 tools = tools.push(crate::qa_layout::tag(
                     "join-call",

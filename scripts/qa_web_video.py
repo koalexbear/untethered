@@ -97,6 +97,18 @@ def look(fixture, shots):
                                                                       "--autoplay-policy=no-user-gesture-required"])
         stack.callback(browser.close)
         page = browser.new_context(viewport=VIEWPORT).new_page()
+        # Hold the first playback response until the user has left the viewer.
+        # All other worker messages (including ordinary downloads) pass through.
+        page.add_init_script("""window.Worker = class extends Worker {
+            constructor(...args) {
+                super(...args);
+                this.addEventListener("message", e => {
+                    if (window.releasePlayback || !e.data?.json || !JSON.parse(e.data.json)?.Download?.play) return;
+                    e.stopImmediatePropagation();
+                    window.releasePlayback = () => this.dispatchEvent(new MessageEvent("message", {data: e.data}));
+                });
+            }
+        }""")
 
         def shot(name):
             data = page.screenshot()
@@ -130,6 +142,13 @@ def look(fixture, shots):
             const r = v.getBoundingClientRect();
             return {ready: v.readyState, time: v.currentTime, paused: v.paused, w: v.videoWidth,
                     left: r.left, top: r.top, width: r.width, height: r.height}; }"""
+        page.wait_for_function("typeof window.releasePlayback === 'function'", timeout=60000)
+        page.mouse.click(VIEWPORT["width"] - 34, 30)
+        at = until("poster after closing during download", poster, 10)
+        page.evaluate("window.releasePlayback()")
+        page.wait_for_timeout(1000)
+        assert page.evaluate(state) is None, "A late download played over chat"
+        page.mouse.click(*at)
         try:
             got = until("the page's player playing", lambda: (s := page.evaluate(state)) and s["ready"] >= 2
                         and s["time"] > 0.3 and s, 60)

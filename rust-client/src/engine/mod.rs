@@ -558,6 +558,14 @@ pub enum BrowserMethod {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub enum Event {
+    /// Local to the page: the worker already transferred these bytes.
+    #[cfg(target_arch = "wasm32")]
+    #[serde(skip)]
+    VideoDownloaded {
+        id: i64,
+        name: String,
+        bytes: std::sync::Arc<Vec<u8>>,
+    },
     Discussion {
         id: i64,
         result: Result<threads::Response, Failure>,
@@ -598,6 +606,7 @@ pub enum Event {
         room: String,
         event: String,
         time: i64,
+        thread: Option<String>,
     },
     /// The account's read receipt preference.
     ReadSharing(bool),
@@ -755,6 +764,9 @@ pub struct Alert {
     pub room: String,
     pub event_id: String,
     pub sender: String,
+    /// A thread reply is absent from the main conversation.
+    #[serde(default)]
+    pub thread_reply: bool,
     /// The message text, or an attachment's name or caption.
     pub body: String,
     pub sound: bool,
@@ -1890,8 +1902,15 @@ impl Engine {
             }
             Command::Locate { id, room, event } => {
                 self.job(id, move |client, _, events| async move {
-                    let time = messaging::locate(&client, &room, &event).await?;
-                    let _ = events.send(Event::Located { room, event, time }).await;
+                    let (time, thread) = messaging::locate(&client, &room, &event).await?;
+                    let _ = events
+                        .send(Event::Located {
+                            room,
+                            event,
+                            time,
+                            thread,
+                        })
+                        .await;
                     Ok(())
                 })
                 .await
@@ -2209,16 +2228,25 @@ impl Engine {
             #[cfg(any(target_os = "linux", windows))]
             Transfer::Fetch {
                 media,
-                destination,
+                mut file,
                 result,
             } => {
                 rt::spawn(async move {
-                    let fetched = match live {
-                        Some(client) => media::download(client, sources, media, destination)
-                            .await
-                            .is_ok(),
-                        None => false,
+                    let Some(client) = live else { return };
+                    let bytes = tokio::select! {
+                        biased;
+                        _ = result.closed() => return,
+                        bytes = media::whole_file(client, sources, &media) => bytes,
                     };
+                    let Ok(bytes) = bytes else { return };
+                    // The viewer owns the name. Writing only to the original
+                    // handle cannot recreate an unlinked file after a close.
+                    let fetched = rt::blocking(move || {
+                        use std::io::Write;
+                        file.write_all(&bytes).is_ok()
+                    })
+                    .await
+                    .unwrap_or(false);
                     let _ = result.send(fetched).await;
                 });
             }

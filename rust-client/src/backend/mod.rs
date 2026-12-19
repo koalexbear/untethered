@@ -38,7 +38,7 @@ pub enum Command {
     #[cfg(any(target_os = "linux", windows))]
     Fetch {
         media: crate::media::Media,
-        destination: std::path::PathBuf,
+        file: std::fs::File,
         result: Sender<bool>,
     },
 }

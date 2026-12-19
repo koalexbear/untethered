@@ -128,7 +128,9 @@ pub struct Post {
 }
 impl Post {
     pub fn quote(&self) -> Option<Quote> {
-        let mut chars = self.text().trim().chars();
+        let mut chars = crate::rich::preview(self.text(), self.formatted.as_deref())
+            .trim()
+            .chars();
         let mut excerpt: String = chars
             .by_ref()
             .take(72)

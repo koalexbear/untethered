@@ -227,18 +227,15 @@ async fn relay(
                         }
                     }
                     Some(FromWorker::Download { id, name, play }) => {
-                        let result = match bytes(&data) {
-                            Some(file) if play => {
-                                crate::web_files::show_video(&file, &name);
-                                Ok(())
-                            }
+                        let event = match bytes(&data) {
+                            Some(file) if play => Event::VideoDownloaded { id, name, bytes: file.into() },
                             Some(file) => {
                                 crate::web_files::save_bytes(&file, &name);
-                                Ok(())
+                                Event::Done { id, result: Ok(()) }
                             }
-                            None => Err(Failure::Failed),
+                            None => Event::Done { id, result: Err(Failure::Failed) },
                         };
-                        let _ = events.send(Event::Done { id, result }).await;
+                        let _ = events.send(event).await;
                     }
                     Some(FromWorker::Stopped(why)) => return Err(why),
                     #[cfg(debug_assertions)]

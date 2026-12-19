@@ -109,9 +109,28 @@ const INDEX: u16 = 2000;
 /// One message's fields that searches look at.
 struct Stored {
     found: Found,
+    spoiler: bool,
     /// Its `msgtype`, or `m.sticker`.
     kind: String,
     mentions: Vec<String>,
+}
+
+impl Stored {
+    /// Match the original text, then hide spoilers before sending excerpts
+    /// to the search window or mentions inbox.
+    fn preview(mut self) -> Found {
+        if self.spoiler {
+            self.found.body = "[Spoiler]".into();
+        }
+        self.found
+    }
+}
+
+fn spoiler(message: &MessageType) -> bool {
+    crate::rich::has_spoiler(
+        message.body(),
+        super::timeline::html_body(message).as_deref(),
+    )
 }
 
 /// What one event says, if it's a message: an original, or an edit of one.
@@ -122,6 +141,7 @@ enum Parsed {
         sender: String,
         time: i64,
         body: String,
+        spoiler: bool,
         mentions: Vec<String>,
     },
 }
@@ -133,7 +153,7 @@ fn parse(raw: &Raw<AnySyncTimelineEvent>, room: &str) -> Option<Parsed> {
         any.sender().to_string(),
         u64::from(any.origin_server_ts().0) as i64,
     );
-    let (body, kind, mentions) = match any {
+    let (body, kind, mentions, spoiler) = match any {
         AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(
             SyncMessageLikeEvent::Original(m),
         )) => {
@@ -143,6 +163,7 @@ fn parse(raw: &Raw<AnySyncTimelineEvent>, room: &str) -> Option<Parsed> {
                     sender,
                     time,
                     body: r.new_content.msgtype.body().to_owned(),
+                    spoiler: spoiler(&r.new_content.msgtype),
                     mentions: r
                         .new_content
                         .mentions
@@ -165,11 +186,16 @@ fn parse(raw: &Raw<AnySyncTimelineEvent>, room: &str) -> Option<Parsed> {
                 other => other.msgtype(),
             }
             .to_owned();
-            (m.content.body().to_owned(), kind, mentions)
+            (
+                m.content.body().to_owned(),
+                kind,
+                mentions,
+                spoiler(&m.content.msgtype),
+            )
         }
         AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::Sticker(
             SyncMessageLikeEvent::Original(s),
-        )) => (s.content.body, "m.sticker".to_owned(), Vec::new()),
+        )) => (s.content.body, "m.sticker".to_owned(), Vec::new(), false),
         _ => return None,
     };
     (!body.is_empty()).then(|| {
@@ -183,6 +209,7 @@ fn parse(raw: &Raw<AnySyncTimelineEvent>, room: &str) -> Option<Parsed> {
             },
             kind,
             mentions,
+            spoiler,
         })
     })
 }
@@ -203,15 +230,17 @@ fn assemble(events: impl IntoIterator<Item = Parsed>) -> Vec<Stored> {
                 time,
                 body,
                 mentions,
-            } => edits.push((target, sender, time, body, mentions)),
+                spoiler,
+            } => edits.push((target, sender, time, body, mentions, spoiler)),
         }
     }
     edits.sort_by_key(|(_, _, time, ..)| *time);
-    for (target, sender, _, body, mentions) in edits {
+    for (target, sender, _, body, mentions, spoiler) in edits {
         if let Some(original) = originals.get_mut(target.as_str())
             && original.found.sender == sender
         {
             original.found.body = body;
+            original.spoiler = spoiler;
             original.mentions = mentions;
         }
     }
@@ -498,7 +527,7 @@ pub async fn search_rooms(client: &Client, query: SearchQuery) -> Result<RoomsFo
     let mut found: Vec<Found> = found
         .into_iter()
         .filter(|s| seen.insert(s.found.event_id.clone()))
-        .map(|s| s.found)
+        .map(Stored::preview)
         .collect();
     more |= found.len() > LIMIT;
     found.truncate(LIMIT);
@@ -569,7 +598,7 @@ pub async fn mentions(client: &Client, rooms: &[String]) -> Result<Vec<Found>, F
                 .await?
                 .into_iter()
                 .filter(|s| s.found.sender != me && s.mentions.contains(&me))
-                .map(|s| s.found),
+                .map(Stored::preview),
         );
     }
     hits.sort_by_key(|f| std::cmp::Reverse(f.time));
@@ -618,7 +647,28 @@ mod tests {
             },
             kind: kind.into(),
             mentions: Vec::new(),
+            spoiler: false,
         }
+    }
+
+    #[test]
+    fn spoiler_edits_stay_searchable_but_are_hidden_in_previews() {
+        let body = "Secret ending";
+        let edit = Parsed::Edit {
+            target: "$1".try_into().unwrap(),
+            sender: "@a:h".into(),
+            time: 2,
+            body: body.into(),
+            mentions: vec![],
+            spoiler: spoiler(&MessageType::text_html(
+                body,
+                "<span data-mx-spoiler>Secret ending</span>",
+            )),
+        };
+        let mut results = assemble([Parsed::Message(stored("m.text", "before", "@a:h", 1)), edit]);
+        let result = results.pop().unwrap();
+        assert_eq!(result.found.body, body);
+        assert_eq!(result.preview().body, "[Spoiler]");
     }
 
     #[test]

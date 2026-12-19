@@ -159,6 +159,10 @@ fn reveal_at(y: f32, height: f32, view: f32) -> f32 {
 /// Scroll the timeline to a message's row (a jump, replies.rs). Does
 /// nothing if the row isn't there.
 pub fn reveal(timeline: Id, event: &str) -> Task<crate::Msg> {
+    reveal_row(timeline, event, true)
+}
+
+pub(crate) fn reveal_row(timeline: Id, event: &str, bottom_anchored: bool) -> Task<crate::Msg> {
     operate(Measure::new(
         timeline.clone(),
         Some(Id::from(format!("post-{event}"))),
@@ -173,7 +177,7 @@ pub fn reveal(timeline: Id, event: &str) -> Task<crate::Msg> {
             timeline.clone(),
             operation::AbsoluteOffset {
                 x: None,
-                y: Some((m.max - top).clamp(0., m.max)),
+                y: Some((if bottom_anchored { m.max - top } else { top }).clamp(0., m.max)),
             },
         )
     })

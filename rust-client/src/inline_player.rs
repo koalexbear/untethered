@@ -69,13 +69,12 @@ impl App {
             .tempfile_in(dir)
             .ok();
         let (writer, file) = file.map(|f| f.into_parts()).unzip();
-        let destination = file.as_ref().map(|f| f.to_path_buf());
         // Dropping the old one stops it and removes its file.
         self.inline_player = Some(InlinePlayer {
             room: self.selected.clone(),
             event,
             player: None,
-            failed: destination.is_none(),
+            failed: writer.is_none(),
             link: matches!(source, Source::Link(_)),
             download: None,
             epoch,
@@ -83,15 +82,12 @@ impl App {
             // It was just clicked: the pointer is over it.
             peek_until: Some(Instant::now() + PEEK),
         });
-        let Some(destination) = destination else {
+        let Some(writer) = writer else {
             return Task::none();
         };
         let media = match source {
             Source::Attachment(media) => media,
             Source::Link(url) => {
-                let Some(writer) = writer else {
-                    return Task::none();
-                };
                 let (task, handle) = Task::perform(fetch_link(url, writer), move |ok| {
                     Msg::InlineFetched(epoch, ok)
                 })
@@ -107,16 +103,22 @@ impl App {
             .commands
             .try_send(Command::Fetch {
                 media,
-                destination,
+                file: writer,
                 result: tx,
             })
             .is_err()
         {
             return Task::done(Msg::InlineFetched(epoch, false));
         }
-        Task::perform(async move { rx.recv().await.unwrap_or(false) }, move |ok| {
-            Msg::InlineFetched(epoch, ok)
-        })
+        let (task, handle) =
+            Task::perform(async move { rx.recv().await.unwrap_or(false) }, move |ok| {
+                Msg::InlineFetched(epoch, ok)
+            })
+            .abortable();
+        if let Some(player) = &mut self.inline_player {
+            player.download = Some(handle.abort_on_drop());
+        }
+        task
     }
 
     pub fn inline_fetched(&mut self, epoch: u64, ok: bool) {

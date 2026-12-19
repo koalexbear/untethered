@@ -577,6 +577,7 @@ mod tests {
             event_id: event.into(),
             sender: sender.into(),
             body: "hi".into(),
+            thread_reply: false,
             sound: !highlight,
             highlight,
         });

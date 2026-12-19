@@ -63,6 +63,13 @@ impl App {
         }
         self.matrix_id = user;
         if changed_account {
+            self.close_viewer();
+            #[cfg(any(target_os = "linux", windows))]
+            self.stop_inline();
+            #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
+            {
+                self.voice_recorder.current = None;
+            }
             self.image_editor = None;
             #[cfg(target_os = "linux")]
             {

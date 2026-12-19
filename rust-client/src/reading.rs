@@ -205,16 +205,47 @@ impl App {
             .values()
             .any(|p| matches!(p,Request::ReadState(r,_) if r==room))
     }
+    /// The timeline stays mounted beneath Iced's modal layers. A row inside
+    /// the scroll viewport can still be completely hidden by one of them.
+    pub(crate) fn conversation_visible(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.inbox.ringing.is_some()
+            || self.stage_shown() && !self.call.as_ref().is_some_and(|c| c.chat_docked)
+        {
+            return false;
+        }
+        !self.closing
+            && !self.account
+            && self.setup.is_none()
+            && self.search.is_none()
+            && self.mentions.is_none()
+            && self.reporting.is_none()
+            && self.invite_open.is_none()
+            && self.room_preview.is_none()
+            && self.explore.page.is_none()
+            && self.viewer.is_none()
+            && self.image_editor.is_none()
+            && !self.server_menu
+            && self.switcher.is_none()
+            && self.server_settings.page.is_none()
+            && self.forwarding.is_none()
+            && self.new_message.is_none()
+            && self.polling.is_none()
+            && self.names.form.is_none()
+            && self.rail.settings.is_none()
+            && self.presence.dialog.is_none()
+            && !self.shortcuts.open
+            && !self.context_menu.is_open()
+            && self.sdk_ui.profile.card.is_none()
+            && self.sdk_ui.recovery_key.is_none()
+            && self.sdk_ui.verification.is_none()
+    }
+
     pub fn auto_target(&self) -> Option<(&str, &str)> {
         if !self.logged_in
             || !self.verified
             || !self.connected
-            || self.closing
-            || self.account
-            || self.setup.is_some()
-            || self.mentions.is_some()
-            || self.search.is_some()
-            || self.reporting.is_some()
+            || !self.conversation_visible()
             || self.scrolled_away
             || self.writing_read(&self.selected)
         {

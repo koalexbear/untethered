@@ -123,6 +123,10 @@ impl Seeking {
             return Next::Wait;
         }
         let len = r.posts().len();
+        if r.end && self.locating {
+            // The target may be a thread reply, absent from every room page.
+            return Next::Wait;
+        }
         if r.end {
             return match self.ended {
                 Some((n, at)) if n == len && at.elapsed() >= SETTLE => Next::Missing(MISSING),
@@ -192,6 +196,7 @@ impl App {
     /// Stop a jump: its search, highlight or notice.
     pub fn end_jump(&mut self) {
         self.jumping = None;
+        self.discussions.clear_jump();
     }
 
     /// Jump to `id` in the open room: show it now if it's loaded, else
@@ -205,6 +210,7 @@ impl App {
     /// update (`continue_jump`), so a caller that returns its own task
     /// early uses [`App::jump`] instead.
     pub fn start_jump(&mut self, id: String) {
+        self.discussions.clear_jump();
         self.status.clear();
         let room = self.selected.clone();
         let Some(r) = self.live.list.get(&room) else {
@@ -239,10 +245,22 @@ impl App {
     }
 
     /// The engine found when the message was sent.
-    pub(crate) fn jump_located(&mut self, room: &str, event: &str, time: i64) {
+    pub(crate) fn jump_located(
+        &mut self,
+        room: &str,
+        event: &str,
+        time: i64,
+        thread: Option<String>,
+    ) {
         if let Some(s) = self.seeking_for(room, event) {
             s.locating = false;
             s.time = Some(time);
+            if let Some(root) = thread
+                && self.selected == room
+            {
+                self.end_jump();
+                self.jump_to_thread(root, event.to_owned());
+            }
         }
     }
 
@@ -615,6 +633,7 @@ mod tests {
             room: "!b:h".into(),
             event: "$20".into(),
             time: 20,
+            thread: None,
         });
         let Some(Stage::Seeking(s)) = stage(&app) else {
             panic!("still looking")
@@ -722,9 +741,25 @@ mod tests {
     }
 
     #[test]
+    fn locating_a_thread_reply_opens_its_panel_and_ignores_stale_lookups() {
+        let (mut app, rx) = opened(1..=4, true);
+        let _ = app.update(Msg::Jump("$reply".into()));
+        app.jump_located("!b:h", "$old", 2, Some("$other".into()));
+        assert!(app.discussions.panel.is_none());
+        app.jump_located("!b:h", "$reply", 2, Some("$1".into()));
+        assert!(app.jumping.is_none());
+        assert_eq!(
+            app.discussions.panel,
+            Some(crate::view::discussions::Panel::Replies("$1".into()))
+        );
+        assert!(sent(&rx).iter().any(|cmd| matches!(cmd, Command::Discussion { action: crate::engine::threads::Request::Replies { root, .. }, .. } if root == "$1")));
+    }
+
+    #[test]
     fn reaching_the_start_without_it_says_so() {
         let (mut app, rx) = opened(200..=300, false);
         let _ = app.update(Msg::Jump("$20".into()));
+        app.jump_located("!b:h", "$20", 20, None);
         assert!(page_done(&mut app));
         // The start seems reached, but the page's older posts aren't in yet.
         app.engine_event(snapshot("!b:h", 100..=300, true));
@@ -748,6 +783,7 @@ mod tests {
             room: "!b:h".into(),
             event: "$hidden".into(),
             time: 950,
+            thread: None,
         });
         let mut oldest = 900;
         for _ in 0..10 {

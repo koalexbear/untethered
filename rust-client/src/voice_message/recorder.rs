@@ -4,8 +4,7 @@
 //! sends it.
 //!
 //! During a call the button is off: the call has the microphone, and what
-//! you said for the message would go to the call too. A call joined while
-//! recording doesn't stop the recording; PulseAudio shares the device.
+//! you said for the message would go to the call too.
 use super::{Clip, capture::Capture};
 use crate::engine::{Command, Failure};
 use crate::{App, Msg, Request};
@@ -101,6 +100,28 @@ pub enum Mic {
 }
 
 impl App {
+    /// Run even on navigation paths that return a task immediately. In
+    /// particular a failed send (Ready) doesn't have a timer to cancel it.
+    pub(crate) fn discard_hidden_recording(&mut self, closed_window: bool) {
+        let Some(rec) = &self.voice_recorder.current else {
+            return;
+        };
+        #[cfg(target_os = "linux")]
+        let in_call = self.call.as_ref().is_some_and(|c| !c.cancel.is_closed());
+        #[cfg(not(target_os = "linux"))]
+        let in_call = false;
+        if !matches!(rec.stage, Stage::Sending { .. })
+            && (closed_window
+                || rec.room != self.selected
+                || !self.conversation_visible()
+                || in_call
+                || self.mic() == Mic::Hidden)
+        {
+            self.voice_recorder.current = None;
+            self.status = "Voice message discarded: you left the recorder.".into();
+        }
+    }
+
     pub(crate) fn voice_message(&mut self, input: Input) -> Task<Msg> {
         match input {
             Input::Record => return self.start_recording(),
@@ -142,7 +163,10 @@ impl App {
                     return refocus();
                 }
             }
-            Input::Send => return self.finish_recording(true),
+            Input::Send if self.recording_here().is_some() && self.conversation_visible() => {
+                return self.finish_recording(true);
+            }
+            Input::Send => {}
             Input::Finished(take, result) => {
                 let Some(rec) = self.recording_at(take) else {
                     return Task::none();
@@ -223,13 +247,20 @@ impl App {
                 Subscription::none()
             },
             // The editor is gone while the bar shows, so no field takes Enter.
-            iced::event::listen_with(|event, status, _| match event {
+            iced::event::listen_with(|event, status, window| match event {
                 iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
                     key: iced::keyboard::Key::Named(iced::keyboard::key::Named::Enter),
                     modifiers,
                     ..
                 }) if status == iced::event::Status::Ignored && !modifiers.shift() => {
-                    Some(Msg::VoiceMessage(Input::Send))
+                    let send = Msg::VoiceMessage(Input::Send);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    return Some(Msg::InWindow(window, Box::new(send)));
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        let _ = window;
+                        Some(send)
+                    }
                 }
                 _ => None,
             }),
@@ -284,6 +315,7 @@ impl App {
             return Task::none();
         }
         if self.voice_recorder.current.is_some()
+            || !self.conversation_visible()
             || self.mic() != Mic::On
             || !self.editor.text().trim().is_empty()
             || self
@@ -489,6 +521,20 @@ mod tests {
             },
         });
         take
+    }
+
+    #[test]
+    fn settings_discard_a_recording_even_while_the_encoder_is_finishing() {
+        let (mut app, commands) = app();
+        let take = finishing(&mut app, true);
+        let _ = app.update(Msg::Account);
+        assert!(app.voice_recorder.current.is_none());
+        let _ = app.update(Msg::VoiceMessage(Input::Send));
+        let _ = app.update(Msg::VoiceMessage(Input::Finished(take, Ok(clip(3000)))));
+        assert!(
+            !std::iter::from_fn(|| commands.try_recv().ok())
+                .any(|c| matches!(c, Command::SendVoice { .. }))
+        );
     }
 
     #[test]

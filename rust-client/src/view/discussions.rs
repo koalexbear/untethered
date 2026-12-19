@@ -17,7 +17,11 @@ use iced::{
     widget::{button, column, container, image, row, scrollable, text, text_editor, tooltip},
 };
 
+use crate::engine::rt::Instant;
 use std::collections::BTreeMap;
+
+const REPLIES: &str = "thread-replies";
+const MAX_JUMP_PAGES: u8 = 10;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Panel {
@@ -46,6 +50,7 @@ pub(crate) struct State {
     room: String,
     pub(crate) panel: Option<Panel>,
     waiting: Option<(i64, bool)>,
+    writing: bool,
     pins: Vec<Pin>,
     pub(crate) root: Option<Box<Message>>,
     pub(crate) messages: Vec<Message>,
@@ -58,9 +63,24 @@ pub(crate) struct State {
     upload: Option<async_channel::Sender<()>>,
     picker: Option<i64>,
     pub(crate) error: Option<&'static str>,
+    jump: Option<(String, u8)>,
+    highlighted: Option<(String, Instant)>,
 }
 
 impl State {
+    pub(crate) fn has_pending_work(&self) -> bool {
+        self.writing
+            || self.upload.is_some()
+            || self.picker.is_some()
+            || matches!(self.panel, Some(Panel::Replies(_)))
+                && (self.photo.is_some() || !self.draft.text().is_empty())
+    }
+
+    pub(crate) fn clear_jump(&mut self) {
+        self.jump = None;
+        self.highlighted = None;
+    }
+
     pub(crate) fn loading(&self) -> bool {
         self.waiting.is_some()
     }
@@ -71,7 +91,63 @@ impl State {
 }
 
 impl App {
-    fn shown_thread_messages(&self) -> impl Iterator<Item = &Message> {
+    pub(crate) fn jump_to_thread(&mut self, root: String, reply: String) {
+        let panel = Panel::Replies(root);
+        let state = &mut self.discussions;
+        if state.writing || state.upload.is_some() || state.picker.is_some() {
+            self.status = "Finish the current action before opening another reply.".into();
+            return;
+        }
+        if state.panel.as_ref() != Some(&panel) && state.has_pending_work() {
+            self.status = "Finish your thread draft before opening another thread.".into();
+            return;
+        }
+        // Supersede an old panel fetch. Its response is matched by request ID.
+        state.waiting = None;
+        self.discussion(Action::Open(panel.clone()));
+        if self.discussions.panel == Some(panel) {
+            self.discussions.jump = Some((reply, 1));
+        }
+    }
+
+    pub(crate) fn reveal_thread_reply(&mut self) -> iced::Task<Msg> {
+        let state = &mut self.discussions;
+        if state.loading()
+            || self.people
+            || state.room != self.selected
+            || self.search.is_some()
+            || self.mentions.is_some()
+            || self.account
+        {
+            return iced::Task::none();
+        }
+        let Some((event, pages)) = state.jump.take() else {
+            return iced::Task::none();
+        };
+        if state
+            .messages
+            .iter()
+            .any(|m| m.event_id.as_ref() == Some(&event))
+        {
+            state.highlighted = Some((event.clone(), Instant::now()));
+            return crate::search::bookmark::reveal_row(REPLIES.into(), &event, false);
+        }
+        if state.error.is_none() {
+            if state.before.is_some() && pages >= MAX_JUMP_PAGES {
+                state.error =
+                    Some("This reply may be further back. Load older replies to continue.");
+                state.jump = Some((event, 0));
+            } else if state.before.is_some() && self.logged_in && self.connected && self.verified {
+                state.jump = Some((event, pages + 1));
+                self.discussion(Action::More);
+            } else {
+                state.error = Some("Couldn’t find this reply in the thread.");
+            }
+        }
+        iced::Task::none()
+    }
+
+    pub(crate) fn shown_thread_messages(&self) -> impl Iterator<Item = &Message> {
         let state = &self.discussions;
         let shown = state.room == self.selected
             && !self.people
@@ -181,6 +257,7 @@ impl App {
         }
         match action {
             Action::Close => {
+                state.clear_jump();
                 state.panel = None;
                 state.picker = None;
                 state.emoji_search = None;
@@ -227,6 +304,7 @@ impl App {
         let more = matches!(action, Action::More);
         let pin = match action {
             Action::Open(panel) => {
+                state.clear_jump();
                 if state.panel.as_ref() != Some(&panel) {
                     state.messages.clear();
                     state.root = None;
@@ -243,6 +321,7 @@ impl App {
                 None
             }
             Action::Pin(event, pinned) => {
+                state.clear_jump();
                 state.panel = Some(Panel::Pins);
                 state.picker = None;
                 self.people = false;
@@ -325,6 +404,10 @@ impl App {
         let state = &mut self.discussions;
         self.seq += 1;
         state.error = None;
+        let writing = matches!(
+            request,
+            Request::Reply { .. } | Request::ReplyImage { .. } | Request::SetPin { .. }
+        );
         if self.sdk.as_ref().is_some_and(|sdk| {
             sdk.try_send(Command::Discussion {
                 id: self.seq,
@@ -334,6 +417,7 @@ impl App {
             .is_ok()
         }) {
             state.waiting = Some((self.seq, more));
+            state.writing = writing;
         } else {
             state.error = Some("Could not queue the request. Try again.");
         }
@@ -345,6 +429,7 @@ impl App {
             return;
         };
         state.waiting = None;
+        state.writing = false;
         match result {
             Ok(Response::Pins(pins)) => state.pins = pins,
             Ok(Response::Threads(page)) => state.page(page, more, false),
@@ -425,7 +510,9 @@ impl State {
         } else {
             self.messages = page.messages;
         }
-        self.before = page.before;
+        self.before = page
+            .before
+            .filter(|token| !more || Some(token) != self.before.as_ref());
     }
 }
 
@@ -448,7 +535,12 @@ fn message<'a>(app: &App, message: &'a Message) -> El<'a> {
         face(name, picture, 32.),
         column![
             text(name).size(14).font(BOLD).color(pal().text_strong),
-            text(&message.body).size(14).color(pal().text_normal),
+            text(crate::rich::preview(
+                &message.body,
+                message.formatted.as_deref()
+            ))
+            .size(14)
+            .color(pal().text_normal),
         ]
         .spacing(4)
         .width(Fill),
@@ -634,7 +726,23 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
                 entries = entries.push(control("Load older replies", Action::More, ready));
             }
             for reply in &state.messages {
-                entries = entries.push(container(thread_message(app, reply)).padding([5, 4]));
+                let mut row = container(thread_message(app, reply)).padding([5, 4]);
+                if let Some(id) = &reply.event_id {
+                    row = row.id(format!("post-{id}"));
+                }
+                let at = state
+                    .highlighted
+                    .as_ref()
+                    .filter(|(id, _)| reply.event_id.as_ref() == Some(id))
+                    .map(|(_, at)| *at);
+                entries = entries.push(super::hover::row(
+                    row,
+                    iced::widget::Space::new(),
+                    None,
+                    false,
+                    at,
+                    0.,
+                ));
             }
             if ready && state.error.is_none() && state.messages.is_empty() {
                 entries =
@@ -686,6 +794,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
     }
     panel_view = panel_view.push(
         scrollable(entries)
+            .id(REPLIES)
             .direction(thin_scrollbar())
             .style(scroll_style(None))
             .height(Fill),
@@ -782,4 +891,47 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
             .style(|_| surface(pal().bg_secondary, 0.0))
             .into(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn jumping_cannot_replace_a_draft_or_forget_an_inflight_send() {
+        let (mut app, _rx) = crate::viewer::tests::room_with(vec![]);
+        let state = &mut app.discussions;
+        state.room = app.selected.clone();
+        state.panel = Some(Panel::Replies("$one".into()));
+        state.draft = text_editor::Content::with_text("unfinished");
+        app.jump_to_thread("$two".into(), "$reply".into());
+        assert_eq!(app.discussions.draft.text(), "unfinished");
+        assert_eq!(app.discussions.panel, Some(Panel::Replies("$one".into())));
+        app.discussions.waiting = Some((10, false));
+        app.discussions.writing = true;
+        app.jump_to_thread("$one".into(), "$reply".into());
+        assert_eq!(app.discussions.waiting, Some((10, false)));
+    }
+
+    #[test]
+    fn automatic_paging_stops_at_the_limit_or_on_a_repeated_token() {
+        let (mut app, _rx) = crate::viewer::tests::room_with(vec![]);
+        let state = &mut app.discussions;
+        state.room = app.selected.clone();
+        state.panel = Some(Panel::Replies("$one".into()));
+        state.jump = Some(("$older".into(), MAX_JUMP_PAGES));
+        state.before = Some("next".into());
+        let _ = app.reveal_thread_reply();
+        assert!(!app.discussions.loading());
+        assert!(app.discussions.error.is_some());
+        app.discussions.page(
+            Page {
+                messages: vec![],
+                before: Some("next".into()),
+            },
+            true,
+            true,
+        );
+        assert!(app.discussions.before.is_none());
+    }
 }

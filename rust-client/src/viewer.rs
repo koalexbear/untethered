@@ -55,7 +55,10 @@ pub struct Viewer {
     pub sharp: Option<Handle>,
     pub moving: Option<Arc<Frames>>,
     pub failed: bool,
+    #[cfg(any(target_os = "linux", windows))]
     epoch: u64,
+    #[cfg(any(target_os = "linux", windows))]
+    download: Option<iced::task::Handle>,
     /// The browser: the video plays in the page's own player, over the
     /// stage (ROADMAP P4).
     #[cfg(target_arch = "wasm32")]
@@ -116,13 +119,18 @@ impl App {
         else {
             return Task::none();
         };
-        let epoch = self.viewer.as_ref().map_or(0, |v| v.epoch) + 1;
+        // Closing and reopening must never reuse the previous request's ID.
+        #[cfg(any(target_os = "linux", windows))]
+        let epoch = {
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        };
+        #[cfg(target_arch = "wasm32")]
+        self.close_web_video();
         self.copy_note = None;
         // One thing plays at a time.
         #[cfg(any(target_os = "linux", windows))]
         self.stop_inline();
-        #[cfg(target_arch = "wasm32")]
-        crate::web_files::hide_video();
         let full = media.full();
         let cached = full.as_ref().and_then(|s| self.originals.get(s)).cloned();
         let image = cached.as_ref().map(|p| p.still().clone());
@@ -141,7 +149,10 @@ impl App {
             sharp: None,
             moving,
             failed,
+            #[cfg(any(target_os = "linux", windows))]
             epoch,
+            #[cfg(any(target_os = "linux", windows))]
+            download: None,
             #[cfg(target_arch = "wasm32")]
             web_video: false,
             #[cfg(any(target_os = "linux", windows))]
@@ -185,8 +196,17 @@ impl App {
             .is_ok()
         {
             self.pending.insert(self.seq, crate::Request::PlayVideo);
+        } else {
+            self.web_video_ready(false);
         }
         Task::none()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn close_web_video(&mut self) {
+        self.pending
+            .retain(|_, r| !matches!(r, crate::Request::PlayVideo));
+        crate::web_files::hide_video();
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -315,8 +335,7 @@ impl App {
         else {
             return self.viewer_failed(epoch);
         };
-        let path = file.into_temp_path();
-        let destination = path.to_path_buf();
+        let (file, path) = file.into_parts();
         if let Some(v) = &mut self.viewer {
             v.file = Some(path);
         }
@@ -325,16 +344,22 @@ impl App {
             .commands
             .try_send(Command::Fetch {
                 media,
-                destination,
+                file,
                 result: tx,
             })
             .is_err()
         {
             return self.viewer_failed(epoch);
         }
-        Task::perform(async move { rx.recv().await.unwrap_or(false) }, move |ok| {
-            Msg::ViewerVideo(epoch, ok)
-        })
+        let (task, handle) =
+            Task::perform(async move { rx.recv().await.unwrap_or(false) }, move |ok| {
+                Msg::ViewerVideo(epoch, ok)
+            })
+            .abortable();
+        if let Some(viewer) = &mut self.viewer {
+            viewer.download = Some(handle.abort_on_drop());
+        }
+        task
     }
 
     #[cfg(any(target_os = "linux", windows))]
@@ -376,7 +401,7 @@ impl App {
     pub fn close_viewer(&mut self) {
         #[cfg(target_arch = "wasm32")]
         if self.viewer.is_some() {
-            crate::web_files::hide_video();
+            self.close_web_video();
         }
         self.viewer = None;
         self.copy_note = None;
@@ -541,6 +566,55 @@ pub(crate) mod tests {
             1,
             vec![0; 4],
         )))
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", windows))]
+    fn late_video_writes_and_completions_cannot_reopen_a_closed_viewer() {
+        use std::io::Write;
+        let mut video = picture(1, "@sender:h", 1000);
+        video.media = Some(json!({
+            "msgtype": "m.video", "url": "mxc://h/1", "body": "clip.mp4",
+            "info": {"w": 320, "h": 180, "mimetype": "video/mp4", "size": 20}
+        }));
+        let (mut app, commands) = room_with(vec![video, picture(2, "@sender:h", 2000)]);
+        let task = app.open_viewer("$1".into());
+        let viewer = app.viewer.as_ref().unwrap();
+        let epoch = viewer.epoch;
+        let path = viewer.file.as_ref().unwrap().to_path_buf();
+        let mut file = std::iter::from_fn(|| commands.try_recv().ok())
+            .find_map(|cmd| match cmd {
+                Command::Fetch { file, .. } => Some(file),
+                _ => None,
+            })
+            .unwrap();
+        app.close_viewer();
+        drop(task);
+        file.write_all(b"late data").unwrap();
+        drop(file);
+        assert!(!path.exists());
+        let _ = app.open_viewer("$2".into());
+        app.viewer_video(epoch, false);
+        assert!(!app.viewer.as_ref().unwrap().failed);
+    }
+
+    #[test]
+    fn a_read_check_queued_before_opening_the_viewer_cannot_mark_a_hidden_message() {
+        let (mut app, _commands) = room_with(vec![picture(1, "@sender:h", 1000)]);
+        app.focused = true;
+        app.live.list.get_mut("!r:h").unwrap().unread = true;
+        assert_eq!(app.auto_target(), Some(("$1", "$1")));
+        let _ = app.open_viewer("$1".into());
+        assert!(app.auto_target().is_none());
+        let _ = app.update(Msg::ReadVisible(
+            "!r:h".into(),
+            "$1".into(),
+            "$1".into(),
+            true,
+        ));
+        assert!(!app.writing_read("!r:h"));
+        app.close_viewer();
+        assert_eq!(app.auto_target(), Some(("$1", "$1")));
     }
 
     #[test]

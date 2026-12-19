@@ -98,6 +98,39 @@ const REASON: [u8; 3] = [0x94, 0x9b, 0xa4];
 /// message can't make the view recurse without bound.
 const MAX_NESTING: usize = 12;
 
+/// Plain surfaces (notifications, quotes and thread summaries) can't hide
+/// individual runs. The fallback body may contain the entire hidden text.
+pub(crate) fn preview<'a>(body: &'a str, formatted: Option<&str>) -> &'a str {
+    if has_spoiler(body, formatted) {
+        "[Spoiler]"
+    } else {
+        body
+    }
+}
+
+pub(crate) fn has_spoiler(body: &str, formatted: Option<&str>) -> bool {
+    let paired = |s: &str| {
+        s.split_once("||")
+            .is_some_and(|(_, rest)| rest.contains("||"))
+    };
+    paired(body)
+        || formatted
+            .is_some_and(|s| paired(s) || s.to_ascii_lowercase().contains("data-mx-spoiler"))
+}
+
+#[test]
+fn previews_hide_spoilers_even_when_only_the_html_marks_them() {
+    assert_eq!(
+        preview(
+            "the ending",
+            Some("<span DATA-MX-SPOILER>the ending</span>")
+        ),
+        "[Spoiler]"
+    );
+    assert_eq!(preview("before ||hidden|| after", None), "[Spoiler]");
+    assert_eq!(preview("a || b", None), "a || b");
+}
+
 impl Doc {
     /// The custom emoji it shows, by mxc URI.
     pub fn emotes(&self) -> Vec<&str> {

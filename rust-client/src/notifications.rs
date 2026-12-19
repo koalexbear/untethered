@@ -325,15 +325,14 @@ impl App {
             self.alerts.rules.insert(change.room, (change.mode, true));
         }
     }
-    /// Alerts are quiet, or the user is reading this room right now.
-    fn reading_room(&self, id: &str) -> bool {
-        self.quiet_alerts()
-            || self.reading_focused()
-                && self.selected == id
-                && !self.account
-                && self.setup.is_none()
-                && self.mentions.is_none()
-                && self.search.is_none()
+    fn reading_notice(&self, notice: &crate::engine::Alert) -> bool {
+        self.reading_focused()
+            && self.selected == notice.room
+            && self.conversation_visible()
+            && (!notice.thread_reply
+                || self
+                    .shown_thread_messages()
+                    .any(|message| message.event_id.as_ref() == Some(&notice.event_id)))
     }
     /// A message the matrix-sdk engine's push rule evaluation says to
     /// notify about.
@@ -355,7 +354,7 @@ impl App {
         if self.alerts.recent.len() > 512 {
             self.alerts.recent.pop_front();
         }
-        if self.reading_room(&notice.room) {
+        if self.quiet_alerts() || self.reading_notice(&notice) {
             return;
         }
         // Untethered plays its own sound (sounds.rs), with its own switches;
@@ -530,6 +529,7 @@ mod tests {
             event_id: event.into(),
             sender: sender.into(),
             body: "hello\nthere".into(),
+            thread_reply: false,
             sound: true,
             highlight: false,
         };
@@ -543,6 +543,19 @@ mod tests {
         // The App chimes itself (sounds.rs), so the popup stays silent.
         assert!(!n.sound);
         assert_eq!(app.sounds.queued(), [crate::sounds::Sound::Message]);
+        app.focused = true;
+        app.selected = "!r".into();
+        app.engine_notice(alert("$main", "@bob:h"));
+        assert_eq!(app.alerts.outgoing.len(), 1);
+        app.engine_notice(crate::engine::Alert {
+            thread_reply: true,
+            ..alert("$thread", "@bob:h")
+        });
+        assert_eq!(
+            app.alerts.outgoing.len(),
+            2,
+            "the reply isn't in the main timeline"
+        );
         // The account's rules as Matrix defines them, with DND on.
         app.engine_push_rules(
             &json!({"global":{"override":[{"rule_id":MASTER,"default":true,

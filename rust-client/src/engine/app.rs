@@ -326,6 +326,15 @@ impl App {
 
     pub(crate) fn engine_event(&mut self, event: Event) {
         match event {
+            #[cfg(target_arch = "wasm32")]
+            Event::VideoDownloaded { id, name, bytes } => {
+                if matches!(self.pending.remove(&id), Some(Request::PlayVideo))
+                    && self.viewer.is_some()
+                {
+                    crate::web_files::show_video(&bytes, &name);
+                    self.web_video_ready(true);
+                }
+            }
             Event::Account(a) => self.engine_account(a),
             Event::Discussion { id, result } => self.discussion_response(id, result),
             Event::ProfileSaved { id, result } => self.profile_saved(id, result),
@@ -422,7 +431,12 @@ impl App {
             }
             Event::Devices(list) => self.sdk_ui.devices = Some(list),
             Event::LoginOptions { id, options } => self.sdk_login_options(id, options),
-            Event::Located { room, event, time } => self.jump_located(&room, &event, time),
+            Event::Located {
+                room,
+                event,
+                time,
+                thread,
+            } => self.jump_located(&room, &event, time, thread),
             Event::ReadSharing(public) => self.read_sharing.set_from_engine(public),
             Event::Setting(value) => self.settings.synced(value),
             Event::Typing { room, users } => self.typing_seen(room, users),
@@ -1245,6 +1259,7 @@ mod tests {
             room: room.clone(),
             event: "$0".into(),
             time: 0,
+            thread: None,
         });
         assert!(app.seeking());
         let _ = app.update(Msg::CancelJump);

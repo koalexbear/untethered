@@ -61,18 +61,25 @@ fn notice(notification: &Notification, room: &Room, me: &UserId, since: u64) -> 
     if event.sender() == me || u64::from(event.origin_server_ts().0) < since {
         return None;
     }
-    let body = match &event {
+    let (body, thread_reply) = match &event {
         AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(
             SyncMessageLikeEvent::Original(m),
         )) => {
             if matches!(m.content.relates_to, Some(Relation::Replacement(_))) {
                 return None;
             }
-            m.content.body().to_owned()
+            (
+                crate::rich::preview(
+                    m.content.body(),
+                    super::timeline::html_body(&m.content.msgtype).as_deref(),
+                )
+                .to_owned(),
+                matches!(m.content.relates_to, Some(Relation::Thread(_))),
+            )
         }
         AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::Sticker(
             SyncMessageLikeEvent::Original(s),
-        )) => s.content.body.clone(),
+        )) => (s.content.body.clone(), false),
         _ => return None,
     };
     Some(Alert {
@@ -80,6 +87,7 @@ fn notice(notification: &Notification, room: &Room, me: &UserId, since: u64) -> 
         event_id: event.event_id().to_string(),
         sender: event.sender().to_string(),
         body,
+        thread_reply,
         sound: notification
             .actions
             .iter()

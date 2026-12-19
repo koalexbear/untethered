@@ -1293,10 +1293,12 @@ fn message(
     let reply_to = content.in_reply_to.as_ref().map(|r| Reply {
         event_id: r.event_id.to_string(),
         quoted: match &r.event {
-            TimelineDetails::Ready(e) => e
-                .content
-                .as_message()
-                .map(|m| (e.sender.to_string(), m.body().to_owned())),
+            TimelineDetails::Ready(e) => e.content.as_message().map(|m| {
+                (
+                    e.sender.to_string(),
+                    crate::rich::preview(m.body(), html_body(m.msgtype()).as_deref()).to_owned(),
+                )
+            }),
             _ => None,
         },
     });

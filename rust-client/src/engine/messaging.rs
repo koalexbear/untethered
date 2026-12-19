@@ -83,13 +83,17 @@ pub async fn mark_unread(client: &Client, room: &str) -> Result<(), Failure> {
 
 /// When an event was sent, from `/context`: the homeserver answers only
 /// for an event this account may see.
-pub async fn locate(client: &Client, room: &str, event: &str) -> Result<i64, Failure> {
+pub async fn locate(
+    client: &Client,
+    room: &str,
+    event: &str,
+) -> Result<(i64, Option<String>), Failure> {
     // The event may be in an older room this one was upgraded from, whose
     // history the App shows above this room's (upgrades.rs).
     let mut first = None;
     for id in super::upgrades::lineage(client, room).await {
         match locate_in(client, &id, event).await {
-            Ok(time) => return Ok(time),
+            Ok((time, root)) => return Ok((time, if id == room { root } else { None })),
             Err(failure) => {
                 first.get_or_insert(failure);
             }
@@ -98,7 +102,11 @@ pub async fn locate(client: &Client, room: &str, event: &str) -> Result<i64, Fai
     Err(first.unwrap_or(Failure::Unavailable))
 }
 
-async fn locate_in(client: &Client, room: &str, event: &str) -> Result<i64, Failure> {
+async fn locate_in(
+    client: &Client,
+    room: &str,
+    event: &str,
+) -> Result<(i64, Option<String>), Failure> {
     let room = self::room(client, room)?;
     let target = event_id(event)?;
     let context = room
@@ -106,12 +114,21 @@ async fn locate_in(client: &Client, room: &str, event: &str) -> Result<i64, Fail
         .await
         .map_err(|e| http(&e))?;
     let found = context.event.ok_or(Failure::Unavailable)?;
+    let root = match found.raw().deserialize() {
+        Ok(AnySyncTimelineEvent::MessageLike(AnySyncMessageLikeEvent::RoomMessage(
+            SyncMessageLikeEvent::Original(m),
+        ))) => match m.content.relates_to {
+            Some(Relation::Thread(t)) => Some(t.event_id.to_string()),
+            _ => None,
+        },
+        _ => None,
+    };
     found
         .raw()
         .get_field::<matrix_sdk::ruma::MilliSecondsSinceUnixEpoch>("origin_server_ts")
         .ok()
         .flatten()
-        .map(|ts| u64::from(ts.0) as i64)
+        .map(|ts| (u64::from(ts.0) as i64, root))
         .ok_or(Failure::Unavailable)
 }
 

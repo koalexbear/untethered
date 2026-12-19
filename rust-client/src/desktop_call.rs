@@ -70,6 +70,8 @@ pub enum Target {
     Channel,
     /// Join from the text channel's live indicator; never start an empty call.
     ActiveChannel,
+    /// An existing group call. Never turn this into an outgoing ring.
+    ActiveGroup,
     /// A group DM's call (calls plan C3), on the voice-room media path.
     /// Starting one rings the others, unless a call is running already
     /// (then this joins it) or the DM has more than [`GROUP_RING_LIMIT`]
@@ -435,7 +437,10 @@ impl crate::App {
         let group = !matches!(target, Target::Dm { .. });
         let peer = match &target {
             Target::Dm { peer, .. } => Some(peer.clone()),
-            Target::Channel | Target::ActiveChannel | Target::Group { .. } => None,
+            Target::Channel
+            | Target::ActiveChannel
+            | Target::ActiveGroup
+            | Target::Group { .. } => None,
         };
         let video_peer = match &target {
             Target::Dm {
@@ -456,6 +461,7 @@ impl crate::App {
             | Target::Group {
                 incoming: Some(_), ..
             } => "Answering…",
+            Target::ActiveGroup => "Joining call…",
             Target::Group { .. } if running => "Joining call…",
             Target::Dm { .. } | Target::Group { .. } => "Starting call…",
         };
@@ -944,7 +950,7 @@ struct Media {
 enum Place {
     Dm,
     Room { join_only: bool },
-    GroupDm,
+    GroupDm { join_only: bool },
 }
 /// A call's session, and whom a group DM call it starts rings.
 async fn prepare<S: CallSignal>(
@@ -977,13 +983,18 @@ async fn prepare<S: CallSignal>(
                 return Err("The voice chat has ended.");
             }
         }
-        (Place::GroupDm, _) => {
+        (Place::GroupDm { join_only }, _) => {
             check_group_dm(&state, user)?;
             match incoming {
                 Some(i) if !i.valid_state(&state, user) => {
                     return Err("The caller is no longer ringing.");
                 }
                 Some(_) => (),
+                None if join_only => {
+                    if !state.iter().any(active_member) {
+                        return Err("The group call has ended.");
+                    }
+                }
                 // Before our own membership is in the state.
                 None => ring = ring_targets(&state, user),
             }
@@ -1037,7 +1048,12 @@ async fn prepare<S: CallSignal>(
         local,
     };
     (session.sfu, session.token) = authorize(w, &session).await?;
-    if incoming.is_none() && !matches!(place, Place::Room { join_only: true }) {
+    if incoming.is_none()
+        && !matches!(
+            place,
+            Place::Room { join_only: true } | Place::GroupDm { join_only: true }
+        )
+    {
         w.open_slot(&state).await?;
     }
     Ok((session, ring))
@@ -1153,7 +1169,13 @@ pub async fn run_with<S: CallSignal>(
             incoming,
             video,
         } => (Place::Dm, Some(peer.as_str()), incoming.as_ref(), *video),
-        Target::Group { incoming, video } => (Place::GroupDm, None, incoming.as_ref(), *video),
+        Target::Group { incoming, video } => (
+            Place::GroupDm { join_only: false },
+            None,
+            incoming.as_ref(),
+            *video,
+        ),
+        Target::ActiveGroup => (Place::GroupDm { join_only: true }, None, None, false),
     };
     let mut w = Wire {
         signal,
@@ -1209,8 +1231,9 @@ pub async fn run_with<S: CallSignal>(
                 )
                 .await
             }
-            Place::Room { .. } | Place::GroupDm => {
-                let dm = (place == Place::GroupDm).then_some(channel::GroupDm { ring, video });
+            Place::Room { .. } | Place::GroupDm { .. } => {
+                let dm = matches!(place, Place::GroupDm { .. })
+                    .then_some(channel::GroupDm { ring, video });
                 channel::joined(
                     &mut w,
                     &mut s,
@@ -2455,6 +2478,27 @@ mod tests {
         state.push(json!({"type":"m.room.create","state_key":"",
             "content":{"type":crate::rooms::VOICE_ROOM}}));
         assert!(check_group_dm(&state, "@a:chat").is_err());
+    }
+
+    #[test]
+    fn join_group_button_never_becomes_a_dial_when_the_local_roster_empties() {
+        let (commands, backend) = async_channel::bounded(8);
+        let mut app = crate::App::new(commands);
+        app.logged_in = true;
+        app.verified = true;
+        app.connected = true;
+        app.selected = "!group".into();
+        let room = app.live.list.entry(app.selected.clone()).or_default();
+        room.dm = true;
+        room.encrypted = true;
+        let _ = app.update(crate::Msg::JoinGroupCall(app.selected.clone()));
+        assert!(matches!(
+            backend.try_recv(),
+            Ok(crate::backend::Command::Voice {
+                target: Target::ActiveGroup,
+                ..
+            })
+        ));
     }
 
     #[test]
