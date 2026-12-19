@@ -187,13 +187,14 @@
     "rust-client/src/view/sdk_account.rs",
     "rust-client/src/view/switcher.rs",
     "rust-client/src/view/text_field.rs",
+    "rust-client/src/view/user_settings.rs",
     "rust-client/src/web_accessibility.rs",
     "rust-client/web",
     "scripts/qa_ui_review.py"
    ],
    "status": "working",
    "title": "Resolve all 12 Linux, browser and Android UI review findings",
-   "updated": "2026-12-19T17:31:07Z",
+   "updated": "2026-12-19T17:46:29Z",
    "worktree": ".opencode/worktrees/ui-review-fixes"
   }
  },
