@@ -11,9 +11,9 @@
     "android/src",
     "docs/android.md"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android navigation, chat actions, call entry and direct alert visibility",
-   "updated": "2026-12-19T12:28:06Z",
+   "updated": "2026-12-19T12:55:39Z",
    "worktree": ".opencode/worktrees/android-navigation"
   },
   "arch-linux-ci": {
