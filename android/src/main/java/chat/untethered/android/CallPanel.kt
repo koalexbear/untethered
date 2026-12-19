@@ -146,7 +146,7 @@ internal fun VoiceEntry(room: Channel, start: (CallEntry) -> Unit, muted: Boolea
                 Spacer(Modifier.width(6.dp))
                 Text(if (muted) "Mic off" else "Mic on")
             }
-            ActionButton(onClick = { start(if (muted) CallEntry.Muted else CallEntry.Voice) },
+            ActionButton(onClick = { start(if (muted) CallEntry.JoinMuted else CallEntry.Join) },
                 active = true, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Default.Call, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))

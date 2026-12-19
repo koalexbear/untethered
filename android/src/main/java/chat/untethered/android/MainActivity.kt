@@ -67,7 +67,11 @@ class MainActivity : ComponentActivity() {
                             val screens = rememberSaveableStateHolder()
                             when {
                                 chat.user == null -> Login(chat)
-                                chat.room != null -> screens.SaveableStateProvider(chat.room!!.id) { Conversation(chat, callEntry) }
+                                chat.room != null -> screens.SaveableStateProvider(chat.room!!.id) {
+                                    // An explicit notification tap should not restore the
+                                    // room's search, action sheet or viewer over the target.
+                                    key(chat.alertRevision) { Conversation(chat, callEntry) }
+                                }
                                 else -> screens.SaveableStateProvider("inbox") { Rooms(chat, ::enableAlerts) }
                             }
                         }
@@ -142,7 +146,8 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.action == MatrixPush.OPEN_ROOM && uri.scheme == "room" &&
             intent.getStringExtra("profile") == chat.account.profile && chat.account.profile != null) {
-            chat.openNotification(uri.schemeSpecificPart, intent.getStringExtra("event"))
+            chat.openNotification(uri.schemeSpecificPart, intent.getStringExtra("event"),
+                intent.getStringExtra("thread")?.takeIf { it.startsWith('$') })
             // Rotation shouldn't repeat the tap after the user has scrolled elsewhere.
             setIntent(Intent(this, MainActivity::class.java))
         }

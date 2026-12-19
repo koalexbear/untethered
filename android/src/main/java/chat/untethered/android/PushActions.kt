@@ -337,7 +337,8 @@ class PushEventWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                             val member = r.member(item.senderId())
                             val title = if (r.isDirect() && r.joinedMembersCount() <= 2u) null else r.displayName()
                             MatrixPush.updatePreview(app, id, rid, event,
-                                item.preview(member?.displayName, member?.isNameAmbiguous == true, title))
+                                item.preview(member?.displayName, member?.isNameAmbiguous == true, title),
+                                item.threadRootEventId())
                         }
                     }
                     Unit

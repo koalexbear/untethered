@@ -1,7 +1,6 @@
 package chat.untethered.android
 
 import android.app.Application
-import android.app.NotificationManager
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -122,6 +121,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal var scrollTarget by mutableStateOf<ScrollTarget?>(null); private set
     internal var focusedEvent by mutableStateOf<String?>(null); private set
     internal var timelineRevision by mutableIntStateOf(0); private set
+    internal var alertRevision by mutableIntStateOf(0); private set
     internal var returnToReading by mutableStateOf(false); private set
     internal var unreadMarker by mutableStateOf<String?>(null); private set
     internal var threadRoot by mutableStateOf<String?>(null); private set
@@ -385,6 +385,11 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     internal suspend fun lastChannel(space: String) = readingPlaces?.load("space:$space")
 
+    internal fun openSpaceChannel(space: String, channel: Channel) {
+        readingPlaces?.store("space:$space", channel.id)
+        open(channel)
+    }
+
     internal fun indexHistory(enabled: Boolean) {
         indexEnabled = enabled
         readingPlaces?.store("indexOlder", enabled.toString())
@@ -477,17 +482,18 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         status = if (verified) "Device verified." else "Recovery complete. Waiting for verification."
     }
 
-    fun openNotification(id: String, event: String?) {
+    fun openNotification(id: String, event: String?, thread: String? = null) {
         if (room?.id == id && event == null) return
+        fromSearch = false
         pendingRoom = id
-        pendingEvent = event?.let { ScrollTarget(ReadingPosition(it), highlight = true, fromAlert = true) }
+        pendingEvent = event?.let { ScrollTarget(ReadingPosition(it), highlight = true, fromAlert = true, thread = thread) }
         openPendingRoom()
     }
 
-    internal fun open(target: Channel, at: ScrollTarget? = null, restore: Boolean = true, thread: String? = null) {
-        getApplication<Application>().getSystemService(NotificationManager::class.java).cancel(target.id, 1)
+    internal fun open(target: Channel, at: ScrollTarget? = null, restore: Boolean = true, thread: String? = at?.thread) {
         closeTimeline()
         timelineRevision++
+        if (at?.fromAlert == true) alertRevision++
         previousPosition = null
         returnToReading = false
         room = target
@@ -495,7 +501,6 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         threadRoot = thread
         unreadMarker = target.readMarker
         readingPlaces?.store("lastRoom", target.id)
-        activeSpace?.let { readingPlaces?.store("space:$it", target.id) }
         historyJob = viewModelScope.launch {
             try {
                 val destination = at ?: if (restore && thread == null) readingPlaces?.position(target.id)?.let { ScrollTarget(it, false) } else null
@@ -525,8 +530,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 })
                 val t = checkNotNull(client?.getRoom(source)).use { r ->
                     matrixIo { when {
-                        thread != null -> r.discussionTimeline(TimelineFocus.Thread(thread))
                         destination != null && !destination.fromAlert -> r.around(destination.position.event)
+                        thread != null -> r.discussionTimeline(TimelineFocus.Thread(thread))
                         else -> r.discussionTimeline(TimelineFocus.Live(true))
                     } }
                 }
@@ -583,21 +588,40 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun resolveAlert(t: Timeline, target: Channel, alert: ScrollTarget) {
         val event = alert.position.event
         viewModelScope.launch {
-            // The listener may start empty, or deliver cached rows before the
-            // notified event. Don't treat either as proof we need history.
-            withTimeoutOrNull(4000) {
-                snapshotFlow { scrollTarget !== alert || lines.any { it.eventId == event } }.first { it }
+            fun resolved() = timeline !== t || scrollTarget !== alert || lines.any { it.eventId == event }
+            suspend fun waitForEvent(ms: Long) {
+                withTimeoutOrNull(ms) { snapshotFlow { resolved() }.first { it } }
             }
-            if (timeline !== t || scrollTarget !== alert || lines.any { it.eventId == event }) return@launch
-            val older = try {
-                matrixIo {
+            // A busy thread may have moved past the notified reply. The SDK's
+            // event focus automatically restricts context to its thread.
+            if (alert.thread != null) {
+                waitForEvent(4000)
+                if (!resolved()) open(target, alert.copy(fromAlert = false))
+                return@launch
+            }
+            // Let cached rows arrive first. An ID-only tap can beat the preview
+            // worker; look up the thread before waiting for a full room sync.
+            waitForEvent(300)
+            if (resolved()) return@launch
+            val detail = try {
+                withTimeoutOrNull(4000) { matrixIo {
                     client?.getRoom(target.id)?.use { r ->
-                        r.loadOrFetchEvent(event).use { it.timestamp().toLong() }
+                        r.loadOrFetchEvent(event).use { it.threadRootEventId() to it.timestamp().toLong() }
                     }
-                }?.let { stamp -> lines.firstOrNull()?.let { stamp < it.time } } == true
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { false }
-            if (timeline !== t || scrollTarget !== alert || lines.any { it.eventId == event }) return@launch
-            if (older) open(target, alert.copy(fromAlert = false)) else scrollTarget = null
+                } }
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            if (resolved()) return@launch
+            val root = detail?.first
+            if (root != null && root != event) {
+                open(target, alert.copy(thread = root))
+                return@launch
+            }
+            // A missing event alone doesn't mean we need a historical timeline.
+            waitForEvent(3700)
+            if (resolved()) return@launch
+            if (detail != null && lines.firstOrNull()?.let { detail.second < it.time } == true)
+                open(target, alert.copy(fromAlert = false))
+            else scrollTarget = null
         }
     }
 
@@ -639,8 +663,8 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     internal fun present() {
         val r = room ?: return
-        readingPlaces?.position(r.id, null)
-        open(r, restore = false)
+        if (threadRoot == null) readingPlaces?.position(r.id, null)
+        open(r, restore = false, thread = threadRoot)
     }
 
     internal fun loadOlder(roomId: String, visibleBoundary: String? = null) {
@@ -931,20 +955,25 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun readThrough(eventId: String) {
-        if (focusedEvent != null || returnToReading || threadRoot != null) return
+        if (focusedEvent != null || returnToReading) return
         val t = timeline ?: return
         val c = client ?: return
         val id = room?.id ?: return
-        if (eventId == lastReadEvent) return
+        val readLines = lines
+        if (eventId == lastReadEvent || readLines.lastOrNull { it.eventId != null }?.eventId != eventId) return
         lastReadEvent = eventId
+        val inThread = threadRoot != null
         viewModelScope.launch {
             try {
                 val marked = channels.find { it.id == id }?.markedUnread == true
                 matrixIo {
-                    t.sendReadReceipt(if (preferences?.publicReads == true) ReceiptType.READ else ReceiptType.READ_PRIVATE, eventId)
-                    if (marked) c.getRoom(id)?.use { it.setUnreadFlag(false) }
+                    if (!inThread) {
+                        t.sendReadReceipt(if (preferences?.publicReads == true) ReceiptType.READ else ReceiptType.READ_PRIVATE, eventId)
+                        if (marked) c.getRoom(id)?.use { it.setUnreadFlag(false) }
+                    }
+                    MatrixPush.dismissRead(getApplication(), id, readLines)
                 }
-                if (client === c) refreshRooms(c, setOf(id))
+                if (!inThread && client === c) refreshRooms(c, setOf(id))
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 if (timeline === t && lastReadEvent == eventId) lastReadEvent = null
             }

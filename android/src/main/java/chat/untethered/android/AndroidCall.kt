@@ -54,8 +54,7 @@ internal class AndroidCall(
     private val client: Client,
     val channel: Channel,
     private val offer: CallOffer?,
-    private val startVideo: Boolean,
-    startMuted: Boolean,
+    private val entry: CallEntry,
     private val finished: (String?) -> Unit,
 ) {
     val token = UUID.randomUUID().toString()
@@ -69,7 +68,7 @@ internal class AndroidCall(
     var live by mutableStateOf(false)
         private set
 
-    var muted by mutableStateOf(startMuted)
+    var muted by mutableStateOf(entry == CallEntry.JoinMuted)
         private set
 
     var deafened by mutableStateOf(false)
@@ -100,6 +99,9 @@ internal class AndroidCall(
         private set
 
     var playbackAudio by mutableStateOf(false)
+        private set
+
+    var playbackPending by mutableStateOf(false)
         private set
 
     private var playback: ScreenAudioCapturer? = null
@@ -187,6 +189,7 @@ internal class AndroidCall(
     }
 
     private suspend fun session() = coroutineScope {
+        val startVideo = entry == CallEntry.Video
         val signal = CallSignal(client, checkNotNull(client.getRoom(channel.id)), startVideo)
         var keys: BaseKeyProvider? = null
         var messages: TaskHandle? = null
@@ -202,6 +205,9 @@ internal class AndroidCall(
                 throw CallFailure("The other person hasn’t joined this conversation.")
             val pair = channel.direct && users.size == 1
             var peers = matrixIo { signal.roster() }
+            // Permission and authorization can outlast the call the user tapped.
+            if (channel.direct && entry.joinOnly && peers.isEmpty())
+                throw CallFailure("The call has ended.")
             val caller =
                 offer?.let { invitation ->
                     peers.entries
@@ -215,7 +221,7 @@ internal class AndroidCall(
                 }
             // Same ten-member limit as desktop. Larger DMs join quietly, like channels.
             val ring =
-                channel.direct &&
+                channel.direct && !entry.joinOnly &&
                     users.size < 10 &&
                     offer == null &&
                     peers.isEmpty() &&
@@ -616,7 +622,7 @@ internal class AndroidCall(
         private set
 
     private var held = false
-    private var manualMute = startMuted
+    private var manualMute = muted
     private var requestedDeafen = false
 
     fun toggleTalkMode() {
@@ -638,7 +644,8 @@ internal class AndroidCall(
     }
 
     private fun updateAudio() {
-        controls?.launch {
+        val scope = controls ?: return
+        scope.launch {
             devices.withLock {
                 val lk = media ?: return@withLock
                 if (!live) return@withLock
@@ -655,6 +662,17 @@ internal class AndroidCall(
                 } catch (_: Exception) {
                     controlError = "Couldn’t change the microphone."
                     if (pushToTalk && !held) end()
+                    return@withLock
+                }
+                if (Build.VERSION.SDK_INT >= 29 && sharing && playbackPending && !muted && !deafened) {
+                    try {
+                        startPlayback(lk, scope)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        stopPlayback()
+                        controlError = "Sharing video only: playback audio is unavailable."
+                    }
                 }
             }
         }
@@ -722,6 +740,7 @@ internal class AndroidCall(
     }
 
     private fun stopPlayback() {
+        playbackPending = false
         micWithPlayback?.setAudioBufferCallback(null)
         micWithPlayback = null
         if (Build.VERSION.SDK_INT >= 29) playback?.releaseAudioResources()
@@ -731,6 +750,10 @@ internal class AndroidCall(
 
     @androidx.annotation.RequiresApi(29)
     private fun startPlayback(lk: MediaRoom, scope: CoroutineScope) {
+        // A muted join has no publication to mix into until the first unmute.
+        // Never start the microphone just because the user shared their screen.
+        playbackPending = muted || deafened
+        if (playbackPending) return
         val participant = lk.localParticipant
         val mic =
             participant.getTrackPublication(Track.Source.MICROPHONE)?.track as? LocalAudioTrack

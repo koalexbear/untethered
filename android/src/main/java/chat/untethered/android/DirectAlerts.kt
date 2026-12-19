@@ -142,7 +142,8 @@ internal class DirectListener(
             val room = notification.roomInfo
             val title = room.displayName.takeUnless { (room.isDirect || room.isDm) && room.joinedMembersCount <= 2u }
             MatrixPush.post(app, profile, roomId, event.eventId(),
-                event.preview(sender.displayName, sender.isNameAmbiguous, title))
+                event.preview(sender.displayName, sender.isNameAmbiguous, title),
+                event.threadRootEventId() ?: notification.threadId)
         } catch (e: Exception) {
             // Never propagate an Android notification failure through the native SDK callback.
             Log.w("DirectAlerts", "Couldn’t post alert: ${e.javaClass.simpleName}")

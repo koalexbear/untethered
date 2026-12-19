@@ -34,7 +34,9 @@ internal data class ChatLine(
     val time: Long, val text: String, val media: ReceivedMedia?, val quote: Quote?, val failed: Boolean,
     val editable: Boolean, val edited: Boolean, val forwardable: Boolean, val reactions: List<ReactionCount>,
     val html: String?, val poll: PollCard?, val threadReplies: ULong, val sourceRoom: String = ""
-)
+) {
+    val previewText get() = if (html?.contains("data-mx-spoiler", true) == true) "[Spoiler]" else text
+}
 
 private fun ProfileDetails.name(sender: String): String {
     val ready = this as? ProfileDetails.Ready

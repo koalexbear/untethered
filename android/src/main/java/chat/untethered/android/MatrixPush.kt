@@ -61,9 +61,21 @@ class MatrixPush : PushService() {
                 NotificationChannel(CHANNEL, "Messages", NotificationManager.IMPORTANCE_DEFAULT))
         }
 
+        private fun openRoom(app: Untethered, instance: String, room: String, event: String, thread: String?): PendingIntent {
+            val intent = Intent(app, MainActivity::class.java)
+                .setAction(OPEN_ROOM).setData(Uri.fromParts("room", room, null))
+                .putExtra("profile", instance)
+                .putExtra("event", event)
+                .putExtra("thread", thread)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            return PendingIntent.getActivity(app, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+
         // A distributor and an in-flight direct sync can overlap while switching modes.
         @Synchronized
-        internal fun post(app: Untethered, instance: String, room: String, event: String, preview: MessagePreview? = null) {
+        internal fun post(app: Untethered, instance: String, room: String, event: String,
+                          preview: MessagePreview? = null, thread: String? = null) {
             val account = app.account
             if (account.profile != instance || account.pushVault.read("$instance-push-off") != null) return
             val recentKey = "$instance-push-events"
@@ -72,13 +84,7 @@ class MatrixPush : PushService() {
             val manager = app.getSystemService(NotificationManager::class.java)
             if (!manager.areNotificationsEnabled()) return
             channel(app)
-            val intent = Intent(app, MainActivity::class.java)
-                .setAction(OPEN_ROOM).setData(Uri.fromParts("room", room, null))
-                .putExtra("profile", instance)
-                .putExtra("event", event)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            val open = PendingIntent.getActivity(app, 0, intent,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val open = openRoom(app, instance, room, event, thread)
             val redacted = Notification.Builder(app, CHANNEL)
                 .setSmallIcon(R.drawable.yapwing)
                 .setContentTitle(app.getString(R.string.app_name)).setContentText("New message").build()
@@ -102,15 +108,27 @@ class MatrixPush : PushService() {
             if (preview == null) PushActions.resolveEvent(app, instance, room, event)
         }
 
+        // Check the event under the same lock as post/updatePreview. A newer
+        // alert may have replaced this room's notification during the receipt.
+        @Synchronized
+        internal fun dismissRead(context: Context, room: String, lines: List<ChatLine>) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            val current = manager.activeNotifications.firstOrNull { it.tag == room && it.id == 1 } ?: return
+            val event = current.notification.extras.getString("event") ?: return
+            if (lines.any { it.sourceRoom == room && it.eventId == event }) manager.cancel(room, 1)
+        }
+
         /** A slow push lookup must not resurrect a dismissed notification or replace a newer one. */
         @Synchronized
-        internal fun updatePreview(app: Untethered, instance: String, room: String, event: String, preview: MessagePreview) {
+        internal fun updatePreview(app: Untethered, instance: String, room: String, event: String,
+                                   preview: MessagePreview, thread: String?) {
             if (app.account.profile != instance || app.account.pushVault.read("$instance-push-off") != null) return
             val manager = app.getSystemService(NotificationManager::class.java)
             val current = manager.activeNotifications.firstOrNull {
                 it.tag == room && it.id == 1 && it.notification.extras.getString("event") == event
             } ?: return
             val updated = Notification.Builder.recoverBuilder(app, current.notification)
+                .setContentIntent(openRoom(app, instance, room, event, thread))
                 .setOnlyAlertOnce(true).setStyle(preview.style(app, null)).build()
             manager.notify(room, 1, updated)
         }

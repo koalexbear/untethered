@@ -9,6 +9,12 @@ import org.matrix.rustcomponents.sdk.*
 import uniffi.ruma_events.messageLikeEventTypeFromString
 import uniffi.ruma_events.stateEventTypeFromString
 
+internal enum class CallEntry {
+    Voice, Video, Join, JoinMuted;
+
+    val joinOnly get() = this == Join || this == JoinMuted
+}
+
 internal class CallController(
     private val app: Application,
     private val client: Client,
@@ -171,7 +177,7 @@ internal class CallController(
             }
     }
 
-    fun begin(channel: Channel, answer: CallOffer?, video: Boolean = false, muted: Boolean = false) {
+    fun begin(channel: Channel, answer: CallOffer?, entry: CallEntry) {
         if (
             active != null ||
                 (answer != null &&
@@ -183,7 +189,7 @@ internal class CallController(
         expiry?.cancel()
         offer = null
         val call =
-            AndroidCall(app, client, channel, answer, video, muted) { message ->
+            AndroidCall(app, client, channel, answer, entry) { message ->
                 app.stopService(Intent(app, VoiceService::class.java))
                 VoiceService.hangup = null
                 VoiceService.stopShare = null

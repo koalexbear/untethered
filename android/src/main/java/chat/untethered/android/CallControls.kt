@@ -38,8 +38,6 @@ import io.livekit.android.room.track.VideoTrack
 import io.livekit.android.util.flow
 import uniffi.matrix_sdk_base.EncryptionState
 
-internal enum class CallEntry { Voice, Video, Muted }
-
 /** Keep permission and incoming-call handling mounted across room changes. Only
  * offer an outgoing action to the conversation when its room is eligible. */
 @Composable
@@ -52,8 +50,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
     val context = LocalContext.current
     var pendingRoom by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingOffer by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingVideo by rememberSaveable { mutableStateOf(false) }
-    var pendingMute by rememberSaveable { mutableStateOf(false) }
+    var pendingEntry by rememberSaveable { mutableStateOf(CallEntry.Voice) }
     var requestedProjection by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingQuality by rememberSaveable { mutableStateOf(ShareQuality.Source) }
     var pendingAudio by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +59,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
             val granted =
                 context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED &&
-                    (!pendingVideo ||
+                    (pendingEntry != CallEntry.Video ||
                         context.checkSelfPermission(Manifest.permission.CAMERA) ==
                             PackageManager.PERMISSION_GRANTED)
             val target = chat.channels.firstOrNull { it.id == pendingRoom }
@@ -70,7 +67,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                 controller.offer?.takeIf { it.event == pendingOffer && it.room == pendingRoom }
             if (!granted)
                 chat.status =
-                    if (pendingVideo)
+                    if (pendingEntry == CallEntry.Video)
                         "Camera and microphone permissions are required for video calls."
                     else "Microphone permission is required for voice calls."
             else if (
@@ -78,23 +75,22 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                     chat.verified &&
                     (answer != null || pendingOffer == null && chat.room?.id == target.id)
             )
-                controller.begin(target, answer, pendingVideo, pendingMute)
+                controller.begin(target, answer, pendingEntry)
             pendingRoom = null
             pendingOffer = null
         }
-    fun begin(room: Channel, ring: CallOffer?, video: Boolean = false, muted: Boolean = false) {
+    fun begin(room: Channel, ring: CallOffer?, entry: CallEntry = CallEntry.Voice) {
         val permissions =
-            if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+            if (entry == CallEntry.Video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
             else arrayOf(Manifest.permission.RECORD_AUDIO)
         if (
             permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         )
-            controller.begin(room, ring, video, muted)
+            controller.begin(room, ring, entry)
         else {
             pendingRoom = room.id
             pendingOffer = ring?.event
-            pendingVideo = video
-            pendingMute = muted
+            pendingEntry = entry
             permission.launch(permissions)
         }
     }
@@ -217,9 +213,11 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                 if (details)
                     Text(
                         "Connection: ${call.quality} · ${call.networkRoute} · ${call.receivedAudio}\nOther connected devices: ${call.people.size}" +
-                            if (call.sharing)
-                                " · ${call.shareQuality.label} · ${if(call.playbackAudio) "Playback audio included" else "Video only"}"
-                            else ""
+                            if (call.sharing) " · ${call.shareQuality.label} · " + when {
+                                call.playbackPending -> "Playback audio starts when you unmute"
+                                call.playbackAudio -> "Playback audio included"
+                                else -> "Video only"
+                            } else ""
                     )
                 val localSheet = call.localMarks
                 val room = call.media
@@ -303,7 +301,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                 Column {
                     Button(onClick = { begin(incoming, offer) }) { Text("Answer") }
                     if (offer.video)
-                        ActionButton(onClick = { begin(incoming, offer, true) }) {
+                        ActionButton(onClick = { begin(incoming, offer, CallEntry.Video) }) {
                             Text("Answer with video")
                         }
                 }
@@ -317,9 +315,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
             chat.threadRoot == null &&
             selected.encryption == EncryptionState.ENCRYPTED
     ) {
-        return { entry ->
-            begin(selected, null, video = entry == CallEntry.Video, muted = entry == CallEntry.Muted)
-        }
+        return { entry -> begin(selected, null, entry) }
     }
     return null
 }

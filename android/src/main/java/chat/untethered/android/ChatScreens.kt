@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -330,7 +331,8 @@ private fun ColumnScope.RoomList(
 @Composable internal fun ColumnScope.Conversation(chat: ChatModel, startCall: ((CallEntry) -> Unit)?) {
     val room = chat.room ?: return
     val current = chat.channels.firstOrNull { it.id == room.id } ?: room
-    val canCompose = current.rights.post && chat.composerReady
+    // An unresolved alert may still redirect into a thread with its own draft.
+    val canCompose = current.rights.post && chat.composerReady && chat.scrollTarget?.fromAlert != true
     val draft = chat.draft
     val replyId = draft.reply
     val upload = chat.transfers?.active?.get(chat.transferKey)
@@ -513,9 +515,10 @@ private fun ColumnScope.RoomList(
         enabled = chat.focusedEvent == null && (scrollTarget == null || scrollTarget.fromAlert))
     val newest = chat.lines.lastOrNull { it.eventId != null }?.eventId
     val atBottom by remember(list) { derivedStateOf { !list.canScrollBackward && !list.isScrollInProgress } }
-    val resumed = (context.applicationContext as Untethered).chatResumed
-    LaunchedEffect(list, newest, atBottom, scrollTarget, resumed) {
-        if (resumed && atBottom && newest != null && scrollTarget == null) {
+    // Dialogs and bottom sheets keep the activity resumed, but take window focus.
+    val canRead = (context.applicationContext as Untethered).chatResumed && LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(list, newest, atBottom, scrollTarget, canRead) {
+        if (canRead && atBottom && newest != null && scrollTarget == null) {
             if (chat.focusedEvent != null) chat.followContextEnd() else chat.readThrough(newest)
         }
     }
@@ -602,7 +605,7 @@ private fun ColumnScope.RoomList(
         }
         if (replyId != null) {
             val target = remember(replyId, chat.lines) { chat.lines.find { it.eventId == replyId } }
-            ComposerNote("Replying to ${target?.name ?: "message"}", target?.text.orEmpty(), "Cancel reply") { chat.updateDraft(draft.copy(reply = null)) }
+            ComposerNote("Replying to ${target?.name ?: "message"}", target?.previewText.orEmpty(), "Cancel reply") { chat.updateDraft(draft.copy(reply = null)) }
         }
         if (draft.files.isNotEmpty()) {
             Text("To: ${current.name} · ${current.kind}" + current.identity().takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),

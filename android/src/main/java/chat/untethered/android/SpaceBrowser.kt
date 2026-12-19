@@ -259,7 +259,7 @@ internal class Spaces(private val client: Client) {
                     Row(Modifier.fillMaxWidth().background(if (recent) ActionFill else Color.Transparent, ActionShape),
                         verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = recent }
-                            .clickable { if (ch != null && !ch.invited) chat.open(ch)
+                            .clickable { if (ch != null && !ch.invited) chat.openSpaceChannel(space.id, ch)
                                 else chat.showRoomLink(RoomAddress(child.child, child.via)) }
                             .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
