@@ -91,9 +91,9 @@
     "scripts/qa_web_push.py",
     "scripts/qa_web_video.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Resolve 11 cross-client findings and review the fixes",
-   "updated": "2026-12-19T16:46:29Z",
+   "updated": "2026-12-19T16:56:36Z",
    "worktree": ".opencode/worktrees/client-review-fixes"
   },
   "close-window-playback": {
