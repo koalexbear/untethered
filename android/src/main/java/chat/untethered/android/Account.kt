@@ -222,6 +222,9 @@ class Untethered : Application() {
     val account by lazy { Account(this) }
     internal var ongoingCall by androidx.compose.runtime.mutableStateOf<AndroidCall?>(null)
     internal var chatVisible by androidx.compose.runtime.mutableStateOf(false)
+    // Android can keep the activity STARTED through the Home animation. Keep the
+    // foreground sync running then, but no longer treat new messages as seen.
+    internal var chatResumed by androidx.compose.runtime.mutableStateOf(false)
     internal var directProfile by androidx.compose.runtime.mutableStateOf<String?>(null)
 
     override fun onCreate() {

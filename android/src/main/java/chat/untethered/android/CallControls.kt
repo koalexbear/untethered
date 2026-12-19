@@ -38,9 +38,13 @@ import io.livekit.android.room.track.VideoTrack
 import io.livekit.android.util.flow
 import uniffi.matrix_sdk_base.EncryptionState
 
+internal enum class CallEntry { Voice, Video, Muted }
+
+/** Keep permission and incoming-call handling mounted across room changes. Only
+ * offer an outgoing action to the conversation when its room is eligible. */
 @Composable
-internal fun CallControls(chat: ChatModel) {
-    val controller = chat.calls ?: return
+internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
+    val controller = chat.calls ?: return null
     val call = controller.active
     val offer = controller.offer
     val selected = chat.room?.let { room -> chat.channels.firstOrNull { it.id == room.id } }
@@ -49,6 +53,7 @@ internal fun CallControls(chat: ChatModel) {
     var pendingRoom by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingOffer by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingVideo by rememberSaveable { mutableStateOf(false) }
+    var pendingMute by rememberSaveable { mutableStateOf(false) }
     var requestedProjection by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingQuality by rememberSaveable { mutableStateOf(ShareQuality.Source) }
     var pendingAudio by rememberSaveable { mutableStateOf(false) }
@@ -73,22 +78,23 @@ internal fun CallControls(chat: ChatModel) {
                     chat.verified &&
                     (answer != null || pendingOffer == null && chat.room?.id == target.id)
             )
-                controller.begin(target, answer, pendingVideo)
+                controller.begin(target, answer, pendingVideo, pendingMute)
             pendingRoom = null
             pendingOffer = null
         }
-    fun begin(room: Channel, ring: CallOffer?, video: Boolean = false) {
+    fun begin(room: Channel, ring: CallOffer?, video: Boolean = false, muted: Boolean = false) {
         val permissions =
             if (video) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
             else arrayOf(Manifest.permission.RECORD_AUDIO)
         if (
             permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
         )
-            controller.begin(room, ring, video)
+            controller.begin(room, ring, video, muted)
         else {
             pendingRoom = room.id
             pendingOffer = ring?.event
             pendingVideo = video
+            pendingMute = muted
             permission.launch(permissions)
         }
     }
@@ -311,27 +317,11 @@ internal fun CallControls(chat: ChatModel) {
             chat.threadRoot == null &&
             selected.encryption == EncryptionState.ENCRYPTED
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).height(IntrinsicSize.Min)) {
-            ActionButton(onClick = { begin(selected, null) }, modifier = Modifier.weight(1f).fillMaxHeight()) {
-                Icon(Icons.Default.Call, null, Modifier.size(19.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when {
-                        selected.hasCall -> "Join voice"
-                        selected.direct -> "Start voice call"
-                        selected.voice -> "Join voice channel"
-                        else -> "Start quiet voice chat"
-                    }
-                )
-            }
-            if (selected.direct && !selected.hasCall)
-                ActionButton(onClick = { begin(selected, null, true) }, modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    Icon(painterResource(R.drawable.ic_camera), null, Modifier.size(19.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Start video call")
-                }
+        return { entry ->
+            begin(selected, null, video = entry == CallEntry.Video, muted = entry == CallEntry.Muted)
         }
     }
+    return null
 }
 
 @Composable

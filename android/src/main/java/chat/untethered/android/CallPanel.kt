@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val HangUp = Color(0xffbf3046)
 
@@ -113,13 +114,45 @@ private fun Microphone(call: AndroidCall, modifier: Modifier, compact: Boolean =
         compact = compact,
         hold = if (hold) call else null,
         onClick = { call.audio(mute = !call.muted) },
-    ) {
-        val tint = LocalContentColor.current
-        Icon(painterResource(R.drawable.ic_mic), null, Modifier.drawWithContent {
-            drawContent()
-            if (off) drawLine(tint, Offset(2.dp.toPx(), 2.dp.toPx()),
-                Offset(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), 2.dp.toPx())
-        })
+    ) { MicIcon(off) }
+}
+
+@Composable
+private fun MicIcon(off: Boolean) {
+    val tint = LocalContentColor.current
+    Icon(painterResource(R.drawable.ic_mic), null, Modifier.drawWithContent {
+        drawContent()
+        if (off) drawLine(tint, Offset(2.dp.toPx(), 2.dp.toPx()),
+            Offset(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), 2.dp.toPx())
+    })
+}
+
+internal fun Channel.voiceSummary(): String = when {
+    callParticipants.isNotEmpty() -> "In voice: " + callParticipants.take(3).joinToString(", ") +
+        if (callParticipants.size > 3) " +${callParticipants.size - 3}" else ""
+    hasCall -> "Voice in progress"
+    else -> "Nobody in voice"
+}
+
+@Composable
+internal fun VoiceEntry(room: Channel, start: (CallEntry) -> Unit, muted: Boolean, toggleMute: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Text(room.voiceSummary(), Modifier.padding(horizontal = 6.dp, vertical = 3.dp), color = Muted,
+            fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ActionButton(onClick = toggleMute,
+                modifier = Modifier.semantics { selected = muted }) {
+                MicIcon(muted)
+                Spacer(Modifier.width(6.dp))
+                Text(if (muted) "Mic off" else "Mic on")
+            }
+            ActionButton(onClick = { start(if (muted) CallEntry.Muted else CallEntry.Voice) },
+                active = true, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Default.Call, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (muted) "Join muted" else "Join voice")
+            }
+        }
     }
 }
 

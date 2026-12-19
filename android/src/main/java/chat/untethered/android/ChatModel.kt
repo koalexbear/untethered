@@ -381,11 +381,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
     internal fun chooseSpace(id: String?) {
         activeSpace = id
-        if (id != null) viewModelScope.launch {
-            val last = readingPlaces?.load("space:$id")
-            if (activeSpace == id && room == null && last != null) channels.find { it.id == last }?.let { open(it) }
-        }
     }
+
+    internal suspend fun lastChannel(space: String) = readingPlaces?.load("space:$space")
 
     internal fun indexHistory(enabled: Boolean) {
         indexEnabled = enabled

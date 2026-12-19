@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -20,14 +21,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +44,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.CancellationException
@@ -66,14 +76,15 @@ internal val chatColors: ColorScheme @Composable get() = (if (LocalPalette.curre
     Kicker(stringResource(R.string.app_name).uppercase(), BrandText)
 }
 
-@Composable internal fun Face(chat: ChatModel, name: String, url: String?, size: Dp, channel: Boolean = false, voice: Boolean = false) {
+@Composable internal fun Face(chat: ChatModel, name: String, url: String?, size: Dp, channel: Boolean = false,
+                             voice: Boolean = false, space: Boolean = false) {
     val bitmap = if (url == null) null else key(chat.user, url) {
         produceState(chat.cachedAvatar(url)) { if (value == null) value = chat.avatar(url) }.value
     }
     val color = if (channel) Input else remember(name) {
         hues[name.toByteArray().sumOf { it.toInt() and 255 } % hues.size]
     }
-    Box(Modifier.size(size).clip(if (channel) RoundedCornerShape(12.dp) else CircleShape)
+    Box(Modifier.size(size).clip(if (channel || space) RoundedCornerShape(12.dp) else CircleShape)
         .background(color).clearAndSetSemantics {},
         contentAlignment = Alignment.Center) {
         if (bitmap != null) Image(remember(bitmap) { bitmap.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -99,13 +110,85 @@ private fun dayLabel(day: LocalDate): String = when (day) {
 
 private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DMs"), Unread("Unread") }
 
+@Composable
+private fun RailButton(label: String, selected: Boolean, click: () -> Unit, caption: String = label, icon: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 60.dp)
+        .clickable(role = Role.Tab, onClick = click)
+        .semantics { this.selected = selected; contentDescription = label },
+        contentAlignment = Alignment.Center) {
+        if (selected) Box(Modifier.align(Alignment.CenterStart).width(4.dp).height(32.dp)
+            .background(BrandText, CircleShape))
+        Column(Modifier.width(66.dp).background(if (selected) ActionFill else Color.Transparent, ActionShape)
+            .padding(vertical = 5.dp).clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+            icon()
+            for (part in caption.split(' ', limit = 2)) {
+                Text(part, color = if (selected) Strong else Muted,
+                    fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 @Composable internal fun ColumnScope.Inbox(chat: ChatModel, account: () -> Unit) {
     var filter by rememberSaveable { mutableStateOf(InboxFilter.All) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var discover by rememberSaveable { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf(false) }
-    var messages by rememberSaveable { mutableStateOf(false) }
+    val joined = remember(chat.places) { chat.places.filter { it.space && !it.invited }.sortedBy { it.name.lowercase() } }
+    val space = joined.find { it.id == chat.activeSpace }
+    fun select(option: InboxFilter) {
+        filter = option
+        chat.chooseSpace(null)
+    }
+    if (picker) SpacePicker(chat, allRooms = { select(InboxFilter.All) }) { picker = false }
+    BackHandler(space != null) { chat.chooseSpace(null) }
+    Row(Modifier.weight(1f).fillMaxWidth()) {
+        if (joined.isNotEmpty()) Column(Modifier.fillMaxHeight().width(74.dp).background(Rail),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp)) {
+                items(InboxFilter.entries, key = { it.name }) { option ->
+                    RailButton(option.label, space == null && filter == option, { select(option) },
+                        if (option == InboxFilter.All) "Rooms" else option.label) {
+                        when (option) {
+                            InboxFilter.All -> BrandLogo(36.dp)
+                            InboxFilter.Direct -> Icon(Icons.Default.MailOutline, null, Modifier.size(28.dp), tint = Strong)
+                            InboxFilter.Unread -> BadgedBox(badge = {
+                                val count = chat.channels.count { it.hasUnread }
+                                if (count > 0) Badge(containerColor = Color(0xffb62941), contentColor = Color.White) {
+                                    Text(if (count > 99) "99+" else "$count")
+                                }
+                            }) { Icon(Icons.Default.Notifications, null, Modifier.size(28.dp), tint = Strong) }
+                        }
+                    }
+                }
+                item { HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = ActionEdge) }
+                items(joined, key = { it.id }) { target ->
+                    RailButton(target.name, space?.id == target.id, { chat.chooseSpace(target.id) }) {
+                        Face(chat, target.name, target.avatar, 40.dp, space = true)
+                    }
+                }
+            }
+            IconButton(onClick = { picker = true }) { Icon(Icons.Default.Menu, "Switch space", tint = Strong) }
+            IconButton(onClick = account) { Icon(Icons.Default.AccountCircle, "Account", Modifier.size(30.dp), tint = Strong) }
+        }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            if (space != null) key(space.id) { SpaceBrowser(chat, space) { picker = true } }
+            else RoomList(chat, joined.isNotEmpty(), account, { picker = true }, filter, ::select)
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.RoomList(
+    chat: ChatModel, rail: Boolean, account: () -> Unit, picker: () -> Unit,
+    filter: InboxFilter, select: (InboxFilter) -> Unit,
+) {
+    var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var discover by rememberSaveable { mutableStateOf(false) }
+    var messages by rememberSaveable { mutableStateOf(false) }
+    BackHandler(searching) { searching = false; query = "" }
+    if (discover) FindConversation(chat) { discover = false }
+    if (messages) SearchMessages(chat) { messages = false }
     val visible = remember(chat.channels, filter, query) { chat.channels.filter {
         it.matches(query.trim()) && when (filter) {
             InboxFilter.All -> true
@@ -113,42 +196,34 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             InboxFilter.Unread -> it.hasUnread
         }
     } }
-    if (picker) SpacePicker(chat) { picker = false }
-    val space = chat.places.find { it.id == chat.activeSpace && it.space && !it.invited }
-    if (space != null) {
-        BackHandler { chat.chooseSpace(null) }
-        SpaceBrowser(chat, space) { picker = true }
-        return
-    }
-    BackHandler(searching) { searching = false; query = "" }
-    Column(Modifier.fillMaxWidth().background(Rail).padding(horizontal = 16.dp, vertical = 10.dp)) {
+    Column(Modifier.fillMaxWidth().background(if (rail) Side else Rail).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Switch space") { picker = true },
+            Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Switch space", onClick = picker),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BrandLogo(40.dp)
-                Column {
-                    BrandLabel()
-                    Text("Rooms", color = Strong, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    if (chat.places.any { it.space }) Text("Switch space ▾", color = BrandText, fontSize = 12.sp)
-                }
+                if (!rail) BrandLogo(36.dp)
+                Text(if (rail) filter.label else "Rooms", color = Strong, fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = { discover = true }) { Icon(Icons.Default.Add, "Find a conversation") }
             IconButton(onClick = { searching = !searching; query = "" }) {
                 Icon(if (searching) Icons.Default.Close else Icons.Default.Search, if (searching) "Close search" else "Search rooms")
             }
-            IconButton(onClick = account) {
+            if (!rail) IconButton(onClick = account) {
                 Icon(Icons.Default.AccountCircle, "Account", tint = Muted, modifier = Modifier.size(28.dp))
             }
         }
         if (searching) {
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search rooms") }, singleLine = true)
+            val focus = remember { FocusRequester() }
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus),
+                label = { Text("Search rooms") }, singleLine = true)
+            LaunchedEffect(Unit) { focus.requestFocus() }
             ActionButton(onClick = { messages = true }, modifier = Modifier.fillMaxWidth()) { Text("Search messages and mentions") }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+        if (!rail) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             InboxFilter.entries.forEach { option ->
                 val selected = filter == option
-                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab) { filter = option }
+                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab) { select(option) }
                     .semantics { this.selected = selected }, contentAlignment = Alignment.Center) {
                     Text(option.label, Modifier.background(if (selected) Accent else Side, RoundedCornerShape(9.dp))
                         .padding(horizontal = 15.dp, vertical = 7.dp), color = if (selected) Color.White else Muted,
@@ -157,11 +232,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 5.dp),
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        Kicker(when (filter) { InboxFilter.All -> "CONVERSATIONS"; InboxFilter.Direct -> "DIRECT MESSAGES"; InboxFilter.Unread -> "UNREAD" })
-        if (visible.isNotEmpty()) Kicker("${visible.size}")
-    }
+    HorizontalDivider(color = ActionEdge)
     if (visible.isEmpty() && chat.invitations.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         Text(when {
             chat.loadingRooms -> "Loading your rooms…"
@@ -173,6 +244,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     } else key(filter, query) {
         val state = rememberLazyListState()
         TrackScroll(chat, state)
+        FollowLatest(state, chat.invitations.firstOrNull()?.id ?: visible.firstOrNull()?.id)
         LazyColumn(Modifier.weight(1f), state = state, contentPadding = PaddingValues(bottom = 12.dp)) {
             items(chat.invitations, key = { it.id }) { invite ->
                 Column(Modifier.fillMaxWidth().background(Chat).padding(12.dp)) {
@@ -188,8 +260,20 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             items(visible, key = { it.id }) { channel -> RoomRow(chat, channel) }
         }
     }
-    if (discover) FindConversation(chat) { discover = false }
-    if (messages) SearchMessages(chat) { messages = false }
+}
+
+// Both lists put the newest item at index zero. Compose normally anchors the
+// first visible key when a row moves ahead of it. Follow the new first row
+// only at the live edge; otherwise preserve the reader's place.
+@Composable private fun FollowLatest(list: LazyListState, latestKey: String?, enabled: Boolean = true) {
+    var previousLatest by remember(list) { mutableStateOf<String?>(null) }
+    SideEffect {
+        if (latestKey != previousLatest) {
+            if (previousLatest != null && latestKey != null && enabled && !list.canScrollBackward && !list.isScrollInProgress)
+                list.requestScrollToItem(0)
+            previousLatest = latestKey
+        }
+    }
 }
 
 @Composable internal fun TrackScroll(chat: ChatModel, list: LazyListState) {
@@ -200,48 +284,71 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
 }
 
 @Composable private fun RoomRow(chat: ChatModel, room: Channel) {
-    Row(Modifier.fillMaxWidth().clickable { chat.open(room) }.padding(start = 6.dp, end = 16.dp, top = 9.dp, bottom = 9.dp),
+    Row(Modifier.fillMaxWidth().clickable { chat.open(room) }.padding(start = 4.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(10.dp)) {
             if (room.hasUnread) Box(Modifier.size(5.dp).background(Strong, CircleShape))
         }
-        Face(chat, room.name, room.avatar, 44.dp, channel = !room.direct, voice = room.voice)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(room.name, Modifier.weight(1f, fill = false), color = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    fontSize = 16.sp, fontWeight = if (room.hasUnread) FontWeight.Bold else FontWeight.Medium)
-                if (room.direct || room.voice)
-                    Text(if (room.direct) "DM" else "VOICE", Modifier.background(Input, RoundedCornerShape(5.dp))
-                        .padding(horizontal = 5.dp), color = BrandText, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-            }
-            Text(room.preview.ifBlank { room.identity().ifBlank { room.kind } },
-                color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (room.time > 0) {
-                val label = remember(room.time) {
-                    val stamp = localTime(room.time)
-                    if (stamp.toLocalDate() == LocalDate.now()) stamp.format(clockFormat) else dayLabel(stamp.toLocalDate())
+        Face(chat, room.name, room.avatar, 42.dp, channel = !room.direct, voice = room.voice)
+        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(room.name, Modifier.weight(1f, fill = false), color = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = 16.sp, fontWeight = if (room.hasUnread) FontWeight.Bold else FontWeight.Medium)
+                    if (room.direct || room.voice)
+                        Text(if (room.direct) "DM" else "VOICE", Modifier.background(Input, RoundedCornerShape(5.dp))
+                            .padding(horizontal = 5.dp), color = BrandText, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 }
-                Text(label, fontSize = 11.sp, color = Muted)
+                if (room.hasUnread) UnreadBadge(room)
             }
-            if (room.hasUnread) {
-                val count = if (room.mentions > 0u) room.mentions else room.unread
-                val label = when { count > 99u -> "99+"; count > 0u -> "$count"; else -> "•" }
-                Text(label, Modifier.background(if (room.mentions > 0u) Color(0xffb62941) else Input, CircleShape)
-                    .padding(horizontal = 7.dp).semantics { contentDescription = if (room.mentions > 0u) "$count mentions" else "Unread: $label" },
-                    color = Strong, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (room.hasCall) room.voiceSummary() else room.preview.ifBlank { room.identity().ifBlank { room.kind } },
+                    Modifier.weight(1f), color = if (room.hasCall) BrandText else Muted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                if (room.time > 0) {
+                    val label = remember(room.time) {
+                        val stamp = localTime(room.time)
+                        if (stamp.toLocalDate() == LocalDate.now()) stamp.format(clockFormat) else dayLabel(stamp.toLocalDate())
+                    }
+                    Text(label, fontSize = 11.sp, color = Muted)
+                }
             }
         }
     }
 }
 
-@Composable internal fun ColumnScope.Conversation(chat: ChatModel) {
+@Composable internal fun UnreadBadge(room: Channel) {
+    val mention = room.mentions > 0u
+    val count = if (mention) room.mentions else room.unread
+    val label = when { count > 99u -> "99+"; count > 0u -> "$count"; else -> "•" }
+    Text(label, Modifier.background(if (mention) Color(0xffb62941) else Input, CircleShape)
+        .padding(horizontal = 7.dp).semantics { contentDescription = if (mention) "$count mentions" else "Unread: $label" },
+        color = if (mention) Color.White else Strong, fontSize = 12.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun ColumnScope.Conversation(chat: ChatModel, startCall: ((CallEntry) -> Unit)?) {
     val room = chat.room ?: return
     val current = chat.channels.firstOrNull { it.id == room.id } ?: room
     val canCompose = current.rights.post && chat.composerReady
     val draft = chat.draft
     val replyId = draft.reply
+    val upload = chat.transfers?.active?.get(chat.transferKey)
+    val composer = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var focusReply by remember(room.id, chat.threadRoot) { mutableStateOf(false) }
+    if (focusReply) LaunchedEffect(Unit) {
+        composer.requestFocus()
+        keyboard?.show()
+        focusReply = false
+    }
+    fun canReply(line: ChatLine) = canCompose && upload == null && line.canReply && line.eventId != null &&
+        line.sourceRoom == room.id && !chat.viewingArchive
+    fun reply(line: ChatLine) {
+        if (!canReply(line)) return
+        chat.updateDraft(chat.draft.copy(reply = line.eventId))
+        focusReply = true
+    }
     var fieldValue by remember(room.id) { mutableStateOf(TextFieldValue(draft.text, TextRange(draft.text.length))) }
     LaunchedEffect(draft.text) {
         if (fieldValue.text != draft.text) fieldValue = TextFieldValue(draft.text, TextRange(draft.text.length))
@@ -258,7 +365,6 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     var voice by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<PickedFile?>(null) }
     var playing by remember(room.id) { mutableStateOf<String?>(null) }
-    val upload = chat.transfers?.active?.get(chat.transferKey)
     val selected = remember(selectionStart, selectionEnd, chat.lines) {
         if (selectionStart == null) emptyList() else {
             val a = chat.lines.indexOfFirst { it.id == selectionStart }
@@ -282,7 +388,11 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         else if (chat.fromSearch) { chat.fromSearch = false; searchMessages = true }
         else if (chat.threadRoot != null) chat.closeThread() else if (chat.returnToReading) chat.returnFromJump() else chat.back()
     }
-    Row(Modifier.fillMaxWidth().background(Side).padding(end = 16.dp, top = 5.dp, bottom = 5.dp),
+    val dmCalls = startCall != null && current.direct && !current.hasCall && !current.voice
+    val joinVoice = startCall != null && (current.voice || current.hasCall)
+    var joinMuted by rememberSaveable(room.id) { mutableStateOf(false) }
+    val compactHeader = dmCalls && LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale < 350
+    Row(Modifier.fillMaxWidth().background(Side).padding(end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { if (chat.threadRoot == null) chat.back() else chat.closeThread() }) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, if (chat.threadRoot == null) "Back to rooms" else "Back to conversation")
@@ -290,15 +400,36 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(ActionShape).clickable(
             role = Role.Button, onClickLabel = "People and room settings") { roomSettings = true },
             verticalAlignment = Alignment.CenterVertically) {
-            Face(chat, current.name, current.avatar, 36.dp, !current.direct, current.voice)
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+            if (!compactHeader) Face(chat, current.name, current.avatar, 34.dp, !current.direct, current.voice)
+            Column(Modifier.weight(1f).padding(start = if (compactHeader) 0.dp else 8.dp)) {
                 Text(current.name, color = Strong, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (chat.threadRoot != null) "Thread" else current.kind, color = Muted, fontSize = 12.sp)
+                Text(if (chat.threadRoot != null) "Thread" else if (compactHeader && current.kind == "Direct message") "DM" else current.kind, color = Muted, fontSize = 12.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Default.ArrowDropDown, "People and room settings", tint = Muted)
         }
-        if (chat.threadRoot == null) IconButton(onClick = { discussions = true }) { Icon(Icons.Default.MoreVert, "Room discussions") }
-        IconButton(onClick = { searchMessages = true }) { Icon(Icons.Default.Search, "Search messages") }
+        if (dmCalls) {
+            val colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = ActionFill, contentColor = Strong)
+            FilledTonalIconButton(onClick = { startCall(CallEntry.Voice) }, colors = colors) {
+                Icon(Icons.Default.Call, "Start voice call", Modifier.size(21.dp))
+            }
+            FilledTonalIconButton(onClick = { startCall(CallEntry.Video) }, colors = colors) {
+                Icon(painterResource(R.drawable.ic_camera), "Start video call", Modifier.size(21.dp))
+            }
+        } else IconButton(onClick = { searchMessages = true }) { Icon(Icons.Default.Search, "Search messages") }
+        if (chat.threadRoot == null) Box {
+            var more by remember { mutableStateOf(false) }
+            IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "More options") }
+            DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                if (dmCalls) DropdownMenuItem(text = { Text("Search messages") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+                    onClick = { more = false; searchMessages = true })
+                DropdownMenuItem(text = { Text("Room discussions") }, leadingIcon = { Icon(Icons.Default.Star, null) },
+                    onClick = { more = false; discussions = true })
+                if (startCall != null && !dmCalls && !joinVoice)
+                    DropdownMenuItem(text = { Text("Start quiet voice chat") }, leadingIcon = { Icon(Icons.Default.Call, null) },
+                        onClick = { more = false; startCall(CallEntry.Voice) })
+            }
+        }
     }
     if (discussions) Discussions(chat, current) { discussions = false }
     if (roomSettings) chat.preferences?.let {
@@ -378,24 +509,13 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             else ReadingPosition(line.eventId, list.firstVisibleItemScrollOffset, line.sourceRoom)
         }.filterNotNull().collect { chat.rememberReading(it.takeIf { pos -> pos.event.isNotEmpty() }) }
     }
-    // Opt out of LazyColumn's key anchoring at the live edge. More than one
-    // snapshot may arrive before the list measures, so the previous message
-    // key isn't a reliable way to tell if we were following the conversation.
-    val latestKey = groups.lastOrNull()?.last()?.id
-    var previousLatest by remember(list) { mutableStateOf<String?>(null) }
-    SideEffect {
-        if (latestKey != previousLatest) {
-            if (previousLatest != null && latestKey != null && chat.focusedEvent == null &&
-                (scrollTarget == null || scrollTarget.fromAlert) &&
-                !list.canScrollBackward && !list.isScrollInProgress)
-                list.requestScrollToItem(0)
-            previousLatest = latestKey
-        }
-    }
+    FollowLatest(list, groups.lastOrNull()?.last()?.id,
+        enabled = chat.focusedEvent == null && (scrollTarget == null || scrollTarget.fromAlert))
     val newest = chat.lines.lastOrNull { it.eventId != null }?.eventId
     val atBottom by remember(list) { derivedStateOf { !list.canScrollBackward && !list.isScrollInProgress } }
-    LaunchedEffect(list, newest, atBottom, scrollTarget) {
-        if (atBottom && newest != null && scrollTarget == null) {
+    val resumed = (context.applicationContext as Untethered).chatResumed
+    LaunchedEffect(list, newest, atBottom, scrollTarget, resumed) {
+        if (resumed && atBottom && newest != null && scrollTarget == null) {
             if (chat.focusedEvent != null) chat.followContextEnd() else chat.readThrough(newest)
         }
     }
@@ -411,7 +531,17 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }.filterNotNull().collect { oldest -> chat.loadOlder(room.id, oldest) }
     }
     if (chat.lines.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        HistoryEdge(chat.history, empty = true) { chat.loadOlder(room.id) }
+        if (current.voice && chat.history == HistoryState.Start && chat.threadRoot == null) {
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(painterResource(R.drawable.ic_volume), null, Modifier.size(48.dp)
+                    .background(ActionFill, CircleShape).padding(10.dp), tint = BrandText)
+                Text(current.name, color = Strong, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (current.rights.post) "You can send messages here without joining voice." else "No messages yet.",
+                    textAlign = TextAlign.Center, color = Muted)
+            }
+        } else HistoryEdge(chat.history, empty = true) { chat.loadOlder(room.id) }
     } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
         contentPadding = PaddingValues(vertical = 10.dp)) {
         items(groups.size, key = { groups[groups.lastIndex - it].first().id }) { index ->
@@ -444,7 +574,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
                 } else MessageRow(chat, current.rights, line, previous, playing == line.id,
                     { playing = if (playing == line.id) null else line.id },
                     { if (selectionStart == null) { playing = null; viewing = line.id } else selectionEnd = line.id },
-                    { if (selectionStart == null) actions = line.id else selectionEnd = line.id })
+                    { if (selectionStart == null) actions = line.id else selectionEnd = line.id },
+                    if (selectionStart == null && canReply(line)) ::reply else null)
             }
         }
         item(key = "history-edge", contentType = "history") {
@@ -452,6 +583,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         }
     }
     Column(Modifier.fillMaxWidth().background(Side).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        if (joinVoice && !WindowInsets.isImeVisible && draft.files.isEmpty())
+            VoiceEntry(current, startCall, joinMuted) { joinMuted = !joinMuted }
         val awayFromPresent by remember(list) { derivedStateOf { list.firstVisibleItemIndex >= 12 } }
         if (chat.focusedEvent != null || awayFromPresent || chat.returnToReading) Row {
             if (chat.returnToReading) ActionButton(onClick = chat::returnFromJump) { Text("Return to reading") }
@@ -513,7 +646,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
             BasicTextField(fieldValue, {
                 fieldValue = it
                 chat.updateDraft(draft.replace(it.text))
-            }, Modifier.weight(1f).padding(vertical = 12.dp)
+            }, Modifier.weight(1f).focusRequester(composer).padding(vertical = 12.dp)
                 .semantics { contentDescription = "Message" }, enabled = canCompose && upload == null, maxLines = 5,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Strong), cursorBrush = SolidColor(BrandText),
                 decorationBox = { field -> Box {
@@ -554,7 +687,7 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     }
     actions?.let { id -> chat.lines.find { it.id == id }?.let { line ->
         key(id) { MessageActions(chat, line, current, { actions = null },
-            { chat.updateDraft(draft.copy(reply = line.eventId)) }, { selectionStart = id; selectionEnd = id }) }
+            if (canReply(line)) ({ reply(line) }) else null, { selectionStart = id; selectionEnd = id }) }
     } }
 }
 
@@ -579,8 +712,37 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
     }
 }
 
+@Composable private fun SwipeReply(line: ChatLine, modifier: Modifier, reply: ((ChatLine) -> Unit)?,
+                                   content: @Composable RowScope.() -> Unit) {
+    val latestReply by rememberUpdatedState(reply)
+    var distance by remember { mutableFloatStateOf(0f) }
+    val threshold = with(LocalDensity.current) { 56.dp.toPx() }
+    val gesture = if (reply == null) Modifier else Modifier.pointerInput(line.eventId, threshold) {
+        try {
+            detectHorizontalDragGestures(
+                onDragEnd = {
+                    if (distance >= threshold) latestReply?.invoke(line)
+                    distance = 0f
+                },
+                onDragCancel = { distance = 0f },
+            ) { _, delta -> distance = (distance - delta).coerceIn(0f, threshold * 1.4f) }
+        } finally { distance = 0f }
+    }
+    Box(Modifier.fillMaxWidth().then(gesture)) {
+        val offset = if (distance == 0f) Modifier else Modifier.clipToBounds().graphicsLayer { translationX = -distance }
+        Row(offset.then(modifier), content = content)
+        if (distance > 0) {
+            val ready = distance >= threshold
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, null,
+                Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(28.dp)
+                    .background(if (ready) Accent else ActionFill, CircleShape).padding(5.dp),
+                tint = if (ready) Color.White else Muted)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun MessageRow(chat: ChatModel, rights: RoomRights, line: ChatLine, previous: ChatLine?, playing: Boolean, play: () -> Unit, openMedia: () -> Unit, actions: () -> Unit) {
+@Composable private fun MessageRow(chat: ChatModel, rights: RoomRights, line: ChatLine, previous: ChatLine?, playing: Boolean, play: () -> Unit, openMedia: () -> Unit, actions: () -> Unit, reply: ((ChatLine) -> Unit)?) {
     val stamp = remember(line.time) { localTime(line.time) }
     val newDay = remember(stamp, previous?.time) { previous == null || stamp.toLocalDate() != localTime(previous.time).toLocalDate() }
     val compact = chat.preferences?.compact == true
@@ -591,8 +753,8 @@ private enum class InboxFilter(val label: String) { All("All rooms"), Direct("DM
         Kicker(dayLabel(stamp.toLocalDate()))
         HorizontalDivider(Modifier.weight(1f), color = Rule)
     }
-    Row(Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = "Message actions", onLongClick = actions, onClick = actions)
-        .padding(start = 14.dp, end = 16.dp, top = if (header) 8.dp else 1.dp, bottom = 2.dp)) {
+    SwipeReply(line, Modifier.fillMaxWidth().combinedClickable(onLongClickLabel = "Message actions", onLongClick = actions, onClick = actions)
+        .padding(start = 14.dp, end = 16.dp, top = if (header) 8.dp else 1.dp, bottom = 2.dp), reply) {
         if (!compact) { if (header) Face(chat, line.name, line.avatar, 36.dp) else Spacer(Modifier.width(36.dp)) }
         Column(Modifier.padding(start = 10.dp)) {
             if (line.quote != null) Text("↳  ${line.quote.name}  ·  ${line.quote.body}",

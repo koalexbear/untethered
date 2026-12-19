@@ -171,7 +171,7 @@ internal class CallController(
             }
     }
 
-    fun begin(channel: Channel, answer: CallOffer?, video: Boolean = false) {
+    fun begin(channel: Channel, answer: CallOffer?, video: Boolean = false, muted: Boolean = false) {
         if (
             active != null ||
                 (answer != null &&
@@ -183,7 +183,7 @@ internal class CallController(
         expiry?.cancel()
         offer = null
         val call =
-            AndroidCall(app, client, channel, answer, video) { message ->
+            AndroidCall(app, client, channel, answer, video, muted) { message ->
                 app.stopService(Intent(app, VoiceService::class.java))
                 VoiceService.hangup = null
                 VoiceService.stopShare = null

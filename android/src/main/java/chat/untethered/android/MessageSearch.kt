@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -120,6 +122,7 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
     var scope by rememberSaveable { mutableStateOf(chat.lastSearchScope ?: if (room != null) "Room" else "All") }
     var query by rememberSaveable { mutableStateOf(chat.lastSearchQuery) }
     var mentions by rememberSaveable { mutableStateOf(chat.lastSearchMentions) }
+    var focusOnOpen by remember { mutableStateOf(query.isBlank() && !mentions) }
     var server by rememberSaveable { mutableStateOf(false) }
     var token by remember { mutableStateOf<String?>(null) }
     var hits by remember { mutableStateOf(emptyList<SearchHit>()) }
@@ -165,7 +168,15 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
     }
     AlertDialog(onDismissRequest = close, title = { Text(if (mentions) "Mentions inbox" else "Search messages") }, text = {
         LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            item { OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Search messages") }) }
+            item {
+                val focus = remember { FocusRequester() }
+                OutlinedTextField(query, { query = it }, Modifier.focusRequester(focus), singleLine = true,
+                    label = { Text("Search messages") })
+                if (focusOnOpen) LaunchedEffect(Unit) {
+                    focus.requestFocus()
+                    focusOnOpen = false
+                }
+            }
             item { Text("Filters: from:  in:  has:  before:  after:", color = Muted) }
             item {
                 ChoiceButtons(listOfNotNull("All", room?.let { "Room" }, chat.activeSpace?.let { "Space" }), scope) { scope = it }

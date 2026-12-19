@@ -1,16 +1,22 @@
 package chat.untethered.android
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -146,7 +152,7 @@ internal class Spaces(private val client: Client) {
     companion object { private const val FOLDERS = "io.github.koalexbear.untethered.space_folders" }
 }
 
-@Composable internal fun SpacePicker(chat: ChatModel, close: () -> Unit) {
+@Composable internal fun SpacePicker(chat: ChatModel, allRooms: () -> Unit, close: () -> Unit) {
     val spaces = chat.spaces ?: return
     val joined = chat.places.filter { it.space && !it.invited }
     val destinations = rememberDestinations(chat)
@@ -169,7 +175,7 @@ internal class Spaces(private val client: Client) {
             } }) { Text("Save folder") }
         } else LazyColumn(Modifier.heightIn(max = 400.dp)) {
             item { OutlinedTextField(query, { query = it }, singleLine = true, label = { Text("Find a space or conversation") }) }
-            item { ActionButton(onClick = { chat.chooseSpace(null); close() }, modifier = Modifier.fillMaxWidth(),
+            item { ActionButton(onClick = { allRooms(); close() }, modifier = Modifier.fillMaxWidth(),
                 active = chat.activeSpace == null) { Text("All rooms") } }
             val groups = joined.filter { it.name.contains(query, true) }.groupBy { s -> folders.firstOrNull { s.id in it.rooms } }
             groups.forEach { (folder, rooms) ->
@@ -197,6 +203,7 @@ internal class Spaces(private val client: Client) {
 @Composable internal fun ColumnScope.SpaceBrowser(chat: ChatModel, space: Channel, switch: () -> Unit) {
     val service = chat.spaces ?: return
     val known = remember(chat.places) { chat.places.associateBy { it.id } }
+    val last by produceState<String?>(null, space.id) { value = chat.lastChannel(space.id) }
     var sections by remember(space.id) { mutableStateOf(emptyList<SpaceSection>()) }
     var collapsed by rememberSaveable(space.id) { mutableStateOf(arrayListOf<String>()) }
     var edit by remember { mutableStateOf<Pair<SpaceSection, ChildEdge>?>(null) }
@@ -208,11 +215,17 @@ internal class Spaces(private val client: Client) {
         try { sections = service.sections(space, known); error = "" }
         catch (e: CancellationException) { throw e } catch (_: Exception) { error = "Couldn’t load all channels." }
     }
-    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Kicker("SPACE", BrandText); Text(space.name, style = MaterialTheme.typography.titleLarge) }
-        ActionButton(onClick = switch) { Text("Switch space") }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Switch space", onClick = switch),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(space.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, color = Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Default.ArrowDropDown, null, tint = Muted)
+        }
         IconButton(onClick = { settings = true }) { Icon(Icons.Default.MoreVert,"Space settings") }
     }
+    HorizontalDivider(color = ActionEdge)
     if (settings) chat.preferences?.let { pref -> SpacePreferences(chat,pref,space,sections) { settings=false } }
     val banner by produceState<String?>(null,space.id,chat.spaceRevision,settings){
         try{value=chat.profileAppearance?.banner(space.id)}
@@ -222,23 +235,45 @@ internal class Spaces(private val client: Client) {
     if (error.isNotBlank()) ActionButton(onClick = { refresh++ }) { Text("$error Retry") }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     TrackScroll(chat, list)
-    LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 12.dp)) {
+    LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 8.dp)) {
+        if (error.isBlank() && sections.isNotEmpty() && sections.all { it.edges.isEmpty() })
+            item { Text("No channels yet", Modifier.padding(12.dp), color = Muted) }
         sections.forEach { section ->
             for (voice in listOf(false, true)) {
                 val edges = section.edges.filter { (known[it.child]?.voice == true) == voice }
                 if (edges.isEmpty()) continue
                 val k = "${section.parent}:$voice"
-                item(key = k) { ActionButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                item(key = k) { Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                     collapsed = if (k in collapsed) ArrayList(collapsed - k) else ArrayList(collapsed + k)
-                }) { Text((if (k in collapsed) "▸ " else "▾ ") +
-                    (if (section.parent == space.id) "" else "${section.title} · ") + if (voice) "Voice channels" else "Text channels") } }
+                }, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (k in collapsed) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        if (k in collapsed) "Expand" else "Collapse", tint = Muted)
+                    Text((if (section.parent == space.id) "" else "${section.title} · ") +
+                        if (voice) "Voice channels" else "Text channels",
+                        color = Muted, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                } }
                 items(edges.filter { k !in collapsed || known[it.child]?.hasUnread == true }, key = { "$k/${it.child}" }) { child ->
                     val ch = known[child.child]
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text((if (voice) "♪  " else "#  ") + (ch?.name ?: child.child),
-                            Modifier.weight(1f).clickable { if (ch != null && !ch.invited) chat.open(ch)
-                                else chat.showRoomLink(RoomAddress(child.child, child.via)) }.padding(12.dp),
-                            color = if (ch?.hasUnread == true) Strong else Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val recent = last == child.child
+                    val unread = ch?.hasUnread == true
+                    Row(Modifier.fillMaxWidth().background(if (recent) ActionFill else Color.Transparent, ActionShape),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = recent }
+                            .clickable { if (ch != null && !ch.invited) chat.open(ch)
+                                else chat.showRoomLink(RoomAddress(child.child, child.via)) }
+                            .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (voice) Icon(painterResource(R.drawable.ic_volume), null, Modifier.size(20.dp), tint = Muted)
+                            else Text("#", Modifier.width(20.dp), color = Muted, fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f)) {
+                                Text(ch?.name ?: child.child, color = if (unread || recent) Strong else Normal,
+                                    fontWeight = if (unread) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (ch?.hasCall == true) Text(ch.voiceSummary(), color = BrandText,
+                                    style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (unread) UnreadBadge(ch)
+                        }
                         if (section.editable) IconButton(onClick = { edit = section to child }) { Icon(Icons.Default.MoreVert, "Arrange ${ch?.name ?: "channel"}") }
                     }
                 }

@@ -55,6 +55,7 @@ internal class AndroidCall(
     val channel: Channel,
     private val offer: CallOffer?,
     private val startVideo: Boolean,
+    startMuted: Boolean,
     private val finished: (String?) -> Unit,
 ) {
     val token = UUID.randomUUID().toString()
@@ -68,7 +69,7 @@ internal class AndroidCall(
     var live by mutableStateOf(false)
         private set
 
-    var muted by mutableStateOf(false)
+    var muted by mutableStateOf(startMuted)
         private set
 
     var deafened by mutableStateOf(false)
@@ -410,7 +411,8 @@ internal class AndroidCall(
                     status = "Connecting media…"
                     lk.connect(ticket.url, ticket.jwt, ConnectOptions(autoSubscribe = false))
                     check(lk.localParticipant.identity?.value == signal.identity)
-                    check(lk.localParticipant.setMicrophoneEnabled(true))
+                    // A muted join must never publish even a first frame of audio.
+                    if (!manualMute) check(lk.localParticipant.setMicrophoneEnabled(true))
                     connected = true
                     live = true
                     if (startVideo) camera(true)
@@ -614,7 +616,7 @@ internal class AndroidCall(
         private set
 
     private var held = false
-    private var manualMute = false
+    private var manualMute = startMuted
     private var requestedDeafen = false
 
     fun toggleTalkMode() {

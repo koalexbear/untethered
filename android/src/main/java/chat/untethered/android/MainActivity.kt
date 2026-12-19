@@ -62,12 +62,12 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
                         .background(if (chat.room == null) Side else Chat)) {
                         if (chat.status.isNotEmpty()) Text(chat.status, Modifier.fillMaxWidth().background(Input).padding(10.dp), color = Strong)
-                        CallControls(chat)
+                        val callEntry = callControls(chat)
                         key(chat.user) {
                             val screens = rememberSaveableStateHolder()
                             when {
                                 chat.user == null -> Login(chat)
-                                chat.room != null -> screens.SaveableStateProvider(chat.room!!.id) { Conversation(chat) }
+                                chat.room != null -> screens.SaveableStateProvider(chat.room!!.id) { Conversation(chat, callEntry) }
                                 else -> screens.SaveableStateProvider("inbox") { Rooms(chat, ::enableAlerts) }
                             }
                         }
@@ -106,6 +106,14 @@ class MainActivity : ComponentActivity() {
         if (chat.account.pushVault.read("$id-direct-alerts") != null &&
             getSystemService(NotificationManager::class.java).areNotificationsEnabled())
             DirectAlerts.start(this, id)
+    }
+    override fun onResume() {
+        super.onResume()
+        (application as Untethered).chatResumed = true
+    }
+    override fun onPause() {
+        (application as Untethered).chatResumed = false
+        super.onPause()
     }
     override fun onStop() { (application as Untethered).chatVisible = false; chat.visibility(false); super.onStop() }
 
@@ -281,15 +289,32 @@ private fun NotificationSettings(chat: ChatModel, enable: (Boolean) -> Unit) {
     val owner = LocalView.current.findViewTreeLifecycleOwner()
     var allowed by remember { mutableStateOf(manager.areNotificationsEnabled()) }
     var channelBlocked by remember { mutableStateOf(false) }
-    DisposableEffect(owner) {
+    var connectionHidden by remember { mutableStateOf(false) }
+    DisposableEffect(owner, direct) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 allowed = manager.areNotificationsEnabled()
                 channelBlocked = manager.getNotificationChannel(MatrixPush.CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
+                connectionHidden = manager.getNotificationChannel(DirectAlerts.SERVICE_CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE
             }
         }
         owner?.lifecycle?.addObserver(observer)
         onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
+    fun notificationSettings(channel: String?) {
+        val settings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        if (channel != null) {
+            val category = Intent(settings).setAction(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, channel)
+            try {
+                context.startActivity(category)
+                return
+            } catch (_: android.content.ActivityNotFoundException) {
+                // Some Android variants expose only the app-level notification settings.
+            }
+        }
+        context.startActivity(settings)
     }
     val issue = when {
         !allowed -> "Android notifications are off."
@@ -309,17 +334,21 @@ private fun NotificationSettings(chat: ChatModel, enable: (Boolean) -> Unit) {
         issue?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         if (!allowed || channelBlocked) {
             ActionRow("Android notification settings", Icons.Default.Settings) {
-                val action = if (allowed) Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS else Settings.ACTION_APP_NOTIFICATION_SETTINGS
-                context.startActivity(Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, MatrixPush.CHANNEL))
+                notificationSettings(if (allowed) MatrixPush.CHANNEL else null)
             }
         }
         if (direct) {
-            Text("Yapwing checks your homeserver for messages in the background. Android shows an ongoing notification.", color = Muted)
+            if (allowed && !channelBlocked) {
+                Text(if (connectionHidden) "Connection status is hidden. Message alerts are still on."
+                    else "To hide the ongoing notice, turn off only “Direct alert connection” in Android. Leave “Messages” on.",
+                    color = Muted, style = MaterialTheme.typography.bodyMedium)
+                ActionRow(if (connectionHidden) "Show connection notification" else "Hide connection notification",
+                    Icons.Default.Settings, opensPage = true) { notificationSettings(DirectAlerts.SERVICE_CHANNEL) }
+            }
             ActionRow("Stop direct alerts", Icons.Default.Close) { DirectAlerts.stop(context, id) }
         } else {
             if (registered == null) {
-                Text("Direct alerts work without a push distributor. They keep a notification visible and can use more battery.",
+                Text("Direct alerts work without a push distributor and can use more battery. You can hide the connection notice in Android.",
                     color = Muted, style = MaterialTheme.typography.bodyMedium)
                 ActionRow("Use direct alerts", Icons.Default.Notifications) { enable(true) }
             }

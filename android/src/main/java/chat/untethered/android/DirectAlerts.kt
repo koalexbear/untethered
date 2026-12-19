@@ -33,7 +33,10 @@ class DirectAlerts : Service() {
         }
         if (app.directProfile == id && running?.isActive == true) return START_STICKY
         manager.createNotificationChannel(NotificationChannel(
-            SERVICE_CHANNEL, "Direct alert connection", NotificationManager.IMPORTANCE_LOW))
+            SERVICE_CHANNEL, "Direct alert connection", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Connection and reconnect status only. Message alerts use the Messages category."
+            setShowBadge(false)
+        })
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE)
         val notice = Notification.Builder(this, SERVICE_CHANNEL)
@@ -94,7 +97,7 @@ class DirectAlerts : Service() {
     }
 
     companion object {
-        private const val SERVICE_CHANNEL = "direct-alerts"
+        internal const val SERVICE_CHANNEL = "direct-alerts"
         private const val SERVICE_ID = 8246
 
         fun start(context: Context, id: String) {
@@ -132,7 +135,7 @@ internal class DirectListener(
 ) : SyncNotificationListener {
     override fun onNotification(notification: NotificationItem, roomId: String) {
         try {
-            if (app.directProfile != profile || app.chatVisible) return
+            if (app.directProfile != profile || app.chatResumed) return
             val event = (notification.event as? NotificationEvent.Timeline)?.event ?: return
             if (event.senderId() == user || notification.actions?.none { it is Action.Notify } == true) return
             val sender = notification.senderInfo
