@@ -1,5 +1,21 @@
 {
  "claims": {
+  "android-navigation": {
+   "branch": "android-navigation",
+   "claimed": "2026-12-19T12:28:06Z",
+   "notes": [],
+   "owner": "android-navigation",
+   "paths": [
+    "android/build.gradle.kts",
+    "android/qa_navigation.py",
+    "android/src",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "Android navigation, chat actions, call entry and direct alert visibility",
+   "updated": "2026-12-19T12:28:06Z",
+   "worktree": ".opencode/worktrees/android-navigation"
+  },
   "arch-linux-ci": {
    "branch": "codex/arch-linux-ci",
    "claimed": "2026-12-08T20:14:26Z",
