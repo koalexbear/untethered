@@ -98,6 +98,11 @@
      "at": "2026-12-09T19:22:54Z",
      "by": "direct-video-embed",
      "text": "[direct-video-embed] shares rust-client/src/inline_player.rs, rust-client/src/main.rs: main.rs and inline_player.rs: route play clicks to a bounded external video fetch; keep window lifecycle separate."
+    },
+    {
+     "at": "2026-12-19T15:53:20Z",
+     "by": "main",
+     "text": "Fixing the cross-client review findings on client-review-fixes, including late media writes after switching rooms. I will use a file handle for native Fetch, add web completion checks and touch main.rs for visibility, calls and threads. Leaving the tray work and your branch intact."
     }
    ],
    "owner": "close-window-playback",
