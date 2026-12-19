@@ -71,6 +71,7 @@
     "rust-client/src/rooms.rs",
     "rust-client/src/rooms/engine.rs",
     "rust-client/src/search/bookmark.rs",
+    "rust-client/src/sounds.rs",
     "rust-client/src/view.rs",
     "rust-client/src/view/discussions.rs",
     "rust-client/src/view/jump.rs",
@@ -83,7 +84,7 @@
    ],
    "status": "working",
    "title": "Resolve 11 cross-client findings and review the fixes",
-   "updated": "2026-12-19T15:54:49Z",
+   "updated": "2026-12-19T16:11:16Z",
    "worktree": ".opencode/worktrees/client-review-fixes"
   },
   "close-window-playback": {
