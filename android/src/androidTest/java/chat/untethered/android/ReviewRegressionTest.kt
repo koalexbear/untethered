@@ -17,6 +17,16 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ReviewRegressionTest {
+    @Test fun liveKitMediaEndpointsPreserveTheRouteAndRequireTls() {
+        assertEquals("wss://calls.example.org/path?x=1", mediaUrl("https://calls.example.org/path?x=1", false))
+        assertEquals("wss://calls.example.org", mediaUrl("wss://calls.example.org", false))
+        assertTrue(runCatching { mediaUrl("ws://calls.example.org", false) }.isFailure)
+        assertTrue(runCatching { mediaUrl("https://user@calls.example.org", false) }.isFailure)
+        assertTrue(runCatching { mediaUrl("file:///example", true) }.isFailure)
+        assertTrue(runCatching { mediaUrl("ws://127.0.0.1:7880", false) }.isFailure)
+        assertEquals("ws://127.0.0.1:7880", mediaUrl("http://127.0.0.1:7880", true))
+    }
+
     // Opt in on a disposable test.invalid session with -e roomId ... -e replyId ...
     // -e threadRoot ... . Simulate a tap before the push worker has resolved the event.
     @Test fun idOnlyAlertFindsThreadReply() {

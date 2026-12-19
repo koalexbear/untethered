@@ -174,7 +174,9 @@ internal fun CallBar(call: AndroidCall, expand: () -> Unit) {
             CallStatus(call, Modifier.weight(1f))
             Icon(Icons.Default.KeyboardArrowUp, "Call controls", tint = Strong)
         }
-        if (call.live) Microphone(call, Modifier.size(48.dp), compact = true)
+        // Keep the expand arrow in place while connecting. A tap aimed at
+        // it must never land on Unmute when the call goes live.
+        Microphone(call, Modifier.size(48.dp), compact = true)
         EndCall(call, Modifier.size(48.dp), compact = true)
     }
 }

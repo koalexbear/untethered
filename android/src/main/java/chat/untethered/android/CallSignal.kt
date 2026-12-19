@@ -2,10 +2,18 @@ package chat.untethered.android
 
 import android.net.Uri
 import android.util.Base64
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.IOException
 import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import org.matrix.rustcomponents.sdk.*
@@ -22,6 +30,7 @@ internal data class CallPeer(
     val device: String,
     val member: String,
     val created: Long,
+    val focus: String,
 ) {
     val identity
         get() = "$user:$device"
@@ -43,9 +52,61 @@ internal class CallFailure(val explanation: String) : Exception(explanation)
 
 internal class CallTicket(val url: String, val jwt: String)
 
+private val callHttp = OkHttpClient.Builder()
+    .followRedirects(false)
+    .connectTimeout(8, TimeUnit.SECONDS)
+    .callTimeout(20, TimeUnit.SECONDS)
+    .build()
+
+// Hanging up must release capture even when another service hasn't answered.
+// Neither OpenID nor discovery requests may be redirected to a different URL.
+private suspend fun callJson(url: String, body: JSONObject? = null): JSONObject =
+    suspendCancellableCoroutine { continuation ->
+        val request = Request.Builder().url(url)
+        if (body != null) request.post(body.toString().toRequestBody("application/json".toMediaType()))
+        val call = callHttp.newCall(request.build())
+        continuation.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWith(Result.failure(e))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                continuation.resumeWith(runCatching {
+                    response.use {
+                        if (!it.isSuccessful) throw IOException("Call server request failed.")
+                        val source = it.body?.source() ?: throw IOException("Empty response.")
+                        if (source.request(1_048_577L)) throw IOException("Oversized response.")
+                        JSONObject(source.readUtf8())
+                    }
+                })
+            }
+        })
+    }
+
+private fun validService(value: String, local: Boolean): Boolean {
+    val uri = Uri.parse(value)
+    return uri.allowedServer() && (uri.scheme == "https" || local) &&
+        uri.query == null && uri.fragment == null && '\\' !in value &&
+        runCatching { java.net.URI(value).host != null }.getOrDefault(false)
+}
+
+internal fun mediaUrl(address: String, local: Boolean): String {
+    val uri = Uri.parse(address)
+    val secure = when (uri.scheme) {
+        "wss", "https" -> true
+        "ws", "http" -> false
+        else -> throw CallFailure("Unsupported call server URL.")
+    }
+    require((secure || local) && uri.fragment == null && '\\' !in address &&
+        java.net.URI(address).host != null &&
+        uri.buildUpon().scheme(if (secure) "https" else "http").build().allowedServer())
+    return uri.buildUpon().scheme(if (secure) "wss" else "ws").build().toString()
+}
+
 /**
- * Only the homeserver's advertised focus receives OpenID. Room state is used to match devices
- * against that focus, never as the authority for where to send tokens.
+ * Room state identifies each publisher's service. Only a service independently
+ * advertised by the publisher's homeserver may receive an OpenID token.
  */
 internal class CallSignal(val client: Client, val room: Room, private val video: Boolean = false) {
     val user = client.userId()
@@ -56,7 +117,10 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
     private val created = System.currentTimeMillis()
     private var delayId: String? = null
     private var joined = false
-    private lateinit var focus: String
+    lateinit var focus: String
+        private set
+    private val homeserver = Uri.parse(client.session().homeserverUrl)
+    private val localServer = homeserver.host in setOf("localhost", "127.0.0.1")
 
     suspend fun authorize(): CallTicket {
         if (
@@ -65,56 +129,56 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
                 !room.isEncrypted()
         )
             throw CallFailure("Calls require a verified device in a joined, encrypted room.")
-        val homeserver = Uri.parse(client.session().homeserverUrl)
-        val localServer = homeserver.host in setOf("localhost", "127.0.0.1")
-        focus = discoverFocus(homeserver, localServer)
-        val openid = client.requestOpenidToken()
-        val json =
-            JSONObject()
-                .put("room", id)
-                .put("device_id", device)
-                .put(
-                    "openid_token",
-                    JSONObject()
-                        .put("access_token", openid.accessToken)
-                        .put("matrix_server_name", openid.matrixServerName)
-                        .put("token_type", openid.tokenType)
-                        .put("expires_in", openid.expiresInSeconds.toLong()),
-                )
-        val conn = URL("$focus/sfu/get").openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "POST"
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 8000
-            conn.readTimeout = 12000
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json")
-            conn.outputStream.use { it.write(json.toString().toByteArray()) }
-            if (conn.responseCode !in 200..299)
-                throw CallFailure("Call server authorization failed.")
-            val reply = conn.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            val uri = Uri.parse(reply.getString("url"))
-            require(
-                (uri.scheme == "wss" || localServer && uri.scheme == "ws") &&
-                    uri.buildUpon()
-                        .scheme(if (uri.scheme == "wss") "https" else "http")
-                        .build()
-                        .allowedServer()
-            )
-            return CallTicket(uri.toString(), reply.getString("jwt"))
-        } finally {
-            conn.disconnect()
-        }
+        focus = discoverFocus()
+        return ticket(focus, localServer, primary = true)
     }
 
-    private suspend fun discoverFocus(homeserver: Uri, localServer: Boolean): String {
-        fun allowed(value: String): Boolean {
-            val uri = Uri.parse(value)
-            return uri.allowedServer() &&
-                (uri.scheme == "https" || localServer) &&
-                uri.query == null &&
-                uri.fragment == null
+    suspend fun subscribe(service: String, publisher: String): CallTicket {
+        val domain = publisher.substringAfter(':')
+        val sameServer = domain == user.substringAfter(':')
+        val local = sameServer && localServer
+        require(validService(service, local))
+        val base = if (sameServer) homeserver else Uri.parse("https://$domain")
+        require(base.allowedServer() && (local || base.scheme == "https"))
+        if (service !in advertised(base)) throw CallFailure("Unconfirmed participant call service.")
+        return ticket(service, local, primary = false)
+    }
+
+    private suspend fun ticket(service: String, local: Boolean, primary: Boolean): CallTicket {
+        val openid = client.requestOpenidToken()
+        val json = if (primary) JSONObject().put("room", id).put("device_id", device)
+            else JSONObject().put("room_id", id).put("slot_id", CALL_SLOT)
+                .put("member", JSONObject().put("id", identity).put("claimed_user_id", user)
+                    .put("claimed_device_id", device))
+        json.put(
+            "openid_token",
+            JSONObject()
+                .put("access_token", openid.accessToken)
+                .put("matrix_server_name", openid.matrixServerName)
+                .put("token_type", openid.tokenType)
+                .put("expires_in", openid.expiresInSeconds.toLong()),
+        )
+        val endpoint = if (primary) "sfu/get" else "get_token"
+        val reply = try {
+            callJson("$service/$endpoint", json)
+        } catch (_: IOException) {
+            throw CallFailure("Call server authorization failed.")
         }
+        return CallTicket(mediaUrl(reply.getString("url"), local), reply.getString("jwt"))
+    }
+
+    private suspend fun advertised(base: Uri): List<String> {
+        val url = base.buildUpon().path("/.well-known/matrix/client").clearQuery().fragment(null).build()
+        val data = callJson(url.toString())
+        return services(data.optJSONArray("org.matrix.msc4143.rtc_foci") ?: return emptyList())
+    }
+
+    private fun services(foci: JSONArray) = (0 until foci.length()).mapNotNull { i ->
+        foci.optJSONObject(i)?.takeIf { it.optString("type") == "livekit" }
+            ?.optString("livekit_service_url")?.takeIf { validService(it, localServer) }?.trimEnd('/')
+    }
+
+    private suspend fun discoverFocus(): String {
         val transports =
             try {
                 client.discoverRtcTransports().orEmpty()
@@ -126,7 +190,7 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
         transports
             .filterIsInstance<RtcTransport.LiveKit>()
             .mapNotNull { it.serviceUrl }
-            .firstOrNull(::allowed)
+            .firstOrNull { validService(it, localServer) }
             ?.let {
                 return it.trimEnd('/')
             }
@@ -135,28 +199,13 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
         // field. Fetch discovery without credentials; never use a room-provided URL.
         val canonical = Uri.parse("https://${user.substringAfter(':')}")
         for (base in listOf(homeserver, canonical).distinctBy { it.authority }) {
-            if (!allowed(base.toString())) continue
-            val url = base.buildUpon().path("/.well-known/matrix/client").build()
-            val conn = URL(url.toString()).openConnection() as HttpURLConnection
+            if (!validService(base.toString(), localServer)) continue
             try {
-                conn.instanceFollowRedirects = false
-                conn.connectTimeout = 4000
-                conn.readTimeout = 4000
-                if (conn.responseCode != 200) continue
-                val data = conn.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-                val foci = data.optJSONArray("org.matrix.msc4143.rtc_foci") ?: continue
-                for (i in 0 until foci.length()) {
-                    val entry = foci.optJSONObject(i) ?: continue
-                    val service = entry.optString("livekit_service_url")
-                    if (entry.optString("type") == "livekit" && allowed(service))
-                        return service.trimEnd('/')
-                }
+                advertised(base).firstOrNull()?.let { return it }
             } catch (_: java.io.IOException) {
                 // Try the canonical server name if it differs from the client API.
             } catch (_: org.json.JSONException) {
                 // Some homeservers serve HTML instead of a discovery document.
-            } finally {
-                conn.disconnect()
             }
         }
         throw CallFailure("No supported MatrixRTC LiveKit service advertised.")
@@ -252,15 +301,7 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
             )
                 continue
             val foci = c.optJSONArray("foci_preferred") ?: continue
-            if (
-                (0 until foci.length()).none { i ->
-                    foci.optJSONObject(i)?.let {
-                        it.optString("type") == "livekit" &&
-                            it.optString("livekit_service_url").trimEnd('/') == focus
-                    } == true
-                }
-            )
-                continue
+            val publisher = services(foci).firstOrNull() ?: continue
             if (room.member(e.sender).membership != MembershipState.Join) continue
             val peer =
                 CallPeer(
@@ -268,6 +309,7 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
                     peerDevice,
                     c.optString("membershipID", "${e.sender}:$peerDevice"),
                     since,
+                    publisher,
                 )
             peers[peer] = e.eventId ?: continue
         }

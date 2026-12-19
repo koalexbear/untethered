@@ -59,7 +59,7 @@ private fun MessageContent.richBody(): String? = when (val type = msgType) {
     else -> null
 }?.takeIf { it.format == MessageFormat.Html }?.body
 
-private fun TimelineItemContent.previewText(): String? {
+internal fun TimelineItemContent.previewText(): String? {
     val message = ((this as? TimelineItemContent.MsgLike)?.content?.kind as? MsgLikeKind.Message)?.content
     return if (message?.richBody()?.contains("data-mx-spoiler", true) == true) "[Spoiler]" else messageText()
 }

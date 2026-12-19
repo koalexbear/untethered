@@ -30,12 +30,13 @@ import livekit.org.webrtc.FrameCryptorKeyDerivationAlgorithm
 import org.json.JSONObject
 import org.matrix.rustcomponents.sdk.*
 
-internal data class RemoteScreen(val owner: String, val sid: String, val video: VideoTrack?)
+internal data class RemoteScreen(val owner: String, val sid: String, val video: VideoTrack?, val room: MediaRoom)
 
 internal data class CallParticipant(
     val identity: String,
     val speaking: Boolean,
     val camera: VideoTrack?,
+    val room: MediaRoom,
 )
 
 internal enum class ShareQuality(val label: String, val preset: ScreenSharePresets) {
@@ -139,6 +140,7 @@ internal class AndroidCall(
 
     private var running: Job? = null
     private var controls: CoroutineScope? = null
+    private var subscribers: RemoteFoci? = null
     private val devices = Mutex()
     private val ready = mutableSetOf<String>()
     var localMarks by mutableStateOf<MarkSheet?>(null)
@@ -315,6 +317,8 @@ internal class AndroidCall(
                     RoomOptions(e2eeOptions = E2EEOptions(provider)),
                 )
             media = lk
+            val foci = RemoteFoci(app, signal, provider, checkNotNull(controls), ::mediaEvent)
+            subscribers = foci
             controls?.launch {
                 for ((sheet, packet, recipients, time) in pendingMarks) {
                     if (!currentSheet(lk, sheet) || sheet.mode == MarkMode.Off) continue
@@ -331,48 +335,9 @@ internal class AndroidCall(
                         controlError = "Couldn’t send the screen annotation."
                 }
             }
-            controls?.launch {
-                lk.events.collect { event ->
-                    when (event) {
-                        is RoomEvent.DataReceived -> {
-                            // The outer identity selected the decryption key. Rust
-                            // senders may omit the deprecated inner participant SID.
-                            val author = event.participantIdentity
-                            if (
-                                event.topic == MARK_TOPIC &&
-                                    event.encryptionType == LivekitModels.Encryption.Type.GCM &&
-                                    admitted(lk, author)
-                            ) {
-                                val packet = MarkPacket.decode(event.data)
-                                val sheet =
-                                    if (packet?.track == localMarks?.sid) localMarks
-                                    else watchedMarks
-                                if (packet != null && sheet != null && currentSheet(lk, sheet))
-                                    sheet.record(packet, author)
-                            }
-                        }
-                        is RoomEvent.TrackUnpublished,
-                        is RoomEvent.ParticipantDisconnected -> refreshTracks(lk)
-                        is RoomEvent.ConnectionQualityChanged ->
-                            if (event.participant === lk.localParticipant)
-                                quality = event.quality.name.lowercase()
-                        is RoomEvent.TrackE2EEStateEvent ->
-                            if (event.track is RemoteAudioTrack)
-                                receivedAudio =
-                                    when (event.state) {
-                                        io.livekit.android.e2ee.E2EEState.OK ->
-                                            "Decrypting peer audio"
-                                        io.livekit.android.e2ee.E2EEState.MISSING_KEY ->
-                                            "Waiting for peer key"
-                                        io.livekit.android.e2ee.E2EEState.DECRYPTION_FAILED ->
-                                            "Couldn’t decrypt peer audio"
-                                        else -> receivedAudio
-                                    }
-                        else -> Unit
-                    }
-                }
-            }
+            controls?.launch { lk.events.collect { event -> mediaEvent(lk, event) } }
             var previous = emptySet<CallPeer>()
+            var lastRoster = emptySet<CallPeer>()
             var selected = caller
             var connected = false
             var sendsRemaining = 0
@@ -431,6 +396,10 @@ internal class AndroidCall(
                 if (connected) {
                     if (lk.state == MediaRoom.State.DISCONNECTED)
                         throw CallFailure("Media disconnected.")
+                    if (members != lastRoster) {
+                        foci.reconcile(members)
+                        lastRoster = members
+                    }
                     refreshTracks(lk)
                     if (now - lastStats >= 5000) {
                         lastStats = now
@@ -446,7 +415,7 @@ internal class AndroidCall(
                     }
                     status =
                         if (lk.state == MediaRoom.State.RECONNECTING) "Reconnecting…"
-                        else "Voice connected"
+                        else foci.status ?: "Voice connected"
                 }
                 delay(700)
             }
@@ -458,6 +427,8 @@ internal class AndroidCall(
             controls = null
             withContext(NonCancellable) {
                 controlJob.cancelAndJoin()
+                subscribers = null
+                people = emptyList()
                 heartbeat?.cancelAndJoin()
                 val lk = media
                 media = null
@@ -536,20 +507,48 @@ internal class AndroidCall(
         }
     }
 
+    private fun mediaEvent(origin: MediaRoom, event: RoomEvent) {
+        val primary = media ?: return
+        when (event) {
+            is RoomEvent.DataReceived -> {
+                val author = event.participantIdentity
+                if (event.topic != MARK_TOPIC || event.encryptionType != LivekitModels.Encryption.Type.GCM ||
+                    subscribers?.publisher(author, primary) !== origin || !admitted(origin, author)) return
+                val packet = MarkPacket.decode(event.data) ?: return
+                val sheet = if (packet.track == localMarks?.sid) localMarks else watchedMarks
+                if (sheet != null && currentSheet(primary, sheet)) sheet.record(packet, author)
+            }
+            is RoomEvent.TrackUnpublished, is RoomEvent.ParticipantDisconnected -> refreshTracks(primary)
+            is RoomEvent.ConnectionQualityChanged ->
+                if (event.participant === primary.localParticipant) quality = event.quality.name.lowercase()
+            is RoomEvent.TrackE2EEStateEvent ->
+                if (event.track is RemoteAudioTrack) receivedAudio = when (event.state) {
+                    io.livekit.android.e2ee.E2EEState.OK -> "Decrypting peer audio"
+                    io.livekit.android.e2ee.E2EEState.MISSING_KEY -> "Waiting for peer key"
+                    io.livekit.android.e2ee.E2EEState.DECRYPTION_FAILED -> "Couldn’t decrypt peer audio"
+                    else -> receivedAudio
+                }
+            else -> Unit
+        }
+    }
+
     private fun refreshTracks(lk: MediaRoom) {
+        val foci = subscribers ?: return
         val offered = mutableListOf<RemoteScreen>()
-        for ((identity, peer) in lk.remoteParticipants) {
+        val participants = mutableListOf<CallParticipant>()
+        for (room in foci.rooms(lk)) for ((identity, peer) in room.remoteParticipants) {
+            val publisher = identity.value in ready && foci.publisher(identity.value, lk) === room
             val watchingPeer =
                 peer.trackPublications.values.any {
                     it.source == Track.Source.SCREEN_SHARE && it.sid == watching
                 }
             for (pub in peer.trackPublications.values.filterIsInstance<RemoteTrackPublication>()) {
                 val admitted =
-                    identity.value in ready &&
+                    publisher &&
                         pub.encryptionType == LivekitModels.Encryption.Type.GCM
                 val screen = pub.source == Track.Source.SCREEN_SHARE
                 if (admitted && screen)
-                    offered += RemoteScreen(identity.value, pub.sid, pub.track as? VideoTrack)
+                    offered += RemoteScreen(identity.value, pub.sid, pub.track as? VideoTrack, room)
                 val want =
                     admitted &&
                         when (pub.source) {
@@ -566,6 +565,14 @@ internal class AndroidCall(
                     if (want) volume(identity.value).toDouble() else 0.0
                 )
             }
+            if (publisher) {
+                val camera = peer.getTrackPublication(Track.Source.CAMERA)
+                val visible = (showCameras || floating == identity.value) &&
+                    camera?.muted == false && camera.encryptionType == LivekitModels.Encryption.Type.GCM &&
+                    identity.value !in hiddenCameras
+                participants += CallParticipant(identity.value, peer.isSpeaking,
+                    if (visible) camera?.track as? VideoTrack else null, room)
+            }
         }
         if (offered.none { it.sid == watching }) watching = null
         val watched = offered.find { it.sid == watching && it.video != null }
@@ -577,25 +584,7 @@ internal class AndroidCall(
         if (localSid != localMarks?.sid)
             localMarks = localSid?.let { sid -> local.identity?.let { MarkSheet(sid, it.value) } }
         screens = offered
-        people =
-            lk.remoteParticipants.values
-                .mapNotNull { peer ->
-                    val id = peer.identity?.value?.takeIf { it in ready } ?: return@mapNotNull null
-                    val camera = peer.getTrackPublication(Track.Source.CAMERA)
-                    CallParticipant(
-                        id,
-                        peer.isSpeaking,
-                        if (
-                            (showCameras || floating == id) &&
-                                camera?.muted == false &&
-                                camera.encryptionType == LivekitModels.Encryption.Type.GCM &&
-                                id !in hiddenCameras
-                        )
-                            camera.track as? VideoTrack
-                        else null,
-                    )
-                }
-                .sortedBy { it.identity }
+        people = participants.sortedBy { it.identity }
         val audio = lk.audioHandler as? AudioSwitchHandler
         routes = audio?.availableAudioDevices.orEmpty().map { it.name }
         route = audio?.selectedAudioDevice?.name
@@ -830,10 +819,11 @@ internal class AndroidCall(
         if (!live || room.state != MediaRoom.State.CONNECTED) return false
         val peer =
             if (sheet === localMarks && sharing) room.localParticipant
-            else if (
-                sheet === watchedMarks && watching == sheet.sid && admitted(room, sheet.publisher)
-            )
-                room.remoteParticipants[Participant.Identity(sheet.publisher)]
+            else if (sheet === watchedMarks && watching == sheet.sid) {
+                val origin = subscribers?.publisher(sheet.publisher, room) ?: return false
+                if (!admitted(origin, sheet.publisher)) return false
+                origin.remoteParticipants[Participant.Identity(sheet.publisher)]
+            }
             else null
         val pub = peer?.trackPublications?.get(sheet.sid)
         return pub?.source == Track.Source.SCREEN_SHARE &&

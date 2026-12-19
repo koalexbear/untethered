@@ -339,7 +339,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
             val event = pendingEvent
             pendingEvent = null
             if (it.space) { back(); activeSpace = it.id } else if (event != null) {
-                if (!event.fromAlert && room?.id == it.id) jump(event.position.event) else open(it, event)
+                if (!event.fromAlert && room?.id == it.id && threadRoot == event.thread)
+                    jump(event.position.event)
+                else open(it, event)
             } else open(it)
         }
     }
@@ -490,6 +492,28 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         openPendingRoom()
     }
 
+    internal fun openSearchHit(hit: SearchHit) = action("Couldn’t open this search result.") {
+        val revision = timelineRevision
+        val origin = room
+        val c = checkNotNull(client)
+        // The local search index can return a reply without its relation.
+        // Resolve it before loading a draft or letting the composer send.
+        val root = hit.thread ?: if (hit.room == room?.id && threadRoot == null &&
+            lines.any { it.eventId == hit.event }) null else matrixIo {
+            c.getRoom(hit.room)?.use { r ->
+                r.loadOrFetchEvent(hit.event).use { it.threadRootEventId() }
+            }
+        }
+        if (client !== c || timelineRevision != revision || room !== origin) return@action
+        fromSearch = true
+        if (root == null || root == hit.event) goTo(hit.room, hit.event)
+        else {
+            pendingRoom = hit.room
+            pendingEvent = ScrollTarget(ReadingPosition(hit.event), highlight = true, thread = root)
+            openPendingRoom()
+        }
+    }
+
     internal fun open(target: Channel, at: ScrollTarget? = null, restore: Boolean = true, thread: String? = at?.thread) {
         closeTimeline()
         timelineRevision++
@@ -629,7 +653,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     // actually the live edge. A short room may already fit entirely on screen.
     internal suspend fun followContextEnd() {
         val t = timeline ?: return
-        if (focusedEvent == null || viewingArchive || scrollTarget != null || threadRoot != null) return
+        if (focusedEvent == null || viewingArchive || scrollTarget != null) return
         val last = lines.lastOrNull()?.id ?: return
         val atEnd = try { matrixIo { t.paginateForwards(1u) } }
         catch (e: CancellationException) { throw e } catch (_: Exception) { return }
@@ -648,7 +672,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal fun jump(event: String, source: String? = null) {
         val r = room ?: return
         val origin = if (returnToReading) previousPosition else reading
-        val at = ScrollTarget(ReadingPosition(event, source = source), true)
+        val at = ScrollTarget(ReadingPosition(event, source = source), true, thread = threadRoot)
         if (lines.any { it.eventId == event }) scrollTarget = at else open(r, at, restore = false)
         previousPosition = origin
         returnToReading = true
@@ -657,7 +681,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     internal fun returnFromJump() {
         val r = room ?: return
         val at = previousPosition
-        if (at == null) present() else open(r, ScrollTarget(at, false), restore = false)
+        if (at == null) present() else open(r, ScrollTarget(at, false, thread = threadRoot), restore = false)
         returnToReading = false
     }
 
@@ -675,7 +699,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
                 visibleBoundary != lines.firstOrNull()?.id || visibleBoundary == requestedOldest)) return
         val t = archiveTimeline ?: timeline
         if (t == null || listener == null) {
-            open(target)
+            open(target, thread = threadRoot)
             return
         }
         historyJob = viewModelScope.launch {
@@ -770,7 +794,10 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     private fun draftKey(room: String) = threadRoot?.let { "$room/thread/$it" } ?: room
 
     internal fun thread(event: String) { room?.let { open(it, restore = false, thread = event) } }
-    internal fun closeThread() { room?.let { open(it) } }
+    internal fun closeThread() {
+        fromSearch = false
+        room?.let { open(it) }
+    }
 
     internal suspend fun threadList(roomId: String): List<Pair<String, String>> = matrixIo {
         checkNotNull(client?.getRoom(roomId)).use { r ->
@@ -962,18 +989,19 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         val readLines = lines
         if (eventId == lastReadEvent || readLines.lastOrNull { it.eventId != null }?.eventId != eventId) return
         lastReadEvent = eventId
-        val inThread = threadRoot != null
+        val thread = threadRoot
+        if (thread == eventId) return
         viewModelScope.launch {
             try {
                 val marked = channels.find { it.id == id }?.markedUnread == true
                 matrixIo {
-                    if (!inThread) {
-                        t.sendReadReceipt(if (preferences?.publicReads == true) ReceiptType.READ else ReceiptType.READ_PRIVATE, eventId)
-                        if (marked) c.getRoom(id)?.use { it.setUnreadFlag(false) }
-                    }
+                    // The SDK chooses the receipt thread from the timeline focus.
+                    // A thread receipt must not remove a manual reminder on the room.
+                    t.sendReadReceipt(if (preferences?.publicReads == true) ReceiptType.READ else ReceiptType.READ_PRIVATE, eventId)
+                    if (thread == null && marked) c.getRoom(id)?.use { it.setUnreadFlag(false) }
                     MatrixPush.dismissRead(getApplication(), id, readLines)
                 }
-                if (!inThread && client === c) refreshRooms(c, setOf(id))
+                if (client === c) refreshRooms(c, setOf(id))
             } catch (e: CancellationException) { throw e } catch (_: Exception) {
                 if (timeline === t && lastReadEvent == eventId) lastReadEvent = null
             }
@@ -981,6 +1009,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun back() {
+        fromSearch = false
         val leaving = room?.id
         readingPlaces?.store("lastRoom", null)
         closeTimeline()

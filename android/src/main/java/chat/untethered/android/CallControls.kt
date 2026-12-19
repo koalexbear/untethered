@@ -254,14 +254,13 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                         )
                     }
                     val video = screen.video
-                    val media = call.media
                     if (call.watching == screen.sid && video == null)
                         Text("Waiting for screen video…")
                     val sheet = call.watchedMarks
-                    if (sheet?.sid == screen.sid && video != null && media != null)
+                    if (sheet?.sid == screen.sid && video != null)
                         ShareViewer(
                             call,
-                            media,
+                            screen.room,
                             sheet,
                             video,
                             "Shared screen from ${screen.owner}",
@@ -408,7 +407,7 @@ internal fun CallPeople(call: AndroidCall) {
                 valueRange = 0f..2f,
             )
             peer.camera?.let {
-                CallVideo(room, it, "Camera from ${peer.identity}")
+                CallVideo(peer.room, it, "Camera from ${peer.identity}")
                 FloatingButton(call, peer.identity)
             }
         }

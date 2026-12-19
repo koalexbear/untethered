@@ -53,11 +53,11 @@ class FloatingVideo : ComponentActivity() {
                 app.ongoingCall?.takeIf {
                     it.token == intent.getStringExtra("call") && it.floating == target
                 }
-            val room = call?.media
-            val track =
-                call?.screens?.find { it.sid == target }?.video
-                    ?: call?.people?.find { it.identity == target }?.camera
-            if (room != null && track != null && call.live) {
+            val screen = call?.screens?.find { it.sid == target }
+            val person = call?.people?.find { it.identity == target }
+            val room = screen?.room ?: person?.room
+            val track = screen?.video ?: person?.camera
+            if (room != null && track != null && call?.live == true) {
                 val publication =
                     room.remoteParticipants.values.firstNotNullOfOrNull { peer ->
                         peer.trackPublications.values.find { it.track === track }

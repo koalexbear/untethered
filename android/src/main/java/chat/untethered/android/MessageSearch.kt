@@ -23,18 +23,19 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 internal data class SearchHit(val room: String, val event: String, val body: String, val sender: String,
-                             val time: Long, val media: String?, val mention: Boolean)
+                             val time: Long, val media: String?, val mention: Boolean, val thread: String?)
 
 private fun SearchServiceResult.hit(me: String): SearchHit? {
     val message = (this as SearchServiceResult.Message).result
-    val body = message.content.messageText() ?: return null
+    val body = message.content.previewText() ?: return null
     val msg = ((message.content as? TimelineItemContent.MsgLike)?.content?.kind as? MsgLikeKind.Message)?.content
     val kind = when (msg?.msgType) {
         is MessageType.Image -> "image"; is MessageType.Video -> "video"; is MessageType.Audio -> "sound"
         is MessageType.File -> "file"; else -> null
     }
     return SearchHit(roomId, message.eventId, body, message.sender, message.timestamp.toLong(), kind,
-        message.sender != me && me in msg?.mentions?.userIds.orEmpty())
+        message.sender != me && me in msg?.mentions?.userIds.orEmpty(),
+        (message.content as? TimelineItemContent.MsgLike)?.content?.threadRoot)
 }
 
 internal class LocalSearch(private val client: Client) {
@@ -52,11 +53,14 @@ internal class LocalSearch(private val client: Client) {
             val event = results.getJSONObject(i).optJSONObject("result") ?: return@mapNotNull null
             if (event.optString("room_id") != room || event.optString("type") != "m.room.message") return@mapNotNull null
             val content = event.optJSONObject("content") ?: return@mapNotNull null
-            val text = content.optString("body").takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val text = if (content.optString("formatted_body").contains("data-mx-spoiler", true)) "[Spoiler]"
+                else content.optString("body").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val type = when (content.optString("msgtype")) {
                 "m.image" -> "image"; "m.audio" -> "sound"; "m.file" -> "file"; "m.video" -> "video"; else -> null
             }
-            SearchHit(room, event.getString("event_id"), text, event.getString("sender"), event.optLong("origin_server_ts"), type, false)
+            val thread = content.optJSONObject("m.relates_to")?.takeIf { it.optString("rel_type") == "m.thread" }
+                ?.optString("event_id")?.takeIf { it.startsWith('$') }
+            SearchHit(room, event.getString("event_id"), text, event.getString("sender"), event.optLong("origin_server_ts"), type, false, thread)
         }
         return hits to response.optString("next_batch").ifBlank { null }
     }
@@ -194,7 +198,7 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
             items(matches, key = { "${it.room}/${it.event}" }) { hit ->
                 ActionButton(modifier = Modifier.fillMaxWidth(), onClick = {
                     chat.lastSearchQuery = query; chat.lastSearchScope = scope; chat.lastSearchMentions = mentions
-                    close(); chat.goTo(hit.room, hit.event); chat.fromSearch = true
+                    close(); chat.openSearchHit(hit)
                 }) {
                     Column(Modifier.fillMaxWidth()) {
                         val target = chat.channels.find { it.id == hit.room }

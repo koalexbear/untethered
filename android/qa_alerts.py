@@ -69,7 +69,7 @@ def main():
 
     receipts = set()
 
-    def read(event):
+    def read(event, thread=None):
         nonlocal since
         sync = request("GET", "/sync?timeout=300&since=" + since)
         since = sync["next_batch"]
@@ -77,9 +77,10 @@ def main():
         for update in joined.get("ephemeral", {}).get("events", []):
             if update["type"] == "m.receipt":
                 for eid, kinds in update["content"].items():
-                    if any(user in readers for readers in kinds.values()):
-                        receipts.add(eid)
-        return event in receipts
+                    for readers in kinds.values():
+                        if user in readers:
+                            receipts.add((eid, readers[user].get("thread_id", "main")))
+        return (event, thread or "main") in receipts
 
     def alert():
         return any("NotificationRecord(" in line and f"pkg={args.package} " in line and
@@ -155,6 +156,15 @@ def main():
         assert icon("Cancel reply").wait(timeout=5)
         assert text("[Spoiler]").count == 2 and not text("Secret plot twist").exists
         icon("Cancel reply").click()
+        icon("Search messages").click()
+        assert text("Mentions").wait(timeout=5)
+        field = d(packageName=args.package, className="android.widget.EditText", focused=True)
+        field.set_text("twist", timeout=5)
+        assert text("[Spoiler]").wait(timeout=8) and not text("Secret plot twist").exists
+        text("Send query to homeserver for full room history").click(timeout=5)
+        assert d(textContains="Searching this unencrypted room").wait(timeout=5)
+        assert text("[Spoiler]").wait(timeout=8) and not text("Secret plot twist").exists
+        text("Close").click(timeout=5)
         text("Original topic").click()
         assert text("Open thread").wait(timeout=5)
         time.sleep(.6)
@@ -167,7 +177,7 @@ def main():
         assert text("Read on resume").wait(timeout=6)
         home()
         reply = "A thread reply " + suffix
-        send(reply, **{"m.relates_to": {"rel_type": "m.thread", "event_id": root,
+        thread_event = send(reply, **{"m.relates_to": {"rel_type": "m.thread", "event_id": root,
              "is_falling_back": True, "m.in_reply_to": {"event_id": root}}})
         wait_for(alert, "Missing thread alert")
         resume()
@@ -179,9 +189,18 @@ def main():
         home()
         tap(reply)
         assert icon("Back to conversation").exists, "Opened the main timeline instead of the thread"
+        wait_for(lambda: read(thread_event, root), "Missing thread-specific read receipt")
+        assert not read(thread_event), "Thread reply advanced the main receipt"
+        icon("Back to conversation").click()
+        assert text("Main timeline only").wait(timeout=6)
+        icon("Search messages").click()
+        assert text("Mentions").wait(timeout=5)
+        field.set_text(suffix, timeout=5)
+        text(reply).click(timeout=10)
+        assert icon("Back to conversation").wait(timeout=6) and text(reply).wait(timeout=6)
         icon("Back to conversation").click()
         icon("Back to rooms").click(timeout=5)
-        print("Space highlight, dialog receipts, notification taps, resume, spoiler and thread passed.")
+        print("Space highlight, dialog receipts, alert taps, resume, spoiler, thread receipts and search passed.")
     finally:
         for target in reversed(created):
             request("POST", target + "/leave", {})
