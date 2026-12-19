@@ -1,39 +1,5 @@
 {
  "claims": {
-  "android-review-fixes": {
-   "branch": "android-review-fixes",
-   "claimed": "2026-12-19T15:13:56Z",
-   "notes": [
-    {
-     "at": "2026-12-19T15:32:49Z",
-     "by": "android-review-fixes",
-     "text": "Ready for review at 3e52f3f. Dev.20 preview passed alert, navigation, history, instrumentation, lint and all desktop checks. LiveKit verified muted share and capture after unmute; remote playback not tested. No DM ring or membership when the peer left during authorization."
-    }
-   ],
-   "owner": "android-review-fixes",
-   "paths": [
-    "android/build.gradle.kts",
-    "android/qa_alerts.py",
-    "android/src/androidTest/java/chat/untethered/android/ReviewRegressionTest.kt",
-    "android/src/main/java/chat/untethered/android/AndroidCall.kt",
-    "android/src/main/java/chat/untethered/android/CallController.kt",
-    "android/src/main/java/chat/untethered/android/CallControls.kt",
-    "android/src/main/java/chat/untethered/android/CallPanel.kt",
-    "android/src/main/java/chat/untethered/android/ChatModel.kt",
-    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
-    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
-    "android/src/main/java/chat/untethered/android/DirectAlerts.kt",
-    "android/src/main/java/chat/untethered/android/MainActivity.kt",
-    "android/src/main/java/chat/untethered/android/MatrixPush.kt",
-    "android/src/main/java/chat/untethered/android/PushActions.kt",
-    "android/src/main/java/chat/untethered/android/ReadingPosition.kt",
-    "android/src/main/java/chat/untethered/android/SpaceBrowser.kt"
-   ],
-   "status": "review",
-   "title": "Fix Android notification navigation, receipts, spoiler previews, space highlights and muted call joins",
-   "updated": "2026-12-19T15:32:49Z",
-   "worktree": ".opencode/worktrees/android-review-fixes"
-  },
   "arch-linux-ci": {
    "branch": "codex/arch-linux-ci",
    "claimed": "2026-12-08T20:14:26Z",
@@ -1564,6 +1530,15 @@
    "owner": "android-navigation",
    "result": "Merged and verified on origin/main at 8336e2a. Android dev.19 navigation, replies, muted join and alerts verified on emulator; Android build, lint, instrumentation, history, navigation and required Rust checks passed.",
    "title": "Android navigation, chat actions, call entry and direct alert visibility"
+  },
+  {
+   "branch": "android-review-fixes",
+   "claimed": "2026-12-19T15:13:56Z",
+   "finished": "2026-12-19T15:37:31Z",
+   "id": "android-review-fixes",
+   "owner": "android-review-fixes",
+   "result": "Fast-forwarded main and verified origin/main at 3e52f3f. Android dev.20 alert, navigation, history, instrumentation, LiveKit and required Rust checks passed.",
+   "title": "Fix Android notification navigation, receipts, spoiler previews, space highlights and muted call joins"
   }
  ]
 }
