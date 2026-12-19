@@ -21,22 +21,39 @@ optdepends=('xdg-desktop-portal: file pickers, file drops, window sharing and ca
             'gnome-shell-extension-appindicator: the system tray icon on GNOME')
 depends=('ca-certificates' 'fontconfig' 'gcc-libs' 'glibc' 'gstreamer' 'gst-plugins-base-libs'
          'libpipewire' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon-x11' 'libxrandr' 'wayland')
-makedepends=('cargo' 'git' 'clang' 'glib2' 'cmake' 'protobuf')
+makedepends=('cargo' 'git' 'clang' 'glib2' 'cmake' 'protobuf' 'libva')
 options=('!debug' '!lto')
 # Keep function names in panic backtraces. makepkg treats PIEs as shared objects.
 STRIP_SHARED='--strip-debug'
 STRIP_BINARIES='--strip-debug'
 
-source=("untethered-src::git+file://$startdir#commit=$_commit")
-sha256sums=('SKIP')
+# WebRTC uses the CUDA driver headers and loads GPU drivers at runtime.
+_cuda_archive=cuda_cudart-linux-x86_64-12.9.79-archive
+source=("untethered-src::git+file://$startdir#commit=$_commit"
+        "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/linux-x86_64/$_cuda_archive.tar.xz")
+sha256sums=('SKIP'
+            '1f6ad42d4f530b24bfa35894ccf6b7209d2354f59101fd62ec4a6192a184ce99')
 
 build() {
     cd "$srcdir/untethered-src/rust-client"
+    export CUDA_HOME="$srcdir/$_cuda_archive"
     cargo build --release --locked --target-dir "$srcdir/target" -j "${UNTETHERED_BUILD_JOBS:-3}"
+
+    # Check the linked binary before makepkg strips it. Other Cargo builds
+    # can leave stale WebRTC archives in the same target directory.
+    local factory
+    nm -C --defined-only "$srcdir/target/release/untethered-iced" > "$srcdir/yapwing-symbols"
+    for factory in VAAPIVideoEncoderFactory NvidiaVideoEncoderFactory NvidiaVideoDecoderFactory; do
+        if ! grep -Fq "webrtc::${factory}::IsSupported()" "$srcdir/yapwing-symbols"; then
+            error "Missing WebRTC codec factory: $factory"
+            return 1
+        fi
+    done
 }
 
 check() {
     cd "$srcdir/untethered-src/rust-client"
+    export CUDA_HOME="$srcdir/$_cuda_archive"
     cargo test --release --locked --target-dir "$srcdir/target" -j "${UNTETHERED_BUILD_JOBS:-3}"
 }
 
