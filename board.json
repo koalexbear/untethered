@@ -3,7 +3,13 @@
   "android-review-fixes": {
    "branch": "android-review-fixes",
    "claimed": "2026-12-19T15:13:56Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-19T15:32:49Z",
+     "by": "android-review-fixes",
+     "text": "Ready for review at 3e52f3f. Dev.20 preview passed alert, navigation, history, instrumentation, lint and all desktop checks. LiveKit verified muted share and capture after unmute; remote playback not tested. No DM ring or membership when the peer left during authorization."
+    }
+   ],
    "owner": "android-review-fixes",
    "paths": [
     "android/build.gradle.kts",
@@ -25,7 +31,7 @@
    ],
    "status": "review",
    "title": "Fix Android notification navigation, receipts, spoiler previews, space highlights and muted call joins",
-   "updated": "2026-12-19T15:32:10Z",
+   "updated": "2026-12-19T15:32:49Z",
    "worktree": ".opencode/worktrees/android-review-fixes"
   },
   "arch-linux-ci": {
