@@ -23,9 +23,9 @@
     "android/src/main/java/chat/untethered/android/ReadingPosition.kt",
     "android/src/main/java/chat/untethered/android/SpaceBrowser.kt"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Fix Android notification navigation, receipts, spoiler previews, space highlights and muted call joins",
-   "updated": "2026-12-19T15:13:56Z",
+   "updated": "2026-12-19T15:32:10Z",
    "worktree": ".opencode/worktrees/android-review-fixes"
   },
   "arch-linux-ci": {
