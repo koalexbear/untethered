@@ -1166,16 +1166,37 @@ static void release_frame_param_bufs(VA264Context* context) {
   context->num_frame_param_bufs = 0;
 }
 
+// H.264 Annex A: MaxFS and MaxMBPS for the supported share sizes.
+// Use the configured peak rate so temporary rate reductions don't lower
+// the SPS level while the same stream can still return to 60 fps.
+static constexpr int sequence_level(int width_mbs, int height_mbs, int fps) {
+  const int64_t frame = static_cast<int64_t>(width_mbs) * height_mbs;
+  const int64_t rate = frame * fps;
+  if (frame <= 8192 && rate <= 245760) return 41;
+  if (frame <= 8704 && rate <= 522240) return 42;
+  if (frame <= 22080 && rate <= 589824) return 50;
+  if (frame <= 36864 && rate <= 983040) return 51;
+  return 52;
+}
+
+static_assert(sequence_level(80, 45, 60) == 41);
+static_assert(sequence_level(120, 68, 30) == 41);
+static_assert(sequence_level(120, 68, 60) == 42);
+static_assert(sequence_level(160, 90, 30) == 50);
+static_assert(sequence_level(160, 90, 60) == 51);
+
 static int render_sequence(VA264Context* context) {
   VABufferID seq_param_buf, rc_param_buf, misc_param_tmpbuf, render_id[2];
   VAStatus va_status;
   VAEncMiscParameterBuffer *misc_param, *misc_param_tmp;
   VAEncMiscParameterRateControl* misc_rate_ctrl;
 
-  context->seq_param.level_idc = 41 /*SH_LEVEL_3*/;
   context->seq_param.picture_width_in_mbs = context->frame_width_mbaligned / 16;
   context->seq_param.picture_height_in_mbs =
       context->frame_height_mbaligned / 16;
+  context->seq_param.level_idc = sequence_level(
+      context->seq_param.picture_width_in_mbs,
+      context->seq_param.picture_height_in_mbs, context->config.max_frame_rate);
   context->seq_param.bits_per_second = context->config.bitrate;
 
   context->seq_param.intra_period = context->config.intra_period;
@@ -1184,9 +1205,8 @@ static int render_sequence(VA264Context* context) {
 
   context->seq_param.max_num_ref_frames = num_ref_frames;
   context->seq_param.seq_fields.bits.frame_mbs_only_flag = 1;
-  context->seq_param.time_scale = 900;
-  context->seq_param.num_units_in_tick =
-      15; /* Tc = num_units_in_tick / time_sacle */
+  context->seq_param.time_scale = 2 * context->config.frame_rate;
+  context->seq_param.num_units_in_tick = 1;
   context->seq_param.seq_fields.bits.log2_max_pic_order_cnt_lsb_minus4 =
       Log2MaxPicOrderCntLsb - 4;
   context->seq_param.seq_fields.bits.log2_max_frame_num_minus4 =
@@ -1626,6 +1646,7 @@ bool VaapiH264EncoderWrapper::Initialize(int width,
   context_->config.frame_width = width;
   context_->config.frame_height = height;
   context_->config.frame_rate = frame_rate;
+  context_->config.max_frame_rate = frame_rate;
   context_->config.bitrate = bitrate;
   context_->config.initial_qp = 26;
   context_->config.minimal_qp = 0;

@@ -32,6 +32,7 @@ typedef struct {
   int frame_width;
   int frame_height;
   int frame_rate;
+  int max_frame_rate;
   uint32_t bitrate;
   int initial_qp;
   int minimal_qp;
@@ -112,6 +113,8 @@ class VaapiH264EncoderWrapper {
   void UpdateRates(int frame_rate, int bitrate) {
     if (context_) {
       context_->config.frame_rate = frame_rate;
+      if (frame_rate > context_->config.max_frame_rate)
+        context_->config.max_frame_rate = frame_rate;
       context_->config.bitrate = bitrate;
     }
   }
