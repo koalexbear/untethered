@@ -10,9 +10,11 @@ use matrix_sdk::{
     room::Receipts,
     ruma::{
         EventId, OwnedEventId, RoomId, UInt,
+        api::client::receipt::create_receipt::v3::ReceiptType,
         events::{
             AnyGlobalAccountDataEvent, AnySyncMessageLikeEvent, AnySyncTimelineEvent,
             GlobalAccountDataEventType, SyncMessageLikeEvent,
+            receipt::ReceiptThread,
             room::message::{MessageType, Relation},
         },
         serde::Raw,
@@ -72,6 +74,28 @@ pub async fn mark_read(
         .await
         .map_err(|e| http(&e))?;
     room.set_unread_flag(false).await.map_err(|e| http(&e))
+}
+
+pub async fn mark_thread_read(
+    client: &Client,
+    room: &str,
+    root: &str,
+    event: &str,
+    public: bool,
+) -> Result<(), Failure> {
+    let receipt = if public {
+        ReceiptType::Read
+    } else {
+        ReceiptType::ReadPrivate
+    };
+    self::room(client, room)?
+        .send_single_receipt(
+            receipt,
+            ReceiptThread::Thread(event_id(root)?),
+            event_id(event)?,
+        )
+        .await
+        .map_err(|e| http(&e))
 }
 
 pub async fn mark_unread(client: &Client, room: &str) -> Result<(), Failure> {

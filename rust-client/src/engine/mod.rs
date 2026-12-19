@@ -308,6 +308,14 @@ pub enum Command {
         event: String,
         public: bool,
     },
+    /// Only the specified thread. Leave room-wide markers and reminders alone.
+    MarkThreadRead {
+        id: i64,
+        room: String,
+        root: String,
+        event: String,
+        public: bool,
+    },
     MarkUnread {
         id: i64,
         room: String,
@@ -1811,6 +1819,18 @@ impl Engine {
             } => {
                 self.job(id, move |client, _, _| async move {
                     messaging::mark_read(&client, &room, &event, public).await
+                })
+                .await
+            }
+            Command::MarkThreadRead {
+                id,
+                room,
+                root,
+                event,
+                public,
+            } => {
+                self.job(id, move |client, _, _| async move {
+                    messaging::mark_thread_read(&client, &room, &root, &event, public).await
                 })
                 .await
             }

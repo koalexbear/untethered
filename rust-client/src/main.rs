@@ -179,7 +179,7 @@ enum Msg {
     #[cfg(target_arch = "wasm32")]
     WebPushDone(String, bool),
     #[cfg(target_arch = "wasm32")]
-    OpenBrowserAlert(String, String),
+    OpenBrowserAlert(String, String, Option<String>),
     #[cfg(target_os = "linux")]
     WaylandDrop(async_channel::Receiver<smithay_clipboard::FileDrop>),
     #[cfg(target_os = "linux")]
@@ -365,6 +365,10 @@ enum Msg {
     ScrollTimeline(f32),
     ShareReads(bool),
     ReadVisible(String, String, String, bool),
+    ThreadVisible {
+        root: String,
+        event: String,
+    },
     MarkRoom(String, Option<String>),
     OpenMentions,
     MoreMentions,
@@ -594,6 +598,10 @@ enum Request {
     CopyImage(tempfile::TempPath),
     Mentions,
     ReadState(String, Option<String>),
+    ThreadRead {
+        root: String,
+        event: String,
+    },
     ShareReads(bool, u64),
     ShareTyping(bool, u64),
     /// Saving a setting of User Settings' pages (settings.rs).
@@ -1386,14 +1394,9 @@ impl App {
                 event,
                 token,
             } if self.verified && self.matrix_id == user && self.live.list.contains_key(&room) => {
-                if self.selected != room && self.discussions.has_pending_work() {
-                    self.status = "Finish your thread reply before switching rooms.".into();
-                    return self.raise_from_notice(token);
-                }
-                let open = self.open_notice_room(room);
                 // Before raising: a window opened anew scrolls to it too.
-                let jump = self.jump(event);
-                return Task::batch([open, self.raise_from_notice(token), jump]);
+                let open = self.open_message_notice(room, Some(event));
+                return Task::batch([open, self.raise_from_notice(token)]);
             }
             #[cfg(target_arch = "wasm32")]
             Msg::AllowBrowserAlerts
@@ -1431,19 +1434,13 @@ impl App {
                 self.alerts.push_error = !ok;
             }
             #[cfg(target_arch = "wasm32")]
-            Msg::OpenBrowserAlert(user, room)
+            Msg::OpenBrowserAlert(user, room, event)
                 if self.verified
                     && self.matrix_id == user
                     && self.live.list.contains_key(&room) =>
             {
                 notifications::browser::opened_push_room();
-                self.account = false;
-                self.close_mentions();
-                self.section = Section::All;
-                self.clear_search();
-                self.end_jump();
-                self.open(room);
-                return self.anchor_history();
+                return self.open_message_notice(room, event);
             }
             #[cfg(not(target_arch = "wasm32"))]
             Msg::PasteComposer if self.can_stage() && !self.pasting => {
@@ -2147,6 +2144,7 @@ impl App {
                 );
             }
             Msg::ShareReads(value) => self.set_read_sharing(value),
+            Msg::ThreadVisible { root, event } => self.mark_thread_read(root, event),
             Msg::ReadVisible(room, event, row, true)
                 if self.auto_target() == Some((event.as_str(), row.as_str()))
                     && room == self.selected
@@ -2810,7 +2808,7 @@ fn main() -> iced::Result {
         .default_font(iced::Font::with_name("Liberation Sans"))
         .subscription(|app| {
             iced::Subscription::batch([
-                if app.auto_target().is_some() {
+                if app.auto_target().is_some() || app.thread_read_target().is_some() {
                     iced::time::every(std::time::Duration::from_millis(750))
                         .map(|_| Msg::CheckReading)
                 } else {

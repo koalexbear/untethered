@@ -107,7 +107,9 @@ def main():
 
         def mention():
             return http("PUT", api + "/send/m.room.message/" + secrets.token_hex(8), headers=other,
-                        json={"body": "Push test", "msgtype": "m.text",
+                        json={"body": "Tangerine", "msgtype": "m.text",
+                              "m.relates_to": {"rel_type": "m.thread", "event_id": root,
+                                               "is_falling_back": True, "m.in_reply_to": {"event_id": root}},
                               "m.mentions": {"user_ids": [user]}}).json()["event_id"]
 
         def pushers():
@@ -134,6 +136,8 @@ def main():
         page = ctx.new_page()
         login_client(page, web + "/", fixture)
         http("POST", api + "/join", headers=hdr, json={})
+        root = http("PUT", api + "/send/m.room.message/root", headers=hdr,
+                    json={"body": "Citrus", "msgtype": "m.text"}).json()["event_id"]
         toggle(page, False)
         pusher = wait_for("Matrix HTTP pusher", pushers)[0]
         sub = page.evaluate("async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription()).toJSON()")
@@ -153,6 +157,9 @@ def main():
             desk.popup("New activity in a room", appname="Chromium", activate=True)
         page = opened.value
         page.wait_for_function("document.title.includes('push-target')", timeout=60000)
+        wait_for("the notified reply in the thread panel",
+                 lambda: any(w == "tangerine" and x > 860 for w, x, _ in words(page)))
+        assert page.evaluate("!location.hash")
         assert desk.count() == 1, desk.log.read_text()
         toggle(page, True)
         wait_for("pusher removal", lambda: not pushers())
@@ -167,7 +174,7 @@ def main():
             raise AssertionError("disabled pusher received a mention")
         assert desk.count() == 1, desk.log.read_text()
         print("PASS: Synapse sent a mention to the configured gateway after the app closed; Chromium "
-              "displayed one popup, its click opened push-target, and disabling removed the subscription and pusher.")
+              "displayed one popup, its click opened the exact thread reply, and disabling removed the subscription and pusher.")
 
 
 if __name__ == "__main__":

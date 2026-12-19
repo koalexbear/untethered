@@ -65,9 +65,20 @@ pub(crate) struct State {
     pub(crate) error: Option<&'static str>,
     jump: Option<(String, u8)>,
     highlighted: Option<(String, Instant)>,
+    read_through: Option<String>,
 }
 
 impl State {
+    pub(crate) fn thread_read_result(&mut self, root: &str, event: String, ok: bool) {
+        if matches!(&self.panel, Some(Panel::Replies(id)) if id == root) {
+            if ok {
+                self.read_through = Some(event);
+            } else if self.error.is_none() {
+                self.error = Some("Couldn’t mark this thread read. Refresh to retry.");
+            }
+        }
+    }
+
     pub(crate) fn has_pending_work(&self) -> bool {
         self.writing
             || self.upload.is_some()
@@ -91,6 +102,84 @@ impl State {
 }
 
 impl App {
+    // The parent room's counters can already be zero. Only the displayed
+    // replies, their own scroll position and a thread-specific receipt count.
+    pub(crate) fn thread_read_target(&self) -> Option<(&str, &str)> {
+        let state = &self.discussions;
+        let Panel::Replies(root) = state.panel.as_ref()? else {
+            return None;
+        };
+        if state.room != self.selected
+            || self.people
+            || !self.logged_in
+            || !self.verified
+            || !self.connected
+            || state.loading()
+            || state.jump.is_some()
+            || state.error.is_some()
+            || !self.conversation_visible()
+        {
+            return None;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.focused {
+            return None;
+        }
+        let last = state.messages.last()?;
+        let event = last.event_id.as_ref()?;
+        if event == root
+            || state.read_through.as_ref() == Some(event)
+            || matches!(last.kind, crate::engine::Kind::Undecryptable(_))
+            || self
+                .pending
+                .values()
+                .any(|r| matches!(r, crate::Request::ThreadRead { root: id, .. } if id == root))
+        {
+            return None;
+        }
+        Some((root, event))
+    }
+
+    pub(crate) fn check_thread_reading(&self) -> iced::Task<Msg> {
+        let Some((root, event)) = self.thread_read_target() else {
+            return iced::Task::none();
+        };
+        let (root, event) = (root.to_owned(), event.to_owned());
+        crate::search::bookmark::visible_at_tail(REPLIES.into(), &event).then(move |visible| {
+            if visible {
+                iced::Task::done(Msg::ThreadVisible {
+                    root: root.clone(),
+                    event: event.clone(),
+                })
+            } else {
+                iced::Task::none()
+            }
+        })
+    }
+
+    pub(crate) fn mark_thread_read(&mut self, root: String, event: String) {
+        // The layout check can finish after a switch, dismissal or refresh.
+        if !self.reading_focused() || self.thread_read_target() != Some((&root, &event)) {
+            return;
+        }
+        let public = self.read_sharing.public && !self.changing_read_sharing();
+        let room = self.selected.clone();
+        let request = crate::Request::ThreadRead {
+            root: root.clone(),
+            event: event.clone(),
+        };
+        self.command(
+            |id| Command::MarkThreadRead {
+                id,
+                room,
+                root,
+                event,
+                public,
+            },
+            request,
+        );
+    }
+
     pub(crate) fn jump_to_thread(&mut self, root: String, reply: String) {
         let panel = Panel::Replies(root);
         let state = &mut self.discussions;
@@ -896,6 +985,120 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn open_thread() -> (App, async_channel::Receiver<Command>) {
+        let (mut app, _) = crate::viewer::tests::room_with(vec![]);
+        let (sdk, commands) = async_channel::bounded(8);
+        app.sdk = Some(sdk);
+        app.focused = true;
+        app.discussions.room = app.selected.clone();
+        app.discussions.panel = Some(Panel::Replies("$root".into()));
+        (app, commands)
+    }
+
+    #[test]
+    fn only_the_current_visible_thread_tail_gets_a_receipt() {
+        let (mut app, commands) = open_thread();
+        let next_receipt = || {
+            std::iter::from_fn(|| commands.try_recv().ok()).find(|cmd| {
+                matches!(
+                    cmd,
+                    Command::MarkThreadRead { .. } | Command::MarkRead { .. }
+                )
+            })
+        };
+        assert!(app.thread_read_target().is_none(), "no replies");
+        app.discussions
+            .messages
+            .push(crate::viewer::tests::picture(1, "@peer:h", 1));
+        let seen = || Msg::ThreadVisible {
+            root: "$root".into(),
+            event: "$1".into(),
+        };
+        assert_eq!(app.thread_read_target(), Some(("$root", "$1")));
+        app.account = true;
+        let _ = app.update(seen());
+        app.account = false;
+        app.focused = false;
+        let _ = app.update(seen());
+        app.focused = true;
+        app.discussions.panel = Some(Panel::Replies("$other".into()));
+        let _ = app.update(seen());
+        app.discussions.panel = Some(Panel::Replies("$root".into()));
+        app.discussions
+            .messages
+            .push(crate::viewer::tests::picture(2, "@peer:h", 2));
+        let _ = app.update(seen());
+        assert!(
+            next_receipt().is_none(),
+            "a stale measurement must not mark anything read"
+        );
+        let newest = || Msg::ThreadVisible {
+            root: "$root".into(),
+            event: "$2".into(),
+        };
+        let _ = app.update(newest());
+        let Some(Command::MarkThreadRead {
+            id,
+            room,
+            root,
+            event,
+            public,
+        }) = next_receipt()
+        else {
+            panic!("expected a thread receipt");
+        };
+        assert_eq!(room, app.selected);
+        assert_eq!(
+            (root.as_str(), event.as_str(), public),
+            ("$root", "$2", false)
+        );
+        let _ = app.update(newest());
+        app.engine_event(crate::engine::Event::Done { id, result: Ok(()) });
+        let _ = app.update(newest());
+        assert!(
+            next_receipt().is_none(),
+            "only one receipt per displayed tail"
+        );
+        assert!(app.thread_read_target().is_none());
+    }
+
+    #[test]
+    fn thread_receipts_follow_the_sharing_preference_and_stop_on_failure() {
+        let (mut app, commands) = open_thread();
+        app.discussions
+            .messages
+            .push(crate::viewer::tests::picture(1, "@peer:h", 1));
+        app.read_sharing.set_from_engine(true);
+        app.mark_thread_read("$root".into(), "$1".into());
+        let Ok(Command::MarkThreadRead {
+            id, public: true, ..
+        }) = commands.try_recv()
+        else {
+            panic!("expected a public thread receipt");
+        };
+        app.engine_event(crate::engine::Event::Done {
+            id,
+            result: Err(Failure::Failed),
+        });
+        assert!(app.thread_read_target().is_none());
+        assert!(app.discussions.error.is_some());
+        app.discussion(Action::Refresh);
+        let Ok(Command::Discussion { id, .. }) = commands.try_recv() else {
+            panic!("expected a thread reload");
+        };
+        app.discussion_response(
+            id,
+            Ok(Response::Replies {
+                root: None,
+                page: Page {
+                    messages: vec![crate::viewer::tests::picture(1, "@peer:h", 1)],
+                    before: None,
+                },
+            }),
+        );
+        assert_eq!(app.thread_read_target(), Some(("$root", "$1")));
+    }
 
     #[test]
     fn jumping_cannot_replace_a_draft_or_forget_an_inflight_send() {

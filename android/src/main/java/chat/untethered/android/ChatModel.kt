@@ -748,15 +748,23 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
         val before = requestedOldest
         history = HistoryState.Loading
         val next = try {
-            var start = false
-            for (page in 1..3) {
-                start = matrixIo { t.paginateBackwards(30u) }
-                if (start || page == 3) break
-                val advanced = withTimeoutOrNull(500) {
+            // A busy thread can fill many pages without adding a single row
+            // to its parent. With no row there is no scroll edge to trigger
+            // the next load. Keep looking until a row arrives or history ends.
+            // Bound unattended work on a server that never makes progress.
+            val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+            var pages = 0
+            var start: Boolean
+            do {
+                val batch = if (pages > 0 && lines.isEmpty()) 100u else 30u
+                start = matrixIo { t.paginateBackwards(batch.toUShort()) }
+                pages++
+                if (start || (pages >= 3 && before != null)) break
+                val advanced = withTimeoutOrNull(if (before == null) 150L else 500L) {
                     snapshotFlow { lines.firstOrNull()?.id }.first { it != before }
                 }
                 if (advanced != null) break
-            }
+            } while (android.os.SystemClock.elapsedRealtime() < deadline)
             if (start) HistoryState.Start else HistoryState.Ready
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { HistoryState.Failed }

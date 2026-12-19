@@ -3,20 +3,21 @@ let openRoom, deliveryFailed;
 let pendingRoom;
 export function install_alerts(open, failed) {
     openRoom = open; deliveryFailed = failed;
-    const clicked = (room, token) => {
+    const clicked = (room, token, event) => {
         const state = saved();
         if (!state?.enabled || state.token !== token || typeof room !== "string") return;
-        pendingRoom = {user: state.user, room};
-        openRoom(state.user, room);
+        const target = typeof event === "string" && event.startsWith("$") ? event : undefined;
+        pendingRoom = {user: state.user, room, event: target};
+        openRoom(state.user, room, target);
     };
     navigator.serviceWorker?.addEventListener("message", e => {
         if (e.source?.scriptURL === new URL("push-worker.js", document.baseURI).href)
-            clicked(e.data?.pushRoom, e.data?.token);
+            clicked(e.data?.pushRoom, e.data?.token, e.data?.pushEvent);
     });
     const params = new URLSearchParams(location.hash.slice(1));
     if (params.has("pushRoom")) {
         history.replaceState(null, "", location.pathname + location.search);
-        clicked(params.get("pushRoom"), params.get("token"));
+        clicked(params.get("pushRoom"), params.get("token"), params.get("pushEvent"));
     }
 }
 export function permission() {
@@ -32,7 +33,7 @@ export function show(user, room, event, title, body, silent) {
         n.onerror = () => deliveryFailed?.();
         n.onclick = () => {
             window.focus();
-            openRoom?.(user, room);
+            openRoom?.(user, room, event);
             n.close();
         };
     };
@@ -75,6 +76,9 @@ export function push_enabled(user) {
 export function push_owner() { return saved()?.user; }
 export function pending_push_room(user) {
     return pendingRoom?.user === user ? pendingRoom.room : undefined;
+}
+export function pending_push_event(user) {
+    return pendingRoom?.user === user ? pendingRoom.event : undefined;
 }
 export function opened_push_room() { pendingRoom = null; }
 

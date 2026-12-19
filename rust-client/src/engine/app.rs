@@ -657,6 +657,9 @@ impl App {
             (Request::ReadState(room, event), result) => {
                 self.read_result(room, event, result.is_ok())
             }
+            (Request::ThreadRead { root, event }, result) => {
+                self.discussions.thread_read_result(&root, event, result.is_ok());
+            }
             (Request::LeaveRoom(room), result) => self.left_room(&room, result.is_ok()),
             (Request::AcceptInvite(room), result) => self.invite_answered(room, true, result.is_ok()),
             (Request::Block(user, block), result) => self.block_answered(user, block, result.is_ok()),

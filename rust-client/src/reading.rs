@@ -269,13 +269,13 @@ impl App {
         if !self.reading_focused() {
             return Task::none();
         }
-        let Some((id, visible)) = self.auto_target() else {
-            return Task::none();
-        };
-        let (room, id, visible) = (self.selected.clone(), id.to_owned(), visible.to_owned());
-        crate::search::bookmark::visible_at_tail(self.timeline_id(), &visible).map(move |at_tail| {
-            Msg::ReadVisible(room.clone(), id.clone(), visible.clone(), at_tail)
-        })
+        let main = self.auto_target().map(|(id, visible)| {
+            let (room, id, visible) = (self.selected.clone(), id.to_owned(), visible.to_owned());
+            crate::search::bookmark::visible_at_tail(self.timeline_id(), &visible).map(
+                move |at_tail| Msg::ReadVisible(room.clone(), id.clone(), visible.clone(), at_tail),
+            )
+        });
+        Task::batch([main.unwrap_or_else(Task::none), self.check_thread_reading()])
     }
     /// Any room, not just the open one: the sidebar's menu marks others read.
     pub fn mark_room(&mut self, room: String, event: Option<String>) {

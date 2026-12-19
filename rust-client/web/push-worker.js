@@ -39,7 +39,7 @@ self.addEventListener("push", e => {
         if (!await remember(state, event)) return;
         await self.registration.showNotification("Yapwing", {
             body: "New activity in a room", tag: `untethered:${state.user}:${event}`,
-            data: {token: state.token, room},
+            data: {token: state.token, room, event},
         });
     }));
 });
@@ -49,13 +49,16 @@ self.addEventListener("notificationclick", e => {
     e.waitUntil((async () => {
         const state = await current();
         if (!target || !state || target.token !== state.token) return;
+        const click = {pushRoom: target.room, token: state.token};
+        // Existing notifications may predate event-specific navigation.
+        if (target.event) click.pushEvent = target.event;
         const [page] = await windows();
         if (page) {
             await page.focus();
-            page.postMessage({pushRoom: target.room, token: state.token});
+            page.postMessage(click);
         } else {
             const url = new URL(scope);
-            url.hash = new URLSearchParams({pushRoom: target.room, token: state.token});
+            url.hash = new URLSearchParams(click);
             await clients.openWindow(url.href);
         }
     })());

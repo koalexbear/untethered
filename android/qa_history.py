@@ -1,7 +1,7 @@
 """Exercise Android history paging with a disposable local Synapse account.
 
 Start on the room list, signed in to the same test.invalid account as the token.
-Allow 160 messages in the fixture's rate limit. Only the newly created room is used.
+Allow 300 messages in the fixture's rate limit. Only the newly created rooms are used.
 MATRIX_QA_ACCESS_TOKEN=... uv run --with requests --with uiautomator2 android/qa_history.py SERIAL http://127.0.0.1:8008
 """
 import argparse
@@ -50,9 +50,9 @@ def main():
     path = "/rooms/" + quote(room, safe="")
 
     def send(number):
-        request("PUT", f"{path}/send/m.room.message/{number}", json={
+        return request("PUT", f"{path}/send/m.room.message/{number}", json={
             "msgtype": "m.text", "body": f"History row {number:03d} — a message for the paging test."
-        })
+        })["event_id"]
 
     def viewport():
         nodes = list(ElementTree.fromstring(device.dump_hierarchy()).iter("node"))
@@ -106,6 +106,34 @@ def main():
         icon("Back to rooms").click()
         assert device(textContains="You: History row 158", packageName=args.package).wait(timeout=15)
         print("Followed a live burst, preserved a scrolled anchor on arrival and paged to the beginning.")
+    finally:
+        request("POST", path + "/leave", json={})
+
+    # A fresh room has no saved reading position or cached open timeline.
+    # The last 110 events are all omitted by the live parent timeline.
+    name = "Busy thread " + uuid.uuid4().hex[:6]
+    room = request("POST", "/createRoom", json={"name": name, "preset": "private_chat"})["room_id"]
+    path = "/rooms/" + quote(room, safe="")
+    try:
+        root = send(0)
+        for i in range(110):
+            request("PUT", f"{path}/send/m.room.message/reply{i}", json={
+                "msgtype": "m.text", "body": f"Thread only {i}",
+                "m.relates_to": {"rel_type": "m.thread", "event_id": root,
+                                 "is_falling_back": True, "m.in_reply_to": {"event_id": root}},
+            })
+        text(name).click(timeout=15)
+        assert device(textStartsWith="History row 000", packageName=args.package).wait(timeout=15), \
+            "The main timeline stopped on pages of thread replies"
+        assert not text("Thread only 109").exists
+        # The SDK's summary count can lag a burst. Check the actual last
+        # reply in the thread, then return to the same parent.
+        device(textStartsWith="Thread · ", packageName=args.package).click(timeout=8)
+        assert text("Thread only 109").wait(timeout=10)
+        icon("Back to conversation").click()
+        assert device(textStartsWith="History row 000", packageName=args.package).wait(timeout=15)
+        icon("Back to rooms").click()
+        print("Found the parent automatically behind 110 consecutive thread replies.")
     finally:
         request("POST", path + "/leave", json={})
 

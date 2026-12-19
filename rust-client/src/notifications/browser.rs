@@ -21,6 +21,7 @@ extern "C" {
     pub fn push_enabled(user: &str) -> bool;
     pub fn push_owner() -> Option<String>;
     pub fn pending_push_room(user: &str) -> Option<String>;
+    fn pending_push_event(user: &str) -> Option<String>;
     pub fn opened_push_room();
     pub fn forget_push();
     #[wasm_bindgen(catch)]
@@ -45,9 +46,10 @@ pub fn listen() -> Task<Msg> {
     let failed = Closure::<dyn FnMut()>::new(move || {
         let _ = errors.try_send(Msg::DesktopDelivery(false));
     });
-    let open = Closure::<dyn FnMut(String, String)>::new(move |user, room| {
-        let _ = tx.try_send(Msg::OpenBrowserAlert(user, room));
-    });
+    let open =
+        Closure::<dyn FnMut(String, String, Option<String>)>::new(move |user, room, event| {
+            let _ = tx.try_send(Msg::OpenBrowserAlert(user, room, event));
+        });
     install_alerts(open.into_js_value(), failed.into_js_value());
     Task::run(rx, |m| m)
 }
@@ -82,7 +84,8 @@ impl crate::App {
             && let Some(room) = pending_push_room(&self.matrix_id)
             && self.live.list.contains_key(&room)
         {
-            tasks.push(self.update(Msg::OpenBrowserAlert(self.matrix_id.clone(), room)));
+            let event = pending_push_event(&self.matrix_id);
+            tasks.push(self.update(Msg::OpenBrowserAlert(self.matrix_id.clone(), room, event)));
         }
         (!tasks.is_empty()).then(|| Task::batch(tasks))
     }

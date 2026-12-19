@@ -47,6 +47,7 @@ impl App {
                     Request::ShareReads(..)
                         | Request::ShareTyping(..)
                         | Request::ReadState(..)
+                        | Request::ThreadRead { .. }
                         | Request::Setting(..)
                 )
             });
@@ -63,6 +64,7 @@ impl App {
         }
         self.matrix_id = user;
         if changed_account {
+            self.discussions = Default::default();
             self.close_viewer();
             #[cfg(any(target_os = "linux", windows))]
             self.stop_inline();

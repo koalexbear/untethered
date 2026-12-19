@@ -488,7 +488,22 @@ impl App {
         }
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+    pub(super) fn open_message_notice(&mut self, room: String, event: Option<String>) -> Task<Msg> {
+        if self.selected != room && self.discussions.has_pending_work() {
+            self.status = "Finish your thread reply before switching rooms.".into();
+            return Task::none();
+        }
+        self.end_jump();
+        let open = self.open_notice_room(room);
+        let jump = match event {
+            Some(id) => self.jump(id),
+            None => self.anchor_history(),
+        };
+        Task::batch([open, jump])
+    }
+
+    #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     pub(super) fn open_notice_room(&mut self, room: String) -> Task<Msg> {
         self.account = false;
         self.section = crate::Section::All;
