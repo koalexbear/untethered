@@ -84,9 +84,9 @@
     "rust-client/vendor/webrtc-sys/src/vaapi/vaapi_h264_encoder_wrapper.h",
     "scripts/qa_web_video.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Resolve 11 cross-client findings and review the fixes",
-   "updated": "2026-12-19T16:24:59Z",
+   "updated": "2026-12-19T16:25:52Z",
    "worktree": ".opencode/worktrees/client-review-fixes"
   },
   "close-window-playback": {
