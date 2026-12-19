@@ -140,62 +140,6 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
-  },
-  "ui-review-fixes": {
-   "branch": "ui-review-fixes",
-   "claimed": "2026-12-19T17:29:12Z",
-   "notes": [],
-   "owner": "ui-review-fixes",
-   "paths": [
-    "android/build.gradle.kts",
-    "android/qa_alerts.py",
-    "android/src/main/java/chat/untethered/android/AndroidCall.kt",
-    "android/src/main/java/chat/untethered/android/CallControls.kt",
-    "android/src/main/java/chat/untethered/android/CallPanel.kt",
-    "android/src/main/java/chat/untethered/android/CallSignal.kt",
-    "android/src/main/java/chat/untethered/android/ChatModel.kt",
-    "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
-    "android/src/main/java/chat/untethered/android/ChatScreens.kt",
-    "android/src/main/java/chat/untethered/android/MainActivity.kt",
-    "android/src/main/java/chat/untethered/android/MessageSearch.kt",
-    "android/src/main/java/chat/untethered/android/Preferences.kt",
-    "android/src/main/java/chat/untethered/android/RemoteFoci.kt",
-    "docs/getting-started.md",
-    "rust-client/Cargo.lock",
-    "rust-client/Cargo.toml",
-    "rust-client/assets",
-    "rust-client/src/account.rs",
-    "rust-client/src/composer.rs",
-    "rust-client/src/drafts.rs",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/engine/messaging.rs",
-    "rust-client/src/fonts.rs",
-    "rust-client/src/forward.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/palette.rs",
-    "rust-client/src/reading.rs",
-    "rust-client/src/rooms.rs",
-    "rust-client/src/switcher.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/discussions.rs",
-    "rust-client/src/view/emoji_picker.rs",
-    "rust-client/src/view/forward.rs",
-    "rust-client/src/view/icons.rs",
-    "rust-client/src/view/profile_fields.rs",
-    "rust-client/src/view/room_people.rs",
-    "rust-client/src/view/room_search.rs",
-    "rust-client/src/view/sdk_account.rs",
-    "rust-client/src/view/switcher.rs",
-    "rust-client/src/view/text_field.rs",
-    "rust-client/src/view/user_settings.rs",
-    "rust-client/src/web_accessibility.rs",
-    "rust-client/web",
-    "scripts/qa_ui_review.py"
-   ],
-   "status": "working",
-   "title": "Resolve all 12 Linux, browser and Android UI review findings",
-   "updated": "2026-12-19T17:58:54Z",
-   "worktree": ".opencode/worktrees/ui-review-fixes"
   }
  },
  "done": [
@@ -1629,6 +1573,15 @@
    "owner": "client-review-fixes",
    "result": "Fast-forwarded main and verified origin/main on GitHub at 3797ad6. Four commits include desktop, browser, Android dev.21 and VA-API fixes. All 619 enabled Rust tests, formatting, Clippy and both cross-target checks passed, plus Linux, Chromium and Android emulator regression checks.",
    "title": "Resolve 11 cross-client findings and review the fixes"
+  },
+  {
+   "branch": "ui-review-fixes",
+   "claimed": "2026-12-19T17:29:12Z",
+   "finished": "2026-12-19T17:59:49Z",
+   "id": "ui-review-fixes",
+   "owner": "ui-review-fixes",
+   "result": "Fast-forwarded main and verified origin/main at 6784679. All 12 UI review findings addressed. Linux window and draft tests, Chromium 2D rendering, semantic login/chat and notification tests, signed Android dev.22 emulator checks, 623 enabled Rust tests, formatting, Clippy and both cross-target checks passed.",
+   "title": "Resolve all 12 Linux, browser and Android UI review findings"
   }
  ]
 }
