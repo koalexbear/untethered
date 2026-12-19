@@ -1,21 +1,5 @@
 {
  "claims": {
-  "android-navigation": {
-   "branch": "android-navigation",
-   "claimed": "2026-12-19T12:28:06Z",
-   "notes": [],
-   "owner": "android-navigation",
-   "paths": [
-    "android/build.gradle.kts",
-    "android/qa_navigation.py",
-    "android/src",
-    "docs/android.md"
-   ],
-   "status": "review",
-   "title": "Android navigation, chat actions, call entry and direct alert visibility",
-   "updated": "2026-12-19T12:55:39Z",
-   "worktree": ".opencode/worktrees/android-navigation"
-  },
   "arch-linux-ci": {
    "branch": "codex/arch-linux-ci",
    "claimed": "2026-12-08T20:14:26Z",
@@ -1537,6 +1521,15 @@
    "owner": "android-live",
    "result": "Merged and verified on origin/main at f9b2601. Android dev.18 sender previews and live chat verified on Pixel and emulator; history fixture, Android instrumentation, lint and all required desktop checks passed.",
    "title": "Show Android sender and message alerts and follow the live conversation on arrival"
+  },
+  {
+   "branch": "android-navigation",
+   "claimed": "2026-12-19T12:28:06Z",
+   "finished": "2026-12-19T13:16:28Z",
+   "id": "android-navigation",
+   "owner": "android-navigation",
+   "result": "Merged and verified on origin/main at 8336e2a. Android dev.19 navigation, replies, muted join and alerts verified on emulator; Android build, lint, instrumentation, history, navigation and required Rust checks passed.",
+   "title": "Android navigation, chat actions, call entry and direct alert visibility"
   }
  ]
 }
