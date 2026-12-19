@@ -86,7 +86,7 @@
    ],
    "status": "working",
    "title": "Resolve 11 cross-client findings and review the fixes",
-   "updated": "2026-12-19T16:24:40Z",
+   "updated": "2026-12-19T16:24:59Z",
    "worktree": ".opencode/worktrees/client-review-fixes"
   },
   "close-window-playback": {
