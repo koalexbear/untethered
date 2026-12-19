@@ -281,9 +281,15 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
             .asSequence()
             .toSet()
 
+    // Keep presentation data out of CallPeer equality: a rename is not
+    // a membership change and must not interrupt a call or rotate keys.
+    var names: Map<String, String> = emptyMap()
+        private set
+
     suspend fun roster(): Map<CallPeer, String> {
         if (room.membership() != Membership.JOINED) throw CallFailure("You left the call room.")
         val peers = mutableMapOf<CallPeer, String>()
+        val labels = mutableMapOf<String, String>()
         for (e in room.stateEvents(stateEventTypeFromString(CALL_MEMBER))) {
             val c = JSONObject(e.contentJson)
             val peerDevice = c.optString("device_id")
@@ -302,7 +308,9 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
                 continue
             val foci = c.optJSONArray("foci_preferred") ?: continue
             val publisher = services(foci).firstOrNull() ?: continue
-            if (room.member(e.sender).membership != MembershipState.Join) continue
+            val member = room.member(e.sender)
+            if (member.membership != MembershipState.Join) continue
+            labels[e.sender] = member.displayName?.takeIf(String::isNotBlank) ?: e.sender
             val peer =
                 CallPeer(
                     e.sender,
@@ -313,6 +321,7 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
                 )
             peers[peer] = e.eventId ?: continue
         }
+        names = labels
         return peers
     }
 

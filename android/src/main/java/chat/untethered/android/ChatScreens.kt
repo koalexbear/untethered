@@ -197,6 +197,10 @@ private fun ColumnScope.RoomList(
             InboxFilter.Unread -> it.hasUnread
         }
     } }
+    val duplicateNames = remember(chat.channels) {
+        chat.channels.filter { it.direct }.groupingBy { it.name.trim().lowercase() }
+            .eachCount().filterValues { it > 1 }.keys
+    }
     Column(Modifier.fillMaxWidth().background(if (rail) Side else Rail).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Switch space", onClick = picker),
@@ -258,7 +262,9 @@ private fun ColumnScope.RoomList(
                     }
                 }
             }
-            items(visible, key = { it.id }) { channel -> RoomRow(chat, channel) }
+            items(visible, key = { it.id }) { channel ->
+                RoomRow(chat, channel, channel.direct && channel.name.trim().lowercase() in duplicateNames)
+            }
         }
     }
 }
@@ -284,7 +290,7 @@ private fun ColumnScope.RoomList(
     }
 }
 
-@Composable private fun RoomRow(chat: ChatModel, room: Channel) {
+@Composable private fun RoomRow(chat: ChatModel, room: Channel, showIdentity: Boolean) {
     Row(Modifier.fillMaxWidth().clickable { chat.open(room) }.padding(start = 4.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(10.dp)) {
@@ -302,6 +308,8 @@ private fun ColumnScope.RoomList(
                 }
                 if (room.hasUnread) UnreadBadge(room)
             }
+            if (showIdentity) Text(room.peerIds.joinToString(", ").ifBlank { room.id },
+                color = BrandText, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (room.hasCall) room.voiceSummary() else room.preview.ifBlank { room.identity().ifBlank { room.kind } },
                     Modifier.weight(1f), color = if (room.hasCall) BrandText else Muted,
@@ -608,7 +616,8 @@ private fun ColumnScope.RoomList(
             ComposerNote("Replying to ${target?.name ?: "message"}", target?.previewText.orEmpty(), "Cancel reply") { chat.updateDraft(draft.copy(reply = null)) }
         }
         if (draft.files.isNotEmpty()) {
-            Text("To: ${current.name} · ${current.kind}" + current.identity().takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
+            val destination = if (chat.threadRoot != null) "Thread in ${current.name}" else current.name
+            Text("To: $destination · ${current.kind}" + current.identity().takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(),
                 Modifier.padding(horizontal = 8.dp), color = BrandText, style = MaterialTheme.typography.labelMedium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
@@ -646,14 +655,19 @@ private fun ColumnScope.RoomList(
             IconButton(enabled = canCompose && upload == null, onClick = { showPacks = true }) {
                 Icon(Icons.Default.Face, "Emoji and stickers")
             }
+            val hint = when {
+                draft.files.isNotEmpty() -> "Add a caption"
+                chat.threadRoot != null -> "Reply in thread"
+                else -> "Message ${if (current.direct) "" else "#"}${current.name}"
+            }
             BasicTextField(fieldValue, {
                 fieldValue = it
                 chat.updateDraft(draft.replace(it.text))
             }, Modifier.weight(1f).focusRequester(composer).padding(vertical = 12.dp)
-                .semantics { contentDescription = "Message" }, enabled = canCompose && upload == null, maxLines = 5,
+                .semantics { contentDescription = hint }, enabled = canCompose && upload == null, maxLines = 5,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Strong), cursorBrush = SolidColor(BrandText),
                 decorationBox = { field -> Box {
-                    if (fieldValue.text.isEmpty()) Text(if (draft.files.isNotEmpty()) "Add a caption" else "Message ${if (current.direct) "" else "#"}${current.name}",
+                    if (fieldValue.text.isEmpty()) Text(hint,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                     field()
                 } })

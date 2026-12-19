@@ -113,6 +113,13 @@ internal suspend fun Room.channel(knownVoice: Boolean?): Channel? {
                 }
             }
         }
+        // Only the first three names are displayed in the room list. Keep
+        // each user counted even if two people have the same display name.
+        val participants = info.activeRoomCallParticipants.distinct().mapIndexed { i, user ->
+            if (i >= 3) user else try {
+                memberDisplayName(user)?.takeIf(String::isNotBlank) ?: user
+            } catch (e: CancellationException) { throw e } catch (_: ClientException) { user }
+        }
         val base = Channel(info.id, info.displayName ?: displayName() ?: info.id, direct,
             info.avatarUrl ?: info.heroes.singleOrNull()?.avatarUrl?.takeIf { direct },
             peerIds = peers, memberCount = info.activeMembersCount,
@@ -123,7 +130,7 @@ internal suspend fun Room.channel(knownVoice: Boolean?): Channel? {
             alias = info.canonicalAlias, readMarker = info.fullyReadEventId, successor = info.successorRoom?.roomId,
             predecessor = predecessorRoom()?.roomId, pins = info.pinnedEventIds,
             rights = RoomRights.from(info.powerLevels, info.encryptionState != EncryptionState.NOT_ENCRYPTED),
-            hasCall = info.hasRoomCall, callParticipants = info.activeRoomCallParticipants.distinct(),
+            hasCall = info.hasRoomCall, callParticipants = participants,
             canPin = info.powerLevels?.canOwnUserPinUnpin() == true, voice = knownVoice ?: (!info.isSpace &&
                 stateEvents(uniffi.ruma_events.StateEventType.RoomCreate).any {
                     org.json.JSONObject(it.contentJson).optString("type") == "org.matrix.msc3417.call"

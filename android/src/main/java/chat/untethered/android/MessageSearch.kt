@@ -6,11 +6,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -170,11 +173,11 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
         hits.filter { hit -> (!mentions || hit.mention) && (scope != "Room" || hit.room == room?.id) &&
             (scope != "Space" || hit.room in spaceRooms) && filters?.matches(hit, names[hit.room].orEmpty()) == true }
     }
-    AlertDialog(onDismissRequest = close, title = { Text(if (mentions) "Mentions inbox" else "Search messages") }, text = {
-        LazyColumn(Modifier.heightIn(max = 460.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    SearchDialog(if (mentions) "Mentions inbox" else "Search messages", close) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             item {
                 val focus = remember { FocusRequester() }
-                OutlinedTextField(query, { query = it }, Modifier.focusRequester(focus), singleLine = true,
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
                     label = { Text("Search messages") })
                 if (focusOnOpen) LaunchedEffect(Unit) {
                     focus.requestFocus()
@@ -188,8 +191,12 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
             }
             if (serverAllowed) item { ActionButton(onClick = { server = !server }) { Text(
                 if (server) "Use local search instead" else "Send query to homeserver for full room history") } }
-            item { Text(if (remote) "Searching this unencrypted room on the homeserver. ${hits.size} results loaded."
-                else "Search covers history indexed on this device. ${hits.size} candidates loaded.", color = Muted) }
+            item {
+                val count = if (matches.size == 1) "1 match" else "${matches.size} matches"
+                val source = if (remote) "Searching this unencrypted room on the homeserver."
+                    else "Searching history indexed on this device."
+                Text(if (query.isBlank() && !mentions) source else "$source $count shown.", color = Muted)
+            }
             item { ActionButton(onClick = { chat.indexHistory(!chat.indexEnabled) }) { Text(if (chat.indexEnabled) "Pause history indexing" else "Index older history") } }
             if (filters == null) item { Text("Use dates like 2026-12-04.") }
             if (error.isNotBlank()) item { Text(error) }
@@ -230,5 +237,24 @@ private data class Filters(val terms: String, val plainTerms: String, val from: 
                 }
             }) { Text("More results") } }
         }
-    }, confirmButton = { ActionButton(onClick = close) { Text("Close") } })
+    }
+}
+
+// Keep dismissal above scrollable results, including when Gboard opens.
+@Composable private fun SearchDialog(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismissRequest = close, properties = DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+    )) {
+        Surface(Modifier.safeDrawingPadding().imePadding().padding(12.dp)
+            .widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 600.dp),
+            color = Side, shape = MaterialTheme.shapes.extraLarge) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = Strong)
+                    ActionButton(onClick = close) { Text("Close") }
+                }
+                content()
+            }
+        }
+    }
 }

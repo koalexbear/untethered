@@ -161,6 +161,8 @@ def main():
         field = d(packageName=args.package, className="android.widget.EditText", focused=True)
         field.set_text("twist", timeout=5)
         assert text("[Spoiler]").wait(timeout=8) and not text("Secret plot twist").exists
+        # Close must remain reachable with the software keyboard open.
+        assert text("Close").info["bounds"]["bottom"] <= field.info["bounds"]["top"]
         text("Send query to homeserver for full room history").click(timeout=5)
         assert d(textContains="Searching this unencrypted room").wait(timeout=5)
         assert text("[Spoiler]").wait(timeout=8) and not text("Secret plot twist").exists
@@ -170,6 +172,7 @@ def main():
         time.sleep(.6)
         text("Open thread").click()
         assert text("Thread").wait(timeout=6)
+        assert text("Reply in thread").wait(timeout=5)
         d(packageName=args.package, className="android.widget.EditText").set_text("Following this topic")
         icon("Send").click(timeout=5)
         assert text("Following this topic").wait(timeout=6)

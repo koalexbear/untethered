@@ -34,6 +34,8 @@ internal data class RemoteScreen(val owner: String, val sid: String, val video: 
 
 internal data class CallParticipant(
     val identity: String,
+    val user: String,
+    val name: String,
     val speaking: Boolean,
     val camera: VideoTrack?,
     val room: MediaRoom,
@@ -141,6 +143,8 @@ internal class AndroidCall(
     private var running: Job? = null
     private var controls: CoroutineScope? = null
     private var subscribers: RemoteFoci? = null
+    private var roster = emptyMap<String, CallPeer>()
+    private var names = emptyMap<String, String>()
     private val devices = Mutex()
     private val ready = mutableSetOf<String>()
     var localMarks by mutableStateOf<MarkSheet?>(null)
@@ -396,7 +400,9 @@ internal class AndroidCall(
                 if (connected) {
                     if (lk.state == MediaRoom.State.DISCONNECTED)
                         throw CallFailure("Media disconnected.")
+                    names = signal.names
                     if (members != lastRoster) {
+                        roster = members.associateBy { it.identity }
                         foci.reconcile(members)
                         lastRoster = members
                     }
@@ -566,11 +572,12 @@ internal class AndroidCall(
                 )
             }
             if (publisher) {
+                val member = roster[identity.value] ?: continue
                 val camera = peer.getTrackPublication(Track.Source.CAMERA)
                 val visible = (showCameras || floating == identity.value) &&
                     camera?.muted == false && camera.encryptionType == LivekitModels.Encryption.Type.GCM &&
                     identity.value !in hiddenCameras
-                participants += CallParticipant(identity.value, peer.isSpeaking,
+                participants += CallParticipant(identity.value, member.user, names[member.user] ?: member.user, peer.isSpeaking,
                     if (visible) camera?.track as? VideoTrack else null, room)
             }
         }

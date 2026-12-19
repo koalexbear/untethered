@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -57,6 +58,13 @@ class MainActivity : ComponentActivity() {
         requestDirect = savedInstanceState?.getBoolean("requestDirect") == true
         if (savedInstanceState == null || intent.action == MatrixPush.OPEN_ROOM) receive(intent)
         setContent {
+            val light = chat.theme == PhoneTheme.Light
+            LaunchedEffect(light) {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
             CompositionLocalProvider(LocalPalette provides chat.theme) { MaterialTheme(colorScheme = chatColors) {
                 Surface(Modifier.fillMaxSize(), color = Rail) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()

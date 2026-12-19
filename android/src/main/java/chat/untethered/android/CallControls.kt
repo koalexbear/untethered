@@ -210,7 +210,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                                 .createScreenCaptureIntent()
                         )
                     }
-                if (details)
+                if (details) {
                     Text(
                         "Connection: ${call.quality} · ${call.networkRoute} · ${call.receivedAudio}\nOther connected devices: ${call.people.size}" +
                             if (call.sharing) " · ${call.shareQuality.label} · " + when {
@@ -219,6 +219,8 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                                 else -> "Video only"
                             } else ""
                     )
+                    for (peer in call.people) Text("${peer.name} · ${peer.identity}", color = Muted)
+                }
                 val localSheet = call.localMarks
                 val room = call.media
                 val localVideo =
@@ -241,6 +243,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                         preview = null
                     }
                 for (screen in call.screens) {
+                    val owner = call.people.find { it.identity == screen.owner }?.name ?: screen.owner
                     ActionButton(
                         modifier = Modifier.fillMaxWidth(),
                         active = call.watching == screen.sid,
@@ -250,7 +253,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                     ) {
                         Text(
                             (if (call.watching == screen.sid) "Stop watching" else "Watch screen") +
-                                " · ${screen.owner}"
+                                " · $owner"
                         )
                     }
                     val video = screen.video
@@ -263,7 +266,7 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                             screen.room,
                             sheet,
                             video,
-                            "Shared screen from ${screen.owner}",
+                            "Shared screen from $owner",
                             "Stop watching",
                         ) {
                             call.watch(null)
@@ -394,7 +397,8 @@ internal fun CallPeople(call: AndroidCall) {
                 }
             }
         items(call.people, key = { it.identity }) { peer ->
-            Text(peer.identity + if (peer.speaking) " · Speaking" else "")
+            Text(peer.name + if (peer.speaking) " · Speaking" else "", color = Strong)
+            if (peer.name != peer.user) Text(peer.user, color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ActionButton(onClick = { call.toggleRemoteCamera(peer.identity) }) {
                     Text(if (call.showsCamera(peer.identity)) "Hide video" else "Show video")
@@ -407,7 +411,7 @@ internal fun CallPeople(call: AndroidCall) {
                 valueRange = 0f..2f,
             )
             peer.camera?.let {
-                CallVideo(peer.room, it, "Camera from ${peer.identity}")
+                CallVideo(peer.room, it, "Camera from ${peer.name}")
                 FloatingButton(call, peer.identity)
             }
         }
