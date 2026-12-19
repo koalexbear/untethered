@@ -191,6 +191,9 @@ impl App {
     pub fn reading_focused(&self) -> bool {
         #[cfg(target_arch = "wasm32")]
         {
+            if crate::web_accessibility::active() {
+                return false;
+            }
             web_sys::window()
                 .and_then(|w| w.document())
                 .is_some_and(|d| !d.hidden() && d.has_focus().unwrap_or(false))
@@ -208,6 +211,10 @@ impl App {
     /// The timeline stays mounted beneath Iced's modal layers. A row inside
     /// the scroll viewport can still be completely hidden by one of them.
     pub(crate) fn conversation_visible(&self) -> bool {
+        self.room_editor_visible() && self.chat_uncovered()
+    }
+
+    pub(crate) fn chat_uncovered(&self) -> bool {
         #[cfg(target_os = "linux")]
         if self.inbox.ringing.is_some()
             || self.stage_shown() && !self.call.as_ref().is_some_and(|c| c.chat_docked)
@@ -215,6 +222,7 @@ impl App {
             return false;
         }
         !self.closing
+            && !self.show_rooms
             && !self.account
             && self.setup.is_none()
             && self.search.is_none()

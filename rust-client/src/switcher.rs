@@ -82,6 +82,16 @@ pub fn score(name: &str, query: &str) -> Option<u8> {
     query.chars().all(|q| letters.any(|n| n == q)).then_some(3)
 }
 
+/// Direct rooms can share a title. Match the Matrix ID in both pickers.
+pub(crate) fn room_score(room: &crate::rooms::Room, query: &str) -> Option<u8> {
+    let by_name = score(&room.name, query);
+    let by_id = room
+        .dm_peer
+        .as_deref()
+        .and_then(|id| score(id.trim_start_matches('@'), query));
+    by_name.into_iter().chain(by_id).min()
+}
+
 impl App {
     /// The rows for what the switcher says now, best first.
     pub fn switcher_hits(&self) -> Vec<Hit<'_>> {
@@ -106,7 +116,7 @@ impl App {
                 if only.is_some_and(|k| k != kind) {
                     return None;
                 }
-                let score = score(&r.name, query)?;
+                let score = room_score(r, query)?;
                 let place = matches!(kind, Kind::Channel | Kind::Voice)
                     .then(|| self.home_space(id))
                     .flatten()
@@ -177,12 +187,27 @@ impl App {
                 if let Some(s) = &mut self.switcher {
                     s.query = query;
                     s.chosen = 0;
+                    return operation::snap_to(
+                        "switcher-hits",
+                        operation::RelativeOffset {
+                            x: None,
+                            y: Some(0.),
+                        },
+                    );
                 }
             }
             Input::Step(step) => {
                 let rows = self.switcher_hits().len() as i32;
                 if let Some(s) = self.switcher.as_mut().filter(|_| rows > 0) {
                     s.chosen = (s.chosen as i32 + step).rem_euclid(rows) as usize;
+                    let chosen = s.chosen as f32 / (rows - 1).max(1) as f32;
+                    return operation::snap_to(
+                        "switcher-hits",
+                        operation::RelativeOffset {
+                            x: None,
+                            y: Some(chosen),
+                        },
+                    );
                 }
             }
             Input::Go(id) => {

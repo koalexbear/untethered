@@ -408,7 +408,7 @@ pub const DARK: Palette = Palette {
     text_secondary: color!(0xb5bac1),
     text_normal: color!(0xdbdee1),
     text_muted: color!(0x949ba4),
-    text_placeholder: color!(0x6d6f78),
+    text_placeholder: color!(0xb5bac1),
     text_active: Color::WHITE,
     text_link: color!(0x00a8fc),
     text_link_hover: color!(0x5fc5ff),
@@ -551,7 +551,7 @@ pub const LIGHT: Palette = Palette {
     text_secondary: color!(0x4e5058),
     text_normal: color!(0x313338),
     text_muted: color!(0x5c5e66),
-    text_placeholder: color!(0x6d6f78),
+    text_placeholder: color!(0x595c65),
     text_active: color!(0x060607),
     text_link: color!(0x0062d1),
     text_link_hover: color!(0x004a9e),
@@ -885,6 +885,21 @@ mod tests {
             assert_eq!(DARK.token(rgb), Color::from_rgb8(rgb[0], rgb[1], rgb[2]));
             let ratio = contrast(LIGHT.token(rgb), LIGHT.code_bg);
             assert!(ratio >= 4.5, "{rgb:x?} at {ratio:.2}:1");
+        }
+    }
+
+    #[test]
+    fn placeholders_are_readable_in_every_theme() {
+        for theme in Theme::ALL {
+            let p = theme.palette();
+            for background in [p.bg_input, p.bg_tertiary] {
+                let ratio = contrast(p.text_placeholder, background);
+                assert!(
+                    ratio >= 4.5,
+                    "{} placeholder contrast: {ratio:.2}:1",
+                    theme.name()
+                );
+            }
         }
     }
 

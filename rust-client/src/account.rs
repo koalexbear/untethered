@@ -65,6 +65,8 @@ impl App {
         self.matrix_id = user;
         if changed_account {
             self.discussions = Default::default();
+            self.thread_drafts = Default::default();
+            self.show_rooms = false;
             self.close_viewer();
             #[cfg(any(target_os = "linux", windows))]
             self.stop_inline();

@@ -115,7 +115,7 @@ pub(super) fn settings(app: &App) -> El<'_> {
             .font(BOLD)
             .color(pal().text_strong),
         container(
-            text("UNTETHERED ONLY")
+            text("YAPWING ONLY")
                 .size(10)
                 .font(BOLD)
                 .color(pal().text_muted)

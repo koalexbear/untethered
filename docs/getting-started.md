@@ -84,6 +84,17 @@ The browser runs the same Rust view, with the matrix-rust-sdk engine in a Web
 Worker. Its Matrix device lives in the browser's IndexedDB, independently of
 the desktop profile. Use a modern browser at `localhost` or an HTTPS origin.
 
+Press **Tab**, then **Enter** on **Keyboard and screen reader view** for
+standard HTML sign-in fields, room navigation, message history and a text
+composer. Filter rooms by name or Matrix ID. You can open a thread from
+the message log and mark the thread or room read explicitly. Choose
+**Return to visual view** for the full set of controls, including media.
+
+On small screens, use **Rooms** above the conversation to switch rooms.
+The web build uses a 2D canvas and loads its fallback fonts from the
+`web-fonts` directory in the build output. Deploy that directory with the
+rest of the site. Its fonts and licence files are served from your origin.
+
 Only one tab can use the browser device at once. Another tab waits and connects
 automatically when the active tab closes. Keep the site data: that’s where the
 device’s encryption keys live. A browser that ran an earlier gomuks build signs

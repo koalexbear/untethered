@@ -19,6 +19,7 @@ pub struct Rooms {
     pub list: BTreeMap<String, Room>,
     pub(super) ordered_rooms: Vec<String>,
     pub(super) ordered_direct: Vec<String>,
+    pub(super) duplicate_dms: BTreeSet<String>,
     pub(super) ordered_spaces: BTreeMap<String, Vec<String>>,
     pub children: BTreeMap<String, BTreeSet<String>>,
     /// Spaces' edges with what orders them, and each space's sidebar
@@ -506,6 +507,12 @@ impl Rooms {
             .filter(|(_, room)| room.dm)
             .map(|(id, _)| (*id).clone())
             .collect();
+        self.duplicate_dms.clear();
+        for pair in self.ordered_direct.windows(2) {
+            if self.list[&pair[0]].name.to_lowercase() == self.list[&pair[1]].name.to_lowercase() {
+                self.duplicate_dms.extend(pair.iter().cloned());
+            }
+        }
         self.ordered_rooms = rooms.into_iter().map(|(id, _)| id.clone()).collect();
         // A space's channels in its sidebar's order (channel_order.rs).
         self.groups = self

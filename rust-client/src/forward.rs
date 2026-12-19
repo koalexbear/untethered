@@ -89,6 +89,7 @@ impl App {
             Input::Query(query) => {
                 if let Some(form) = &mut self.forwarding {
                     form.query = query;
+                    form.problem = None;
                 }
             }
             Input::Toggle(room) if !busy => {
@@ -102,8 +103,25 @@ impl App {
                     .is_some_and(|f| !f.query.trim().is_empty());
                 if !typed {
                     self.send_forward();
-                } else if let Some(first) = self.forward_targets().first().map(|t| t.id.to_owned())
-                {
+                } else {
+                    let targets = self.forward_targets();
+                    let Some(first) = targets.first() else {
+                        return Task::none();
+                    };
+                    if targets
+                        .iter()
+                        .skip(1)
+                        .any(|t| t.name.eq_ignore_ascii_case(first.name))
+                    {
+                        if let Some(form) = &mut self.forwarding {
+                            form.problem = Some(
+                                "Several destinations have this name. Select one from the list."
+                                    .into(),
+                            );
+                        }
+                        return Task::none();
+                    }
+                    let first = first.id.to_owned();
                     self.toggle_target(first);
                     if let Some(form) = &mut self.forwarding {
                         form.query.clear();
@@ -213,7 +231,7 @@ impl App {
     /// A room as the status line names it: "#general", or a DM's name.
     pub fn place_name(&self, room: &str) -> String {
         match self.rooms().list.get(room) {
-            Some(r) if r.dm => r.name.clone(),
+            Some(r) if r.dm => format!("{} · {}", r.name, r.dm_peer.as_deref().unwrap_or(room)),
             Some(r) => format!("#{}", r.name),
             None => room.to_owned(),
         }
@@ -248,7 +266,7 @@ impl App {
         let Some(form) = &self.forwarding else {
             return Vec::new();
         };
-        let query = form.query.trim().trim_start_matches(['#', '@']);
+        let (kind, query) = crate::switcher::narrow(&form.query);
         let rooms = self.rooms();
         let mut hits: Vec<(u8, i64, Target)> = rooms
             .list
@@ -260,7 +278,12 @@ impl App {
                     && r.posting.can_post(&self.matrix_id, r.encrypted) != Some(false)
             })
             .filter_map(|(id, r)| {
-                let score = crate::switcher::score(&r.name, query)?;
+                if matches!(kind, Some(crate::switcher::Kind::Dm)) && !r.dm
+                    || matches!(kind, Some(crate::switcher::Kind::Channel)) && r.dm
+                {
+                    return None;
+                }
+                let score = crate::switcher::room_score(r, query)?;
                 let newest = r.order.last().map_or(0, |(time, _)| *time);
                 let place = (!r.dm)
                     .then(|| self.home_space(id))
@@ -385,6 +408,25 @@ mod tests {
     }
 
     #[test]
+    fn same_name_requires_a_choice_and_search_accepts_a_full_matrix_id() {
+        let (mut app, _rx) = app();
+        let other = app.live.list.entry("!other:h".into()).or_default();
+        other.dm = true;
+        other.dm_peer = Some("@another:chat".into());
+        other.name = "Mira".into();
+        open(&mut app);
+        let _ = app.update(Msg::Forward(Input::Query("Mira".into())));
+        let _ = app.update(Msg::Forward(Input::Enter));
+        assert!(app.forwarding.as_ref().unwrap().picked.is_empty());
+        assert!(app.forwarding.as_ref().unwrap().problem.is_some());
+        let _ = app.update(Msg::Forward(Input::Query("@another:chat".into())));
+        assert_eq!(ids(&app), ["!other:h"]);
+        let _ = app.update(Msg::Forward(Input::Enter));
+        assert_eq!(app.forwarding.as_ref().unwrap().picked, ["!other:h"]);
+        assert_eq!(app.place_name("!other:h"), "Mira · @another:chat");
+    }
+
+    #[test]
     fn up_to_five_rooms_and_enter_picks_the_best_match() {
         let (mut app, _rx) = app();
         open(&mut app);
@@ -450,7 +492,7 @@ mod tests {
             result: Ok(()),
         });
         assert!(app.forwarding.is_none());
-        assert_eq!(app.status, "Forwarded to Mira.");
+        assert_eq!(app.status, "Forwarded to Mira · @mira:h.");
     }
 
     #[test]

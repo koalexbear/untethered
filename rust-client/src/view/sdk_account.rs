@@ -70,7 +70,7 @@ fn field(_: &Theme, status: text_input::Status) -> text_input::Style {
     text_input::Style {
         background: RAIL.into(),
         border: Border::default().rounded(4),
-        placeholder: color!(0x6d6f78),
+        placeholder: MUTED,
         value: if matches!(status, text_input::Status::Disabled) {
             CHANNEL
         } else {
@@ -139,12 +139,12 @@ fn card<'a>(content: Column<'a, Msg>) -> El<'a> {
             .add_stop(1.0, RAIL)
             .into(),
     );
-    container(
+    container(iced::widget::scrollable(
         container(content.spacing(18).width(Fill))
             .padding(32)
             .width(480)
             .style(|_| surface(CHAT, 6.)),
-    )
+    ))
     .center(Fill)
     .style(move |_| iced::widget::container::Style {
         background: Some(backdrop),

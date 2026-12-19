@@ -112,7 +112,9 @@ webrtc-sys = { path = "vendor/webrtc-sys" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 ogg = "0.9.2"
-iced = { version = "0.14", default-features = false, features = ["wgpu", "webgl", "fira-sans", "advanced", "image-without-codecs", "canvas"] }
+# Use the browser's 2D canvas via softbuffer. The WebGL fallback loses cached
+# icon geometry on redraw and WebGPU buffer mapping can fail on startup.
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "fira-sans", "advanced", "image-without-codecs", "canvas"] }
 imagesize = { version = "0.14", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 # The matrix-sdk engine sizes uploads and makes their thumbnails, as on the desktop.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }

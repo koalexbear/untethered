@@ -23,6 +23,18 @@ use std::collections::BTreeMap;
 const REPLIES: &str = "thread-replies";
 const MAX_JUMP_PAGES: u8 = 10;
 
+// Text lives in the same account-scoped store as room drafts. Keep file
+// handles in memory only, and track sends even when the panel has closed.
+#[derive(Default)]
+pub(crate) struct Drafts {
+    photos: BTreeMap<String, LocalFile>,
+    sending: BTreeMap<i64, String>,
+}
+
+fn draft_key(room: &str, root: &str) -> String {
+    format!("thread:{}:{room}{root}", room.len())
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Panel {
     Pins,
@@ -54,12 +66,12 @@ pub(crate) struct State {
     pins: Vec<Pin>,
     pub(crate) root: Option<Box<Message>>,
     pub(crate) messages: Vec<Message>,
-    before: Option<String>,
+    pub(crate) before: Option<String>,
     images: BTreeMap<String, Media>,
     preview_links: BTreeMap<String, Vec<String>>,
-    draft: text_editor::Content,
+    pub(crate) draft: text_editor::Content,
     emoji_search: Option<String>,
-    photo: Option<LocalFile>,
+    pub(crate) photo: Option<LocalFile>,
     upload: Option<async_channel::Sender<()>>,
     picker: Option<i64>,
     pub(crate) error: Option<&'static str>,
@@ -69,6 +81,13 @@ pub(crate) struct State {
 }
 
 impl State {
+    fn draft_key(&self) -> Option<String> {
+        match &self.panel {
+            Some(Panel::Replies(root)) => Some(draft_key(&self.room, root)),
+            _ => None,
+        }
+    }
+
     pub(crate) fn thread_read_result(&mut self, root: &str, event: String, ok: bool) {
         if matches!(&self.panel, Some(Panel::Replies(id)) if id == root) {
             if ok {
@@ -102,6 +121,21 @@ impl State {
 }
 
 impl App {
+    pub(crate) fn save_thread_draft(&mut self) {
+        let Some(key) = self.discussions.draft_key() else {
+            return;
+        };
+        if crate::drafts::update(&mut self.drafts, &key, self.discussions.draft.text()) {
+            self.drafts_changed();
+        }
+    }
+
+    pub(crate) fn sending_thread_reply(&self) -> bool {
+        self.discussions
+            .draft_key()
+            .is_some_and(|key| self.thread_drafts.sending.values().any(|k| k == &key))
+    }
+
     // The parent room's counters can already be zero. Only the displayed
     // replies, their own scroll position and a thread-specific receipt count.
     pub(crate) fn thread_read_target(&self) -> Option<(&str, &str)> {
@@ -117,7 +151,7 @@ impl App {
             || state.loading()
             || state.jump.is_some()
             || state.error.is_some()
-            || !self.conversation_visible()
+            || !self.chat_uncovered()
         {
             return None;
         }
@@ -159,7 +193,13 @@ impl App {
 
     pub(crate) fn mark_thread_read(&mut self, root: String, event: String) {
         // The layout check can finish after a switch, dismissal or refresh.
-        if !self.reading_focused() || self.thread_read_target() != Some((&root, &event)) {
+        if self.reading_focused() {
+            self.send_thread_receipt(root, event);
+        }
+    }
+
+    pub(crate) fn send_thread_receipt(&mut self, root: String, event: String) {
+        if self.thread_read_target() != Some((&root, &event)) {
             return;
         }
         let public = self.read_sharing.public && !self.changing_read_sharing();
@@ -299,6 +339,9 @@ impl App {
             if file.size > self.media_limit {
                 state.error = Some("This image exceeds the homeserver upload limit.");
             } else {
+                if let Some(key) = state.draft_key() {
+                    self.thread_drafts.photos.insert(key, file.clone());
+                }
                 state.photo = Some(file);
                 state.error = None;
             }
@@ -337,6 +380,20 @@ impl App {
     }
 
     pub(crate) fn discussion(&mut self, action: Action) {
+        if matches!(action, Action::Send) && !self.chat_uncovered() {
+            return;
+        }
+        if matches!(
+            action,
+            Action::Draft(_) | Action::Emoji(_) | Action::RemoveImage | Action::Send
+        ) && (self.sending_thread_reply()
+            || self.show_rooms
+            || self.people
+            || self.account
+            || self.search.is_some() && self.window_size.width < 700.)
+        {
+            return;
+        }
         let state = &mut self.discussions;
         if state.room != self.selected {
             *state = State {
@@ -370,18 +427,26 @@ impl App {
                         .perform(text_editor::Action::Edit(text_editor::Edit::Paste(
                             std::sync::Arc::new(emoji),
                         )));
+                    self.save_thread_draft();
                 }
                 return;
             }
             Action::RemoveImage => {
                 if !state.loading() {
                     state.photo = None;
+                    if let Some(key) = state.draft_key() {
+                        self.thread_drafts.photos.remove(&key);
+                    }
                 }
                 return;
             }
             Action::Draft(draft) => {
                 if !state.loading() {
+                    let edited = draft.is_edit();
                     state.draft.perform(draft);
+                    if edited {
+                        self.save_thread_draft();
+                    }
                 }
                 return;
             }
@@ -393,6 +458,7 @@ impl App {
         let more = matches!(action, Action::More);
         let pin = match action {
             Action::Open(panel) => {
+                self.show_rooms = false;
                 state.clear_jump();
                 if state.panel.as_ref() != Some(&panel) {
                     state.messages.clear();
@@ -402,6 +468,13 @@ impl App {
                     state.images.clear();
                     state.draft = text_editor::Content::new();
                     state.photo = None;
+                    if let Panel::Replies(root) = &panel {
+                        let key = draft_key(&state.room, root);
+                        if let Some(text) = self.drafts.get(&key) {
+                            state.draft = text_editor::Content::with_text(text);
+                        }
+                        state.photo = self.thread_drafts.photos.get(&key).cloned();
+                    }
                     state.picker = None;
                     state.emoji_search = None;
                 }
@@ -507,12 +580,29 @@ impl App {
         }) {
             state.waiting = Some((self.seq, more));
             state.writing = writing;
+            if writing && let Some(key) = state.draft_key() {
+                self.thread_drafts.sending.insert(self.seq, key);
+            }
         } else {
             state.error = Some("Could not queue the request. Try again.");
         }
     }
 
     pub(crate) fn discussion_response(&mut self, id: i64, result: Result<Response, Failure>) {
+        if let Some(key) = self.thread_drafts.sending.remove(&id) {
+            if matches!(result, Ok(Response::Sent(_))) {
+                self.thread_drafts.photos.remove(&key);
+                if self.drafts.remove(&key).is_some() {
+                    self.drafts_changed();
+                }
+                if self.discussions.draft_key().as_ref() == Some(&key) {
+                    self.discussions.draft = text_editor::Content::new();
+                    self.discussions.photo = None;
+                }
+            } else if self.discussions.draft_key().as_ref() != Some(&key) {
+                self.status = "Couldn’t send a thread reply. Your draft is still saved.".into();
+            }
+        }
         let state = &mut self.discussions;
         let Some((_, more)) = state.waiting.filter(|(waiting, _)| *waiting == id) else {
             return;
@@ -550,11 +640,7 @@ impl App {
                 state.page(page, more, true);
             }
             Ok(Response::PinChanged) => self.discussion(Action::Refresh),
-            Ok(Response::Sent(_)) => {
-                state.draft = text_editor::Content::new();
-                state.photo = None;
-                self.discussion(Action::Refresh);
-            }
+            Ok(Response::Sent(_)) => self.discussion(Action::Refresh),
             Err(Failure::Forbidden) => state.error = Some("The homeserver denied this action."),
             Err(_) => state.error = Some("The request failed. Try again."),
         }
@@ -614,16 +700,21 @@ fn control<'a>(label: &'a str, action: Action, enabled: bool) -> El<'a> {
 }
 
 fn message<'a>(app: &App, message: &'a Message) -> El<'a> {
-    let name = message
-        .sender_name
-        .as_deref()
+    let room = app.live.list.get(&app.selected);
+    let name = room
+        .and_then(|r| r.members.get(&message.sender).map(String::as_str))
+        .or(message.sender_name.as_deref())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| crate::rooms::short(&message.sender));
-    let picture = app.avatars.get(message.sender_avatar.as_deref());
+    let avatar = room.and_then(|r| r.avatars.get(&message.sender).map(String::as_str));
+    let picture = app.avatars.get(avatar.or(message.sender_avatar.as_deref()));
     row![
         face(name, picture, 32.),
         column![
-            text(name).size(14).font(BOLD).color(pal().text_strong),
+            text(name.to_owned())
+                .size(14)
+                .font(BOLD)
+                .color(pal().text_strong),
             text(crate::rich::preview(
                 &message.body,
                 message.formatted.as_deref()
@@ -728,6 +819,7 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
             .get(&app.selected)
             .is_some_and(|room| room.posting.can_pin_message(&app.matrix_id));
     let can_reply = ready
+        && !app.sending_thread_reply()
         && state.root.is_some()
         && app.live.list.get(&app.selected).is_some_and(|room| {
             room.posting.can_post(&app.matrix_id, room.encrypted) != Some(false)
@@ -971,10 +1063,12 @@ pub(super) fn view(app: &App) -> Option<El<'_>> {
     }
     Some(
         container(panel_view)
-            .width(if matches!(panel, Panel::Replies(_)) {
-                320
+            .width(if app.single_panel() {
+                Fill
+            } else if matches!(panel, Panel::Replies(_)) {
+                iced::Length::Fixed(320.)
             } else {
-                240
+                iced::Length::Fixed(240.)
             })
             .height(Fill)
             .style(|_| surface(pal().bg_secondary, 0.0))
@@ -1098,6 +1192,72 @@ mod tests {
             }),
         );
         assert_eq!(app.thread_read_target(), Some(("$root", "$1")));
+    }
+
+    #[test]
+    fn drafts_survive_closing_and_a_late_send_clears_only_its_own_thread() {
+        let (mut app, commands) = open_thread();
+        app.discussions.root = Some(Box::new(crate::viewer::tests::picture(1, "@peer:h", 1)));
+        let type_text = |text: &str| {
+            Action::Draft(text_editor::Action::Edit(text_editor::Edit::Paste(
+                std::sync::Arc::new(text.to_owned()),
+            )))
+        };
+        app.discussion(type_text("My reply"));
+        let key = draft_key(&app.selected, "$root");
+        app.discussion(Action::Close);
+        app.discussion(Action::Open(Panel::Replies("$root".into())));
+        assert_eq!(app.discussions.draft.text(), "My reply");
+        let Ok(Command::Discussion { id, .. }) = commands.try_recv() else {
+            panic!("thread fetch")
+        };
+        app.discussion_response(
+            id,
+            Ok(Response::Replies {
+                root: Some(Box::new(crate::viewer::tests::picture(1, "@peer:h", 1))),
+                page: Page {
+                    messages: vec![],
+                    before: None,
+                },
+            }),
+        );
+        app.discussion(Action::Send);
+        let Ok(Command::Discussion {
+            id,
+            action: Request::Reply { .. },
+            ..
+        }) = commands.try_recv()
+        else {
+            panic!("send reply")
+        };
+        app.discussions = State::default();
+        app.discussions.room = app.selected.clone();
+        app.discussions.panel = Some(Panel::Replies("$another".into()));
+        app.discussion(type_text("Second reply"));
+        assert_eq!(app.drafts[&key], "My reply");
+        app.discussion_response(id, Ok(Response::Sent("$sent".into())));
+        assert!(!app.drafts.contains_key(&key));
+        assert_eq!(app.discussions.draft.text(), "Second reply");
+    }
+
+    #[test]
+    fn small_windows_keep_the_parent_visible_or_reject_stale_room_edits_and_sends() {
+        let (mut app, commands) = open_thread();
+        app.window_size = iced::Size::new(760., 500.);
+        assert!(app.hide_navigation() && app.room_editor_visible());
+        app.window_size = iced::Size::new(390., 844.);
+        assert!(!app.room_editor_visible());
+        app.editor = text_editor::Content::with_text("Parent draft");
+        let _ = app.update(Msg::Draft(text_editor::Action::Edit(
+            text_editor::Edit::Insert('x'),
+        )));
+        let _ = app.update(Msg::Send);
+        assert!(commands.is_empty());
+        assert_eq!(app.editor.text(), "Parent draft");
+        app.discussion(Action::Close);
+        assert!(app.room_editor_visible());
+        let _ = app.update(Msg::ShowRooms(true));
+        assert!(!app.room_editor_visible());
     }
 
     #[test]

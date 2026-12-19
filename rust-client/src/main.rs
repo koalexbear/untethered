@@ -109,6 +109,8 @@ mod voice_message;
 #[cfg(target_os = "linux")]
 mod wayland_drop;
 #[cfg(target_arch = "wasm32")]
+mod web_accessibility;
+#[cfg(target_arch = "wasm32")]
 mod web_files;
 
 use async_channel::Sender;
@@ -136,6 +138,12 @@ enum Field {
 }
 #[derive(Clone)]
 enum Msg {
+    #[cfg(target_arch = "wasm32")]
+    Reader(web_accessibility::Input),
+    #[cfg(target_arch = "wasm32")]
+    WebFontLoaded,
+    WindowSize(iced::window::Id, iced::Size),
+    ShowRooms(bool),
     #[cfg(target_os = "linux")]
     LocalControl(local_control::Request),
     ImageEdit(image_editor::Input),
@@ -643,6 +651,9 @@ enum Request {
     Voice(String),
 }
 struct App {
+    window_size: iced::Size,
+    show_rooms: bool,
+    thread_drafts: view::discussions::Drafts,
     #[cfg(target_os = "linux")]
     control_state: Option<tokio::sync::watch::Sender<local_control::Snapshot>>,
     image_editor: Option<image_editor::Editor>,
@@ -851,6 +862,12 @@ impl App {
     ) -> (Self, Task<Msg>) {
         #[allow(unused_mut)]
         let (mut app, task) = Self::boot_engine();
+        #[cfg(target_arch = "wasm32")]
+        let task = {
+            let reader = web_accessibility::start();
+            web_accessibility::sync(&app);
+            Task::batch([task, reader])
+        };
         // Portal users await this too; starting it here keeps it off their path.
         #[cfg(target_os = "linux")]
         let task = Task::batch([Task::future(app_id::portal_ready()).discard(), task]);
@@ -874,6 +891,9 @@ impl App {
     }
     fn new(commands: Sender<backend::Command>) -> Self {
         Self {
+            window_size: iced::Size::new(1180., 760.),
+            show_rooms: false,
+            thread_drafts: Default::default(),
             #[cfg(target_os = "linux")]
             control_state: None,
             image_editor: None,
@@ -1097,6 +1117,7 @@ impl App {
     }
 
     fn open(&mut self, id: String) {
+        self.show_rooms = false;
         // A room replaced in an upgrade opens as its newest room (upgrades.rs).
         let id = self.rooms().newest(&id).to_owned();
         if self.selected == id {
@@ -1312,16 +1333,78 @@ impl App {
         Task::batch([task, self.sync_tray()])
     }
     fn update(&mut self, msg: Msg) -> Task<Msg> {
+        #[cfg(target_arch = "wasm32")]
+        let sync_reader = matches!(
+            &msg,
+            Msg::Engine(
+                engine::Event::Rooms(_)
+                    | engine::Event::Timeline(_)
+                    | engine::Event::Account(_)
+                    | engine::Event::Discussion { .. }
+                    | engine::Event::Done { .. }
+                    | engine::Event::Status(_)
+                    | engine::Event::Connection(_)
+                    | engine::Event::LoginOptions { .. }
+            ) | Msg::Open(_)
+                | Msg::Section(_)
+                | Msg::Account
+                | Msg::Back
+                | Msg::Send
+                | Msg::TogglePeople
+                | Msg::Discussion(_)
+                | Msg::WindowSize(..)
+                | Msg::ShowRooms(_)
+                | Msg::Login
+                | Msg::Escape
+                | Msg::FreeEscape
+                | Msg::Sdk(_)
+                | Msg::OpenBrowserAlert(..)
+                | Msg::SearchHit(..)
+                | Msg::ReturnToReading
+        );
         #[cfg(any(target_os = "linux", windows))]
         let was_open = self.window_open();
         let task = self.handle_message(msg);
         #[cfg(any(target_os = "linux", windows))]
         self.discard_hidden_recording(was_open && !self.window_open());
         #[cfg(target_arch = "wasm32")]
-        self.discard_hidden_recording(false);
+        {
+            self.discard_hidden_recording(false);
+            if sync_reader {
+                web_accessibility::sync(self);
+            }
+        }
         task
     }
     fn handle_message(&mut self, msg: Msg) -> Task<Msg> {
+        match msg {
+            #[cfg(target_arch = "wasm32")]
+            Msg::Reader(input) => return web_accessibility::handle(self, input),
+            Msg::WindowSize(window, size) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if self.main_window_id() != Some(window) {
+                    return Task::none();
+                }
+                let _ = window;
+                let was_visible = self.room_editor_visible();
+                self.window_size = size;
+                if !self.hide_navigation() {
+                    self.show_rooms = false;
+                }
+                if was_visible && !self.room_editor_visible() {
+                    self.stop_typing();
+                }
+                return Task::none();
+            }
+            Msg::ShowRooms(show) => {
+                self.show_rooms = show && self.hide_navigation();
+                self.stop_typing();
+                return Task::none();
+            }
+            Msg::Draft(_) | Msg::Send if !self.room_editor_visible() => return Task::none(),
+            Msg::Send if !self.chat_uncovered() => return Task::none(),
+            _ => {}
+        }
         // These window-wide bindings also hear keys captured by a widget.
         // A field's menu gets them before the dialog or timeline beneath it.
         if let Some(field) = self.context_menu.text_field.upgrade() {
@@ -2044,6 +2127,7 @@ impl App {
             }
             Msg::Setup(input) => return self.setup_input(input),
             Msg::Section(s) => {
+                let browsing = self.show_rooms;
                 self.cancel_setup_if_idle();
                 self.close_mentions();
                 self.invite_open = None;
@@ -2052,6 +2136,7 @@ impl App {
                 // Back to the room last open there (places.rs).
                 self.open_last_in_section();
                 self.reconcile();
+                self.show_rooms = browsing && self.hide_navigation();
                 self.note_open();
             }
             Msg::Open(id) => {
@@ -2070,6 +2155,7 @@ impl App {
                 return task;
             }
             Msg::OpenMentions => {
+                self.show_rooms = false;
                 #[cfg(target_os = "linux")]
                 self.minimize_call();
                 self.cancel_setup_if_idle();
@@ -2079,6 +2165,7 @@ impl App {
             Msg::ReopenTimeline(room) => self.reopen_timeline(room),
             Msg::LinkPreviews(room, on) => self.set_link_previews(room, on),
             Msg::OpenInvite(id) => {
+                self.show_rooms = false;
                 self.room_preview = None;
                 self.open_invite(id);
             }
@@ -2808,6 +2895,13 @@ fn main() -> iced::Result {
         .default_font(iced::Font::with_name("Liberation Sans"))
         .subscription(|app| {
             iced::Subscription::batch([
+                iced::event::listen_with(|event, _, id| match event {
+                    iced::Event::Window(
+                        iced::window::Event::Opened { size, .. }
+                        | iced::window::Event::Resized(size),
+                    ) => Some(Msg::WindowSize(id, size)),
+                    _ => None,
+                }),
                 if app.auto_target().is_some() || app.thread_read_target().is_some() {
                     iced::time::every(std::time::Duration::from_millis(750))
                         .map(|_| Msg::CheckReading)

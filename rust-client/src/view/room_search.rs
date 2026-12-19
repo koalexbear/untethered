@@ -37,7 +37,7 @@ impl App {
         };
         let chip = |label: String, scope: Scope| {
             let on = s.scope == scope;
-            button(text(label).size(13).font(BOLD))
+            button(text(super::short_label(&label, 24)).size(13).font(BOLD))
                 .padding([5, 12])
                 .on_press(Msg::SearchScope(scope))
                 .style(move |_, st| button::Style {
@@ -69,7 +69,20 @@ impl App {
             scopes = scopes.push(chip(space.name.clone(), Scope::Space));
         }
         scopes = scopes.push(chip("All rooms".into(), Scope::All));
-        let mut panel = column![
+        let compact =
+            self.window_size.width < 940. || self.people || self.discussions.panel.is_some();
+        let heading: El = if compact {
+            column![
+                row![
+                    text("Search").size(16).font(BOLD).width(Fill),
+                    link("Return to timeline".into(), Some(Msg::ReturnToReading))
+                ]
+                .align_y(Center),
+                scopes.wrap()
+            ]
+            .spacing(6)
+            .into()
+        } else {
             row![
                 icon(Icon::Search, 20., pal().icon_channel),
                 text("Search").size(16).font(BOLD).color(pal().text_strong),
@@ -77,7 +90,11 @@ impl App {
                 link("Return to timeline".into(), Some(Msg::ReturnToReading))
             ]
             .spacing(10)
-            .align_y(Center),
+            .align_y(Center)
+            .into()
+        };
+        let mut panel = column![
+            heading,
             row![
                 edit_input("Search  ·  from:  in:  has:  before:  after:", &s.input)
                     .id("room-search-input")
@@ -246,13 +263,11 @@ impl App {
             pick_list(Back::ALL, Some(Back::of(index.settings.days)), index::back)
                 .text_size(13)
                 .padding([3, 8]),
-            text(summary)
-                .size(13)
-                .color(pal().text_secondary)
-                .width(Fill),
+            text(summary).size(13).color(pal().text_secondary)
         ]
         .spacing(10)
         .align_y(Center)
+        .wrap()
         .into()
     }
 

@@ -9,6 +9,8 @@
   <link data-trunk rel="copy-file" href="engine-worker.js">
   <link data-trunk rel="copy-file" href="auth-callback.html">
   <link data-trunk rel="copy-file" href="push-worker.js">
+  <link data-trunk rel="copy-dir" href="../assets/web-fonts">
+  <link data-trunk rel="css" href="reader.css">
   <!-- Set both values on deployments with a Sygnal WebPush gateway. -->
   <meta name="untethered-push-url" content="">
   <meta name="untethered-push-key" content="">
@@ -26,6 +28,42 @@
 </head>
 <body>
   <noscript>Enable JavaScript to run Yapwing.</noscript>
+  <button id="reader-open" type="button" aria-controls="reader" aria-expanded="false">Keyboard and screen reader view</button>
+  <main id="reader" aria-label="Yapwing">
+    <header><h1>Yapwing</h1><button id="reader-close" type="button">Return to visual view</button></header>
+    <p id="reader-status" role="status"></p>
+    <form id="reader-login" hidden>
+      <h2>Sign in to Matrix</h2>
+      <label>Homeserver <input id="reader-server" placeholder="matrix.org" required autocapitalize="off" spellcheck="false"></label>
+      <label>Matrix username <input id="reader-user" autocomplete="username" required autocapitalize="off" spellcheck="false"></label>
+      <label>Password <input id="reader-password" autocomplete="current-password" type="password" required></label>
+      <button id="reader-submit">Sign in</button>
+      <button id="reader-sso" type="button" hidden>Continue in browser</button>
+      <button id="reader-cancel" type="button" hidden>Cancel browser sign-in</button>
+      <button id="reader-preview" type="button">Back to preview</button>
+    </form>
+    <div id="reader-home" hidden>
+      <button id="reader-signin" type="button">Sign in to Matrix</button>
+      <button id="reader-logout" type="button">Sign out of this device</button>
+      <nav aria-label="Rooms">
+        <h2>Rooms</h2>
+        <label>Find a room or person <input type="search" id="reader-query"></label>
+        <ul id="reader-rooms"></ul>
+      </nav>
+      <section id="reader-chat" aria-labelledby="reader-heading">
+        <h2 id="reader-heading" tabindex="-1"></h2>
+        <button id="reader-back" type="button">Back to room</button>
+        <button id="reader-more" type="button">Load older messages</button>
+        <button id="reader-compose" type="button">Go to composer</button>
+        <ol role="log" aria-live="polite" aria-label="Messages" aria-relevant="additions" id="reader-messages"></ol>
+        <button id="reader-read" type="button" hidden>Mark read</button>
+        <form id="reader-send">
+          <label><span id="reader-destination">Message</span><textarea rows="3" id="reader-body" required></textarea></label>
+          <button>Send message</button>
+        </form>
+      </section>
+    </div>
+  </main>
   <dialog id="browser-login" aria-label="Browser sign-in">
     <a target="_blank" rel="noopener noreferrer">Open homeserver sign-in</a>
   </dialog>

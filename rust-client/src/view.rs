@@ -275,6 +275,26 @@ fn member_row<'a>(
     })
     .into()
 }
+fn dm_identity(room: Option<&Room>, id: &str) -> El<'static> {
+    let detail = match room.and_then(|r| r.dm_peer.as_deref()) {
+        Some(peer) => format!("Direct message · {peer}"),
+        None => format!("Group DM · {id}"),
+    };
+    text(detail).size(13).color(pal().text_secondary).into()
+}
+
+// Never split combining characters or ZWJ emoji. The container clips
+// exceptionally wide glyphs; the tooltip always has the full title.
+fn short_label(value: &str, limit: usize) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+    let mut parts = value.graphemes(true);
+    let mut title: String = parts.by_ref().take(limit).collect();
+    if parts.next().is_some() {
+        title.push('…');
+    }
+    title
+}
+
 fn field_style(_: &Theme, status: text_editor::Status) -> text_editor::Style {
     text_editor::Style {
         background: pal().bg_input.into(),
@@ -1190,12 +1210,19 @@ impl App {
                 },
             )
         };
-        let name = text(&r.name)
+        let short = short_label(&r.name, if r.dm || r.voice { 16 } else { 20 });
+        let clipped = short != r.name;
+        let name = text(short)
             .size(if r.dm { 15 } else { 16 })
             .font_maybe(unread.then_some(BOLD))
             .wrapping(text::Wrapping::None)
             .width(Fill);
         let custom = peer.filter(|p| p.status.here()).and_then(|p| p.message);
+        let custom = if r.dm && self.rooms().duplicate_dms.contains(id) {
+            Some(r.dm_peer.as_ref().unwrap_or(id).clone())
+        } else {
+            custom
+        };
         let label: El = match custom {
             Some(message) => column![
                 name,
@@ -1208,7 +1235,7 @@ impl App {
             .into(),
             None => name.into(),
         };
-        let mut entry = row![leading, label]
+        let mut entry = row![leading, container(label).clip(true).width(Fill)]
             .spacing(if r.dm { 12 } else { 6 })
             .align_y(Center);
         #[cfg(target_os = "linux")]
@@ -1281,6 +1308,11 @@ impl App {
             String::new(),
             None,
         );
+        let link: El = if r.dm || clipped {
+            with_tip(link, self.place_name(id), tooltip::Position::Right)
+        } else {
+            link
+        };
         let mut channel = row![container(pill(if unread { 8. } else { 0. })).width(8), link];
         if r.voice {
             let chat = icon_button(
@@ -1765,6 +1797,35 @@ impl App {
             .on_resize(|size| Msg::Stage(StageMsg::Compact(size.width < 312. + DOCK_WIDTH + 420.)))
             .into()
     }
+    pub(crate) fn single_panel(&self) -> bool {
+        self.window_size.width < 700.
+            && self.search.is_none()
+            && (self.people || self.discussions.panel.is_some())
+    }
+
+    pub(crate) fn hide_navigation(&self) -> bool {
+        self.window_size.width < 730.
+            || self.window_size.width < 1020. && (self.people || self.discussions.panel.is_some())
+    }
+
+    pub(crate) fn room_editor_visible(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.stage_shown()
+            && (self.discussions.panel.is_some()
+                || !self.call.as_ref().is_some_and(|c| c.chat_docked))
+        {
+            return false;
+        }
+        !self.show_rooms
+            && !self.single_panel()
+            && self.search.is_none()
+            && self.mentions.is_none()
+            && !self.account
+            && self.invite_open.is_none()
+            && self.room_preview.is_none()
+            && self.explore.page.is_none()
+    }
+
     fn screen(&self) -> El<'_> {
         if self.account || self.logged_in && !self.verified {
             return self.account_view();
@@ -2101,9 +2162,25 @@ impl App {
         #[cfg(not(target_os = "linux"))]
         let sidebar = sidebar.push(self.user_panel());
         let side = container(sidebar)
-            .width(240)
+            .width(if self.show_rooms {
+                Fill
+            } else {
+                Length::Fixed(240.)
+            })
             .height(Fill)
             .style(|_| surface(pal().bg_secondary, 0.));
+        if self.show_rooms {
+            return column![
+                button(text("Back to conversation").size(15).font(BOLD))
+                    .padding([10, 16])
+                    .style(nav(false))
+                    .on_press(Msg::ShowRooms(false)),
+                row![rail, side].height(Fill)
+            ]
+            .width(Fill)
+            .height(Fill)
+            .into();
+        }
         if let Some(inbox) = &self.mentions {
             let panel = Column::new();
             let content = mentions::view(self, inbox);
@@ -2138,22 +2215,42 @@ impl App {
             return self.call_screen(c, r, rail, side);
         }
         let channel = room.map(|r| r.name.as_str()).unwrap_or("Rooms");
+        let hide_nav = self.hide_navigation();
+        let available = self.window_size.width - if hide_nav { 0. } else { 312. };
+        let stacked = available < 590.;
+        let max_chars = ((available - if stacked { 130. } else { 480. }) / 9.).max(8.) as usize;
+        let identity = self.place_name(&self.selected);
+        let title = if self.rooms().duplicate_dms.contains(&self.selected) {
+            short_label(&identity, max_chars)
+        } else {
+            short_label(channel, max_chars)
+        };
         let lead: El = match room {
             Some(r) if r.dm => self.room_face(r, 24.),
             Some(r) if r.voice => icon(Icon::Speaker, 24., pal().icon_channel),
             _ => icon(Icon::Hash, 24., pal().icon_channel),
         };
-        let mut header = row![
-            lead,
-            text(channel)
-                .font(BOLD)
-                .size(16)
-                .color(pal().text_strong)
-                .wrapping(text::Wrapping::None)
-        ]
-        .spacing(8)
-        .align_y(Center);
-        match room.map(|r| r.topic.trim()).filter(|t| !t.is_empty()) {
+        let mut header = Row::new().spacing(8).align_y(Center);
+        if hide_nav {
+            header = header.push(
+                button(text("Rooms").size(14).font(BOLD))
+                    .padding([6, 8])
+                    .style(nav(false))
+                    .on_press(Msg::ShowRooms(true)),
+            );
+        }
+        let title = text(title)
+            .font(BOLD)
+            .size(16)
+            .color(pal().text_strong)
+            .wrapping(text::Wrapping::None);
+        header = header
+            .push(lead)
+            .push(with_tip(title, identity, tooltip::Position::Bottom));
+        match room
+            .map(|r| r.topic.trim())
+            .filter(|t| !t.is_empty() && available >= 800.)
+        {
             Some(topic) => {
                 let mut short: String = topic.lines().next().unwrap_or_default().into();
                 if short.chars().count() > 140 {
@@ -2334,7 +2431,19 @@ impl App {
                 room.map(|_| Msg::Copy),
                 tooltip::Position::Bottom,
             ));
-        if full {
+        if full && available < 750. {
+            tools = tools.push(icon_button(
+                Icon::Search,
+                "Search messages",
+                self.search.is_some(),
+                Some(if self.search.is_some() {
+                    Msg::ReturnToReading
+                } else {
+                    Msg::OpenSearch
+                }),
+                tooltip::Position::Bottom,
+            ));
+        } else if full {
             let open = self.search.is_some();
             tools = tools.push(
                 button(
@@ -2371,7 +2480,22 @@ impl App {
                 }),
             );
         }
-        let header = header.push(tools);
+        // Measure the actions before giving the remaining width to the
+        // channel and topic. Very narrow windows get a separate toolbar.
+        let title = container(header).clip(true).width(Fill).center_y(44);
+        let header: El = if stacked {
+            column![title, tools.wrap()]
+                .spacing(2)
+                .padding([4, 12])
+                .width(Fill)
+                .into()
+        } else {
+            container(row![title, tools].align_y(Center).spacing(8))
+                .padding([0, 16])
+                .center_y(48)
+                .width(Fill)
+                .into()
+        };
         let banner = if !self.logged_in {
             Some(
                 container(
@@ -2400,11 +2524,7 @@ impl App {
         let strip = self.call_strip(room);
         #[cfg(not(target_os = "linux"))]
         let strip: El = Space::new().width(Fill).height(0).into();
-        let mut chat = column![
-            container(header).padding([0, 16]).center_y(48).width(Fill),
-            line_rule(pal().divider_header),
-            strip
-        ];
+        let mut chat = column![header, line_rule(pal().divider_header), strip];
         if let Some(banner) = banner {
             chat = chat.push(banner)
         }
@@ -2631,12 +2751,19 @@ impl App {
             .center(Fill)
             .into()
         };
-        let mut middle = Row::new().push(body).height(Fill);
-        if let Some(panel) = discussions::view(self).filter(|_| room.is_some() && !self.people) {
+        let show_panel = self.search.is_none() || self.window_size.width >= 700.;
+        let mut middle = Row::new().height(Fill);
+        if !self.single_panel() || room.is_none() {
+            middle = middle.push(body);
+        }
+        if let Some(panel) =
+            discussions::view(self).filter(|_| show_panel && room.is_some() && !self.people)
+        {
             middle = middle.push(panel);
-        } else if self.people && self.logged_in && room.is_some() {
+        } else if show_panel && self.people && self.logged_in && room.is_some() {
             middle = middle.push(room_people::view(self));
-        } else if self.people
+        } else if show_panel
+            && self.people
             && let Some(r) = room
         {
             let people: std::collections::BTreeSet<_> =
@@ -2666,16 +2793,15 @@ impl App {
             );
         }
         chat = chat.push(middle);
-        row![
-            rail,
-            side,
-            container(chat)
-                .height(Fill)
-                .width(Fill)
-                .style(|_| surface(pal().bg_primary, 0.))
-        ]
-        .height(Fill)
-        .into()
+        let main = container(chat)
+            .height(Fill)
+            .width(Fill)
+            .style(|_| surface(pal().bg_primary, 0.));
+        if hide_nav {
+            main.into()
+        } else {
+            row![rail, side, main].height(Fill).into()
+        }
     }
     /// Room feedback, including send failures, in both full and docked chat.
     fn chat_status(&self) -> Option<El<'_>> {
@@ -3738,10 +3864,13 @@ impl App {
                 .into(),
         );
         container(
-            container(form)
-                .padding(32)
-                .width(480)
-                .style(|_| surface(DARK.bg_primary, 6.)),
+            scrollable(
+                container(form)
+                    .padding(32)
+                    .width(480)
+                    .style(|_| surface(DARK.bg_primary, 6.)),
+            )
+            .direction(thin_scrollbar()),
         )
         .center(Fill)
         .style(move |_| container::Style {

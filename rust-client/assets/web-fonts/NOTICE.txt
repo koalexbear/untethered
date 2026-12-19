@@ -1,0 +1,18 @@
+Yapwing web text fallbacks
+
+These fonts are distributed under the SIL Open Font License 1.1 (OFL.txt).
+They are served locally. No message content is sent to a font provider.
+
+Noto Sans Arabic Regular — Copyright 2022 The Noto Project Authors
+https://github.com/notofonts/arabic
+Noto Sans Devanagari Regular — Copyright 2022 The Noto Project Authors
+https://github.com/notofonts/devanagari
+Noto Color Emoji — Copyright 2022 Google Inc.; Copyright 2013 Google LLC
+https://github.com/googlefonts/noto-emoji
+Noto Sans CJK JP Regular — © 2014–2021 Adobe (http://www.adobe.com/)
+https://github.com/notofonts/noto-cjk
+
+The three TrueType fonts are from the Arch packages noto-fonts and
+noto-fonts-emoji. The OpenType font is the first face of noto-fonts-cjk's
+NotoSansCJK-Regular.ttc, extracted with fontTools.ttLib.TTFont using
+fontNumber=0, recalcTimestamp=False and save("NotoSansCJKjp-Regular.otf").

@@ -114,6 +114,44 @@ impl App {
     /// User Settings around `page`: the sidebar, the page scrolling, the
     /// close control, and a dialog over them while one is open.
     pub(super) fn settings_frame<'a>(&'a self, page: Column<'a, Msg>) -> El<'a> {
+        #[cfg(target_arch = "wasm32")]
+        if self.window_size.width < 700. {
+            let mut tabs = iced::widget::Row::new().spacing(4);
+            for (name, section) in [
+                ("Account", Page::Account),
+                ("Privacy", Page::Privacy),
+                ("Emoji", Page::Emoji),
+                ("Appearance", Page::Appearance),
+                ("Notifications", Page::Notifications),
+                ("Keybinds", Page::Keybinds),
+            ] {
+                tabs = tabs.push(
+                    button(text(name).size(13))
+                        .style(super::nav(self.settings_page == section))
+                        .on_press(Msg::SettingsPage(section)),
+                );
+            }
+            return stack![
+                column![
+                    row![
+                        text("Settings").font(super::BOLD).width(Fill),
+                        button("Back to rooms").on_press(Msg::Back)
+                    ]
+                    .align_y(Center),
+                    scrollable(column![tabs.wrap(), page].spacing(16).padding(6))
+                        .id(SCROLL)
+                        .height(Fill)
+                        .direction(thin_scrollbar())
+                        .style(scroll_style(None))
+                ]
+                .padding(12)
+                .spacing(10)
+                .width(Fill)
+                .height(Fill),
+                self.keybind_dialog()
+            ]
+            .into();
+        }
         let left = container(self.settings_nav())
             .width(Length::FillPortion(1))
             .height(Fill)

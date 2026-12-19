@@ -346,7 +346,11 @@ pub(super) fn view(app: &App) -> El<'_> {
                 .height(Fill),
         ),
     )
-    .width(240)
+    .width(if app.single_panel() {
+        Fill
+    } else {
+        iced::Length::Fixed(240.)
+    })
     .height(Fill)
     .style(|_| surface(pal().bg_secondary, 0.))
     .into()

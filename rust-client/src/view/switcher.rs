@@ -39,7 +39,19 @@ impl App {
         let tip = text("Start with # for text channels, ! for voice, @ for DMs or * for spaces.")
             .size(12)
             .color(pal().text_muted);
-        let body = column![search, list, tip].spacing(12);
+        let top = (self.window_size.height - 620.).clamp(8., 120.);
+        let body = column![
+            search,
+            container(
+                iced::widget::scrollable(list)
+                    .id("switcher-hits")
+                    .direction(super::thin_scrollbar())
+                    .style(super::scroll_style(None))
+            )
+            .max_height((self.window_size.height - top - 164.).max(60.)),
+            tip
+        ]
+        .spacing(12);
         let dialog = container(body)
             .padding(16)
             .width(570)
@@ -56,7 +68,7 @@ impl App {
         .on_press(Msg::Switcher(Input::Close));
         // A little above the middle, as Discord places it.
         let placed = container(dialog).center_x(Fill).padding(Padding {
-            top: 120.,
+            top,
             ..Padding::ZERO
         });
         Some(stack![opaque(backdrop), placed].into())
@@ -70,8 +82,7 @@ impl App {
             Kind::Voice => icon(Icon::Speaker, 18., pal().text_secondary),
             Kind::Channel => icon(Icon::Hash, 18., pal().text_secondary),
         };
-        let mut line = row![
-            leading,
+        let mut title = column![
             text(hit.name.to_owned())
                 .size(16)
                 .font_maybe(hit.unread.then_some(BOLD))
@@ -80,11 +91,14 @@ impl App {
                 } else {
                     pal().text_secondary
                 })
-                .wrapping(text::Wrapping::None)
-                .width(Fill),
+                .width(Fill)
         ]
-        .spacing(10)
-        .align_y(Center);
+        .spacing(2)
+        .width(Fill);
+        if hit.kind == Kind::Dm {
+            title = title.push(super::dm_identity(r, hit.id));
+        }
+        let mut line = row![leading, title].spacing(10).align_y(Center);
         if hit.mentions > 0 {
             line = line.push(badge(hit.mentions));
         }

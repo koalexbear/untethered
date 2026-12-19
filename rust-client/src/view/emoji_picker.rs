@@ -30,7 +30,7 @@ pub(super) fn panel<'a>(
     let cell = |emoji: &'static str, hint: String| {
         let on = active(emoji);
         with_tip(
-            button(text(emoji).size(22))
+            button(text(emoji).size(22).color(pal().text_normal))
                 .padding([4, 6])
                 .on_press_maybe(pick(emoji))
                 .style(move |_, s| button::Style {

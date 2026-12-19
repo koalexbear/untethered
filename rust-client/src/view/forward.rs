@@ -114,7 +114,7 @@ impl App {
         let list = scrollable(list)
             .direction(thin_scrollbar())
             .style(scroll_style(None))
-            .height(iced::Length::Fixed(240.))
+            .height((self.window_size.height - 370.).clamp(100., 240.))
             .width(Fill);
 
         let note = edit_input("Add an optional message…", &form.note)
@@ -169,9 +169,14 @@ impl App {
             border: Border::default().rounded(iced::border::bottom(8)),
             ..Default::default()
         });
-        let dialog = container(column![container(body).padding([20, 16]), footer])
-            .width(500)
-            .style(|_| surface(pal().bg_primary, 8.));
+        let dialog = container(column![
+            scrollable(container(body).padding([20, 16]))
+                .direction(thin_scrollbar())
+                .style(scroll_style(None)),
+            footer
+        ])
+        .width(500)
+        .style(|_| surface(pal().bg_primary, 8.));
         let backdrop = mouse_area(container(Space::new()).width(Fill).height(Fill).style(|_| {
             container::Style {
                 background: Some(pal().backdrop.into()),
@@ -199,8 +204,7 @@ impl App {
                 .center(24)
                 .into()
         };
-        let mut line = row![
-            leading,
+        let mut title = column![
             text(t.name.to_owned())
                 .size(15)
                 .color(if picked {
@@ -208,11 +212,14 @@ impl App {
                 } else {
                     pal().text_normal
                 })
-                .wrapping(text::Wrapping::None)
-                .width(Fill),
+                .width(Fill)
         ]
-        .spacing(10)
-        .align_y(Center);
+        .spacing(2)
+        .width(Fill);
+        if t.dm {
+            title = title.push(super::dm_identity(r, t.id));
+        }
+        let mut line = row![leading, title].spacing(10).align_y(Center);
         if let Some(place) = t.place {
             line = line.push(
                 text(place.to_uppercase())
