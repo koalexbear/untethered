@@ -108,6 +108,11 @@
      "at": "2026-12-19T15:53:32Z",
      "by": "client-review-fixes",
      "text": "[client-review-fixes] shares rust-client/src/backend/mod.rs, rust-client/src/engine/mod.rs, rust-client/src/inline_player.rs, rust-client/src/main.rs, rust-client/src/viewer.rs: main.rs visibility, calls and threads; engine/mod.rs and backend/mod.rs file handles for Fetch; viewer.rs and inline_player.rs delayed playback only. Coordinated via note; leave tray changes on original branch."
+    },
+    {
+     "at": "2026-12-19T17:28:41Z",
+     "by": "main",
+     "text": "UI review fixes will touch main.rs for layout, composer safety, draft handling and browser accessibility only. No changes to playback or tray lifecycle."
     }
    ],
    "owner": "close-window-playback",
