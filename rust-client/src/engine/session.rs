@@ -84,13 +84,17 @@ mod store {
     #[cfg(windows)]
     fn default_profile() -> Option<PathBuf> {
         use windows::Storage::ApplicationData;
-        let dir = ApplicationData::Current()
-            .ok()?
-            .LocalFolder()
-            .ok()?
-            .Path()
-            .ok()?;
-        Some(PathBuf::from(dir.to_os_string()).join("profile"))
+        ApplicationData::Current()
+            .and_then(|data| data.LocalFolder())
+            .and_then(|folder| folder.Path())
+            .ok()
+            .map(|dir| PathBuf::from(dir.to_os_string()).join("profile"))
+            .or_else(|| {
+                env::var_os("LOCALAPPDATA")
+                    .map(PathBuf::from)
+                    .filter(|dir| dir.is_absolute())
+                    .map(|dir| dir.join("Untethered").join("profile"))
+            })
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     fn default_profile() -> Option<PathBuf> {
