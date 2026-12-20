@@ -140,6 +140,20 @@
    "title": "Release native video playback and in-flight media when closing the window",
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
+  },
+  "local-call-participants": {
+   "branch": "codex/local-call-participants",
+   "claimed": "2026-12-20T13:01:30Z",
+   "notes": [],
+   "owner": "Codex",
+   "paths": [
+    "docs/local-control.md",
+    "rust-client/src/local_control.rs"
+   ],
+   "status": "working",
+   "title": "Expose active call participant names in local control",
+   "updated": "2026-12-20T13:01:30Z",
+   "worktree": "../../../../tmp/yapwing-local-call-participants"
   }
  },
  "done": [
