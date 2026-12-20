@@ -1,0 +1,46 @@
+name: Yapwing for Windows
+
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'rust-client/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: rust-client
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust for Windows x64
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+          exit $LASTEXITCODE
+
+      - name: Build the release executable
+        env:
+          # Match the MSIX build and avoid requiring the Visual C++ redistributable.
+          CARGO_ENCODED_RUSTFLAGS: '-Ctarget-feature=+crt-static'
+        run: |
+          cargo +stable-x86_64-pc-windows-msvc build --locked --release --target x86_64-pc-windows-msvc --bin untethered-iced
+          exit $LASTEXITCODE
+
+      - name: Upload the Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: yapwing-windows-x86_64
+          path: rust-client/target/x86_64-pc-windows-msvc/release/untethered-iced.exe
+          if-no-files-found: error
