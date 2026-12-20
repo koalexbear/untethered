@@ -9,9 +9,16 @@ use axum::{
     response::{IntoResponse, Sse, sse},
     routing::{get, post, put},
 };
-use iced::Task;
+use iced::{Task, widget::image::Handle};
+use image::ImageEncoder;
 use serde::{Deserialize, Serialize};
-use std::{io, net::Ipv4Addr, path::PathBuf, time::Duration};
+use std::{
+    hash::{DefaultHasher, Hash, Hasher},
+    io,
+    net::Ipv4Addr,
+    path::PathBuf,
+    time::Duration,
+};
 use tokio::sync::watch;
 use tokio_stream::{StreamExt, wrappers::WatchStream};
 
@@ -21,11 +28,23 @@ pub(super) struct Snapshot {
     deafened: bool,
     in_call: bool,
     call_participants: Vec<String>,
+    call_id: Option<String>,
+    call_members: Vec<CallMember>,
     ringing: bool,
     unread: bool,
     mentions: u64,
     dnd: Option<bool>,
     dnd_pending: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+struct CallMember {
+    user: String,
+    name: String,
+    muted: bool,
+    avatar_revision: Option<String>,
+    #[serde(skip)]
+    avatar: Option<Handle>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -38,18 +57,34 @@ enum Control {
 
 #[derive(Clone)]
 pub(super) struct Request {
-    control: Control,
-    value: Option<bool>, // None = toggle on the UI thread, atomically.
+    operation: Operation,
     answer: async_channel::Sender<StatusCode>,
+}
+
+#[derive(Clone)]
+enum Operation {
+    Control(Control, Option<bool>), // None toggles atomically on the UI thread.
+    PeerMute {
+        call: uuid::Uuid,
+        user: String,
+        muted: bool,
+    },
 }
 
 impl App {
     pub(super) fn control_snapshot(&self, tray: &tray::Snapshot) -> Snapshot {
+        let call = self.call.as_ref().filter(|call| !call.cancel.is_closed());
+        let call_members = call.map_or_else(Vec::new, |call| self.control_call_members(call));
         Snapshot {
             muted: self.local_audio.muted || self.local_audio.deafened,
             deafened: self.local_audio.deafened,
             in_call: tray.call.is_some(),
-            call_participants: self.control_call_participants(),
+            call_participants: call_members
+                .iter()
+                .map(|member| member.name.clone())
+                .collect(),
+            call_id: call.map(|call| call.id.to_string()),
+            call_members,
             ringing: tray.ringing.is_some(),
             unread: tray.badge != tray::Badge::None,
             mentions: match tray.badge {
@@ -61,20 +96,52 @@ impl App {
         }
     }
 
-    fn control_call_participants(&self) -> Vec<String> {
-        let Some(call) = self.call.as_ref().filter(|call| !call.cancel.is_closed()) else {
-            return Vec::new();
-        };
+    fn control_call_members(&self, call: &crate::desktop_call::ActiveCall) -> Vec<CallMember> {
         let room = self.live.list.get(&call.room);
+        let audio = call.audio.borrow();
         call.roster
             .borrow()
             .keys()
             .filter(|user| *user != &self.matrix_id)
             .map(|user| {
-                room.map_or_else(|| crate::rooms::short(user), |room| room.display(user))
-                    .to_owned()
+                let avatar = room
+                    .and_then(|room| self.member_avatar(room, user))
+                    .and_then(|mxc| self.avatars.get(Some(mxc)))
+                    .filter(|handle| matches!(handle, Handle::Rgba { .. }))
+                    .cloned();
+                let avatar_revision = avatar.as_ref().map(|handle| {
+                    let mut revision = DefaultHasher::new();
+                    handle.id().hash(&mut revision);
+                    revision.finish().to_string()
+                });
+                CallMember {
+                    user: user.clone(),
+                    name: room
+                        .map_or_else(|| crate::rooms::short(user), |room| room.display(user))
+                        .to_owned(),
+                    muted: audio.volume(user) == 0,
+                    avatar_revision,
+                    avatar,
+                }
             })
             .collect()
+    }
+
+    fn control_peer_mute(&mut self, id: uuid::Uuid, user: String, muted: bool) -> StatusCode {
+        let Some(call) = self
+            .call
+            .as_ref()
+            .filter(|call| call.id == id && !call.cancel.is_closed())
+        else {
+            return StatusCode::CONFLICT;
+        };
+        if user == self.matrix_id || !call.roster.borrow().contains_key(&user) {
+            return StatusCode::NOT_FOUND;
+        }
+        if (call.audio.borrow().volume(&user) == 0) != muted {
+            let _ = self.participant(id, user, crate::desktop_call::Peer::Mute(muted));
+        }
+        StatusCode::NO_CONTENT
     }
 
     pub(super) fn start_local_control(&mut self) -> Task<Msg> {
@@ -100,7 +167,12 @@ impl App {
         let result = if self.closing {
             StatusCode::SERVICE_UNAVAILABLE
         } else {
-            self.apply_control(req.control, req.value)
+            match req.operation {
+                Operation::Control(control, value) => self.apply_control(control, value),
+                Operation::PeerMute { call, user, muted } => {
+                    self.control_peer_mute(call, user, muted)
+                }
+            }
         };
         if let Some(tx) = &self.control_state {
             // GET immediately after a successful write must see its result.
@@ -179,6 +251,8 @@ async fn serve(profile: PathBuf, api: Api) -> io::Result<()> {
         .route("/v1/events", get(events))
         .route("/v1/controls/{control}", put(set))
         .route("/v1/controls/{control}/toggle", post(toggle))
+        .route("/v1/calls/{call}/members/{user}/mute", put(peer_mute))
+        .route("/v1/calls/{call}/members/{user}/avatar", get(peer_avatar))
         .layer(DefaultBodyLimit::max(1024))
         .layer(middleware::from_fn_with_state(
             format!("Bearer {token}"),
@@ -225,23 +299,73 @@ async fn set(
     Path(control): Path<Control>,
     Json(set): Json<SetValue>,
 ) -> StatusCode {
-    api.submit(control, Some(set.value)).await
+    api.submit(Operation::Control(control, Some(set.value)))
+        .await
 }
 
 async fn toggle(State(api): State<Api>, Path(control): Path<Control>) -> StatusCode {
-    api.submit(control, None).await
+    api.submit(Operation::Control(control, None)).await
+}
+
+async fn peer_mute(
+    State(api): State<Api>,
+    Path((call, user)): Path<(String, String)>,
+    Json(set): Json<SetValue>,
+) -> StatusCode {
+    let Ok(call) = call.parse() else {
+        return StatusCode::NOT_FOUND;
+    };
+    api.submit(Operation::PeerMute {
+        call,
+        user,
+        muted: set.value,
+    })
+    .await
+}
+
+async fn peer_avatar(
+    State(api): State<Api>,
+    Path((call, user)): Path<(String, String)>,
+) -> Result<impl IntoResponse, StatusCode> {
+    let avatar = {
+        let snapshot = api.snapshot.borrow();
+        if snapshot.call_id.as_deref() != Some(call.as_str()) {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        snapshot
+            .call_members
+            .iter()
+            .find(|member| member.user == user)
+            .and_then(|member| member.avatar.clone())
+    };
+    let Some(Handle::Rgba {
+        width,
+        height,
+        pixels,
+        ..
+    }) = avatar
+    else {
+        return Err(StatusCode::NOT_FOUND);
+    };
+    let mut png = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut png)
+        .write_image(&pixels, width, height, image::ExtendedColorType::Rgba8)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        png,
+    ))
 }
 
 impl Api {
-    async fn submit(&self, control: Control, value: Option<bool>) -> StatusCode {
+    async fn submit(&self, operation: Operation) -> StatusCode {
         let (answer, rx) = async_channel::bounded(1);
         if self
             .requests
-            .try_send(Request {
-                control,
-                value,
-                answer,
-            })
+            .try_send(Request { operation, answer })
             .is_err()
         {
             return StatusCode::SERVICE_UNAVAILABLE;
@@ -268,8 +392,7 @@ mod tests {
         for _ in 0..2 {
             let (answer, rx) = async_channel::bounded(1);
             let _ = app.step(Msg::LocalControl(Request {
-                control: Control::Mute,
-                value: Some(false),
+                operation: Operation::Control(Control::Mute, Some(false)),
                 answer,
             }));
             assert_eq!(rx.try_recv().unwrap(), StatusCode::NO_CONTENT);
@@ -321,6 +444,30 @@ mod tests {
         assert_eq!(
             snapshot.borrow_and_update().call_participants,
             ["Bo am PC", "sam"]
+        );
+
+        let call = app.call.as_ref().unwrap().id;
+        app.peer_volume(call, "@bo:x".into(), 60);
+        for muted in [true, true, false, false] {
+            let (answer, replies) = async_channel::bounded(1);
+            let _ = app.step(Msg::LocalControl(Request {
+                operation: Operation::PeerMute {
+                    call,
+                    user: "@bo:x".into(),
+                    muted,
+                },
+                answer,
+            }));
+            assert_eq!(replies.try_recv().unwrap(), StatusCode::NO_CONTENT);
+            assert_eq!(snapshot.borrow().call_members[0].muted, muted);
+        }
+        assert_eq!(
+            app.call.as_ref().unwrap().audio.borrow().volume("@bo:x"),
+            60
+        );
+        assert_eq!(
+            app.control_peer_mute(uuid::Uuid::new_v4(), "@bo:x".into(), true),
+            StatusCode::CONFLICT
         );
 
         roster.send_modify(|roster| {
