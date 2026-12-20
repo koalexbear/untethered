@@ -32,10 +32,10 @@ jq -r '"header = \"Authorization: Bearer \(.token)\"\nurl = \"http://127.0.0.1:\
 Example snapshot:
 
 ```json
-{"muted":false,"deafened":false,"in_call":false,"ringing":false,"unread":true,"mentions":2,"dnd":false,"dnd_pending":false}
+{"muted":false,"deafened":false,"in_call":true,"call_participants":["Ada","Ben"],"ringing":false,"unread":true,"mentions":2,"dnd":false,"dnd_pending":false}
 ```
 
-`muted` includes deafen. Muting before a call sets the preference for the next call. Deafen temporarily mutes the microphone and restores the previous mute setting when lifted. Unmuting while deafened returns `409`. An unmuted setting does not imply audio is being transmitted (for example, with push-to-talk). Unread and mention totals follow the tray badge; room names, callers and message contents are not included.
+`muted` includes deafen. Muting before a call sets the preference for the next call. Deafen temporarily mutes the microphone and restores the previous mute setting when lifted. Unmuting while deafened returns `409`. An unmuted setting does not imply audio is being transmitted (for example, with push-to-talk). The `call_participants` array contains the display names of other users currently connected to your call. It is empty outside a call or while no peers are connected. Names come from the room and fall back to the short username. Joins and departures update the snapshots returned by both `/v1/state` and `/v1/events`. Unread and mention totals follow the tray badge. Room names, incoming callers and message contents are not included.
 
 `204` means the requested state is in effect. `202` means a DND change has been submitted to the homeserver: watch the confirmed `dnd` value and `dnd_pending` for the outcome. `dnd: null` means the setting is unavailable. Requests with missing or incorrect credentials return `401`; an unavailable control or a conflicting change returns `409`. A busy or shutting-down client can return `503`. If a toggle loses its reply, read state rather than replaying the toggle.
 

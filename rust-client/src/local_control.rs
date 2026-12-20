@@ -15,11 +15,12 @@ use std::{io, net::Ipv4Addr, path::PathBuf, time::Duration};
 use tokio::sync::watch;
 use tokio_stream::{StreamExt, wrappers::WatchStream};
 
-#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub(super) struct Snapshot {
     muted: bool,
     deafened: bool,
     in_call: bool,
+    call_participants: Vec<String>,
     ringing: bool,
     unread: bool,
     mentions: u64,
@@ -48,6 +49,7 @@ impl App {
             muted: self.local_audio.muted || self.local_audio.deafened,
             deafened: self.local_audio.deafened,
             in_call: tray.call.is_some(),
+            call_participants: self.control_call_participants(),
             ringing: tray.ringing.is_some(),
             unread: tray.badge != tray::Badge::None,
             mentions: match tray.badge {
@@ -57,6 +59,22 @@ impl App {
             dnd: tray.dnd,
             dnd_pending: self.changing_dnd(),
         }
+    }
+
+    fn control_call_participants(&self) -> Vec<String> {
+        let Some(call) = self.call.as_ref().filter(|call| !call.cancel.is_closed()) else {
+            return Vec::new();
+        };
+        let room = self.live.list.get(&call.room);
+        call.roster
+            .borrow()
+            .keys()
+            .filter(|user| *user != &self.matrix_id)
+            .map(|user| {
+                room.map_or_else(|| crate::rooms::short(user), |room| room.display(user))
+                    .to_owned()
+            })
+            .collect()
     }
 
     pub(super) fn start_local_control(&mut self) -> Task<Msg> {
@@ -187,7 +205,7 @@ async fn authenticate(
 }
 
 async fn state(State(api): State<Api>) -> Json<Snapshot> {
-    Json(*api.snapshot.borrow())
+    Json(api.snapshot.borrow().clone())
 }
 
 async fn events(State(api): State<Api>) -> impl IntoResponse {
@@ -262,6 +280,61 @@ mod tests {
         assert_eq!(app.apply_control(Control::Mute, None), StatusCode::CONFLICT);
         let _ = app.step(Msg::ToggleDeafen);
         assert!(!snapshot.borrow().muted);
+    }
+
+    #[test]
+    fn local_control_updates_participant_names_when_the_call_roster_changes() {
+        use crate::desktop_call::{Participant, Roster};
+
+        let (commands, backend) = async_channel::bounded(8);
+        let mut app = App::new(commands);
+        app.logged_in = true;
+        app.verified = true;
+        app.connected = true;
+        app.matrix_id = "@me:x".into();
+        app.live.list.insert(
+            "!lounge".into(),
+            crate::rooms::Room {
+                name: "Lounge".into(),
+                has_metadata: true,
+                voice: true,
+                encrypted: true,
+                members: [("@bo:x".into(), "Bo am PC".into())].into_iter().collect(),
+                ..Default::default()
+            },
+        );
+        let (tx, mut snapshot) = watch::channel(app.control_snapshot(&app.tray_snapshot()));
+        app.control_state = Some(tx);
+        let _ = app.step(Msg::OpenVoice("!lounge".into()));
+        let command = backend.try_recv().expect("the call didn't start");
+        assert!(matches!(&command, crate::backend::Command::Voice { .. }));
+        assert!(snapshot.borrow_and_update().call_participants.is_empty());
+
+        let (roster, participants) = watch::channel(Roster::from([
+            ("@me:x".into(), Participant::default()),
+            ("@bo:x".into(), Participant::default()),
+            ("@sam:x".into(), Participant::default()),
+        ]));
+        app.call.as_mut().unwrap().roster = participants;
+        let _ = app.sync_tray();
+        assert!(snapshot.has_changed().unwrap());
+        assert_eq!(
+            snapshot.borrow_and_update().call_participants,
+            ["Bo am PC", "sam"]
+        );
+
+        roster.send_modify(|roster| {
+            roster.remove("@bo:x");
+        });
+        let _ = app.sync_tray();
+        assert!(snapshot.has_changed().unwrap());
+        assert_eq!(snapshot.borrow_and_update().call_participants, ["sam"]);
+
+        app.call = None;
+        let _ = app.sync_tray();
+        let ended = snapshot.borrow();
+        assert!(!ended.in_call);
+        assert!(ended.call_participants.is_empty());
     }
 
     #[test]
