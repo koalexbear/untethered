@@ -165,9 +165,9 @@
     ".github/workflows/windows.yml",
     "rust-client/src/engine/session.rs"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Build Yapwing for Windows in GitHub Actions",
-   "updated": "2026-12-20T15:37:11Z",
+   "updated": "2026-12-20T15:37:32Z",
    "worktree": "../../../../tmp/yapwing-windows-build"
   }
  },
