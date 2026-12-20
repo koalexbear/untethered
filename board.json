@@ -162,11 +162,12 @@
    "notes": [],
    "owner": "Codex",
    "paths": [
-    ".github/workflows/windows.yml"
+    ".github/workflows/windows.yml",
+    "rust-client/src/engine/session.rs"
    ],
-   "status": "review",
+   "status": "working",
    "title": "Build Yapwing for Windows in GitHub Actions",
-   "updated": "2026-12-20T14:57:58Z",
+   "updated": "2026-12-20T15:37:11Z",
    "worktree": "../../../../tmp/yapwing-windows-build"
   }
  },
