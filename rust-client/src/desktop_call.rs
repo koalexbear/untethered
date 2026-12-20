@@ -1430,13 +1430,18 @@ async fn answer<S: CallSignal>(
 
 /// Install every key the peer's device sent; whether there was one.
 fn install<S>(w: &mut Wire<'_, S>, p: &KeyProvider, peer: &PeerSession) -> Result<bool> {
+    let Some(sender) = w.dm_peer else {
+        return Err("Missing DM recipient.");
+    };
     let mut installed = false;
     for (_, key) in w.keys.drain(..) {
         let Some((idx, bytes)) = rtc_keys::receive(&key.content, &peer.device, &peer.member)?
         else {
             continue;
         };
-        if !p.set_key(&peer.identity.clone().into(), idx, bytes) {
+        if !p.set_key(&peer.identity.clone().into(), idx, bytes.clone())
+            || !p.set_key(&peer.hashed_identity(sender).into(), idx, bytes)
+        {
             return Err("Failed to install sender key.");
         }
         installed = true;
@@ -1473,7 +1478,7 @@ async fn talk<S: CallSignal>(
         rejoining,
     } = session;
     let dm_peer = w.dm_peer.ok_or("Missing DM recipient.")?;
-    let peer_id = peer.identity.clone();
+    let mut hashed_peer_id = peer.hashed_identity(dm_peer);
     let my_id = s.identity();
     let unready = |why| {
         if rejoining {
@@ -1571,7 +1576,6 @@ async fn talk<S: CallSignal>(
     let mut sight = previews.watch();
     let mut stats = connection::Sampler::new(&dm.connection, &s.sfu);
     audio.spawn(capture(publication.clone()));
-    let mut playing = false;
     // Whether the dock says "Connected" for this connection.
     let mut connected = false;
     let mut last_subscriber_error = None;
@@ -1608,13 +1612,26 @@ async fn talk<S: CallSignal>(
             None => Some(lk),
             Some(url) => subscribers.room(url),
         };
-        if recovering.is_none()
-            && !connected
-            && receiving.is_some_and(|room| {
-                room.remote_participants()
-                    .contains_key(&peer_id.clone().into())
-            })
-        {
+        let participants = receiving.map(Room::remote_participants).unwrap_or_default();
+        let legacy = participants.get(&peer.identity.clone().into());
+        let hashed = participants.get(&hashed_peer_id.clone().into());
+        // A member can have one publishing session and one receive-only session.
+        // Prefer live audio, then a muted microphone, then the legacy session.
+        let participant = [hashed, legacy].into_iter().flatten().max_by_key(|p| {
+            p.track_publications()
+                .into_values()
+                .filter(|publication| {
+                    publication.source() == TrackSource::Microphone
+                        && publication.encryption_type() == EncryptionType::Gcm
+                })
+                .map(|publication| if publication.is_muted() { 1 } else { 2 })
+                .max()
+                .unwrap_or(0)
+        });
+        let peer_id = participant
+            .map(|p| p.identity().0)
+            .unwrap_or_else(|| peer.identity.clone());
+        if recovering.is_none() && !connected && participant.is_some() {
             connected = true;
             status(events, w.room, "Connected").await;
         }
@@ -1651,8 +1668,7 @@ async fn talk<S: CallSignal>(
         let shown = sight.borrow_and_update().clone();
         let mut people = Roster::new();
         if recovering.is_none()
-            && let Some(room) = receiving
-            && let Some(p) = room.remote_participants().get(&peer_id.clone().into())
+            && let Some(p) = participant
         {
             people = roster::merge([(
                 dm_peer.to_owned(),
@@ -1670,14 +1686,13 @@ async fn talk<S: CallSignal>(
                 if pubn.is_desired() != wanted {
                     pubn.set_subscribed(wanted);
                 }
-                if !wanted || pubn.is_muted() {
+                let primary_mic = remote.is_none() && pubn.source() == TrackSource::Microphone;
+                if !wanted || (pubn.is_muted() && !primary_mic) {
                     continue;
                 }
                 let sid = pubn.sid().to_string();
                 match (pubn.source(), pubn.track()) {
-                    (TrackSource::Microphone, Some(RemoteTrack::Audio(track)))
-                        if remote.is_some() =>
-                    {
+                    (TrackSource::Microphone, Some(RemoteTrack::Audio(track))) => {
                         if let Some(person) = people.get_mut(dm_peer) {
                             person.speaking = p.is_speaking();
                         }
@@ -1766,7 +1781,7 @@ async fn talk<S: CallSignal>(
             }
             (_,event)=subscribers.next()=>{
                 match event {
-                    Some(RoomEvent::ParticipantDisconnected(p)) if p.identity().0==peer_id => {
+                    Some(RoomEvent::ParticipantDisconnected(p)) if (p.identity().0==peer_id || (participant.is_none() && p.identity().0==hashed_peer_id)) => {
                         hung_up=p.disconnect_reason()==DisconnectReason::ClientInitiated;
                         heartbeat.reset_immediately();
                     }
@@ -1806,7 +1821,7 @@ async fn talk<S: CallSignal>(
                     PeerState::Away=>{away.get_or_insert_with(Instant::now);true}
                     PeerState::Rejoined(next)=>{
                         // Its new LiveKit session starts now, not at the outage.
-                        *peer=next;away=None;owed=true;recovering=Some(Instant::now());
+                        *peer=next;hashed_peer_id=peer.hashed_identity(dm_peer);away=None;owed=true;recovering=Some(Instant::now());
                         heartbeat.reset_immediately();
                         true
                     }
@@ -1821,7 +1836,7 @@ async fn talk<S: CallSignal>(
                             owed = !sent;
                         }
                         #[cfg(debug_assertions)]
-                        if trace_ice && playing && recovering.is_none() {
+                        if trace_ice && participant.is_some() && recovering.is_none() {
                             trace_selected_ice(lk).await;
                         }
                         #[cfg(debug_assertions)]
@@ -1833,9 +1848,8 @@ async fn talk<S: CallSignal>(
                                 audio.spawn(capture(mic));
                                 recovering=None;
                             }
-                        } else if restoring && let Some((mic,track))=encrypted_tracks(lk,&my_id,&peer_id)? {
+                        } else if restoring && let Some((mic,_))=encrypted_tracks(lk,&my_id,&peer_id)? {
                             audio.spawn(capture(mic));
-                            if let Some(track)=track {audio.spawn(playback(track));playing=true;}
                             recovering=None;
                         }
                         false
@@ -1866,15 +1880,14 @@ async fn talk<S: CallSignal>(
                     if select_one(lk,&publication,keys.key.index).is_err(){return Ok(Talk::Lost(Lost::Media))}
                     false
                 }
-                Some(RoomEvent::TrackSubscribed{track:RemoteTrack::Audio(track),participant,publication,..}) if remote.is_none() && participant.identity().0==peer_id && publication.source()==TrackSource::Microphone && !playing && recovering.is_none()=>{
-                    if publication.encryption_type()!=EncryptionType::Gcm{return Err("Peer did not encrypt audio.")}
-                    audio.spawn(playback(track));playing=true;false
+                // A republished track starts at the SFU's defaults.
+                Some(RoomEvent::TrackSubscribed{publication,..})=>{
+                    if let Some(job)=subscriptions.remove(&publication.sid().to_string()) {job.abort();}
+                    viewer.forget(&publication.sid());
+                    false
                 }
-                Some(RoomEvent::TrackUnsubscribed{track:RemoteTrack::Audio(_),participant,publication,..}) if remote.is_none() && participant.identity().0==peer_id && publication.source()==TrackSource::Microphone=>true,
-                // A video track subscribed anew starts at the SFU's defaults.
-                Some(RoomEvent::TrackSubscribed{track:RemoteTrack::Video(_),publication,..})=>{viewer.forget(&publication.sid());false}
                 Some(RoomEvent::ParticipantConnected(p)) if p.identity().0==peer_id=>{hung_up=false;false}
-                Some(RoomEvent::ParticipantDisconnected(p)) if remote.is_none() && p.identity().0==peer_id=>{
+                Some(RoomEvent::ParticipantDisconnected(p)) if remote.is_none() && (p.identity().0==peer_id || (participant.is_none() && p.identity().0==hashed_peer_id))=>{
                     // A hangup leaves LiveKit on request before the membership goes.
                     hung_up=p.disconnect_reason()==DisconnectReason::ClientInitiated;
                     heartbeat.reset_immediately();
@@ -1886,12 +1899,10 @@ async fn talk<S: CallSignal>(
         };
         if interrupted && recovering.is_none() {
             recovering = Some(Instant::now());
-            // Cancel and drain both device tasks before any replacement is
-            // started. The microphone's pacat child is kill-on-drop, and the
-            // mixer closes its output once no source is left. Keep user routes,
-            // mute/deafen, the E2EE provider and the SDK reconnect loop alive.
+            // Stop capture before any replacement starts. The playback jobs
+            // are retired by the publication loop while recovering. Keep user
+            // routes, mute/deafen, the E2EE provider and SDK reconnect alive.
             audio.shutdown().await;
-            playing = false;
             connected = false;
             status(events, w.room, "Reconnecting…").await;
             heartbeat.reset_immediately();
@@ -2077,6 +2088,17 @@ fn created(event: &Value) -> Option<u64> {
         .or_else(|| event["origin_server_ts"].as_u64())
 }
 impl PeerSession {
+    /// MSC4195 standalone authorization binds the same membership to a hashed
+    /// identity, even when the client announces it through legacy room state.
+    fn hashed_identity(&self, sender: &str) -> String {
+        use base64::{Engine as _, engine::general_purpose::STANDARD_NO_PAD};
+        let identity = json!([sender, self.device, self.member]).to_string();
+        STANDARD_NO_PAD.encode(ring::digest::digest(
+            &ring::digest::SHA256,
+            identity.as_bytes(),
+        ))
+    }
+
     fn remote_focus(&self, s: &Session) -> Option<&Url> {
         self.focus
             .as_ref()
@@ -2211,6 +2233,56 @@ async fn capture(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn direct_call_installs_the_peer_key_for_both_livekit_identities() {
+        let sender = "@bob:matrix.org";
+        let peer = PeerSession {
+            focus: None,
+            device: "ELEMENT".into(),
+            member: "member-1".into(),
+            identity: "@bob:matrix.org:ELEMENT".into(),
+            created: 0,
+        };
+        let hashed = "BxbmeMTKISWorFHFqNVQSHFuOeCGbqprCAcIyKQj4T4";
+        assert_eq!(peer.hashed_identity(sender), hashed);
+        let room = "!call:example.org";
+        let key = SenderKey {
+            index: 7,
+            bytes: [42; 32],
+        };
+        let mut wire = Wire {
+            signal: (),
+            room,
+            dm_peer: Some(sender),
+            keys: vec![],
+            roster_dirty: false,
+            declines: VecDeque::new(),
+        };
+        let provider = rtc_keys::provider();
+        wire.keys.push((
+            Instant::now(),
+            CallKey {
+                sender: sender.into(),
+                content: key.content(room, "another-membership", &peer.device),
+            },
+        ));
+        assert!(!install(&mut wire, &provider, &peer).unwrap());
+        wire.keys.push((
+            Instant::now(),
+            CallKey {
+                sender: sender.into(),
+                content: key.content(room, &peer.member, &peer.device),
+            },
+        ));
+        assert!(install(&mut wire, &provider, &peer).unwrap());
+        for identity in [peer.identity.as_str(), hashed] {
+            assert_eq!(
+                provider.get_key(&identity.to_owned().into(), 7),
+                Some(vec![42; 32])
+            );
+        }
+    }
 
     #[test]
     fn secure_sfu_base_urls_use_tls_websockets_and_preserve_the_route() {
