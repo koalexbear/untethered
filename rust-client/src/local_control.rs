@@ -30,6 +30,9 @@ pub(super) struct Snapshot {
     call_participants: Vec<String>,
     call_id: Option<String>,
     call_members: Vec<CallMember>,
+    self_avatar_revision: Option<String>,
+    #[serde(skip)]
+    self_avatar: Option<Handle>,
     ringing: bool,
     unread: bool,
     mentions: u64,
@@ -75,6 +78,12 @@ impl App {
     pub(super) fn control_snapshot(&self, tray: &tray::Snapshot) -> Snapshot {
         let call = self.call.as_ref().filter(|call| !call.cancel.is_closed());
         let call_members = call.map_or_else(Vec::new, |call| self.control_call_members(call));
+        let own_picture = call
+            .and_then(|call| self.live.list.get(&call.room))
+            .and_then(|room| self.own_picture(room));
+        let self_avatar = self
+            .control_avatar(own_picture)
+            .or_else(|| self.control_avatar(self.own_avatar.as_deref()));
         Snapshot {
             muted: self.local_audio.muted || self.local_audio.deafened,
             deafened: self.local_audio.deafened,
@@ -85,6 +94,8 @@ impl App {
                 .collect(),
             call_id: call.map(|call| call.id.to_string()),
             call_members,
+            self_avatar_revision: avatar_revision(self_avatar.as_ref()),
+            self_avatar,
             ringing: tray.ringing.is_some(),
             unread: tray.badge != tray::Badge::None,
             mentions: match tray.badge {
@@ -104,27 +115,26 @@ impl App {
             .keys()
             .filter(|user| *user != &self.matrix_id)
             .map(|user| {
-                let avatar = room
-                    .and_then(|room| self.member_avatar(room, user))
-                    .and_then(|mxc| self.avatars.get(Some(mxc)))
-                    .filter(|handle| matches!(handle, Handle::Rgba { .. }))
-                    .cloned();
-                let avatar_revision = avatar.as_ref().map(|handle| {
-                    let mut revision = DefaultHasher::new();
-                    handle.id().hash(&mut revision);
-                    revision.finish().to_string()
-                });
+                let avatar =
+                    self.control_avatar(room.and_then(|room| self.member_avatar(room, user)));
                 CallMember {
                     user: user.clone(),
                     name: room
                         .map_or_else(|| crate::rooms::short(user), |room| room.display(user))
                         .to_owned(),
                     muted: audio.volume(user) == 0,
-                    avatar_revision,
+                    avatar_revision: avatar_revision(avatar.as_ref()),
                     avatar,
                 }
             })
             .collect()
+    }
+
+    fn control_avatar(&self, mxc: Option<&str>) -> Option<Handle> {
+        self.avatars
+            .get(mxc)
+            .filter(|handle| matches!(handle, Handle::Rgba { .. }))
+            .cloned()
     }
 
     fn control_peer_mute(&mut self, id: uuid::Uuid, user: String, muted: bool) -> StatusCode {
@@ -249,6 +259,7 @@ async fn serve(profile: PathBuf, api: Api) -> io::Result<()> {
     let routes = Router::new()
         .route("/v1/state", get(state))
         .route("/v1/events", get(events))
+        .route("/v1/avatar", get(own_avatar))
         .route("/v1/controls/{control}", put(set))
         .route("/v1/controls/{control}/toggle", post(toggle))
         .route("/v1/calls/{call}/members/{user}/mute", put(peer_mute))
@@ -338,6 +349,23 @@ async fn peer_avatar(
             .find(|member| member.user == user)
             .and_then(|member| member.avatar.clone())
     };
+    avatar_response(avatar)
+}
+
+async fn own_avatar(State(api): State<Api>) -> Result<impl IntoResponse, StatusCode> {
+    let avatar = api.snapshot.borrow().self_avatar.clone();
+    avatar_response(avatar)
+}
+
+fn avatar_revision(avatar: Option<&Handle>) -> Option<String> {
+    avatar.map(|handle| {
+        let mut revision = DefaultHasher::new();
+        handle.id().hash(&mut revision);
+        revision.finish().to_string()
+    })
+}
+
+fn avatar_response(avatar: Option<Handle>) -> Result<impl IntoResponse, StatusCode> {
     let Some(Handle::Rgba {
         width,
         height,

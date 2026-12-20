@@ -26,6 +26,7 @@ jq -r '"header = \"Authorization: Bearer \(.token)\"\nurl = \"http://127.0.0.1:\
 |---|---|
 | `GET /v1/state` | Current JSON snapshot |
 | `GET /v1/events` | Server-sent events (`text/event-stream`). The first `state` event is a full snapshot; subsequent events carry the latest changed snapshot. Reconnect for a fresh one. |
+| `GET /v1/avatar` | Your PNG avatar, using the active call’s room profile when available. |
 | `GET /v1/calls/{call}/members/{user}/avatar` | PNG thumbnail of a connected participant, when available. |
 | `PUT /v1/calls/{call}/members/{user}/mute` | Set local mute for that participant with `{"value":true}` or `{"value":false}`. Unmuting restores their previous volume. |
 | `PUT /v1/controls/{control}` | Set `mute`, `deafen`, or `dnd`. Send `Content-Type: application/json` with `{"value": true}` or `{"value": false}`. |
@@ -39,7 +40,7 @@ Example snapshot:
 
 `muted` includes deafen. Muting before a call sets the preference for the next call. Deafen temporarily mutes the microphone and restores the previous mute setting when lifted. Unmuting while deafened returns `409`. An unmuted setting does not imply audio is being transmitted (for example, with push-to-talk). The `call_participants` array contains the display names of other users currently connected to your call. It is empty outside a call or while no peers are connected. Names come from the room and fall back to the short username. Joins and departures update the snapshots returned by both `/v1/state` and `/v1/events`. Unread and mention totals follow the tray badge. Room names, incoming callers and message contents are not included.
 
-The snapshot also contains `call_id` and `call_members`. Each member has `user` (URL-encode it for the routes above), `name`, `muted`, and `avatar_revision` (null when no thumbnail is available). The call ID prevents a button from affecting a later call. Muting changes only what you hear on this Yapwing client.
+The snapshot includes `self_avatar_revision` (null when no own avatar is available), `call_id`, and `call_members`. Each member has `user` (URL-encode it for the routes above), `name`, `muted`, and `avatar_revision` (null when no thumbnail is available). The call ID prevents a button from affecting a later call. Muting changes only what you hear on this Yapwing client.
 
 `204` means the requested state is in effect. `202` means a DND change has been submitted to the homeserver: watch the confirmed `dnd` value and `dnd_pending` for the outcome. `dnd: null` means the setting is unavailable. Requests with missing or incorrect credentials return `401`; an unavailable control or a conflicting change returns `409`. A busy or shutting-down client can return `503`. If a toggle loses its reply, read state rather than replaying the toggle.
 
