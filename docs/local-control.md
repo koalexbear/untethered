@@ -27,6 +27,7 @@ jq -r '"header = \"Authorization: Bearer \(.token)\"\nurl = \"http://127.0.0.1:\
 | `GET /v1/state` | Current JSON snapshot |
 | `GET /v1/events` | Server-sent events (`text/event-stream`). The first `state` event is a full snapshot; subsequent events carry the latest changed snapshot. Reconnect for a fresh one. |
 | `GET /v1/avatar` | Your PNG avatar, using the active call’s room profile when available. |
+| `PUT /v1/calls/{call}/end` | End the identified call, with no request body. Returns `409` if the call has changed. |
 | `GET /v1/calls/{call}/members/{user}/avatar` | PNG thumbnail of a connected participant, when available. |
 | `PUT /v1/calls/{call}/members/{user}/mute` | Set local mute for that participant with `{"value":true}` or `{"value":false}`. Unmuting restores their previous volume. |
 | `PUT /v1/controls/{control}` | Set `mute`, `deafen`, or `dnd`. Send `Content-Type: application/json` with `{"value": true}` or `{"value": false}`. |

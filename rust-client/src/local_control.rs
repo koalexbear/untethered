@@ -68,6 +68,7 @@ pub(super) struct Request {
 #[derive(Clone)]
 enum Operation {
     Control(Control, Option<bool>), // None toggles atomically on the UI thread.
+    EndCall(uuid::Uuid),
     PeerMute {
         call: uuid::Uuid,
         user: String,
@@ -162,6 +163,14 @@ impl App {
         StatusCode::NO_CONTENT
     }
 
+    fn control_end_call(&mut self, id: uuid::Uuid) -> StatusCode {
+        if !self.call.as_ref().is_some_and(|call| call.id == id) {
+            return StatusCode::CONFLICT;
+        }
+        let _ = self.update(Msg::EndCall);
+        StatusCode::NO_CONTENT
+    }
+
     pub(super) fn start_local_control(&mut self) -> Task<Msg> {
         let Ok(profile) = crate::engine::profile_root() else {
             return Task::none();
@@ -187,6 +196,7 @@ impl App {
         } else {
             match req.operation {
                 Operation::Control(control, value) => self.apply_control(control, value),
+                Operation::EndCall(id) => self.control_end_call(id),
                 Operation::PeerMute { call, user, muted } => {
                     self.control_peer_mute(call, user, muted)
                 }
@@ -268,6 +278,7 @@ async fn serve(profile: PathBuf, api: Api) -> io::Result<()> {
         .route("/v1/state", get(state))
         .route("/v1/events", get(events))
         .route("/v1/avatar", get(own_avatar))
+        .route("/v1/calls/{call}/end", put(end_call))
         .route("/v1/controls/{control}", put(set))
         .route("/v1/controls/{control}/toggle", post(toggle))
         .route("/v1/calls/{call}/members/{user}/mute", put(peer_mute))
@@ -324,6 +335,13 @@ async fn set(
 
 async fn toggle(State(api): State<Api>, Path(control): Path<Control>) -> StatusCode {
     api.submit(Operation::Control(control, None)).await
+}
+
+async fn end_call(State(api): State<Api>, Path(call): Path<String>) -> StatusCode {
+    let Ok(call) = call.parse() else {
+        return StatusCode::NOT_FOUND;
+    };
+    api.submit(Operation::EndCall(call)).await
 }
 
 async fn peer_mute(
@@ -513,6 +531,19 @@ mod tests {
         assert!(snapshot.has_changed().unwrap());
         assert_eq!(snapshot.borrow_and_update().call_participants, ["sam"]);
 
+        for (id, expected) in [
+            (uuid::Uuid::new_v4(), StatusCode::CONFLICT),
+            (call, StatusCode::NO_CONTENT),
+        ] {
+            let (answer, replies) = async_channel::bounded(1);
+            let _ = app.step(Msg::LocalControl(Request {
+                operation: Operation::EndCall(id),
+                answer,
+            }));
+            assert_eq!(replies.try_recv().unwrap(), expected);
+            assert_eq!(app.call.as_ref().unwrap().cancel.is_closed(), id == call);
+        }
+        assert!(snapshot.borrow().call_id.is_none());
         app.call = None;
         let _ = app.sync_tray();
         let ended = snapshot.borrow();
