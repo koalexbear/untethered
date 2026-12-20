@@ -1677,6 +1677,9 @@ async fn talk<S: CallSignal>(
                     (TrackSource::Microphone, Some(RemoteTrack::Audio(track)))
                         if remote.is_some() =>
                     {
+                        if let Some(person) = people.get_mut(dm_peer) {
+                            person.speaking = p.is_speaking();
+                        }
                         live.insert(sid.clone());
                         subscriptions
                             .entry(sid)

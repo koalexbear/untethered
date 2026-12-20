@@ -46,6 +46,7 @@ struct CallMember {
     user: String,
     name: String,
     muted: bool,
+    speaking: bool,
     avatar_revision: Option<String>,
     #[serde(skip)]
     avatar: Option<Handle>,
@@ -121,9 +122,9 @@ impl App {
         let audio = call.audio.borrow();
         call.roster
             .borrow()
-            .keys()
-            .filter(|user| *user != &self.matrix_id)
-            .map(|user| {
+            .iter()
+            .filter(|(user, _)| *user != &self.matrix_id)
+            .map(|(user, participant)| {
                 let avatar =
                     self.control_avatar(room.and_then(|room| self.member_avatar(room, user)));
                 CallMember {
@@ -132,6 +133,7 @@ impl App {
                         .map_or_else(|| crate::rooms::short(user), |room| room.display(user))
                         .to_owned(),
                     muted: audio.volume(user) == 0,
+                    speaking: participant.speaking,
                     avatar_revision: avatar_revision(avatar.as_ref()),
                     avatar,
                 }
@@ -499,6 +501,15 @@ mod tests {
             snapshot.borrow_and_update().call_participants,
             ["Bo am PC", "sam"]
         );
+
+        roster.send_modify(|roster| roster.get_mut("@bo:x").unwrap().speaking = true);
+        let _ = app.sync_tray();
+        assert!(snapshot.has_changed().unwrap());
+        assert!(snapshot.borrow_and_update().call_members[0].speaking);
+        roster.send_modify(|roster| roster.get_mut("@bo:x").unwrap().speaking = false);
+        let _ = app.sync_tray();
+        assert!(snapshot.has_changed().unwrap());
+        assert!(!snapshot.borrow_and_update().call_members[0].speaking);
 
         let call = app.call.as_ref().unwrap().id;
         app.peer_volume(call, "@bo:x".into(), 60);
