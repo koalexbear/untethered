@@ -1547,6 +1547,7 @@ async fn talk<S: CallSignal>(
     let mixer = Mixer::start(io.clone(), mode.clone(), notices.clone());
     let voice = Voice::new(dm.level.clone());
     mixer.far_end(voice.reference());
+    let mut talking = voice.talking();
     let capture = |publication| {
         controlled_capture(
             io.clone(),
@@ -1569,7 +1570,7 @@ async fn talk<S: CallSignal>(
     let mut viewer = room_video::Viewer::default();
     let mut sight = previews.watch();
     let mut stats = connection::Sampler::new(&dm.connection, &s.sfu);
-    audio.spawn(capture(publication));
+    audio.spawn(capture(publication.clone()));
     let mut playing = false;
     // Whether the dock says "Connected" for this connection.
     let mut connected = false;
@@ -1730,6 +1731,17 @@ async fn talk<S: CallSignal>(
             }
         });
         viewer.retain(|sid| live.contains(sid.as_str()));
+        let local_speaking = *talking.borrow_and_update();
+        if local_speaking
+            && rtc_up
+            && connected
+            && recovering.is_none()
+            && away.is_none()
+            && !publication.is_muted()
+            && !mode.borrow().mic_off()
+        {
+            people.entry(s.user.clone()).or_default().speaking = true;
+        }
         if dm.roster.send_if_modified(|shown| {
             let changed = *shown != people;
             *shown = people;
@@ -1744,6 +1756,7 @@ async fn talk<S: CallSignal>(
                 }
                 false
             }
+            _=talking.changed()=>false,
             changed=mode.changed()=>{changed.map_err(|_|ENDED)?;false}
             changed=sight.changed()=>{changed.map_err(|_|ENDED)?;false}
             _=viewer.settled()=>{

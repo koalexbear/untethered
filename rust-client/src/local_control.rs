@@ -31,6 +31,7 @@ pub(super) struct Snapshot {
     call_id: Option<String>,
     call_members: Vec<CallMember>,
     self_name: Option<String>,
+    self_speaking: bool,
     self_avatar_revision: Option<String>,
     #[serde(skip)]
     self_avatar: Option<Handle>,
@@ -104,6 +105,14 @@ impl App {
             call_id: call.map(|call| call.id.to_string()),
             call_members,
             self_name,
+            self_speaking: !self.local_audio.muted
+                && !self.local_audio.deafened
+                && call.is_some_and(|call| {
+                    call.roster
+                        .borrow()
+                        .get(&self.matrix_id)
+                        .is_some_and(|participant| participant.speaking)
+                }),
             self_avatar_revision: avatar_revision(self_avatar.as_ref()),
             self_avatar,
             ringing: tray.ringing.is_some(),
@@ -510,6 +519,13 @@ mod tests {
         let _ = app.sync_tray();
         assert!(snapshot.has_changed().unwrap());
         assert!(!snapshot.borrow_and_update().call_members[0].speaking);
+
+        roster.send_modify(|roster| roster.get_mut("@me:x").unwrap().speaking = true);
+        let _ = app.sync_tray();
+        assert!(snapshot.borrow().self_speaking);
+        let _ = app.step(Msg::ToggleMic);
+        assert!(!snapshot.borrow().self_speaking);
+        let _ = app.step(Msg::ToggleMic);
 
         let call = app.call.as_ref().unwrap().id;
         app.peer_volume(call, "@bo:x".into(), 60);
