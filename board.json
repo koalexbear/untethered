@@ -155,6 +155,19 @@
    "title": "Expose active call participant names in local control",
    "updated": "2026-12-20T13:39:14Z",
    "worktree": "../../../../tmp/yapwing-local-call-participants"
+  },
+  "windows-build": {
+   "branch": "codex/windows-build",
+   "claimed": "2026-12-20T14:57:00Z",
+   "notes": [],
+   "owner": "Codex",
+   "paths": [
+    ".github/workflows/windows.yml"
+   ],
+   "status": "working",
+   "title": "Build Yapwing for Windows in GitHub Actions",
+   "updated": "2026-12-20T14:57:00Z",
+   "worktree": "../../../../tmp/yapwing-windows-build"
   }
  },
  "done": [
