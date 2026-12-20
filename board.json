@@ -148,11 +148,12 @@
    "owner": "Codex",
    "paths": [
     "docs/local-control.md",
+    "rust-client/src/desktop_call.rs",
     "rust-client/src/local_control.rs"
    ],
    "status": "review",
    "title": "Expose active call participant names in local control",
-   "updated": "2026-12-20T13:14:33Z",
+   "updated": "2026-12-20T13:39:14Z",
    "worktree": "../../../../tmp/yapwing-local-call-participants"
   }
  },
