@@ -164,9 +164,9 @@
    "paths": [
     ".github/workflows/windows.yml"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Build Yapwing for Windows in GitHub Actions",
-   "updated": "2026-12-20T14:57:00Z",
+   "updated": "2026-12-20T14:57:58Z",
    "worktree": "../../../../tmp/yapwing-windows-build"
   }
  },
