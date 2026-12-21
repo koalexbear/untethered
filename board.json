@@ -156,6 +156,21 @@
    "updated": "2026-12-20T13:39:14Z",
    "worktree": "../../../../tmp/yapwing-local-call-participants"
   },
+  "readme-refresh": {
+   "branch": "readme-refresh",
+   "claimed": "2026-12-21T21:57:15Z",
+   "notes": [],
+   "owner": "readme-refresh",
+   "paths": [
+    "README.md",
+    "docs/README.md",
+    "rust-client/docs/preview.png"
+   ],
+   "status": "working",
+   "title": "Refresh the README, guides index and preview screenshot",
+   "updated": "2026-12-21T21:57:15Z",
+   "worktree": ".claude/worktrees/readme-refresh"
+  },
   "windows-build": {
    "branch": "codex/windows-build",
    "claimed": "2026-12-20T14:57:00Z",
