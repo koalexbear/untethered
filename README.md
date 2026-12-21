@@ -6,14 +6,38 @@ Matrix lets people use different apps in the same conversation. If you already u
 
 ![The Workshop in Yapwing’s local preview, with the channel list beside a conversation in #general](rust-client/docs/preview.png)
 
-Press **Ctrl+K** to jump to a room or a direct message. If you leave halfway through a conversation, Yapwing remembers where you were reading. You can reply in a thread, run a poll, or drop a photo into chat and crop it before you send it.
+Press **Ctrl+K** to jump to a room or a direct message. If you leave halfway through a conversation, Yapwing remembers where you were reading. You can reply in a thread, run a poll, send a voice message, or drop a photo into chat and crop it before you send it.
 
-On Linux you can also join a voice channel, turn on your camera, or share a window with its sound. Calls are experimental and need a Matrix server with calling enabled.
+On Linux and Android you can also join a voice channel, turn on your camera, or share your screen. Friends using Yapwing can point at things on a shared screen or draw on it. You can call people who use Element, too.
+
+## What works where
+
+Yapwing is still in development, and some platforms are further along than others.
+
+| | Chat | Calls and screen sharing | Notifications |
+|---|---|---|---|
+| **Linux** | Yes | Experimental | Yes |
+| **Android** 9 or later | Yes | Experimental | Yes |
+| **Windows** (64-bit) | Yes | Not yet | Not yet |
+| **Browser** | Yes | Not yet | Yes, tested in Chromium |
+
+Calls need a Matrix server with calling enabled.
 
 ## Try it
 
-Yapwing runs on Linux, Windows, and in a browser. To run it from this repository, follow the instructions for [Linux](docs/getting-started.md#linux), [Windows](docs/getting-started.md#windows), or [the browser](docs/getting-started.md#browser). There’s also an [Arch Linux package recipe](docs/getting-started.md#arch-linux-package-x86-64).
+**Download a build.** Every change to the desktop app is built for [Windows](https://github.com/koalexbear/untethered/actions/workflows/windows.yml?query=branch%3Amain+is%3Asuccess) and [Arch Linux](https://github.com/koalexbear/untethered/actions/workflows/arch-linux.yml?query=branch%3Amain+is%3Asuccess). Sign in to GitHub, open the newest run in the list, and download the file under **Artifacts**.
 
-The app opens in a local preview. You can explore the sample rooms and try sending a message without an account; nothing leaves your computer. When you’re ready, choose **Sign in to Matrix** and enter the server where your account lives.
+- **Windows:** unzip it and open `untethered-iced.exe`. The file isn’t signed, so Windows may warn you before it runs.
+- **Arch Linux:** unzip it and install the package inside with `sudo pacman -U`.
 
-[Browse the guides](docs/README.md) · [See what’s still in progress](ROADMAP.md) · [License](LICENSE)
+**Build it yourself.** Follow the instructions for [Linux](docs/getting-started.md#linux), [Windows](docs/getting-started.md#windows), [Android](docs/android.md#install), or [the browser](docs/getting-started.md#browser). You can also [host the browser version with Docker](docs/getting-started.md#run-the-browser-client-in-docker).
+
+On a computer, Yapwing opens in a local preview. You can explore the sample rooms and try sending a message without an account; nothing leaves your computer. When you’re ready, choose **Sign in to Matrix** and enter the server where your account lives, such as `matrix.org`. On Android, you start by signing in.
+
+Yapwing used to be called Untethered. You’ll still see the old name in this repository’s address and in some file names.
+
+## Find out more
+
+- [Guides](docs/README.md) explain each part of the app, from joining a community to sharing a window with its sound.
+- The [desktop roadmap](ROADMAP.md) and [Android roadmap](docs/android-roadmap.md) show what’s finished and what’s next.
+- Yapwing is free software, licensed under the [GNU AGPL](LICENSE), version 3 or later.
