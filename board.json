@@ -156,21 +156,6 @@
    "updated": "2026-12-20T13:39:14Z",
    "worktree": "../../../../tmp/yapwing-local-call-participants"
   },
-  "readme-refresh": {
-   "branch": "readme-refresh",
-   "claimed": "2026-12-21T21:57:15Z",
-   "notes": [],
-   "owner": "readme-refresh",
-   "paths": [
-    "README.md",
-    "docs/README.md",
-    "rust-client/docs/preview.png"
-   ],
-   "status": "review",
-   "title": "Refresh the README, guides index and preview screenshot",
-   "updated": "2026-12-21T22:00:53Z",
-   "worktree": ".claude/worktrees/readme-refresh"
-  },
   "windows-build": {
    "branch": "codex/windows-build",
    "claimed": "2026-12-20T14:57:00Z",
@@ -1626,6 +1611,15 @@
    "owner": "ui-review-fixes",
    "result": "Fast-forwarded main and verified origin/main at 6784679. All 12 UI review findings addressed. Linux window and draft tests, Chromium 2D rendering, semantic login/chat and notification tests, signed Android dev.22 emulator checks, 623 enabled Rust tests, formatting, Clippy and both cross-target checks passed.",
    "title": "Resolve all 12 Linux, browser and Android UI review findings"
+  },
+  {
+   "branch": "readme-refresh",
+   "claimed": "2026-12-21T21:57:15Z",
+   "finished": "2026-12-21T22:03:49Z",
+   "id": "readme-refresh",
+   "owner": "readme-refresh",
+   "result": "merged as febcb30. README, guides index and preview screenshot refreshed; links checked. Docs only, so no Rust checks run.",
+   "title": "Refresh the README, guides index and preview screenshot"
   }
  ]
 }
