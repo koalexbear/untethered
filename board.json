@@ -166,9 +166,9 @@
     "docs/README.md",
     "rust-client/docs/preview.png"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Refresh the README, guides index and preview screenshot",
-   "updated": "2026-12-21T21:58:36Z",
+   "updated": "2026-12-21T22:00:53Z",
    "worktree": ".claude/worktrees/readme-refresh"
   },
   "windows-build": {
