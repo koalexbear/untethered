@@ -357,6 +357,11 @@ impl App {
                         self.drafts_changed();
                     }
                     self.forget_thread_drafts(&left);
+                    // Opening another room below would save its text again.
+                    // An upgraded room isn't one you left.
+                    if self.selected == left && self.live.newest(&left) == left {
+                        self.editor = iced::widget::text_editor::Content::new();
+                    }
                     self.loaded.remove(&left);
                 }
                 if self.logged_in {

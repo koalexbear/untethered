@@ -96,6 +96,54 @@ pub(crate) mod browser {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
+    use crate::engine::{Event, RoomList, RoomSummary};
+
+    /// An app with unsent text in its open room, `!r:h`, then `rooms` joined.
+    fn typed_then(rooms: Vec<RoomSummary>) -> crate::App {
+        let (mut app, _commands) = crate::viewer::tests::room_with(vec![]);
+        app.editor = iced::widget::text_editor::Content::with_text("unsent");
+        app.record_current_draft();
+        assert!(app.drafts.contains_key("!r:h"));
+        app.engine_event(Event::Rooms(RoomList {
+            invites: Vec::new(),
+            rooms,
+            children: Default::default(),
+        }));
+        app
+    }
+
+    #[test]
+    fn leaving_the_open_room_forgets_its_unsent_text() {
+        let other = RoomSummary {
+            id: "!other:h".into(),
+            ..Default::default()
+        };
+        for (rooms, next) in [(vec![], ""), (vec![other], "!other:h")] {
+            let mut app = typed_then(rooms);
+            // As closing the window does.
+            app.record_current_draft();
+            assert_eq!(app.selected, next);
+            assert!(app.drafts.is_empty(), "{:?}", app.drafts);
+            assert!(app.editor.text().trim().is_empty());
+        }
+    }
+
+    #[test]
+    fn an_upgrade_does_not_throw_away_unsent_text() {
+        let old = RoomSummary {
+            id: "!r:h".into(),
+            successor: Some("!new:h".into()),
+            ..Default::default()
+        };
+        let new = RoomSummary {
+            id: "!new:h".into(),
+            predecessor: Some("!r:h".into()),
+            ..Default::default()
+        };
+        let app = typed_then(vec![old, new]);
+        assert_eq!(app.selected, "!new:h");
+        assert_eq!(app.drafts.get("!r:h").map(String::as_str), Some("unsent"));
+    }
 
     #[test]
     fn drafts_round_trip_independently_by_account_and_room() {
