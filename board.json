@@ -1,128 +1,5 @@
 {
- "claims": {
-  "close-window-playback": {
-   "branch": "stop-inline-on-close",
-   "claimed": "2026-12-22T14:30:55Z",
-   "notes": [
-    {
-     "at": "2026-12-01T15:36:35Z",
-     "by": "codex-account",
-     "text": "S2 on local main will touch only the account Logout command and handler in engine/mod.rs. No playback, transfer or shutdown changes."
-    },
-    {
-     "at": "2026-12-01T15:36:35Z",
-     "by": "codex-account",
-     "text": "[S2] shares rust-client/src/engine/mod.rs: Only account Logout command and handler in engine/mod.rs"
-    },
-    {
-     "at": "2026-12-03T19:14:33Z",
-     "by": "voice-chat-dock",
-     "text": "Voice chat dock: touching only room navigation and call layout handling in main.rs, separate from shutdown/media changes."
-    },
-    {
-     "at": "2026-12-03T19:14:43Z",
-     "by": "voice-chat-dock",
-     "text": "[voice-chat-dock] shares rust-client/src/main.rs: main.rs: only room navigation and call layout handling."
-    },
-    {
-     "at": "2026-12-04T10:08:59Z",
-     "by": "desktop-panic-backtraces",
-     "text": "Panic diagnostics: adding initialization only at the start of main() in main.rs, separate from shutdown/media handling."
-    },
-    {
-     "at": "2026-12-04T10:09:12Z",
-     "by": "desktop-panic-backtraces",
-     "text": "[desktop-panic-backtraces] shares rust-client/src/main.rs: main.rs: only initialize the Linux panic hook at entry to main(), separate from media shutdown."
-    },
-    {
-     "at": "2026-12-04T10:55:09Z",
-     "by": "text-room-voice",
-     "text": "I will touch main.rs only in call actions for quiet text-room voice chats; separate from player shutdown."
-    },
-    {
-     "at": "2026-12-04T10:55:20Z",
-     "by": "text-room-voice",
-     "text": "[text-room-voice] shares rust-client/src/main.rs, scripts/qa_*: main.rs only in call actions; separate from player shutdown"
-    },
-    {
-     "at": "2026-12-07T21:38:42Z",
-     "by": "text-edit-menu",
-     "text": "I need a short guard at the start of App::update in main.rs so the textbox menu handles Escape and navigation before global shortcuts. No player or window lifecycle changes."
-    },
-    {
-     "at": "2026-12-07T21:38:57Z",
-     "by": "text-edit-menu",
-     "text": "[text-edit-menu] shares rust-client/src/main.rs: main.rs: only guard application-wide key events while a textbox menu is open; independent of playback lifecycle."
-    },
-    {
-     "at": "2026-12-09T19:22:51Z",
-     "by": "direct-video-embed",
-     "text": "Adding click-to-play external video links: new message and inline fetch source only in main.rs/inline_player.rs. Will keep player lifecycle edits localized."
-    },
-    {
-     "at": "2026-12-09T19:22:54Z",
-     "by": "direct-video-embed",
-     "text": "[direct-video-embed] shares rust-client/src/inline_player.rs, rust-client/src/main.rs: main.rs and inline_player.rs: route play clicks to a bounded external video fetch; keep window lifecycle separate."
-    },
-    {
-     "at": "2026-12-19T15:53:20Z",
-     "by": "main",
-     "text": "Fixing the cross-client review findings on client-review-fixes, including late media writes after switching rooms. I will use a file handle for native Fetch, add web completion checks and touch main.rs for visibility, calls and threads. Leaving the tray work and your branch intact."
-    },
-    {
-     "at": "2026-12-19T15:53:32Z",
-     "by": "client-review-fixes",
-     "text": "[client-review-fixes] shares rust-client/src/backend/mod.rs, rust-client/src/engine/mod.rs, rust-client/src/inline_player.rs, rust-client/src/main.rs, rust-client/src/viewer.rs: main.rs visibility, calls and threads; engine/mod.rs and backend/mod.rs file handles for Fetch; viewer.rs and inline_player.rs delayed playback only. Coordinated via note; leave tray changes on original branch."
-    },
-    {
-     "at": "2026-12-19T17:28:41Z",
-     "by": "main",
-     "text": "UI review fixes will touch main.rs for layout, composer safety, draft handling and browser accessibility only. No changes to playback or tray lifecycle."
-    },
-    {
-     "at": "2026-12-19T17:29:12Z",
-     "by": "ui-review-fixes",
-     "text": "[ui-review-fixes] shares rust-client/src/main.rs: main.rs only for layout, composer safety, drafts and browser accessibility; no tray or playback edits."
-    },
-    {
-     "at": "2026-12-22T06:31:00Z",
-     "by": "review-17-fixes",
-     "text": "review-17-fixes: small edits in main.rs only at the send guard, App::open and room-list reconcile. No playback, tray or window lifecycle changes."
-    },
-    {
-     "at": "2026-12-22T06:31:02Z",
-     "by": "review-17-fixes",
-     "text": "[review-17-fixes] shares rust-client/src/main.rs: main.rs only at the send guard, App::open and room-list reconcile; no playback, tray or window lifecycle edits"
-    },
-    {
-     "at": "2026-12-22T14:30:55Z",
-     "by": "stop-inline-on-close",
-     "text": "took over the stale claim from close-window-playback"
-    },
-    {
-     "at": "2026-12-22T14:30:58Z",
-     "by": "stop-inline-on-close",
-     "text": "Taken over at the user's request. The fetch cancelling, file handle and late-result parts of 7a8d093 already landed with client-review-fixes. Only stopping the inline player on close and quit, and its tests, are redone here on stop-inline-on-close. The old branch and worktree are untouched."
-    },
-    {
-     "at": "2026-12-22T14:58:23Z",
-     "by": "stop-inline-on-close",
-     "text": "Ready on stop-inline-on-close (072816c, c59c419), not merged or pushed. 642 Rust tests, formatting, Clippy and both cross-target checks pass. qa_phase4.py fails on ce8bd1a at the new check and passes with the fix; the tray test with a call passes. Not run on Windows. Once landed, the old close-window-playback branch and worktree are superseded."
-    }
-   ],
-   "owner": "stop-inline-on-close",
-   "paths": [
-    "docs/files-and-media.md",
-    "rust-client/src/inline_player.rs",
-    "rust-client/src/tray.rs",
-    "scripts/qa_phase4.py"
-   ],
-   "status": "review",
-   "title": "Stop inline playback when the window closes or the app quits",
-   "updated": "2026-12-22T14:58:23Z",
-   "worktree": ".claude/worktrees/stop-inline-on-close"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -1617,6 +1494,15 @@
    "owner": "codex-web-docker",
    "result": "on main as 34aedbc. Closed at the user's request during a cleanup.",
    "title": "Package the browser client for Docker"
+  },
+  {
+   "branch": "stop-inline-on-close",
+   "claimed": "2026-12-22T14:30:55Z",
+   "finished": "2026-12-22T15:59:07Z",
+   "id": "close-window-playback",
+   "owner": "stop-inline-on-close",
+   "result": "merged as c59c419. Fast-forwarded main and verified origin/main on GitHub. Closing the window to the tray or quitting now stops both players, cancels a video still loading and removes its decrypted copy. 642 Rust tests, formatting, Clippy, both cross-target checks, qa_phase4.py and the tray test with a call passed. Not run on Windows. The Plasma part of qa_tray.py still looks for the icon from before the rebrand, also before this change. The superseded branch close-window-playback (7a8d093) was deleted at the user's request.",
+   "title": "Stop inline playback when the window closes or the app quits"
   }
  ]
 }
