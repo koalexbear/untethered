@@ -344,7 +344,16 @@ impl App {
             Event::SpaceState(change) => self.space_state_synced(change),
             Event::Folders(folders) => self.folders_synced(folders),
             Event::Rooms(list) => {
+                let upgraded: Vec<String> = list
+                    .rooms
+                    .iter()
+                    .filter(|r| r.successor.is_some() && self.drafts.contains_key(&r.id))
+                    .map(|r| r.id.clone())
+                    .collect();
                 let left = self.live.apply_engine(list);
+                for old in upgraded {
+                    self.carry_draft(&old);
+                }
                 crate::perf::rooms(self.live.list.len());
                 self.hide_blocked_invites();
                 self.keep_link_preview_switches();
@@ -358,8 +367,7 @@ impl App {
                     }
                     self.forget_thread_drafts(&left);
                     // Opening another room below would save its text again.
-                    // An upgraded room isn't one you left.
-                    if self.selected == left && self.live.newest(&left) == left {
+                    if self.selected == left {
                         self.editor = iced::widget::text_editor::Content::new();
                     }
                     self.loaded.remove(&left);

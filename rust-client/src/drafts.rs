@@ -128,8 +128,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn an_upgrade_does_not_throw_away_unsent_text() {
+    /// `!r:h` and the room that replaced it, `!new:h`.
+    fn upgrade() -> [RoomSummary; 2] {
         let old = RoomSummary {
             id: "!r:h".into(),
             successor: Some("!new:h".into()),
@@ -140,9 +140,46 @@ mod tests {
             predecessor: Some("!r:h".into()),
             ..Default::default()
         };
-        let app = typed_then(vec![old, new]);
+        [old, new]
+    }
+
+    #[test]
+    fn an_upgraded_rooms_unsent_text_goes_on_in_the_new_room() {
+        let app = typed_then(upgrade().into());
         assert_eq!(app.selected, "!new:h");
-        assert_eq!(app.drafts.get("!r:h").map(String::as_str), Some("unsent"));
+        assert_eq!(app.editor.text().trim_end(), "unsent");
+        let drafts = app.drafts.iter().map(|(k, v)| (k.as_str(), v.trim_end()));
+        assert_eq!(drafts.collect::<Vec<_>>(), [("!new:h", "unsent")]);
+        // Until the new room is joined, it waits in the old one.
+        let [old, _] = upgrade();
+        let app = typed_then(vec![old]);
+        assert_eq!(app.selected, "!r:h");
+        assert_eq!(app.editor.text().trim_end(), "unsent");
+    }
+
+    #[test]
+    fn text_stranded_by_an_earlier_upgrade_joins_the_new_rooms() {
+        let [_, new] = upgrade();
+        let mut app = typed_then(vec![new]);
+        assert!(app.drafts.is_empty(), "left, whatever the new room claims");
+        assert!(app.selected == "!new:h" && app.editor.text().trim().is_empty());
+        // The upgrade came while the app was closed: nothing leaves the list.
+        app.editor = iced::widget::text_editor::Content::with_text("here");
+        app.record_current_draft();
+        app.drafts.insert("!r:h".into(), "stranded".into());
+        for _ in 0..2 {
+            app.engine_event(Event::Rooms(RoomList {
+                invites: Vec::new(),
+                rooms: upgrade().into(),
+                children: Default::default(),
+            }));
+            let text = app.editor.text();
+            assert_eq!(
+                text.split_whitespace().collect::<Vec<_>>(),
+                ["here", "stranded"]
+            );
+            assert_eq!(app.drafts.keys().collect::<Vec<_>>(), ["!new:h"]);
+        }
     }
 
     #[test]
@@ -180,6 +217,26 @@ impl crate::App {
         {
             self.drafts_changed();
         }
+    }
+
+    /// Text left in `old`, a joined room that was upgraded, goes on in the
+    /// room that replaced it, below any text already there.
+    pub(crate) fn carry_draft(&mut self, old: &str) {
+        let new = self.live.newest(old).to_owned();
+        if new == old {
+            return;
+        }
+        let Some(mut text) = self.drafts.remove(old) else {
+            return;
+        };
+        if let Some(there) = self.drafts.get(&new) {
+            text = format!("{there}\n{text}");
+        }
+        if self.selected == new {
+            self.editor = iced::widget::text_editor::Content::with_text(&text);
+        }
+        self.drafts.insert(new, text);
+        self.drafts_changed();
     }
 
     pub(crate) fn drafts_changed(&mut self) {
