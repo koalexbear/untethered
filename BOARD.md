@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| release-run-script | Run the client from source in release mode | release-run-script | `release-run-script` | working | 2026-12-22T16:07:28Z | `docs/getting-started.md`, `scripts/rust-client.sh` |
 
 ## Done
 

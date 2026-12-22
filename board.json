@@ -1,5 +1,20 @@
 {
- "claims": {},
+ "claims": {
+  "release-run-script": {
+   "branch": "release-run-script",
+   "claimed": "2026-12-22T16:07:28Z",
+   "notes": [],
+   "owner": "release-run-script",
+   "paths": [
+    "docs/getting-started.md",
+    "scripts/rust-client.sh"
+   ],
+   "status": "working",
+   "title": "Run the client from source in release mode",
+   "updated": "2026-12-22T16:07:28Z",
+   "worktree": ".claude/worktrees/release-run-script"
+  }
+ },
  "done": [
   {
    "branch": "main",
