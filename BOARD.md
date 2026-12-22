@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| close-window-playback | Stop inline playback when the window closes or the app quits | stop-inline-on-close | `stop-inline-on-close` | working | 2026-12-22T14:34:30Z | `docs/files-and-media.md`, `rust-client/src/inline_player.rs`, `rust-client/src/tray.rs`, `scripts/qa_phase4.py` |
+| close-window-playback | Stop inline playback when the window closes or the app quits | stop-inline-on-close | `stop-inline-on-close` | review | 2026-12-22T14:58:21Z | `docs/files-and-media.md`, `rust-client/src/inline_player.rs`, `rust-client/src/tray.rs`, `scripts/qa_phase4.py` |
 
 ## Done
 
