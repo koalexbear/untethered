@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| release-run-script | Run the client from source in release mode | release-run-script | `release-run-script` | working | 2026-12-22T16:07:28Z | `docs/getting-started.md`, `scripts/rust-client.sh` |
+Nothing claimed.
 
 ## Done
 
+- 2026-12-22 **release-run-script** Run the client from source in release mode (release-run-script): merged as 55f7061 and pushed. scripts/rust-client.sh builds and starts the release version, with both helper programs beside it. Started the script itself in a private KWin; the live call test with Entire system sound (run_element.sh --element-video --dm-window) passed on that release build. No Rust code changed. scripts/rust-client.ps1 still runs a debug build.
 - 2026-12-22 **close-window-playback** Stop inline playback when the window closes or the app quits (stop-inline-on-close): merged as c59c419. Fast-forwarded main and verified origin/main on GitHub. Closing the window to the tray or quitting now stops both players, cancels a video still loading and removes its decrypted copy. 642 Rust tests, formatting, Clippy, both cross-target checks, qa_phase4.py and the tray test with a call passed. Not run on Windows. The Plasma part of qa_tray.py still looks for the icon from before the rebrand, also before this change. The superseded branch close-window-playback (7a8d093) was deleted at the user's request.
 - 2026-12-22 **browser-docker** Package the browser client for Docker (codex-web-docker): on main as 34aedbc. Closed at the user's request during a cleanup.
 - 2026-12-22 **windows-build** Build Yapwing for Windows in GitHub Actions (Codex): merged as c17f3fd (PR 12). Its latest run on main, for ce8bd1a, passed. Closed at the user's request during a cleanup.
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-04 **AND-16** Android consent-based screen sharing and stream viewing (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-15** Android group calls, quiet room voice and participants (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-14** Android encrypted MatrixRTC calls and native media (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
-- 2026-12-04 **AND-13** Android image packs, stickers and community appearance (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
