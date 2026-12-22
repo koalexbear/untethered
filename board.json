@@ -143,21 +143,6 @@
    "updated": "2026-12-01T10:07:36Z",
    "worktree": ".opencode/worktrees/close-window-playback"
   },
-  "local-call-participants": {
-   "branch": "codex/local-call-participants",
-   "claimed": "2026-12-20T13:01:30Z",
-   "notes": [],
-   "owner": "Codex",
-   "paths": [
-    "docs/local-control.md",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/local_control.rs"
-   ],
-   "status": "review",
-   "title": "Expose active call participant names in local control",
-   "updated": "2026-12-20T13:39:14Z",
-   "worktree": "../../../../tmp/yapwing-local-call-participants"
-  },
   "windows-build": {
    "branch": "codex/windows-build",
    "claimed": "2026-12-20T14:57:00Z",
@@ -1640,6 +1625,15 @@
    "owner": "codex",
    "result": "merged as d308f66 (PR 9). Its latest run on main, for ce8bd1a, passed. Closed at the user's request during a cleanup.",
    "title": "Build the Arch Linux package in GitHub Actions"
+  },
+  {
+   "branch": "codex/local-call-participants",
+   "claimed": "2026-12-20T13:01:30Z",
+   "finished": "2026-12-22T14:29:55Z",
+   "id": "local-call-participants",
+   "owner": "Codex",
+   "result": "merged as 0b4fe51 (PR 10). Closed at the user's request during a cleanup.",
+   "title": "Expose active call participant names in local control"
   }
  ]
 }
