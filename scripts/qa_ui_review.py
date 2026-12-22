@@ -29,9 +29,12 @@ from qa_media_previews import homeserver, interop
 
 
 # Browser sign-in only has to be offered: nothing here follows its link.
-SSO = """cas_config:
+# Discover needs rooms in the directory, which Synapse keeps closed by default.
+CONFIG = """cas_config:
   enabled: true
   server_url: "http://127.0.0.1:9/cas"
+room_list_publication_rules:
+  - action: allow
 """
 
 
@@ -175,7 +178,7 @@ def new_space(hs, headers, user):
 
     def room(name, **more):
         return http("POST", client + "/createRoom", headers=owner, json={
-            "name": name, "preset": "public_chat", **more}).json()["room_id"]
+            "name": name, "preset": "public_chat", "visibility": "public", **more}).json()["room_id"]
 
     space, channel = room("Trails", creation_content={"type": "m.space"}), room("workshop")
     http("PUT", f"{client}/rooms/{quote(space, safe='')}/state/m.space.child/{quote(channel, safe='')}",
@@ -226,6 +229,18 @@ def narrow_window(page, shot, hs, fixture, headers, endpoint, post):
         assert not at("channels"), "the sidebar is hidden"
         tap("Rooms", "rooms", y=(0, 50))
         wait_for("the rooms list", lambda: at("back", y=(0, 50)) and at("channels"), 12)
+    # And Discover, which has the kinds to list on its page.
+    def a_room():  # Either may be the one above the fold.
+        return at("lantern") or at("workshop")
+
+    page.mouse.click(36, 310)
+    page.mouse.move(230, 835)
+    wait_for("Discover", lambda: at("discover", y=(0, 50)) and at("everything") and a_room(), 20)
+    shot("discover")
+    tap("Spaces", "spaces", y=(50, 110))
+    wait_for("only spaces", lambda: at("trails") and not a_room(), 20)
+    tap("Back to rooms", "back", y=(0, 50))
+    wait_for("the rooms list", lambda: at("conversation", y=(0, 50)) and at("channels"), 12)
     tap("the room", "media", x=(80, 390), y=(150, 360))
     wait_for("the chat", lambda: at("rooms", y=(0, 50)), 20)
 
@@ -250,9 +265,21 @@ def narrow_window(page, shot, hs, fixture, headers, endpoint, post):
     wait_for("the pinned message", lambda: at("lighthouse", y=(90, 760)) and at("filler", y=(90, 760)), 20)
     shot("jumped")
 
+    # An upgrade opens the new room, with what was typed in the old one.
+    page.mouse.click(150, 792)
+    page.keyboard.type("Halfway")
+    wait_for("the typed text", lambda: at("halfway", y=(760, 844)), 12)
+    new = http("POST", endpoint + "/upgrade", headers=headers, json={"new_version": "12"}).json()["replacement_room"]
+    http("PUT", f"{hs}/_matrix/client/v3/rooms/{quote(new, safe='')}/state/m.room.name/", headers=headers,
+         json={"name": "harbour"})
+    wait_for("the new room with the text", lambda: at("harbour", y=(0, 50)) and at("halfway", y=(760, 844)), 30)
+    shot("upgraded")
+    saved = page.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('untethered:drafts')))")
+    assert new in saved and fixture["room"] not in saved, saved
+
 
 def check(tmp, stack, dist, shots):
-    synapse, hs = homeserver(tmp, SSO)
+    synapse, hs = homeserver(tmp, CONFIG)
     stack.callback(synapse.wait, timeout=20)
     stack.callback(synapse.terminate)
     fixture, headers = interop().seed(tmp, hs, encrypted=False)
@@ -346,7 +373,7 @@ def check(tmp, stack, dist, shots):
     narrow_window(page, shot, hs, fixture, headers, endpoint, post)
     assert not errors, errors
     print("PASS: accessible sign-in, room, send, thread draft, live updates, device request and way "
-          "back; toolbar; 390px navigation, preview, mentions, invite, panels and jump")
+          "back; toolbar; 390px navigation, preview, mentions, invite, Discover, panels and jump; room upgrade")
 
 
 if __name__ == "__main__":

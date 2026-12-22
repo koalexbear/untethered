@@ -210,6 +210,59 @@ async fn narrow_windows_give_mentions_and_invites_the_sidebars_place() {
     }
 }
 
+#[tokio::test]
+async fn a_narrow_window_gives_discover_the_sidebars_place() {
+    let mut renderer = renderer().await;
+    let (mut app, _commands) = room_with(vec![]);
+    app.window_size = Size::new(390., HEIGHT);
+    let _ = app.update(Msg::ShowRooms(true));
+    let _ = app.update(Msg::Explore(crate::explore::Input::Open));
+    let listed = |id: &str, topic: &str| crate::engine::explore::PublicRoom {
+        room_id: id.into(),
+        alias: None,
+        name: Some(id.into()),
+        topic: Some(topic.into()),
+        avatar: None,
+        members: 2,
+        space: false,
+        voice: false,
+        join: crate::engine::JoinRule::Open,
+        via: Vec::new(),
+    };
+    const TOPIC: &str = "Planning the walk along the river on Saturday, rain or shine.";
+    app.explore.page.as_mut().unwrap().rooms = vec![listed("!a:h", TOPIC), listed("!b:h", "B")];
+    let has = |texts: &[String], wanted: &str| texts.iter().any(|t| t == wanted);
+    let page = texts(&app, &mut renderer);
+    for wanted in ["Back to rooms", "Discover", "Everything", "Spaces", "Rooms"] {
+        assert_eq!(page.iter().filter(|t| *t == wanted).count(), 1, "{wanted}");
+    }
+    let mut width = Width(TOPIC, None);
+    let ((), cache) = shown(&app, Cache::new(), &mut renderer, |ui, renderer| {
+        ui.operate(renderer, &mut width);
+        let mut focus = operation::focusable::focus::<()>(crate::explore::SEARCH.into());
+        ui.operate(renderer, &mut focus);
+    });
+    assert!(width.1.unwrap() > 200., "one card in a row: {:?}", width.1);
+    // A wider window brings the sidebar, and the search box keeps its keys.
+    app.window_size = Size::new(960., HEIGHT);
+    let (focused, _) = shown(&app, cache, &mut renderer, |ui, renderer| {
+        let mut focus = operation::focusable::is_focused(crate::explore::SEARCH.into());
+        ui.operate(renderer, &mut operation::black_box(&mut focus));
+        matches!(focus.finish(), operation::Outcome::Some(true))
+    });
+    assert!(focused);
+    let page = texts(&app, &mut renderer);
+    assert!(has(&page, "Discover") && !has(&page, "Back to rooms"));
+    // Closing it goes back to the rooms list only where that has the window.
+    app.show_rooms = false;
+    let _ = app.update(Msg::Explore(crate::explore::Input::Close));
+    assert!(!app.show_rooms && app.explore.page.is_none());
+    app.window_size = Size::new(390., HEIGHT);
+    let _ = app.update(Msg::Explore(crate::explore::Input::Open));
+    let _ = app.update(Msg::Explore(crate::explore::Input::Close));
+    assert!(has(&texts(&app, &mut renderer), "Back to conversation"));
+}
+
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn call_controls_stay_on_screen_when_a_panel_hides_the_sidebar() {

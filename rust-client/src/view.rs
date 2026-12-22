@@ -1829,7 +1829,7 @@ impl App {
     }
 
     /// Whether the window is too narrow for the sidebar beside any page.
-    fn no_sidebar(&self) -> bool {
+    pub(crate) fn no_sidebar(&self) -> bool {
         self.window_size.width < NO_SIDEBAR
     }
 
@@ -1993,9 +1993,8 @@ impl App {
                 Some(preview) => self.preview_card(preview),
                 None => self.explore_page(page),
             };
-            return row![rail, self.explore_side(page), main]
-                .height(Fill)
-                .into();
+            let side = self.explore_side(page);
+            return beside_navigation(self.no_sidebar(), rail.into(), side, main);
         }
         let section_name = match &self.section {
             Section::All => "All Rooms",

@@ -17,13 +17,16 @@ use iced::{
     Alignment::Center,
     Border, Color, Fill, Length, Padding,
     widget::{
-        Column, Space, button, column, container, grid, row, scrollable, text, text_input, tooltip,
+        Button, Column, Row, Space, button, column, container, grid, row, scrollable, text,
+        text_input, tooltip,
     },
 };
 
 /// The widest a card gets before the grid adds a column.
 const CARD_WIDTH: f32 = 340.;
 const CARD_HEIGHT: f32 = 196.;
+/// Below this window width two cards side by side get too narrow to read.
+const ONE_CARD: f32 = 560.;
 /// Characters of a topic a card shows.
 const TOPIC: usize = 110;
 
@@ -40,6 +43,58 @@ fn clipped(topic: &str) -> String {
     format!("{}…", cut.trim_end())
 }
 
+/// What to list: everything, spaces or rooms.
+fn kinds<'a>(page: &Page) -> [Button<'a, Msg>; 3] {
+    [
+        (Kind::All, Icon::Compass, "Everything"),
+        (Kind::Spaces, Icon::Members, "Spaces"),
+        (Kind::Rooms, Icon::Hash, "Rooms"),
+    ]
+    .map(|(kind, glyph, label)| {
+        let active = page.kind == kind;
+        let color = if active {
+            pal().text_strong
+        } else {
+            pal().text_muted
+        };
+        button(
+            row![icon(glyph, 20., color), text(label).size(16)]
+                .spacing(8)
+                .align_y(Center),
+        )
+        .padding([8, 10])
+        .style(nav(active))
+        .on_press(Msg::Explore(Input::Kind(kind)))
+    })
+}
+
+/// The Discover sidebar's part in a window too narrow for it.
+fn narrow_head<'a>(page: &Page) -> El<'a> {
+    let head = row![
+        button(text("Back to rooms").size(14).font(BOLD))
+            .padding([6, 8])
+            .style(nav(false))
+            .on_press(Msg::Explore(Input::Close)),
+        text("Discover")
+            .font(BOLD)
+            .size(16)
+            .color(pal().text_strong),
+    ]
+    .spacing(8)
+    .align_y(Center);
+    column![
+        container(head).padding([0, 16]).center_y(48).width(Fill),
+        line_rule(pal().divider_header),
+        container(
+            Row::with_children(kinds(page).map(Into::into))
+                .spacing(4)
+                .wrap()
+        )
+        .padding([8, 16]),
+    ]
+    .into()
+}
+
 impl App {
     /// The sidebar while Explore is open, in place of the channel list.
     pub(super) fn explore_side<'a>(&'a self, page: &'a Page) -> El<'a> {
@@ -52,36 +107,9 @@ impl App {
         .padding([0, 16])
         .center_y(48)
         .width(Fill);
-        let mut kinds = Column::new().spacing(2).padding([8, 8]);
-        for (kind, glyph, label) in [
-            (Kind::All, Icon::Compass, "Everything"),
-            (Kind::Spaces, Icon::Members, "Spaces"),
-            (Kind::Rooms, Icon::Hash, "Rooms"),
-        ] {
-            let active = page.kind == kind;
-            kinds = kinds.push(
-                button(
-                    row![
-                        icon(
-                            glyph,
-                            20.,
-                            if active {
-                                pal().text_strong
-                            } else {
-                                pal().text_muted
-                            }
-                        ),
-                        text(label).size(16)
-                    ]
-                    .spacing(8)
-                    .align_y(Center),
-                )
-                .width(Fill)
-                .padding([8, 10])
-                .style(nav(active))
-                .on_press(Msg::Explore(Input::Kind(kind))),
-            );
-        }
+        let kinds = Column::with_children(kinds(page).map(|kind| kind.width(Fill).into()))
+            .spacing(2)
+            .padding([8, 8]);
         let sidebar = column![
             head,
             line_rule(pal().divider_header),
@@ -132,8 +160,8 @@ impl App {
             .on_input(|q| Msg::Explore(Input::Query(q)));
         let banner = container(
             column![
-                text(title).size(26).font(BOLD).color(Color::WHITE),
-                text(subtitle).size(15).color(pal().hero_text),
+                text(title).size(26).font(BOLD).color(Color::WHITE).center(),
+                text(subtitle).size(15).color(pal().hero_text).center(),
                 container(search).max_width(560).padding(Padding {
                     top: 8.,
                     ..Padding::ZERO
@@ -192,12 +220,12 @@ impl App {
             }));
         } else {
             let cards = page.rooms.iter().map(|r| self.explore_card(r));
-            body = body.push(
-                grid(cards)
-                    .fluid(CARD_WIDTH)
-                    .spacing(16)
-                    .height(Length::Shrink),
-            );
+            let cards = grid(cards).spacing(16).height(Length::Shrink);
+            body = body.push(if self.window_size.width < ONE_CARD {
+                cards.columns(1)
+            } else {
+                cards.fluid(CARD_WIDTH)
+            });
         }
         if page.failed {
             body = body.push(
@@ -225,13 +253,20 @@ impl App {
             body = body.push(text("Searching…").size(13).color(pal().text_secondary));
         }
         let content = column![banner, body].spacing(24).padding([24, 24]);
-        container(
+        // The head leaves its slot, so the page keeps its place and focus.
+        let head = if self.no_sidebar() {
+            narrow_head(page)
+        } else {
+            Space::new().into()
+        };
+        container(column![
+            head,
             scrollable(content)
                 .direction(thin_scrollbar())
                 .style(scroll_style(None))
                 .height(Fill)
                 .width(Fill),
-        )
+        ])
         .width(Fill)
         .height(Fill)
         .style(|_| surface(pal().bg_primary, 0.))

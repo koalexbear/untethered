@@ -138,7 +138,13 @@ impl App {
                 return operation::focus(SEARCH);
             }
             Input::Close if self.room_preview.is_some() => self.room_preview = None,
-            Input::Close => self.explore.page = None,
+            Input::Close => {
+                self.explore.page = None;
+                // The compass that opens it is beside the rooms list.
+                if self.no_sidebar() {
+                    self.show_rooms = true;
+                }
+            }
             Input::Query(query) => {
                 let Some(page) = &mut self.explore.page else {
                     return Task::none();
