@@ -1,37 +1,5 @@
 {
  "claims": {
-  "browser-docker": {
-   "branch": "codex/browser-docker",
-   "claimed": "2026-12-04T16:59:26Z",
-   "notes": [
-    {
-     "at": "2026-12-04T17:25:36Z",
-     "by": "codex-web-docker",
-     "text": "Local commit bb131543. Built untethered-web:demo and verified HTML, WASM MIME type, workers and sign-in callback over HTTP."
-    },
-    {
-     "at": "2026-12-19T17:29:12Z",
-     "by": "ui-review-fixes",
-     "text": "[ui-review-fixes] shares docs/getting-started.md: main.rs only for layout, composer safety, drafts and browser accessibility; no tray or playback edits."
-    },
-    {
-     "at": "2026-12-22T06:34:15Z",
-     "by": "review-17-fixes",
-     "text": "review-17-fixes: one paragraph in docs/getting-started.md under Browser (keyboard view shortcut). Nothing in the Docker section."
-    }
-   ],
-   "owner": "codex-web-docker",
-   "paths": [
-    ".dockerignore",
-    "Dockerfile",
-    "docs/getting-started.md",
-    "packaging/web/nginx.conf"
-   ],
-   "status": "review",
-   "title": "Package the browser client for Docker",
-   "updated": "2026-12-04T17:25:36Z",
-   "worktree": "../../untethered/.dev/browser-docker-worktree"
-  },
   "close-window-playback": {
    "branch": "close-window-playback",
    "claimed": "2026-12-01T10:00:59Z",
@@ -1629,6 +1597,15 @@
    "owner": "Codex",
    "result": "merged as c17f3fd (PR 12). Its latest run on main, for ce8bd1a, passed. Closed at the user's request during a cleanup.",
    "title": "Build Yapwing for Windows in GitHub Actions"
+  },
+  {
+   "branch": "codex/browser-docker",
+   "claimed": "2026-12-04T16:59:26Z",
+   "finished": "2026-12-22T14:30:00Z",
+   "id": "browser-docker",
+   "owner": "codex-web-docker",
+   "result": "on main as 34aedbc. Closed at the user's request during a cleanup.",
+   "title": "Package the browser client for Docker"
   }
  ]
 }
