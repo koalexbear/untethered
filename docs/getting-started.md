@@ -10,17 +10,20 @@ On x86-64 Linux, install a current Rust toolchain, Clang, CMake, Protobuf and th
 bash scripts/rust-client.sh
 ```
 
-The launcher tries wgpu first and falls back to tiny-skia. To compare
-renderers with the default development profile, close the client between runs
-and test scrolling and typing in the same room with the same amount of history.
+The launcher builds in release mode, three jobs at a time, so the first launch
+takes a while. Set `UNTETHERED_BUILD_JOBS` to use more. It tries wgpu first and
+falls back to tiny-skia. To compare renderers with the default development
+profile, close the client between runs and test scrolling and typing in the same
+room with the same amount of history.
 
 ```sh
 ICED_BACKEND=tiny-skia bash scripts/rust-client.sh
 ICED_BACKEND=wgpu bash scripts/rust-client.sh
 ```
 
-In Code OSS, **Ctrl+Shift+B** builds the Rust binary; **Terminal → Run Task →
-untethered: Run** launches the desktop app.
+In Code OSS, **Ctrl+Shift+B** makes a debug build, which is quicker to redo after
+an edit; **Terminal → Run Task → untethered: Run** starts the app with the
+launcher.
 
 ## Windows
 
