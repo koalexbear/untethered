@@ -26,6 +26,11 @@
      "at": "2026-12-19T17:29:12Z",
      "by": "ui-review-fixes",
      "text": "[ui-review-fixes] shares docs/getting-started.md: main.rs only for layout, composer safety, drafts and browser accessibility; no tray or playback edits."
+    },
+    {
+     "at": "2026-12-22T06:34:15Z",
+     "by": "review-17-fixes",
+     "text": "review-17-fixes: one paragraph in docs/getting-started.md under Browser (keyboard view shortcut). Nothing in the Docker section."
     }
    ],
    "owner": "codex-web-docker",
