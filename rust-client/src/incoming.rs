@@ -728,6 +728,22 @@ mod tests {
         assert_eq!(shown.name, "caller");
     }
     #[test]
+    fn a_ring_stops_read_receipts_but_not_a_message_you_are_writing() {
+        let (mut a, _commands) = app(&[ROOM]);
+        a.logged_in = true;
+        a.selected = ROOM.into();
+        presented(&mut a, |_| {});
+        assert!(a.inbox.ringing.is_some());
+        assert!(!a.conversation_visible() && a.room_editor_visible() && a.chat_reachable());
+        a.editor = iced::widget::text_editor::Content::with_text("on my way");
+        let _ = a.update(crate::Msg::Send);
+        assert!(
+            a.pending
+                .values()
+                .any(|p| matches!(p, crate::Request::Send(room, ..) if room == ROOM))
+        );
+    }
+    #[test]
     fn one_notification_per_ring_only_unfocused_and_outside_dnd_closed_with_the_ring() {
         let (mut a, _commands) = app(&[ROOM]);
         // A notification's receiver lives in its task: keep them all.

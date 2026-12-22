@@ -1116,8 +1116,23 @@ impl App {
         }
     }
 
-    fn open(&mut self, id: String) {
+    /// Bring the open room's timeline up: close the rooms list and, in a
+    /// window with room for only one of them, the panel in its place.
+    pub(crate) fn show_timeline(&mut self) {
         self.show_rooms = false;
+        if self.window_size.width < view::ONE_PANEL {
+            if self.people {
+                self.people = false;
+                self.reset_directory();
+            }
+            if self.discussions.panel.is_some() {
+                self.discussion(view::discussions::Action::Close);
+            }
+        }
+    }
+
+    fn open(&mut self, id: String) {
+        self.show_timeline();
         // A room replaced in an upgrade opens as its newest room (upgrades.rs).
         let id = self.rooms().newest(&id).to_owned();
         if self.selected == id {
@@ -1207,7 +1222,10 @@ impl App {
                 .or_else(|| self.visible().next())
                 .map(|(id, _)| id.clone())
                 .unwrap_or_default();
+            // Not a choice of room: the rooms list stays if you're in it.
+            let browsing = self.show_rooms;
             self.open(first);
+            self.show_rooms = browsing;
         }
         // A space's channels this account hasn't joined (explore.rs).
         self.ask_space_rooms();
@@ -1345,6 +1363,7 @@ impl App {
                     | engine::Event::Status(_)
                     | engine::Event::Connection(_)
                     | engine::Event::LoginOptions { .. }
+                    | engine::Event::Verification(_)
             ) | Msg::Open(_)
                 | Msg::Section(_)
                 | Msg::Account
@@ -1364,7 +1383,13 @@ impl App {
         );
         #[cfg(any(target_os = "linux", windows))]
         let was_open = self.window_open();
-        let task = self.handle_message(msg);
+        let one_panel = self.single_panel();
+        let mut task = self.handle_message(msg);
+        if !one_panel && self.single_panel() {
+            // The panel now covers the composer, which mustn't hear its keys.
+            use iced::advanced::widget::{operate, operation::focusable};
+            task = operate(focusable::unfocus()).chain(task);
+        }
         #[cfg(any(target_os = "linux", windows))]
         self.discard_hidden_recording(was_open && !self.window_open());
         #[cfg(target_arch = "wasm32")]
@@ -1402,7 +1427,7 @@ impl App {
                 return Task::none();
             }
             Msg::Draft(_) | Msg::Send if !self.room_editor_visible() => return Task::none(),
-            Msg::Send if !self.chat_uncovered() => return Task::none(),
+            Msg::Send if !self.chat_reachable() => return Task::none(),
             _ => {}
         }
         // These window-wide bindings also hear keys captured by a widget.

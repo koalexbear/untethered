@@ -119,6 +119,7 @@ impl App {
     }
 
     fn show(&mut self, link: RoomLink, state: PreviewState) {
+        self.show_rooms = false;
         self.close_mentions();
         self.account = false;
         self.invite_open = None;

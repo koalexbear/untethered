@@ -24,6 +24,8 @@ mod incoming;
 mod invites;
 mod joining;
 mod jump;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod layout_tests;
 mod link_preview;
 #[cfg(any(target_os = "linux", windows))]
 mod players;
@@ -79,7 +81,7 @@ use iced::{
     Alignment::Center,
     Border, Color, Element, Fill, Font, Length, Padding, Theme, border, font, keyboard,
     widget::{
-        Column, Row, Space, button, column, container, image, mouse_area, opaque, row, rule,
+        Column, Row, Space, Stack, button, column, container, image, mouse_area, opaque, row, rule,
         scrollable, stack, text, text_editor, text_input, tooltip,
     },
 };
@@ -88,6 +90,11 @@ use icons::{Icon, icon, icon_button, with_tip};
 // Dark's colours by their old names, the same in every theme: the media
 // viewer (view/viewer.rs) is dark in every theme, and view/sdk_account.rs
 // (J5's) hasn't moved to the palette yet.
+/// Below this width a side panel takes the timeline's place.
+pub(crate) const ONE_PANEL: f32 = 700.;
+/// Below this width the rail and sidebar take the chat's place.
+const NO_SIDEBAR: f32 = 730.;
+
 const BLURPLE: Color = DARK.accent;
 const CHANNEL: Color = DARK.text_muted;
 const CHAT: Color = DARK.bg_primary;
@@ -142,6 +149,16 @@ fn pill(height: f32) -> El<'static> {
             ..Default::default()
         })
         .into()
+}
+/// `main` beside the rail and sidebar. Hidden ones leave their slots, so
+/// `main` keeps its widgets' state (iced keeps state by position).
+fn beside_navigation<'a>(hidden: bool, rail: El<'a>, side: El<'a>, main: El<'a>) -> El<'a> {
+    let (rail, side) = if hidden {
+        (Space::new().into(), Space::new().into())
+    } else {
+        (rail, side)
+    };
+    row![rail, side, main].height(Fill).into()
 }
 fn thin_scrollbar() -> scrollable::Direction {
     scrollable::Direction::Vertical(
@@ -1798,13 +1815,13 @@ impl App {
             .into()
     }
     pub(crate) fn single_panel(&self) -> bool {
-        self.window_size.width < 700.
+        self.window_size.width < ONE_PANEL
             && self.search.is_none()
             && (self.people || self.discussions.panel.is_some())
     }
 
     pub(crate) fn hide_navigation(&self) -> bool {
-        self.window_size.width < 730.
+        self.window_size.width < NO_SIDEBAR
             || self.window_size.width < 1020. && (self.people || self.discussions.panel.is_some())
     }
 
@@ -2196,9 +2213,12 @@ impl App {
             .into();
         }
         if let Some(preview) = &self.room_preview {
-            return row![rail, side, self.preview_card(preview)]
-                .height(Fill)
-                .into();
+            return beside_navigation(
+                self.window_size.width < NO_SIDEBAR,
+                rail.into(),
+                side.into(),
+                self.preview_card(preview),
+            );
         }
         if let Some(invite) = self.invite_open.as_deref().and_then(|id| self.invite(id)) {
             return row![rail, side, self.invite_card(invite)]
@@ -2751,17 +2771,14 @@ impl App {
             .center(Fill)
             .into()
         };
-        let show_panel = self.search.is_none() || self.window_size.width >= 700.;
-        let mut middle = Row::new().height(Fill);
-        if !self.single_panel() || room.is_none() {
-            middle = middle.push(body);
-        }
-        if let Some(panel) =
+        let show_panel = self.search.is_none() || self.window_size.width >= ONE_PANEL;
+        let mut panel: Option<El> = None;
+        if let Some(thread) =
             discussions::view(self).filter(|_| show_panel && room.is_some() && !self.people)
         {
-            middle = middle.push(panel);
+            panel = Some(thread);
         } else if show_panel && self.people && self.logged_in && room.is_some() {
-            middle = middle.push(room_people::view(self));
+            panel = Some(room_people::view(self));
         } else if show_panel
             && self.people
             && let Some(r) = room
@@ -2781,27 +2798,49 @@ impl App {
                 let n = r.display(sender);
                 list = list.push(member_row(n, self.user_picture(r, sender), None, None));
             }
-            middle = middle.push(
+            panel = Some(
                 container(
                     scrollable(list)
                         .direction(thin_scrollbar())
                         .style(scroll_style(None)),
                 )
-                .width(240)
+                .width(if self.single_panel() {
+                    Fill
+                } else {
+                    Length::Fixed(240.)
+                })
                 .height(Fill)
-                .style(|_| surface(pal().bg_secondary, 0.)),
+                .style(|_| surface(pal().bg_secondary, 0.))
+                .into(),
             );
         }
-        chat = chat.push(middle);
+        // Where only one fits, the panel lies over the timeline, which stays
+        // mounted below it with its place.
+        let (over, beside) = if self.single_panel() {
+            (panel, None)
+        } else {
+            (None, panel)
+        };
+        let body = Stack::new()
+            .push(body)
+            .extend(over.map(opaque))
+            .width(Fill)
+            .height(Fill);
+        chat = chat.push(Row::new().push(body).extend(beside).height(Fill));
+        // The sidebar's call controls, while it's hidden.
+        #[cfg(target_os = "linux")]
+        if hide_nav && let Some(dock) = self.call_dock_compact() {
+            chat = chat.push(container(dock).padding(Padding {
+                left: 16.,
+                bottom: 12.,
+                ..Padding::ZERO
+            }));
+        }
         let main = container(chat)
             .height(Fill)
             .width(Fill)
             .style(|_| surface(pal().bg_primary, 0.));
-        if hide_nav {
-            main.into()
-        } else {
-            row![rail, side, main].height(Fill).into()
-        }
+        beside_navigation(hide_nav, rail.into(), side.into(), main.into())
     }
     /// Room feedback, including send failures, in both full and docked chat.
     fn chat_status(&self) -> Option<El<'_>> {

@@ -245,7 +245,7 @@ pub(crate) mod tests {
     /// A voice room's call with its stage open, and the backend's end of
     /// the command channel, which holds the call's controls: dropping it
     /// would end the call.
-    fn in_call() -> (App, async_channel::Receiver<crate::backend::Command>) {
+    pub(crate) fn in_call() -> (App, async_channel::Receiver<crate::backend::Command>) {
         let (commands, backend) = async_channel::bounded(8);
         let mut app = App::new(commands);
         app.logged_in = true;

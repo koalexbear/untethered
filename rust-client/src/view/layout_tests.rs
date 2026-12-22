@@ -1,0 +1,186 @@
+//! What the window keeps as its panels, sidebar and call controls come and
+//! go, checked on the real view.
+use super::*;
+use crate::viewer::tests::{picture, room_with};
+use iced::advanced::{
+    renderer::Headless,
+    widget::{
+        Id, Operation,
+        operation::{self, Scrollable, scrollable::AbsoluteOffset},
+    },
+};
+use iced::{Rectangle, Size, Vector};
+use iced_runtime::{UserInterface, user_interface::Cache};
+
+const HEIGHT: f32 = 700.;
+
+async fn renderer() -> iced::Renderer {
+    iced::Renderer::new(Default::default(), 16.into(), Some("tiny-skia"))
+        .await
+        .unwrap()
+}
+
+/// How far each scrollable is from its anchor.
+struct Offset {
+    timeline: Id,
+    found: Option<f32>,
+}
+
+impl Operation for Offset {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+    fn scrollable(
+        &mut self,
+        id: Option<&Id>,
+        bounds: Rectangle,
+        content: Rectangle,
+        translation: Vector,
+        _: &mut dyn Scrollable,
+    ) {
+        if id == Some(&self.timeline) {
+            self.found = Some(content.height - bounds.height - translation.y);
+        }
+    }
+}
+
+/// Which texts the view holds.
+#[derive(Default)]
+struct Texts(Vec<String>);
+
+impl Operation for Texts {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+    fn text(&mut self, _: Option<&Id>, _: Rectangle, text: &str) {
+        self.0.push(text.to_owned());
+    }
+}
+
+/// Lay the app out in its window, as the shell would, and run `f` on it.
+fn shown<T>(
+    app: &App,
+    cache: Cache,
+    renderer: &mut iced::Renderer,
+    f: impl FnOnce(&mut UserInterface<'_, Msg, Theme, iced::Renderer>, &iced::Renderer) -> T,
+) -> (T, Cache) {
+    let mut ui = UserInterface::build(app.view(), app.window_size, cache, renderer);
+    let out = f(&mut ui, renderer);
+    (out, ui.into_cache())
+}
+
+fn texts(app: &App, renderer: &mut iced::Renderer) -> Vec<String> {
+    shown(app, Cache::new(), renderer, |ui, renderer| {
+        let mut texts = Texts::default();
+        ui.operate(renderer, &mut texts);
+        texts.0
+    })
+    .0
+}
+
+#[tokio::test]
+async fn a_side_panel_keeps_the_timelines_place_and_the_composers_focus() {
+    let mut renderer = renderer().await;
+    for width in [1180., 960., 760., 690., 390.] {
+        let (mut app, _commands) =
+            room_with((1..=40).map(|n| picture(n, "@peer:h", n * 1000)).collect());
+        app.window_size = Size::new(width, HEIGHT);
+        let timeline = app.timeline_id();
+        let place = |ui: &mut UserInterface<'_, _, _, _>, renderer: &_| {
+            let mut offset = Offset {
+                timeline: timeline.clone(),
+                found: None,
+            };
+            ui.operate(renderer, &mut offset);
+            offset.found.expect("the timeline stays mounted")
+        };
+        let ((), cache) = shown(&app, Cache::new(), &mut renderer, |ui, renderer| {
+            let to = AbsoluteOffset {
+                x: None,
+                y: Some(900.),
+            };
+            ui.operate(
+                renderer,
+                &mut operation::scrollable::scroll_to::<()>(timeline.clone(), to),
+            );
+            ui.operate(
+                renderer,
+                &mut operation::focusable::focus::<()>("composer".into()),
+            );
+            assert!(place(ui, renderer) > 1., "scrolled up at {width}");
+        });
+        let mut cache = cache;
+        for open in [true, false] {
+            let _ = app.update(Msg::TogglePeople);
+            assert_eq!(app.people, open);
+            let (focused, next) = shown(&app, cache, &mut renderer, |ui, renderer| {
+                assert!(place(ui, renderer) > 1., "kept its place at {width}");
+                let mut focus = operation::focusable::is_focused("composer".into());
+                ui.operate(renderer, &mut operation::black_box(&mut focus));
+                matches!(focus.finish(), operation::Outcome::Some(true))
+            });
+            assert!(focused, "kept its focus at {width}");
+            cache = next;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_narrow_window_gives_a_room_preview_the_sidebars_place() {
+    let mut renderer = renderer().await;
+    let (mut app, _commands) = room_with(vec![]);
+    app.window_size = Size::new(390., HEIGHT);
+    let _ = app.update(Msg::ShowRooms(true));
+    let has = |texts: &[String], wanted: &str| texts.iter().any(|t| t == wanted);
+    assert!(has(&texts(&app, &mut renderer), "Back to conversation"));
+    app.preview_listed(
+        crate::joining::RoomLink {
+            target: "!new:h".into(),
+            via: Vec::new(),
+            event: None,
+        },
+        crate::engine::RoomPreview {
+            room_id: "!new:h".into(),
+            alias: None,
+            name: Some("new channel".into()),
+            topic: None,
+            avatar: None,
+            members: 2,
+            space: false,
+            joined: false,
+            join: crate::engine::JoinRule::Open,
+        },
+    );
+    let now = texts(&app, &mut renderer);
+    assert!(has(&now, "new channel") && has(&now, "Close"));
+    assert!(!has(&now, "Back to conversation") && !has(&now, "All Rooms"));
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn call_controls_stay_on_screen_when_a_panel_hides_the_sidebar() {
+    let mut renderer = renderer().await;
+    let (mut app, _backend) = crate::stage::tests::in_call();
+    app.live.list.insert(
+        "!text".into(),
+        Room {
+            name: "text".into(),
+            has_metadata: true,
+            ..Default::default()
+        },
+    );
+    let _ = app.update(Msg::Open("!text".into()));
+    app.window_size = Size::new(960., HEIGHT);
+    let status = app.call.as_ref().unwrap().label.clone();
+    let count = |app: &App, renderer: &mut _| {
+        texts(app, renderer)
+            .iter()
+            .filter(|t| **t == status)
+            .count()
+    };
+    assert!(!app.hide_navigation());
+    assert_eq!(count(&app, &mut renderer), 1, "in the sidebar");
+    let _ = app.update(Msg::TogglePeople);
+    assert!(app.hide_navigation());
+    assert_eq!(count(&app, &mut renderer), 1, "below the chat");
+}

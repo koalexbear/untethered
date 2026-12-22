@@ -356,6 +356,7 @@ impl App {
                     if self.drafts.remove(&left).is_some() {
                         self.drafts_changed();
                     }
+                    self.forget_thread_drafts(&left);
                     self.loaded.remove(&left);
                 }
                 if self.logged_in {

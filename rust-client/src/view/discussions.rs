@@ -121,6 +121,32 @@ impl State {
 }
 
 impl App {
+    /// Whether the member list, or search in a narrow window, shows in place
+    /// of an open thread. Neither does in a call's docked chat.
+    fn thread_covered(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.stage_shown() {
+            return false;
+        }
+        self.people || self.search.is_some() && self.window_size.width < super::ONE_PANEL
+    }
+
+    /// Forget the thread drafts of a room this account has left.
+    pub(crate) fn forget_thread_drafts(&mut self, room: &str) {
+        let prefix = draft_key(room, "");
+        self.thread_drafts
+            .photos
+            .retain(|key, _| !key.starts_with(&prefix));
+        self.thread_drafts
+            .sending
+            .retain(|_, key| !key.starts_with(&prefix));
+        let before = self.drafts.len();
+        self.drafts.retain(|key, _| !key.starts_with(&prefix));
+        if self.drafts.len() != before {
+            self.drafts_changed();
+        }
+    }
+
     pub(crate) fn save_thread_draft(&mut self) {
         let Some(key) = self.discussions.draft_key() else {
             return;
@@ -144,7 +170,7 @@ impl App {
             return None;
         };
         if state.room != self.selected
-            || self.people
+            || self.thread_covered()
             || !self.logged_in
             || !self.verified
             || !self.connected
@@ -240,9 +266,10 @@ impl App {
     }
 
     pub(crate) fn reveal_thread_reply(&mut self) -> iced::Task<Msg> {
+        let covered = self.thread_covered();
         let state = &mut self.discussions;
         if state.loading()
-            || self.people
+            || covered
             || state.room != self.selected
             || self.search.is_some()
             || self.mentions.is_some()
@@ -279,7 +306,7 @@ impl App {
     pub(crate) fn shown_thread_messages(&self) -> impl Iterator<Item = &Message> {
         let state = &self.discussions;
         let shown = state.room == self.selected
-            && !self.people
+            && !self.thread_covered()
             && matches!(state.panel, Some(Panel::Replies(_)));
         shown.then_some(state).into_iter().flat_map(|state| {
             state
@@ -380,7 +407,7 @@ impl App {
     }
 
     pub(crate) fn discussion(&mut self, action: Action) {
-        if matches!(action, Action::Send) && !self.chat_uncovered() {
+        if matches!(action, Action::Send) && !self.chat_reachable() {
             return;
         }
         if matches!(
@@ -388,9 +415,8 @@ impl App {
             Action::Draft(_) | Action::Emoji(_) | Action::RemoveImage | Action::Send
         ) && (self.sending_thread_reply()
             || self.show_rooms
-            || self.people
             || self.account
-            || self.search.is_some() && self.window_size.width < 700.)
+            || self.thread_covered())
         {
             return;
         }
@@ -590,16 +616,32 @@ impl App {
 
     pub(crate) fn discussion_response(&mut self, id: i64, result: Result<Response, Failure>) {
         if let Some(key) = self.thread_drafts.sending.remove(&id) {
+            let open = self.discussions.draft_key().as_ref() == Some(&key);
+            // The room closed and the thread opened again since: its panel
+            // isn't waiting for this send, so show the outcome here.
+            let reopened = open
+                && self
+                    .discussions
+                    .waiting
+                    .is_none_or(|(waiting, _)| waiting != id);
             if matches!(result, Ok(Response::Sent(_))) {
                 self.thread_drafts.photos.remove(&key);
                 if self.drafts.remove(&key).is_some() {
                     self.drafts_changed();
                 }
-                if self.discussions.draft_key().as_ref() == Some(&key) {
+                if open {
                     self.discussions.draft = text_editor::Content::new();
                     self.discussions.photo = None;
                 }
-            } else if self.discussions.draft_key().as_ref() != Some(&key) {
+                if reopened && self.connected {
+                    // A fetch under way may have missed the new reply.
+                    self.discussions.waiting = None;
+                    self.discussion(Action::Refresh);
+                }
+            } else if reopened {
+                self.discussions.error =
+                    Some("Couldn’t send your reply. Your draft is still saved.");
+            } else if !open {
                 self.status = "Couldn’t send a thread reply. Your draft is still saved.".into();
             }
         }
@@ -1258,6 +1300,156 @@ mod tests {
         assert!(app.room_editor_visible());
         let _ = app.update(Msg::ShowRooms(true));
         assert!(!app.room_editor_visible());
+    }
+
+    fn paste(text: &str) -> Action {
+        Action::Draft(text_editor::Action::Edit(text_editor::Edit::Paste(
+            std::sync::Arc::new(text.to_owned()),
+        )))
+    }
+
+    fn thread_root() -> Box<Message> {
+        Box::new(crate::viewer::tests::picture(1, "@peer:h", 1))
+    }
+
+    /// The next thread request sent to the engine, and its ID.
+    fn request(commands: &async_channel::Receiver<Command>) -> Option<(i64, Request)> {
+        std::iter::from_fn(|| commands.try_recv().ok()).find_map(|command| match command {
+            Command::Discussion { id, action, .. } => Some((id, action)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn a_reply_sends_beside_search_results_but_not_under_them() {
+        let (mut app, commands) = open_thread();
+        app.discussions.root = Some(thread_root());
+        app.window_size = iced::Size::new(690., 700.);
+        let _ = app.search_ready(app.selected.clone(), Default::default());
+        assert!(app.search.is_some());
+        app.discussion(paste("Hidden"));
+        app.discussion(Action::Send);
+        assert!(app.discussions.draft.text().is_empty() && request(&commands).is_none());
+        app.window_size = iced::Size::new(1180., 700.);
+        app.discussion(paste("Beside search"));
+        app.discussion(Action::Send);
+        assert!(matches!(
+            request(&commands),
+            Some((_, Request::Reply { body, .. })) if body == "Beside search"
+        ));
+        assert!(app.thread_read_target().is_none(), "nothing counts as read");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_calls_docked_thread_ignores_the_member_list_behind_it() {
+        let (mut app, _backend) = crate::stage::tests::in_call();
+        let (sdk, commands) = async_channel::bounded(8);
+        app.sdk = Some(sdk);
+        app.discussions.room = app.selected.clone();
+        app.discussions.panel = Some(Panel::Replies("$root".into()));
+        app.discussions.root = Some(thread_root());
+        app.people = true;
+        app.discussion(paste("Hidden by the stage"));
+        app.discussion(Action::Send);
+        assert!(request(&commands).is_none());
+        app.discussions.draft = text_editor::Content::new();
+        app.call.as_mut().unwrap().chat_docked = true;
+        app.discussion(paste("From the dock"));
+        app.discussion(Action::Send);
+        assert!(matches!(
+            request(&commands),
+            Some((_, Request::Reply { body, .. })) if body == "From the dock"
+        ));
+    }
+
+    #[test]
+    fn a_reopened_thread_shows_how_its_earlier_send_ended() {
+        for sent in [false, true] {
+            for fetched in [false, true] {
+                let (mut app, commands) = open_thread();
+                app.discussions.root = Some(thread_root());
+                app.discussion(paste("My reply"));
+                app.discussion(Action::Send);
+                let (send, _) = request(&commands).expect("the reply");
+                // Another room, and back to the thread.
+                app.discussions = State::default();
+                app.discussion(Action::Open(Panel::Replies("$root".into())));
+                let (fetch, _) = request(&commands).expect("the thread");
+                let page = || {
+                    Ok(Response::Replies {
+                        root: Some(thread_root()),
+                        page: Page {
+                            messages: vec![],
+                            before: None,
+                        },
+                    })
+                };
+                if fetched {
+                    app.discussion_response(fetch, page());
+                }
+                if sent {
+                    app.discussion_response(send, Ok(Response::Sent("$sent".into())));
+                    assert!(app.discussions.draft.text().is_empty());
+                    let (again, action) = request(&commands).expect("a refresh");
+                    assert!(matches!(action, Request::Replies { before: None, .. }));
+                    app.discussion_response(fetch, page());
+                    assert!(app.discussions.loading(), "the old fetch is out of date");
+                    app.discussion_response(again, page());
+                    assert!(!app.discussions.loading() && app.discussions.error.is_none());
+                } else {
+                    app.discussion_response(send, Err(Failure::Failed));
+                    app.discussion_response(fetch, page());
+                    assert!(app.discussions.error.is_some(), "fetched first: {fetched}");
+                    assert_eq!(app.discussions.draft.text(), "My reply");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn leaving_a_room_forgets_its_thread_drafts_only() {
+        let (mut app, _commands) = open_thread();
+        let room = app.selected.clone();
+        let longer = format!("{room}2");
+        for key in [
+            draft_key(&room, "$root"),
+            draft_key(&room, "$other"),
+            draft_key(&longer, "$root"),
+            longer.clone(),
+        ] {
+            app.drafts.insert(key, "unsent".into());
+        }
+        app.thread_drafts
+            .sending
+            .insert(7, draft_key(&room, "$root"));
+        app.engine_event(crate::engine::Event::Rooms(crate::engine::RoomList {
+            invites: Vec::new(),
+            rooms: Vec::new(),
+            children: Default::default(),
+        }));
+        assert_eq!(
+            app.drafts.keys().collect::<Vec<_>>(),
+            [&longer, &draft_key(&longer, "$root")]
+        );
+        assert!(app.thread_drafts.sending.is_empty());
+    }
+
+    #[test]
+    fn one_panel_windows_show_the_timeline_for_a_jump_or_a_room() {
+        let (mut app, _commands) = open_thread();
+        let room = app.selected.clone();
+        let _ = app.update(Msg::Jump("$1".into()));
+        assert!(app.discussions.panel.is_some(), "both fit");
+        app.window_size = iced::Size::new(390., 844.);
+        let _ = app.update(Msg::Jump("$1".into()));
+        assert!(app.discussions.panel.is_none() && app.room_editor_visible());
+        app.people = true;
+        let _ = app.update(Msg::Jump("$1".into()));
+        assert!(!app.people && app.room_editor_visible());
+        app.people = true;
+        let _ = app.update(Msg::Open(room));
+        assert!(!app.people && app.room_editor_visible());
     }
 
     #[test]

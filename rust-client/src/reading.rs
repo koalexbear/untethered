@@ -215,17 +215,32 @@ impl App {
     }
 
     pub(crate) fn chat_uncovered(&self) -> bool {
+        // The incoming call card may lie over the newest messages.
         #[cfg(target_os = "linux")]
-        if self.inbox.ringing.is_some()
-            || self.stage_shown() && !self.call.as_ref().is_some_and(|c| c.chat_docked)
-        {
+        if self.inbox.ringing.is_some() {
             return false;
         }
+        self.search.is_none() && self.chat_reachable()
+    }
+
+    /// Whether you can write in the chat: nothing modal is over it. You can
+    /// still click and type around an incoming call's card, and in a thread
+    /// beside the search results.
+    pub(crate) fn chat_reachable(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.stage_shown() && !self.call.as_ref().is_some_and(|c| c.chat_docked) {
+            return false;
+        }
+        // The browser's reader shows the verification prompt beside its chat
+        // (web_accessibility.rs).
+        #[cfg(target_arch = "wasm32")]
+        let reader = crate::web_accessibility::active();
+        #[cfg(not(target_arch = "wasm32"))]
+        let reader = false;
         !self.closing
             && !self.show_rooms
             && !self.account
             && self.setup.is_none()
-            && self.search.is_none()
             && self.mentions.is_none()
             && self.reporting.is_none()
             && self.invite_open.is_none()
@@ -246,7 +261,7 @@ impl App {
             && !self.context_menu.is_open()
             && self.sdk_ui.profile.card.is_none()
             && self.sdk_ui.recovery_key.is_none()
-            && self.sdk_ui.verification.is_none()
+            && (reader || self.sdk_ui.verification.is_none())
     }
 
     pub fn auto_target(&self) -> Option<(&str, &str)> {

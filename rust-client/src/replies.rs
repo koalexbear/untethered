@@ -217,6 +217,7 @@ impl App {
             return;
         };
         let loaded = r.by_id(&id).is_some();
+        self.show_timeline();
         // The jump wins over going back to the room's remembered place.
         self.returning = None;
         self.jumping = Some(Jump {
