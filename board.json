@@ -171,58 +171,6 @@
    "updated": "2026-12-20T13:39:14Z",
    "worktree": "../../../../tmp/yapwing-local-call-participants"
   },
-  "review-17-fixes": {
-   "branch": "review-17-fixes",
-   "claimed": "2026-12-22T06:31:02Z",
-   "notes": [
-    {
-     "at": "2026-12-22T07:04:33Z",
-     "by": "review-17-fixes",
-     "text": "All 17 fixed in 3 local commits (not pushed). 635 tests, clippy, fmt, wasm and Windows checks pass; scripts/qa_ui_review.py passes in Chromium. Ready to review and merge."
-    },
-    {
-     "at": "2026-12-22T07:09:59Z",
-     "by": "review-17-fixes",
-     "text": "Also fixed: the open room's draft saved again after leaving it; Mentions and invites squeezed in narrow windows. 5 local commits, not pushed. 638 tests, clippy, fmt, wasm and Windows checks and qa_ui_review.py pass. Left alone: Discover has the same narrow squeeze; a draft in an upgraded room stays under the old room."
-    },
-    {
-     "at": "2026-12-22T10:12:25Z",
-     "by": "review-17-fixes",
-     "text": "Also fixed: Discover in narrow windows; unsent text now moves to the room that replaces an upgraded one. 7 local commits, not pushed. 640 tests, clippy, fmt, wasm and Windows checks and qa_ui_review.py (now with Discover and a real room upgrade) pass. Ready to review and merge."
-    }
-   ],
-   "owner": "review-17-fixes",
-   "paths": [
-    "docs/getting-started.md",
-    "rust-client/docs",
-    "rust-client/src/drafts.rs",
-    "rust-client/src/engine/app.rs",
-    "rust-client/src/explore.rs",
-    "rust-client/src/forward.rs",
-    "rust-client/src/incoming.rs",
-    "rust-client/src/joining.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/reading.rs",
-    "rust-client/src/replies.rs",
-    "rust-client/src/stage.rs",
-    "rust-client/src/switcher.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/discussions.rs",
-    "rust-client/src/view/explore.rs",
-    "rust-client/src/view/invites.rs",
-    "rust-client/src/view/layout_tests.rs",
-    "rust-client/src/view/mentions.rs",
-    "rust-client/src/web_accessibility.rs",
-    "rust-client/web/index.html",
-    "rust-client/web/reader.css",
-    "rust-client/web/reader.js",
-    "scripts/qa_ui_review.py"
-   ],
-   "status": "review",
-   "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search",
-   "updated": "2026-12-22T10:12:25Z",
-   "worktree": ".claude/worktrees/review-17-fixes"
-  },
   "windows-build": {
    "branch": "codex/windows-build",
    "claimed": "2026-12-20T14:57:00Z",
@@ -1687,6 +1635,15 @@
    "owner": "readme-refresh",
    "result": "merged as febcb30. README, guides index and preview screenshot refreshed; links checked. Docs only, so no Rust checks run.",
    "title": "Refresh the README, guides index and preview screenshot"
+  },
+  {
+   "branch": "review-17-fixes",
+   "claimed": "2026-12-22T06:31:02Z",
+   "finished": "2026-12-22T10:34:05Z",
+   "id": "review-17-fixes",
+   "owner": "review-17-fixes",
+   "result": "merged as ce8bd1a. Fast-forwarded main and verified origin/main on GitHub. All 17 review findings plus four related fixes: draft kept after leaving the open room, unsent text in upgraded rooms, Mentions/invites and Discover in narrow windows. 640 Rust tests, formatting, Clippy, both cross-target checks and qa_ui_review.py in Chromium passed. Not tested live: emoji comparison in the browser reader, the call fixes in a real call.",
+   "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search"
   }
  ]
 }
