@@ -53,6 +53,8 @@ pub struct Target<'a> {
     pub dm: bool,
     /// The space a channel is in.
     pub place: Option<&'a str>,
+    /// How well it matches the search, lower being better (switcher.rs).
+    pub score: u8,
 }
 
 /// "#general", "#general and Mira", "#a, #b and Mira".
@@ -108,10 +110,11 @@ impl App {
                     let Some(first) = targets.first() else {
                         return Task::none();
                     };
+                    // A Matrix ID can tell two people with one name apart.
                     if targets
                         .iter()
                         .skip(1)
-                        .any(|t| t.name.eq_ignore_ascii_case(first.name))
+                        .any(|t| t.score == first.score && t.name.eq_ignore_ascii_case(first.name))
                     {
                         if let Some(form) = &mut self.forwarding {
                             form.problem = Some(
@@ -268,7 +271,7 @@ impl App {
         };
         let (kind, query) = crate::switcher::narrow(&form.query);
         let rooms = self.rooms();
-        let mut hits: Vec<(u8, i64, Target)> = rooms
+        let mut hits: Vec<(i64, Target)> = rooms
             .list
             .iter()
             .filter(|(_, r)| {
@@ -291,21 +294,21 @@ impl App {
                     .and_then(|space| rooms.list.get(space))
                     .map(|space| space.name.as_str());
                 Some((
-                    score,
                     newest,
                     Target {
                         id,
                         name: &r.name,
                         dm: r.dm,
                         place,
+                        score,
                     },
                 ))
             })
             .collect();
-        hits.sort_by_cached_key(|(score, newest, t)| {
-            (*score, -newest, t.name.to_lowercase(), t.id.to_owned())
+        hits.sort_by_cached_key(|(newest, t)| {
+            (t.score, -newest, t.name.to_lowercase(), t.id.to_owned())
         });
-        hits.into_iter().take(LIMIT).map(|(_, _, t)| t).collect()
+        hits.into_iter().take(LIMIT).map(|(_, t)| t).collect()
     }
 }
 
@@ -424,6 +427,35 @@ mod tests {
         let _ = app.update(Msg::Forward(Input::Enter));
         assert_eq!(app.forwarding.as_ref().unwrap().picked, ["!other:h"]);
         assert_eq!(app.place_name("!other:h"), "Mira · @another:chat");
+    }
+
+    #[test]
+    fn a_full_matrix_id_picks_its_person_among_others_with_the_name() {
+        let (mut app, _rx) = app();
+        for (room, peer) in [("!two:h", "@mira2:h"), ("!far:h", "@mira:h.example")] {
+            let r = app.live.list.entry(room.into()).or_default();
+            r.dm = true;
+            r.dm_peer = Some(peer.into());
+            r.name = "Mira".into();
+        }
+        open(&mut app);
+        for query in ["@mira:h", "mira:h", " @MIRA:h "] {
+            let _ = app.update(Msg::Forward(Input::Query(query.into())));
+            let _ = app.update(Msg::Forward(Input::Enter));
+            assert_eq!(
+                app.forwarding.as_ref().unwrap().picked,
+                ["!dm:h"],
+                "{query}"
+            );
+            let _ = app.update(Msg::Forward(Input::Toggle("!dm:h".into())));
+        }
+        // Their name, or the start of their IDs, still names all of them.
+        for query in ["Mira", "@mir"] {
+            let _ = app.update(Msg::Forward(Input::Query(query.into())));
+            let _ = app.update(Msg::Forward(Input::Enter));
+            let form = app.forwarding.as_ref().unwrap();
+            assert!(form.picked.is_empty() && form.problem.is_some(), "{query}");
+        }
     }
 
     #[test]

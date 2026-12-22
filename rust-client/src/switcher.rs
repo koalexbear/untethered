@@ -82,14 +82,25 @@ pub fn score(name: &str, query: &str) -> Option<u8> {
     query.chars().all(|q| letters.any(|n| n == q)).then_some(3)
 }
 
-/// Direct rooms can share a title. Match the Matrix ID in both pickers.
+/// Direct rooms can share a title. Match the Matrix ID in both pickers: its
+/// username, or all of it once `query` has a colon. Many people share a
+/// server, so its name alone says nothing about who you mean. 0 is someone's
+/// whole ID, which names nobody else; the rest rank as `score` does.
 pub(crate) fn room_score(room: &crate::rooms::Room, query: &str) -> Option<u8> {
-    let by_name = score(&room.name, query);
-    let by_id = room
-        .dm_peer
-        .as_deref()
-        .and_then(|id| score(id.trim_start_matches('@'), query));
-    by_name.into_iter().chain(by_id).min()
+    let id = room.dm_peer.as_deref().map(|id| id.trim_start_matches('@'));
+    if id.is_some_and(|id| id.eq_ignore_ascii_case(query)) {
+        return Some(0);
+    }
+    let id = id.map(|id| match id.split_once(':') {
+        Some((user, _)) if !query.contains(':') => user,
+        _ => id,
+    });
+    [Some(room.name.as_str()), id]
+        .into_iter()
+        .flatten()
+        .filter_map(|name| score(name, query))
+        .min()
+        .map(|score| score + 1)
 }
 
 impl App {
@@ -358,6 +369,51 @@ mod tests {
         assert_eq!(ids(&app), ["!space:h"]);
         let _ = app.update(Msg::Switcher(Input::Query("des".into())));
         assert_eq!(app.switcher_hits()[0].place, Some("Workshop"));
+    }
+
+    #[test]
+    fn a_shared_server_name_does_not_match_everyone_on_it() {
+        let dm = |id: &str, name: &str| crate::rooms::Room {
+            name: name.into(),
+            dm: true,
+            dm_peer: Some(id.into()),
+            ..Default::default()
+        };
+        let channel = crate::rooms::Room {
+            name: "format".into(),
+            ..Default::default()
+        };
+        let kim = dm("@kim:matrix.org", "Kim");
+        for query in ["mat", "matrix", "org"] {
+            assert_eq!(room_score(&kim, query), None, "{query}");
+        }
+        assert!(room_score(&channel, "mat").is_some());
+        let named = dm("@kim:matrix.org", "K");
+        assert!(room_score(&named, "kim").is_some());
+        // A colon starts the server's name; the whole ID beats a longer one.
+        assert!(room_score(&named, "kim:mat").is_some());
+        assert_eq!(room_score(&named, "kim:matrix.org"), Some(0));
+        let longer = dm("@kim:matrix.org.example", "K");
+        assert!(room_score(&longer, "kim:matrix.org") > Some(0));
+    }
+
+    #[test]
+    fn a_sync_leaves_the_rooms_list_open_while_you_browse_it() {
+        let mut app = app();
+        app.window_size = iced::Size::new(390., 844.);
+        app.live.list.entry("!empty:h".into()).or_default().space = true;
+        let _ = app.update(Msg::ShowRooms(true));
+        let _ = app.update(Msg::Section(Section::Space("!empty:h".into())));
+        assert!(app.show_rooms && app.selected.is_empty());
+        app.reconcile();
+        assert!(app.show_rooms, "nothing joined here yet");
+        // A room gone from the section isn't your choice of another.
+        app.section = Section::All;
+        app.reconcile();
+        assert!(app.show_rooms && !app.selected.is_empty());
+        let open = app.selected.clone();
+        let _ = app.update(Msg::Open(open));
+        assert!(!app.show_rooms, "choosing the open room goes back to it");
     }
 
     #[test]
