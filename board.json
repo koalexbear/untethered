@@ -123,6 +123,11 @@
      "at": "2026-12-19T17:29:12Z",
      "by": "ui-review-fixes",
      "text": "[ui-review-fixes] shares rust-client/src/main.rs: main.rs only for layout, composer safety, drafts and browser accessibility; no tray or playback edits."
+    },
+    {
+     "at": "2026-12-22T06:31:00Z",
+     "by": "review-17-fixes",
+     "text": "review-17-fixes: small edits in main.rs only at the send guard, App::open and room-list reconcile. No playback, tray or window lifecycle changes."
     }
    ],
    "owner": "close-window-playback",
