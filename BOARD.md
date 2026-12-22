@@ -6,10 +6,10 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 |---|---|---|---|---|---|---|
 | browser-docker | Package the browser client for Docker | codex-web-docker | `codex/browser-docker` | review | 2026-12-04T17:25:36Z | `.dockerignore`, `Dockerfile`, `docs/getting-started.md`, `packaging/web/nginx.conf` |
 | close-window-playback | Release native video playback and in-flight media when closing the window | close-window-playback | `close-window-playback` | review | 2026-12-01T10:07:36Z | `rust-client/src/backend/mod.rs`, `rust-client/src/engine/mod.rs`, `rust-client/src/inline_player.rs`, `rust-client/src/main.rs`, `rust-client/src/player.rs`, `rust-client/src/tray.rs`, `rust-client/src/viewer.rs`, `scripts/qa_phase4.py` |
-| windows-build | Build Yapwing for Windows in GitHub Actions | Codex | `codex/windows-build` | review | 2026-12-20T15:37:32Z | `.github/workflows/windows.yml`, `rust-client/src/engine/session.rs` |
 
 ## Done
 
+- 2026-12-22 **windows-build** Build Yapwing for Windows in GitHub Actions (Codex): merged as c17f3fd (PR 12). Its latest run on main, for ce8bd1a, passed. Closed at the user's request during a cleanup.
 - 2026-12-22 **local-call-participants** Expose active call participant names in local control (Codex): merged as 0b4fe51 (PR 10). Closed at the user's request during a cleanup.
 - 2026-12-22 **arch-linux-ci** Build the Arch Linux package in GitHub Actions (codex): merged as d308f66 (PR 9). Its latest run on main, for ce8bd1a, passed. Closed at the user's request during a cleanup.
 - 2026-12-22 **review-17-fixes** Fix 17 review findings: blocked sends, narrow windows, browser reader, search (review-17-fixes): merged as ce8bd1a. Fast-forwarded main and verified origin/main on GitHub. All 17 review findings plus four related fixes: draft kept after leaving the open room, unsent text in upgraded rooms, Mentions/invites and Discover in narrow windows. 640 Rust tests, formatting, Clippy, both cross-target checks and qa_ui_review.py in Chromium passed. Not tested live: emoji comparison in the browser reader, the call fixes in a real call.
@@ -39,4 +39,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-04 **AND-13** Android image packs, stickers and community appearance (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-12** Manage Android rooms, channel permissions and moderation (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
 - 2026-12-04 **AND-11** Android account registration, recovery and sessions (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
-- 2026-12-04 **AND-10** Android appearance, profiles, privacy and alert settings (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.
