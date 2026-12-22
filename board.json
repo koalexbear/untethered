@@ -197,9 +197,9 @@
     "rust-client/web/reader.js",
     "scripts/qa_ui_review.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search",
-   "updated": "2026-12-22T06:39:16Z",
+   "updated": "2026-12-22T07:04:31Z",
    "worktree": ".claude/worktrees/review-17-fixes"
   },
   "windows-build": {
