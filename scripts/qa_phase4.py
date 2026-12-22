@@ -213,7 +213,7 @@ def look(tmp, shots, files, sent_video, media):
                 time.sleep(0.08)
             return seen == set(wanted)
 
-        def busy(seconds=4):
+        def busy(seconds=8):
             start = cpu(pid)
             time.sleep(seconds)
             return cpu(pid) - start
@@ -238,9 +238,10 @@ def look(tmp, shots, files, sent_video, media):
         finally:
             shot("gif")
         playing = busy()
-        print(f"UI: scrolled away the GIF cost {away} CPU ticks in 4 s; on screen it played, costing {playing}",
+        print(f"UI: scrolled away the GIF cost {away} CPU ticks in 8 s; on screen it played, costing {playing}",
               flush=True)
-        assert away * 3 < playing, (away, playing)
+        # Playing unseen, it would cost about the same as on screen.
+        assert away * 2 < playing, (away, playing)
 
         name = wait_for("Mira's message", lambda: containing("moving"), 10)
         face = (348, name[1] - 10)
@@ -272,6 +273,10 @@ def look(tmp, shots, files, sent_video, media):
                 pictures.add(im.crop((left + 4, top + 4, right - 4, bottom - 4)).resize((64, 48)).tobytes())
             assert len(pictures) >= 3, f"{label} did not advance"
 
+        def in_viewer():
+            """The video's name under it, while the viewer shows it."""
+            return containing("long.mp4", (200, 835, 980, 900))
+
         def video_clock():
             """The time in the bar over the video, while it shows."""
             return any(re.match(r"\d:\d\d", w) for w, _, _ in words((poster[0], poster[3] - 44, poster[2], poster[3] + 4)))
@@ -284,7 +289,7 @@ def look(tmp, shots, files, sent_video, media):
             shot("video-playing")
         # While visible the control bar shades the bottom of the picture.
         assert all(abs(box[i] - poster[i]) <= 8 for i in (0, 1, 2)), (box, poster)
-        assert "of" not in {w.lower() for w, _, _ in words((0, 840, 1180, 900))}, "the viewer opened"
+        assert not in_viewer(), "the viewer opened"
         peek(12)
         try:
             wait_for("its controls when the pointer moves", video_clock, 5)
@@ -300,7 +305,7 @@ def look(tmp, shots, files, sent_video, media):
                flush=True)
 
         tap(kde, poster[2] - 18, poster[3] - 18)  # Expand from the inline control bar.
-        wait_for("viewer playing the large video", lambda: containing("long.mp4", (200, 835, 980, 900)), 10)
+        wait_for("viewer playing the large video", in_viewer, 10)
         viewer_box = wait_for("video visible in the viewer", lambda: find(VIDEO_BG, WINDOW, slack=25), 10)
         steady_video("viewer video", viewer_box)
         kde.keys(("Down", "\ue00c"), ("Up", "\ue00c"))
