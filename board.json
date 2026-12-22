@@ -185,6 +185,7 @@
    "paths": [
     "docs/getting-started.md",
     "rust-client/docs",
+    "rust-client/src/drafts.rs",
     "rust-client/src/engine/app.rs",
     "rust-client/src/forward.rs",
     "rust-client/src/incoming.rs",
@@ -196,16 +197,18 @@
     "rust-client/src/switcher.rs",
     "rust-client/src/view.rs",
     "rust-client/src/view/discussions.rs",
+    "rust-client/src/view/invites.rs",
     "rust-client/src/view/layout_tests.rs",
+    "rust-client/src/view/mentions.rs",
     "rust-client/src/web_accessibility.rs",
     "rust-client/web/index.html",
     "rust-client/web/reader.css",
     "rust-client/web/reader.js",
     "scripts/qa_ui_review.py"
    ],
-   "status": "review",
+   "status": "working",
    "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search",
-   "updated": "2026-12-22T07:04:33Z",
+   "updated": "2026-12-22T07:05:11Z",
    "worktree": ".claude/worktrees/review-17-fixes"
   },
   "windows-build": {
