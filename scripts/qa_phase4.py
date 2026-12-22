@@ -17,9 +17,13 @@ null sink, must:
 - P2: play the video in place on a click, in its poster's space, with
   controls that appear when the pointer moves and hide when it rests.
   Large frames must keep moving without flashing blank both here and
-  after expanding into the viewer. The tone's card plays and seeks;
+  after expanding into the viewer. Closing the window to the tray while
+  it plays, here or in the viewer, must stop its sound and remove its
+  decrypted copy; opened again, the window shows its poster. The tone's
+  card plays and seeks;
 - P5: send a video dropped from Dolphin with its width, height, duration
-  and a poster thumbnail (the frame Element shows), which decodes.
+  and a poster thumbnail (the frame Element shows), which decodes;
+- P2: quit from the tray while the video plays, leaving no copy behind.
 --shots DIR keeps the screenshots; UNTETHERED_QA_UI_CLIENT runs another
 client build.
 """
@@ -82,11 +86,14 @@ def main():
             f"location={clip}")
         # A nonblack background distinguishes a picture from an empty player.
         # Each decoded frame exceeds iced's 2 MiB asynchronous upload threshold.
+        # Its sound shows as an audio stream for as long as it plays, also unseen.
         long = tmp / "long.mp4"
         gst("videotestsrc", "num-buffers=600", "pattern=ball", "background-color=0xff0f9386",
             "!", "video/x-raw,width=1024,height=768,framerate=30/1",
-            "!", "videoconvert", "!", "openh264enc", "!", "h264parse", "!", "mp4mux", "!", "filesink",
-            f"location={long}")
+            "!", "videoconvert", "!", "openh264enc", "!", "h264parse", "!", "queue", "!", "mux.",
+            "audiotestsrc", "num-buffers=940", "!", "audio/x-raw,rate=48000", "!", "audioconvert",
+            "!", "avenc_aac", "!", "aacparse", "!", "queue", "!", "mux.",
+            "mp4mux", "name=mux", "!", "filesink", f"location={long}")
         tone = tmp / "tone.ogg"
         gst("audiotestsrc", "num-buffers=350", "!", "audioconvert", "!", "vorbisenc", "!", "oggmux", "!", "filesink",
             f"location={tone}")
@@ -144,8 +151,8 @@ def main():
             return http("GET", f"{hs}/_matrix/client/v1/media/download/{server}/{media_id}", headers=hdr).content
         print(f"Synapse at {hs}", flush=True)
         look(tmp, args.shots, files, sent_video, media)
-        print("PASS: animated pictures play on screen only, videos and audio play in the timeline, and a sent "
-              "video carries its poster", flush=True)
+        print("PASS: animated pictures play on screen only, videos and audio play in the timeline and stop with "
+              "the window, and a sent video carries its poster", flush=True)
     finally:
         if synapse:
             synapse.terminate()
@@ -162,6 +169,7 @@ def cpu(pid):
 def look(tmp, shots, files, sent_video, media):
     from qa_kwin import KWin
     from qa_native_paste import child, isolated_env, wait_for
+    from qa_tray import Tray
     release = Path(os.environ.get("UNTETHERED_QA_UI_CLIENT") or ROOT / "rust-client/target/release/untethered-iced")
     assert release.is_file(), "cargo build --release first (debug builds panic under synthetic input)"
     os.environ["UNTETHERED_QA_CLIENT"] = str(release)
@@ -177,7 +185,11 @@ def look(tmp, shots, files, sent_video, media):
                                            f"--load=module-native-protocol-unix socket={sock} auth-anonymous=1",
                                            "--load=module-null-sink sink_name=Out channels=2 rate=48000"], env))
         wait_for("private audio server", lambda: pulse.poll() is None and sock.is_socket(), 20)
-        kde = KWin(stack, ui, ROOT, None, env=env)
+        # kded6, which hosts the tray, would open KDE's Welcome Center over the client.
+        (Path(env["XDG_CONFIG_HOME"]) / "plasma-welcomerc").write_text(
+            "[General]\nShouldShow=false\nLastSeenVersion=6.8.3\n")
+        kde = KWin(stack, ui, ROOT, None, env=env, tray=True)
+        tray = Tray(kde)
         kde.position(wait_for("client window", lambda: kde.window("Yapwing"), 60), *WINDOW)
         pid = kde.native.pid
 
@@ -260,6 +272,31 @@ def look(tmp, shots, files, sent_video, media):
             """The playing video's box, the poster gone."""
             return not find(MAGENTA) and find(VIDEO_BG, slack=25)
 
+        def copies():
+            """The decrypted copies on disk of what plays."""
+            runtime = Path(env["XDG_RUNTIME_DIR"])
+            return [*runtime.glob("untethered-play-*"), *runtime.glob("untethered-video-*")]
+
+        def sounding():
+            return kde.command("pactl", "list", "short", "sink-inputs").stdout.strip()
+
+        def close_while_playing(label):
+            """Close the window to the tray and open it again; the video's poster then."""
+            wait_for(f"{label}'s sound", sounding, 5)
+            assert len(copies()) == 1, copies()
+            kde.command("kdotool", "windowclose", kde.window("Yapwing"))
+            wait_for("the window closed to the tray", lambda: not kde.window("Yapwing"), 10)
+            assert kde.native.poll() is None, "closing the window quit the client"
+            wait_for(f"{label} going quiet in the tray", lambda: not sounding(), 5)
+            assert not copies(), f"{label} kept its decrypted copy"
+            tray.activate()
+            kde.position(wait_for("the window open again", lambda: kde.window("Yapwing"), 15), *WINDOW)
+            found = wait_for("the poster in the new window", lambda: find(MAGENTA), 15)
+            assert not copies() and not sounding(), f"{label} went on by itself in the new window"
+            print(f"UI: closing the window to the tray stopped {label} and removed its copy; the new window "
+                  "showed the poster", flush=True)
+            return found
+
         def steady_video(label, bounds):
             # The white ball can cover one point; the rest of the picture
             # must never flash to the player's background between uploads.
@@ -304,10 +341,18 @@ def look(tmp, shots, files, sent_video, media):
               "viewer stayed shut, and its controls showed over it when the pointer moved and hid when it rested",
                flush=True)
 
-        tap(kde, poster[2] - 18, poster[3] - 18)  # Expand from the inline control bar.
-        wait_for("viewer playing the large video", in_viewer, 10)
-        viewer_box = wait_for("video visible in the viewer", lambda: find(VIDEO_BG, WINDOW, slack=25), 10)
-        steady_video("viewer video", viewer_box)
+        def play_in_viewer():
+            """Play the video in place, then expand it; its box in the viewer."""
+            tap(kde, (poster[0] + poster[2]) // 2, (poster[1] + poster[3]) // 2)
+            wait_for("the video playing after a fresh click", frame, 15)
+            tap(kde, poster[2] - 18, poster[3] - 18)  # Expand from the inline control bar.
+            wait_for("viewer playing the large video", in_viewer, 10)
+            return wait_for("video visible in the viewer", lambda: find(VIDEO_BG, WINDOW, slack=25), 10)
+
+        poster = close_while_playing("the video in the timeline")
+        steady_video("viewer video", play_in_viewer())
+        poster = close_while_playing("the video in the viewer")
+        play_in_viewer()
         kde.keys(("Down", "\ue00c"), ("Up", "\ue00c"))
         wait_for("returned to the video poster", lambda: find(MAGENTA), 10)
 
@@ -361,6 +406,21 @@ def look(tmp, shots, files, sent_video, media):
         shot("video-sent")
         print(f"UI: the dropped video went out as m.video {info['w']}×{info['h']}, {info['duration']} ms, with a "
               f"{thumb.size[0]}×{thumb.size[1]} poster frame", flush=True)
+
+        # P2: quitting stops it too.
+        for _ in range(6):
+            if poster := find(MAGENTA):
+                break
+            kde.keys(("Down", PAGE_UP), ("Up", PAGE_UP))
+            time.sleep(0.8)
+        assert poster, "the video's poster didn't come back on screen"
+        tap(kde, (poster[0] + poster[2]) // 2, (poster[1] + poster[3]) // 2)
+        wait_for("the video playing before quitting", lambda: frame() and sounding(), 15)
+        assert len(copies()) == 1, copies()
+        tray.click("Quit")
+        assert kde.native.wait(timeout=15) == 0
+        assert not copies() and not sounding(), "quitting left the video behind"
+        print("UI: quitting from the tray while the video played exited with status 0 and left no copy", flush=True)
 
 
 if __name__ == "__main__":

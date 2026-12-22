@@ -494,6 +494,7 @@ impl App {
     /// Quit from the tray or the window. The icon goes at once, and a call
     /// that won't end can't keep an unseen Untethered running for long.
     fn leave(&mut self) -> Task<Msg> {
+        self.stop_playback();
         if let Some(link) = self.tray.link.take() {
             link.shutdown();
         }
@@ -512,8 +513,8 @@ impl App {
     }
     fn close_to_tray(&mut self, id: window::Id) -> Task<Msg> {
         self.tray.window = None;
-        // A video would play on with nothing on screen; call video pauses.
-        self.close_viewer();
+        // Playback would go on with nothing on screen; call video pauses.
+        self.stop_playback();
         #[cfg(target_os = "linux")]
         self.hide_video();
         self.context_menu.open = None;
@@ -521,6 +522,13 @@ impl App {
         // push-to-talk held in the window lets go.
         let unfocused = self.update(Msg::WindowFocus(false));
         Task::batch([unfocused, window::close(id)])
+    }
+    /// Stop what plays in the timeline or the viewer, or is loading to play,
+    /// and remove its decrypted copy.
+    fn stop_playback(&mut self) {
+        #[cfg(any(target_os = "linux", windows))]
+        self.stop_inline();
+        self.close_viewer();
     }
     /// Show the window: open it from the tray, or bring the open one forward
     /// where it is (restored if minimised).
@@ -711,6 +719,41 @@ mod tests {
         app.logged_in = true;
         app.live.list.insert("!r".into(), room(false, true, 2, 1));
         assert_eq!(app.tray_snapshot().badge, Badge::Mentions(1));
+    }
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[tokio::test]
+    async fn closing_to_the_tray_and_quitting_stop_both_players() {
+        use crate::{inline_player::Source, media::Media, viewer::tests};
+        let clip = serde_json::json!({
+            "msgtype": "m.video", "url": "mxc://h/1", "body": "clip.mp4",
+            "info": {"w": 320, "h": 180, "mimetype": "video/mp4", "size": 20}
+        });
+        for quit in [false, true] {
+            for viewer in [false, true] {
+                let mut video = tests::picture(1, "@mira:h", 1000);
+                video.media = Some(clip.clone());
+                let (mut app, _commands) = tests::room_with(vec![video]);
+                let _ = app.open_window();
+                let _task = if viewer {
+                    app.open_viewer("$1".into())
+                } else {
+                    let media = Media::parse(&clip).unwrap();
+                    app.play_inline("$1".into(), Source::Attachment(media))
+                };
+                assert_eq!(app.viewer.is_some(), viewer);
+                assert_eq!(app.inline_player.is_some(), !viewer);
+                let _ = app.tray_event(if quit {
+                    Event::Quit
+                } else {
+                    Event::Hide(app.main_window_id().unwrap())
+                });
+                assert!(
+                    app.viewer.is_none() && app.inline_player.is_none(),
+                    "played on: quit {quit}, viewer {viewer}"
+                );
+            }
+        }
     }
 
     #[test]

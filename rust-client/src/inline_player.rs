@@ -1,10 +1,10 @@
 //! Playing in the timeline (ROADMAP P2), as Discord does: a video plays where
 //! it is, and an audio file or voice message gets a player with seek. One
 //! plays at a time; opening the viewer, another room, or another file stops
-//! it. The file is fetched (decrypted) into the private runtime directory on
-//! Linux and played through GStreamer; on Windows into the temporary
-//! directory, read into memory and removed as Media Foundation opens it
-//! (player.rs).
+//! it, and so does closing the window. The file is fetched (decrypted) into
+//! the private runtime directory on Linux and played through GStreamer; on
+//! Windows into the temporary directory, read into memory and removed as
+//! Media Foundation opens it (player.rs).
 use crate::{
     App, Msg,
     backend::Command,
@@ -266,6 +266,53 @@ async fn fetch_link(url: String, writer: std::fs::File) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn closing_to_the_tray_cancels_a_video_that_is_loading() {
+        use crate::tray;
+        use iced::futures::{FutureExt, StreamExt};
+        use std::io::Write;
+
+        let clip = || {
+            let content = serde_json::json!({
+                "msgtype": "m.video", "url": "mxc://h/clip", "body": "clip.mp4"
+            });
+            Source::Attachment(Media::parse(&content).unwrap())
+        };
+        let (backend, commands) = async_channel::bounded(4);
+        let mut app = App::new(backend);
+        let _ = app.open_window();
+        let task = app.play_inline("$clip".into(), clip());
+        let Ok(Command::Fetch {
+            mut file, result, ..
+        }) = commands.try_recv()
+        else {
+            panic!("a click on Play fetches the video");
+        };
+        let loading = app.inline_player.as_ref().unwrap();
+        let epoch = loading.epoch;
+        let copy = loading.file.as_ref().unwrap().to_path_buf();
+        let mut task = iced_runtime::task::into_stream(task).unwrap();
+        assert!(task.next().now_or_never().is_none(), "still loading");
+
+        let _ = app.tray_event(tray::Event::Hide(app.main_window_id().unwrap()));
+        assert!(app.inline_player.is_none());
+        // The engine sees that nobody waits for the download any more.
+        assert!(task.next().now_or_never().unwrap().is_none());
+        drop(task);
+        assert!(result.is_closed());
+        // What it was still writing doesn't bring the copy back.
+        file.write_all(b"late").unwrap();
+        drop(file);
+        assert!(!copy.exists());
+
+        // Played again in the new window, the video isn't failed by the
+        // first download's answer.
+        let _ = app.open_window();
+        let _task = app.play_inline("$clip".into(), clip());
+        app.inline_fetched(epoch, false);
+        assert!(!app.inline_player.as_ref().unwrap().failed);
+    }
 
     #[test]
     fn controls_hide_a_moment_after_the_pointer_stops_while_it_plays() {
