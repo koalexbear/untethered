@@ -107,13 +107,14 @@
    ],
    "owner": "stop-inline-on-close",
    "paths": [
+    "docs/files-and-media.md",
     "rust-client/src/inline_player.rs",
     "rust-client/src/tray.rs",
     "scripts/qa_phase4.py"
    ],
    "status": "working",
    "title": "Stop inline playback when the window closes or the app quits",
-   "updated": "2026-12-22T14:30:58Z",
+   "updated": "2026-12-22T14:34:30Z",
    "worktree": ".claude/worktrees/stop-inline-on-close"
   }
  },
