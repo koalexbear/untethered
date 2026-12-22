@@ -1,7 +1,7 @@
 //! Invites on screen (invites.rs): a space's in the server rail, rooms' and
 //! DMs' at the top of the channel list, and the card the main area shows for
 //! the one opened, with Accept and Decline.
-use super::{App, BOLD, El, Icon, Mark, Msg, face, icon, rail_button, surface};
+use super::{App, BOLD, El, Icon, Mark, Msg, face, icon, rail_button, rooms_button, surface};
 use crate::palette::pal;
 use crate::{Section, engine::Invite};
 use iced::{
@@ -176,13 +176,19 @@ impl App {
             ]
             .spacing(12),
         );
-        container(
+        let card = container(
             container(card)
                 .padding(32)
                 .max_width(480)
                 .style(|_| surface(pal().bg_secondary, 8.)),
         )
-        .center(Fill)
+        .center(Fill);
+        let rooms = container(rooms_button()).padding([0, 16]).center_y(48);
+        container(
+            Column::new()
+                .extend(self.no_sidebar().then(|| rooms.width(Fill).into()))
+                .push(card),
+        )
         .style(|_| surface(pal().bg_primary, 0.))
         .into()
     }

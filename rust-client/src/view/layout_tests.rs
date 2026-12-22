@@ -156,6 +156,60 @@ async fn a_narrow_window_gives_a_room_preview_the_sidebars_place() {
     assert!(!has(&now, "Back to conversation") && !has(&now, "All Rooms"));
 }
 
+/// How wide the text `wanted` is laid out, if the view holds it.
+struct Width<'a>(&'a str, Option<f32>);
+
+impl Operation for Width<'_> {
+    fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+        operate(self);
+    }
+    fn text(&mut self, _: Option<&Id>, bounds: Rectangle, text: &str) {
+        if text == self.0 {
+            self.1 = Some(bounds.width);
+        }
+    }
+}
+
+#[tokio::test]
+async fn narrow_windows_give_mentions_and_invites_the_sidebars_place() {
+    const INTRO: &str = "Direct mentions in joined rooms, from messages readable on this device.";
+    const TOPIC: &str = "Planning the walk along the river on Saturday, rain or shine.";
+    let mut renderer = renderer().await;
+    let (mut app, _commands) = room_with(vec![]);
+    app.live.invites = vec![crate::engine::Invite {
+        id: "!walk:h".into(),
+        name: "walk".into(),
+        topic: TOPIC.into(),
+        ..Default::default()
+    }];
+    let has = |texts: &[String], wanted: &str| texts.iter().any(|t| t == wanted);
+    for (open, wanted, back) in [
+        (Msg::OpenMentions, INTRO, "Back to mentions"),
+        (Msg::OpenInvite("!walk:h".into()), TOPIC, "Back to invite"),
+    ] {
+        app.window_size = Size::new(390., HEIGHT);
+        let _ = app.update(Msg::ShowRooms(true));
+        let _ = app.update(open);
+        let page = texts(&app, &mut renderer);
+        assert!(has(&page, wanted) && has(&page, "Rooms") && !has(&page, "All Rooms"));
+        let mut width = Width(wanted, None);
+        shown(&app, Cache::new(), &mut renderer, |ui, renderer| {
+            ui.operate(renderer, &mut width)
+        });
+        assert!(width.1.unwrap() > 200., "{wanted}: {:?}", width.1);
+        // To the rooms, and back to the page.
+        let _ = app.update(Msg::ShowRooms(true));
+        let rooms = texts(&app, &mut renderer);
+        assert!(has(&rooms, back) && has(&rooms, "All Rooms"));
+        let _ = app.update(Msg::ShowRooms(false));
+        assert!(has(&texts(&app, &mut renderer), wanted));
+        // Beside the sidebar where both fit.
+        app.window_size = Size::new(760., HEIGHT);
+        let page = texts(&app, &mut renderer);
+        assert!(has(&page, wanted) && has(&page, "All Rooms") && !has(&page, "Rooms"));
+    }
+}
+
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn call_controls_stay_on_screen_when_a_panel_hides_the_sidebar() {

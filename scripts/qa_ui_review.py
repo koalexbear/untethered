@@ -164,9 +164,9 @@ def back_to_reader(page, button):
     button("Return to visual view").click()
 
 
-def new_space(hs, headers):
+def new_space(hs, headers, user):
     """Someone's public space, joined by the test account, with a channel it
-    hasn't joined."""
+    hasn't joined, and an invite from them to another room."""
     client = hs + "/_matrix/client/v3"
     owner = http("POST", client + "/register", json={
         "auth": {"type": "m.login.dummy"}, "username": "owner" + secrets.token_hex(4),
@@ -181,9 +181,10 @@ def new_space(hs, headers):
     http("PUT", f"{client}/rooms/{quote(space, safe='')}/state/m.space.child/{quote(channel, safe='')}",
          headers=owner, json={"via": ["test.invalid"]})
     http("POST", f"{client}/join/{quote(space, safe='')}", headers=headers, json={})
+    room("Lantern", topic="Planning the walk along the river on Saturday.", invite=[user])
 
 
-def narrow_window(page, shot, hs, headers, endpoint, post):
+def narrow_window(page, shot, hs, fixture, headers, endpoint, post):
     """At 390 px one thing shows at a time: the rooms, a panel or the chat."""
     def at(word, *, x=(0, 390), y=(0, 844)):
         shot("latest")
@@ -198,7 +199,7 @@ def narrow_window(page, shot, hs, headers, endpoint, post):
         return shot("rail").crop((14, 176, 58, 216))
 
     add = rail()
-    new_space(hs, headers)
+    new_space(hs, headers, "@" + fixture["username"] + ":test.invalid")
     wait_for("the space on the rail", lambda: rail() != add, 20)
     page.mouse.click(36, 196)
     page.mouse.move(230, 500)  # Its tooltip covers the channels.
@@ -216,7 +217,16 @@ def narrow_window(page, shot, hs, headers, endpoint, post):
     wait_for("the rooms list", lambda: at("conversation", y=(0, 50)), 12)
     page.mouse.click(36, 131)
     page.mouse.move(230, 500)
-    tap("the room", "media", x=(80, 390), y=(150, 260))
+    # So do Mentions and an invite, with a way back to the rooms.
+    for name, y, words_there in [("mentions", (90, 130), ("inbox", "readable")),
+                                 ("lantern", (130, 260), ("lantern", "river", "decline", "accept"))]:
+        tap(name, name, x=(80, 390), y=y)
+        wait_for(f"the page for {name}", lambda: all(at(w) for w in words_there), 20)
+        shot(name)
+        assert not at("channels"), "the sidebar is hidden"
+        tap("Rooms", "rooms", y=(0, 50))
+        wait_for("the rooms list", lambda: at("back", y=(0, 50)) and at("channels"), 12)
+    tap("the room", "media", x=(80, 390), y=(150, 360))
     wait_for("the chat", lambda: at("rooms", y=(0, 50)), 20)
 
     # A panel takes the timeline's place, which is there again afterwards.
@@ -333,10 +343,10 @@ def check(tmp, stack, dist, shots):
     page.mouse.click(40, 26)
     wait_for("room list", lambda: any(word == "conversation" and y < 50 for word, _, y in words(page)), 12)
     shot("rooms")
-    narrow_window(page, shot, hs, headers, endpoint, post)
+    narrow_window(page, shot, hs, fixture, headers, endpoint, post)
     assert not errors, errors
     print("PASS: accessible sign-in, room, send, thread draft, live updates, device request and way "
-          "back; toolbar; 390px navigation, preview, panels and jump")
+          "back; toolbar; 390px navigation, preview, mentions, invite, panels and jump")
 
 
 if __name__ == "__main__":

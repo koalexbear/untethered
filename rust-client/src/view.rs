@@ -160,6 +160,14 @@ fn beside_navigation<'a>(hidden: bool, rail: El<'a>, side: El<'a>, main: El<'a>)
     };
     row![rail, side, main].height(Fill).into()
 }
+/// The way to the rooms list where the sidebar is hidden.
+fn rooms_button<'a>() -> El<'a> {
+    button(text("Rooms").size(14).font(BOLD))
+        .padding([6, 8])
+        .style(nav(false))
+        .on_press(Msg::ShowRooms(true))
+        .into()
+}
 fn thin_scrollbar() -> scrollable::Direction {
     scrollable::Direction::Vertical(
         scrollable::Scrollbar::new()
@@ -1820,8 +1828,13 @@ impl App {
             && (self.people || self.discussions.panel.is_some())
     }
 
-    pub(crate) fn hide_navigation(&self) -> bool {
+    /// Whether the window is too narrow for the sidebar beside any page.
+    fn no_sidebar(&self) -> bool {
         self.window_size.width < NO_SIDEBAR
+    }
+
+    pub(crate) fn hide_navigation(&self) -> bool {
+        self.no_sidebar()
             || self.window_size.width < 1020. && (self.people || self.discussions.panel.is_some())
     }
 
@@ -2186,9 +2199,17 @@ impl App {
             })
             .height(Fill)
             .style(|_| surface(pal().bg_secondary, 0.));
+        let invite = self.invite_open.as_deref().and_then(|id| self.invite(id));
         if self.show_rooms {
+            let back = if self.mentions.is_some() {
+                "Back to mentions"
+            } else if invite.is_some() {
+                "Back to invite"
+            } else {
+                "Back to conversation"
+            };
             return column![
-                button(text("Back to conversation").size(15).font(BOLD))
+                button(text(back).size(15).font(BOLD))
                     .padding([10, 16])
                     .style(nav(false))
                     .on_press(Msg::ShowRooms(false)),
@@ -2199,31 +2220,23 @@ impl App {
             .into();
         }
         if let Some(inbox) = &self.mentions {
-            let panel = Column::new();
-            let content = mentions::view(self, inbox);
-            return row![
-                rail,
-                side,
-                container(panel.push(content))
-                    .width(Fill)
-                    .height(Fill)
-                    .style(|_| surface(pal().bg_primary, 0.))
-            ]
-            .height(Fill)
-            .into();
+            let page = container(mentions::view(self, inbox))
+                .width(Fill)
+                .height(Fill)
+                .style(|_| surface(pal().bg_primary, 0.));
+            return beside_navigation(self.no_sidebar(), rail.into(), side.into(), page.into());
         }
         if let Some(preview) = &self.room_preview {
             return beside_navigation(
-                self.window_size.width < NO_SIDEBAR,
+                self.no_sidebar(),
                 rail.into(),
                 side.into(),
                 self.preview_card(preview),
             );
         }
-        if let Some(invite) = self.invite_open.as_deref().and_then(|id| self.invite(id)) {
-            return row![rail, side, self.invite_card(invite)]
-                .height(Fill)
-                .into();
+        if let Some(invite) = invite {
+            let card = self.invite_card(invite);
+            return beside_navigation(self.no_sidebar(), rail.into(), side.into(), card);
         }
         let room = store.list.get(&self.selected);
         #[cfg(target_os = "linux")]
@@ -2252,12 +2265,7 @@ impl App {
         };
         let mut header = Row::new().spacing(8).align_y(Center);
         if hide_nav {
-            header = header.push(
-                button(text("Rooms").size(14).font(BOLD))
-                    .padding([6, 8])
-                    .style(nav(false))
-                    .on_press(Msg::ShowRooms(true)),
-            );
+            header = header.push(rooms_button());
         }
         let title = text(title)
             .font(BOLD)

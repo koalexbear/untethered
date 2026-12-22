@@ -1,29 +1,38 @@
-use super::{App, BOLD, El, Icon, Msg, face, icon, line_rule, plain, scroll_style, thin_scrollbar};
+use super::{
+    App, BOLD, El, Icon, Msg, face, icon, line_rule, plain, rooms_button, scroll_style,
+    thin_scrollbar,
+};
 use crate::mentions::Inbox;
 use crate::palette::pal;
 use chrono::{DateTime, Local};
 use iced::{
     Alignment::Center,
     Border, Fill,
-    widget::{Column, button, column, container, row, scrollable, text},
+    widget::{Column, Row, button, column, container, row, scrollable, text},
 };
 
 pub(super) fn view<'a>(app: &'a App, inbox: &'a Inbox) -> El<'a> {
     let header = container(
-        row![
-            icon(Icon::At, 24., pal().icon_channel),
-            text("Mentions inbox")
-                .size(16)
-                .font(BOLD)
-                .color(pal().text_strong)
-                .width(Fill),
-            button(text("Refresh").size(14))
-                .padding([4, 8])
-                .style(plain(pal().text_link, pal().text_link_hover))
-                .on_press_maybe((app.connected && !inbox.loading()).then_some(Msg::OpenMentions))
-        ]
-        .spacing(8)
-        .align_y(Center),
+        Row::new()
+            .extend(app.no_sidebar().then(rooms_button))
+            .push(icon(Icon::At, 24., pal().icon_channel))
+            .push(
+                text("Mentions inbox")
+                    .size(16)
+                    .font(BOLD)
+                    .color(pal().text_strong)
+                    .width(Fill),
+            )
+            .push(
+                button(text("Refresh").size(14))
+                    .padding([4, 8])
+                    .style(plain(pal().text_link, pal().text_link_hover))
+                    .on_press_maybe(
+                        (app.connected && !inbox.loading()).then_some(Msg::OpenMentions),
+                    ),
+            )
+            .spacing(8)
+            .align_y(Center),
     )
     .padding([0, 16])
     .center_y(48)
