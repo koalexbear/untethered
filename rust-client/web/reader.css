@@ -49,6 +49,9 @@
 #reader button:disabled {background:#383a40; color:#b5bac1; cursor:default}
 #reader :is(input,textarea) {width:100%; margin:.25rem 0 .75rem; background:#1e1f22}
 #reader :focus-visible {outline:3px solid #c6fa48; outline-offset:2px}
+#reader textarea:read-only {background:#383a40; color:#b5bac1}
+#reader-hint {margin:0; color:#b5bac1}
+#reader-verify {border:1px solid #c6fa48; border-radius:6px; padding:0 1rem 1rem}
 #reader ul {list-style:none; padding:0; max-height:32vh; overflow:auto}
 #reader ol {padding:0; list-style:none}
 #reader ol li {padding:.8rem; border-bottom:1px solid #585a61; white-space:pre-wrap}

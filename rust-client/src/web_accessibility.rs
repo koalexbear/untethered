@@ -3,7 +3,7 @@
 use crate::{
     App, Msg, Request, Section,
     engine::{
-        BrowserMethod,
+        BrowserMethod, Stage,
         account_ui::{Action, SignOutScope},
     },
     view::discussions::{Action as Discussion, Panel},
@@ -74,6 +74,20 @@ pub(crate) enum Input {
         target: Target,
         value: String,
     },
+    Verify {
+        answer: Answer,
+    },
+}
+
+/// The buttons of the device verification prompt.
+#[derive(Clone, Copy, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Answer {
+    Accept,
+    Cancel,
+    Match,
+    Mismatch,
+    Close,
 }
 
 #[derive(Clone, serde::Deserialize)]
@@ -244,9 +258,19 @@ pub fn handle(app: &mut App, input: Input) -> Task<Msg> {
             }
             return Task::none();
         }
+        Verify { answer } => Msg::Sdk(match answer {
+            Answer::Accept => Action::AcceptVerification,
+            Answer::Cancel => Action::CancelVerification,
+            Answer::Match => Action::EmojiMatch(true),
+            Answer::Mismatch => Action::EmojiMatch(false),
+            Answer::Close => Action::CloseVerification,
+        }),
         Draft { target, value } if target.current(app) && writable(app) => {
             if target.thread.is_some() {
-                if !app.discussions.loading() && !app.sending_thread_reply() {
+                // A reply being sent keeps its text until it arrives, and the
+                // page's box is read-only meanwhile. Loading replies changes
+                // nothing here.
+                if !app.sending_thread_reply() {
                     app.discussions.draft = text_editor::Content::with_text(&value);
                     app.save_thread_draft();
                 }
@@ -271,6 +295,64 @@ pub fn handle(app: &mut App, input: Input) -> Task<Msg> {
     app.update(msg)
 }
 
+/// The device verification prompt (view/sdk_account.rs), which the canvas
+/// draws under the reader: its heading, text and buttons.
+fn verification(app: &App) -> Option<serde_json::Value> {
+    use Answer::*;
+    let v = app.sdk_ui.verification.as_ref()?;
+    let device = v.device.as_deref().unwrap_or("your other device");
+    let cancel = vec![("Cancel", Cancel)];
+    let (title, body, answers) = match &v.stage {
+        Stage::Requested => (
+            "Verify a new device?",
+            format!("{device} is asking to be verified. Accept only if you just signed in there."),
+            vec![("Decline", Cancel), ("Accept", Accept)],
+        ),
+        Stage::Waiting => (
+            "Verify this device",
+            "Accept the request on a device that’s already verified, in Yapwing or Element.".into(),
+            cancel,
+        ),
+        Stage::Starting => (
+            "Verify this device",
+            format!("Connecting to {device}…"),
+            cancel,
+        ),
+        Stage::Emoji(emoji) => (
+            "Compare emoji",
+            format!(
+                "Check that {device} shows these emoji in the same order: {}.",
+                emoji
+                    .iter()
+                    .map(|(symbol, name)| format!("{symbol} {name}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            vec![("They don’t match", Mismatch), ("They match", Match)],
+        ),
+        Stage::Confirmed => (
+            "Compare emoji",
+            format!("Waiting for {device} to confirm…"),
+            cancel,
+        ),
+        Stage::Done => (
+            "Verified",
+            if v.incoming {
+                format!("{device} is verified and can read your encrypted messages.")
+            } else {
+                "This device is verified. Your encrypted messages are unlocking.".into()
+            },
+            vec![("Continue", Close)],
+        ),
+        Stage::Cancelled(reason) => (
+            "Verification stopped",
+            reason.clone(),
+            vec![("Close", Close)],
+        ),
+    };
+    Some(json!({"title": title, "body": body, "answers": answers}))
+}
+
 pub fn sync(app: &App) {
     let options = app.sdk_current_options();
     let screen = if app.logged_in && !app.verified {
@@ -283,6 +365,7 @@ pub fn sync(app: &App) {
     if screen != "chat" {
         render(&json!({
             "screen": screen, "server": app.server, "status": app.status,
+            "verification": verification(app),
             "browser": options.is_some_and(|o| o.sso || o.oauth),
             "waiting": app.sdk_ui.browser,
             "busy": app.sdk_ui.browser || app.pending.values().any(|r| matches!(r, Request::Login)),
@@ -377,5 +460,6 @@ pub fn sync(app: &App) {
         "screen":screen, "account":account(app), "rooms":rooms, "room":app.selected,
         "title":app.place_name(&app.selected), "messages":messages, "thread":root,
         "draft":draft, "busy":busy, "status":status, "writable":writable(app), "more":more, "read":read,
+        "sending":root.is_some() && app.sending_thread_reply(), "verification":verification(app),
     }).to_string());
 }

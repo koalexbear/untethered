@@ -1,7 +1,7 @@
 // The engine worker imports the module too. Touch the DOM only on the page.
 const el = name => document.getElementById("reader-" + name);
 let dispatch, state, moveToChat = false;
-let previousRoomList, previousMessages;
+let previousRoomList, previousMessages, previousVerification;
 
 export async function fallbackFont(file) {
     const response = await fetch(new URL("web-fonts/" + file, document.baseURI));
@@ -34,6 +34,14 @@ export function installReader(send) {
     };
     const reader = document.getElementById("reader");
     reader.addEventListener("focusin", () => { if (!active()) enable(true); });
+    // The canvas takes every key, Tab included. Hear this one before it does,
+    // so the keyboard can always get back here.
+    document.addEventListener("keydown", event => {
+        if (event.key !== "F6" || active() || document.querySelector("dialog:modal")) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        el("open").focus();
+    }, true);
     reader.addEventListener("keydown", event => event.stopPropagation());
     el("close").onclick = () => enable(false);
     el("signin").onclick = () => dispatch("signin");
@@ -81,10 +89,15 @@ function actionButton(label, click) {
 // Keep existing nodes and keyboard focus on sync. In particular a live
 // message must not cause a screen reader to announce the whole log again.
 function reconcile(list, items, make) {
+    const keys = items.map(item => JSON.stringify(item));
+    const kept = new Set(keys);
+    // Take stale rows out first. Moving the rows after one would announce
+    // them again and drop the focus from them.
+    for (const row of Array.from(list.children)) if (!kept.has(row.dataset.key)) row.remove();
     const old = new Map(Array.from(list.children, node => [node.dataset.key, node]));
     let cursor = list.firstChild;
-    for (const item of items) {
-        const key = JSON.stringify(item);
+    for (const [at, item] of items.entries()) {
+        const key = keys[at];
         let row = old.get(key);
         if (!row) {
             row = make(item);
@@ -94,7 +107,28 @@ function reconcile(list, items, make) {
         if (row !== cursor) list.insertBefore(row, cursor);
         cursor = row.nextSibling;
     }
-    for (const row of old.values()) row.remove();
+    while (cursor) {
+        const next = cursor.nextSibling;
+        cursor.remove();
+        cursor = next;
+    }
+}
+
+// Another device can ask to be verified at any time.
+function renderVerification(prompt) {
+    const next = JSON.stringify(prompt ?? null);
+    if (next === previousVerification) return;
+    previousVerification = next;
+    const answers = el("verify-answers");
+    const focused = answers.contains(document.activeElement);
+    el("verify").hidden = !prompt;
+    el("verify-title").textContent = prompt?.title ?? "";
+    el("verify-body").textContent = prompt?.body ?? "";
+    answers.replaceChildren(...(prompt?.answers ?? []).map(([label, answer]) =>
+        actionButton(label, () => dispatch("verify", {answer}))));
+    // The buttons change at each step. Keep someone answering in the prompt,
+    // but on its heading: Enter pressed twice mustn't answer the next step.
+    if (focused) el(prompt ? "verify-title" : "close").focus();
 }
 
 export function renderReader(json) {
@@ -106,6 +140,7 @@ export function renderReader(json) {
     el("login").hidden = state.screen !== "login";
     el("home").hidden = state.screen !== "chat";
     if (el("status").textContent !== state.status) el("status").textContent = state.status;
+    renderVerification(state.verification);
     if (screenChanged || changed) {
         el("password").value = "";
         el("body").value = "";
@@ -169,8 +204,11 @@ export function renderReader(json) {
     el("destination").textContent = state.thread ? "Reply in thread" : "Message " + state.title;
     el("send").hidden = el("compose").hidden = !state.writable;
     el("send").querySelector("button").disabled = state.busy;
+    // Rust keeps a thread reply's text until it's sent, and takes no more.
+    const unlocked = el("body").readOnly && !state.sending;
+    el("body").readOnly = state.sending;
     // A sync update can race a keystroke on its way to Rust.
-    if (changed || document.activeElement !== el("body")) {
+    if (changed || unlocked || document.activeElement !== el("body")) {
         if (el("body").value !== state.draft) el("body").value = state.draft;
     }
     if (active() && (moveToChat || screenChanged)) {

@@ -87,8 +87,10 @@ the desktop profile. Use a modern browser at `localhost` or an HTTPS origin.
 Press **Tab**, then **Enter** on **Keyboard and screen reader view** for
 standard HTML sign-in fields, room navigation, message history and a text
 composer. Filter rooms by name or Matrix ID. You can open a thread from
-the message log and mark the thread or room read explicitly. Choose
-**Return to visual view** for the full set of controls, including media.
+the message log and mark the thread or room read explicitly. Requests to
+verify another device appear at the top. Choose **Return to visual view** for
+the full set of controls, including media, and press **F6** then **Enter** to
+come back.
 
 On small screens, use **Rooms** above the conversation to switch rooms.
 The web build uses a 2D canvas and loads its fallback fonts from the
