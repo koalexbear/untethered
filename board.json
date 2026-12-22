@@ -179,6 +179,11 @@
      "at": "2026-12-22T07:04:33Z",
      "by": "review-17-fixes",
      "text": "All 17 fixed in 3 local commits (not pushed). 635 tests, clippy, fmt, wasm and Windows checks pass; scripts/qa_ui_review.py passes in Chromium. Ready to review and merge."
+    },
+    {
+     "at": "2026-12-22T07:09:59Z",
+     "by": "review-17-fixes",
+     "text": "Also fixed: the open room's draft saved again after leaving it; Mentions and invites squeezed in narrow windows. 5 local commits, not pushed. 638 tests, clippy, fmt, wasm and Windows checks and qa_ui_review.py pass. Left alone: Discover has the same narrow squeeze; a draft in an upgraded room stays under the old room."
     }
    ],
    "owner": "review-17-fixes",
@@ -208,7 +213,7 @@
    ],
    "status": "review",
    "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search",
-   "updated": "2026-12-22T07:09:57Z",
+   "updated": "2026-12-22T07:09:59Z",
    "worktree": ".claude/worktrees/review-17-fixes"
   },
   "windows-build": {
