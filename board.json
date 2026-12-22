@@ -128,6 +128,11 @@
      "at": "2026-12-22T06:31:00Z",
      "by": "review-17-fixes",
      "text": "review-17-fixes: small edits in main.rs only at the send guard, App::open and room-list reconcile. No playback, tray or window lifecycle changes."
+    },
+    {
+     "at": "2026-12-22T06:31:02Z",
+     "by": "review-17-fixes",
+     "text": "[review-17-fixes] shares rust-client/src/main.rs: main.rs only at the send guard, App::open and room-list reconcile; no playback, tray or window lifecycle edits"
     }
    ],
    "owner": "close-window-playback",
@@ -160,6 +165,32 @@
    "title": "Expose active call participant names in local control",
    "updated": "2026-12-20T13:39:14Z",
    "worktree": "../../../../tmp/yapwing-local-call-participants"
+  },
+  "review-17-fixes": {
+   "branch": "review-17-fixes",
+   "claimed": "2026-12-22T06:31:02Z",
+   "notes": [],
+   "owner": "review-17-fixes",
+   "paths": [
+    "rust-client/docs",
+    "rust-client/src/engine/app.rs",
+    "rust-client/src/forward.rs",
+    "rust-client/src/joining.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/reading.rs",
+    "rust-client/src/replies.rs",
+    "rust-client/src/switcher.rs",
+    "rust-client/src/view.rs",
+    "rust-client/src/view/discussions.rs",
+    "rust-client/src/web_accessibility.rs",
+    "rust-client/web/index.html",
+    "rust-client/web/reader.css",
+    "rust-client/web/reader.js"
+   ],
+   "status": "working",
+   "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search",
+   "updated": "2026-12-22T06:31:02Z",
+   "worktree": ".claude/worktrees/review-17-fixes"
   },
   "windows-build": {
    "branch": "codex/windows-build",
