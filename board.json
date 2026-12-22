@@ -174,7 +174,13 @@
   "review-17-fixes": {
    "branch": "review-17-fixes",
    "claimed": "2026-12-22T06:31:02Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-22T07:04:33Z",
+     "by": "review-17-fixes",
+     "text": "All 17 fixed in 3 local commits (not pushed). 635 tests, clippy, fmt, wasm and Windows checks pass; scripts/qa_ui_review.py passes in Chromium. Ready to review and merge."
+    }
+   ],
    "owner": "review-17-fixes",
    "paths": [
     "docs/getting-started.md",
@@ -199,7 +205,7 @@
    ],
    "status": "review",
    "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search",
-   "updated": "2026-12-22T07:04:31Z",
+   "updated": "2026-12-22T07:04:33Z",
    "worktree": ".claude/worktrees/review-17-fixes"
   },
   "windows-build": {
