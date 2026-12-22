@@ -1,18 +1,5 @@
 {
  "claims": {
-  "arch-linux-ci": {
-   "branch": "codex/arch-linux-ci",
-   "claimed": "2026-12-08T20:14:26Z",
-   "notes": [],
-   "owner": "codex",
-   "paths": [
-    ".github/workflows/arch-linux.yml"
-   ],
-   "status": "review",
-   "title": "Build the Arch Linux package in GitHub Actions",
-   "updated": "2026-12-08T20:42:08Z",
-   "worktree": "../../../../tmp/yapwing-arch-linux-ci"
-  },
   "browser-docker": {
    "branch": "codex/browser-docker",
    "claimed": "2026-12-04T16:59:26Z",
@@ -1644,6 +1631,15 @@
    "owner": "review-17-fixes",
    "result": "merged as ce8bd1a. Fast-forwarded main and verified origin/main on GitHub. All 17 review findings plus four related fixes: draft kept after leaving the open room, unsent text in upgraded rooms, Mentions/invites and Discover in narrow windows. 640 Rust tests, formatting, Clippy, both cross-target checks and qa_ui_review.py in Chromium passed. Not tested live: emoji comparison in the browser reader, the call fixes in a real call.",
    "title": "Fix 17 review findings: blocked sends, narrow windows, browser reader, search"
+  },
+  {
+   "branch": "codex/arch-linux-ci",
+   "claimed": "2026-12-08T20:14:26Z",
+   "finished": "2026-12-22T14:29:53Z",
+   "id": "arch-linux-ci",
+   "owner": "codex",
+   "result": "merged as d308f66 (PR 9). Its latest run on main, for ce8bd1a, passed. Closed at the user's request during a cleanup.",
+   "title": "Build the Arch Linux package in GitHub Actions"
   }
  ]
 }
