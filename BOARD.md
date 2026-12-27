@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| repo-rename | Point links and the F-Droid address at koalexbear/yapwing | repo-rename | `repo-rename` | working | 2026-12-27T20:08:36Z | `AGENTS.md`, `PKGBUILD`, `README.md`, `ROADMAP.md`, `android/src/main/java/chat/untethered/android/ChatModel.kt`, `docs`, `fastlane`, `rust-client/docs`, `rust-client/src/engine/browser.rs`, `scripts/fdroid-repo.sh` |
 
 ## Done
 

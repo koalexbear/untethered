@@ -1,5 +1,28 @@
 {
- "claims": {},
+ "claims": {
+  "repo-rename": {
+   "branch": "repo-rename",
+   "claimed": "2026-12-27T20:08:36Z",
+   "notes": [],
+   "owner": "repo-rename",
+   "paths": [
+    "AGENTS.md",
+    "PKGBUILD",
+    "README.md",
+    "ROADMAP.md",
+    "android/src/main/java/chat/untethered/android/ChatModel.kt",
+    "docs",
+    "fastlane",
+    "rust-client/docs",
+    "rust-client/src/engine/browser.rs",
+    "scripts/fdroid-repo.sh"
+   ],
+   "status": "working",
+   "title": "Point links and the F-Droid address at koalexbear/yapwing",
+   "updated": "2026-12-27T20:08:36Z",
+   "worktree": ".claude/worktrees/repo-rename"
+  }
+ },
  "done": [
   {
    "branch": "main",
