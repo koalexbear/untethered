@@ -25,9 +25,9 @@
     "rust-client/src/view/layout_tests.rs",
     "scripts/qa_ui_review.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Fix seven regressions from the December 22 batch: upgrades, forward, narrow windows",
-   "updated": "2026-12-27T10:26:22Z",
+   "updated": "2026-12-27T10:40:54Z",
    "worktree": ".claude/worktrees/december-review-fixes"
   }
  },
