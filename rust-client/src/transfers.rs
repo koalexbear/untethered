@@ -219,6 +219,16 @@ impl App {
             upload.percent = Some((fraction * 100.).floor() as u8);
         }
     }
+    /// Stop uploading `room`'s files, which stay staged. True if any were.
+    pub(crate) fn stop_batch(&mut self, room: &str) -> bool {
+        if self.batch.take_if(|b| b.room == room).is_none() {
+            return false;
+        }
+        // As for a cancel: an upload that still finishes must never send.
+        self.pending
+            .retain(|_, r| !matches!(r, Request::Upload(to, _) if to == room));
+        true
+    }
     fn current_file(&self, room: &str, id: u64) -> bool {
         self.batch
             .as_ref()

@@ -239,6 +239,23 @@ impl Outbox {
         self.note(room, oversized, full);
         previews
     }
+    /// Files staged in `old` go on in `new`, to be uploaded for it: whether
+    /// they're encrypted depends on the room.
+    pub fn carry(&mut self, old: &str, new: &str) {
+        if let Some(files) = self.rooms.remove(old) {
+            let queue = self.rooms.entry(new.to_owned()).or_default();
+            queue.extend(files.into_iter().map(|a| Attachment {
+                descriptor: None,
+                txn: None,
+                busy: false,
+                upload: None,
+                ..a
+            }));
+        }
+        if let Some(note) = self.skipped.remove(old) {
+            self.skipped.entry(new.to_owned()).or_insert(note);
+        }
+    }
     pub fn get_mut(&mut self, room: &str, id: u64) -> Option<&mut Attachment> {
         self.rooms.get_mut(room)?.iter_mut().find(|a| a.id == id)
     }

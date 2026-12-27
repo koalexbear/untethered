@@ -267,5 +267,7 @@ copy their link and see their reactions, but you reply, react and edit in the
 current room, where new messages go. Search, reply quotes and Matrix links
 that point into the old room open it in the merged channel. If you weren't a
 member of the old room, the divider says older history isn't available. Until
-you join the new room, the old room stays in the list, read-only, with
-**Join the new room** above the composer.
+you join the new room, the old room stays in the list, read-only, with **Join
+the new room** above the composer. What you hadn't sent in the old room goes on
+in the new one's composer: text, attached files, and replies to threads, which
+stay behind in the old room.

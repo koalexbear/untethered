@@ -232,6 +232,21 @@ impl State {
             .cloned()
             .unwrap_or_default()
     }
+    /// The composer's picks in `old` go on in `new`, with its text.
+    pub fn carry(&mut self, old: &str, new: &str) {
+        let Some(pills) = self.pills.remove(&(Field::Composer, old.to_owned())) else {
+            return;
+        };
+        let there = self
+            .pills
+            .entry((Field::Composer, new.to_owned()))
+            .or_default();
+        for pill in pills {
+            if there.iter().all(|p| p.label != pill.label) {
+                there.push(pill);
+            }
+        }
+    }
     /// A room's members, read when it opened.
     pub fn learn_roster(&mut self, room: &str, members: &BTreeMap<String, Member>) {
         self.rosters.insert(room.to_owned(), members.clone());

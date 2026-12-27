@@ -96,7 +96,7 @@ pub(crate) mod browser {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
-    use crate::engine::{Event, RoomList, RoomSummary};
+    use crate::engine::{Command, Event, RoomList, RoomSummary};
 
     /// An app with unsent text in its open room, `!r:h`, then `rooms` joined.
     fn typed_then(rooms: Vec<RoomSummary>) -> crate::App {
@@ -155,6 +155,137 @@ mod tests {
         let app = typed_then(vec![old]);
         assert_eq!(app.selected, "!r:h");
         assert_eq!(app.editor.text().trim_end(), "unsent");
+    }
+
+    fn joined(rooms: Vec<RoomSummary>) -> Event {
+        Event::Rooms(RoomList {
+            invites: Vec::new(),
+            rooms,
+            children: Default::default(),
+        })
+    }
+
+    /// `!r:h` open with `text` typed, and what the engine is asked for.
+    fn typing(text: &str) -> (crate::App, async_channel::Receiver<Command>) {
+        let (mut app, _) = crate::viewer::tests::room_with(vec![]);
+        let (sdk, commands) = async_channel::bounded(64);
+        app.sdk = Some(sdk);
+        app.editor = iced::widget::text_editor::Content::with_text(text);
+        app.record_current_draft();
+        (app, commands)
+    }
+
+    fn photo() -> crate::media::LocalFile {
+        crate::media::LocalFile {
+            name: "photo.png".into(),
+            size: 1,
+            origin: crate::media::NativeSource::Path("unused".into()),
+        }
+    }
+
+    /// The first command `pick` takes, of those sent so far.
+    fn sent<T>(
+        commands: &async_channel::Receiver<Command>,
+        pick: impl FnMut(Command) -> Option<T>,
+    ) -> Option<T> {
+        std::iter::from_fn(|| commands.try_recv().ok()).find_map(pick)
+    }
+
+    #[test]
+    fn an_upgrade_keeps_staged_files_and_mentions_with_their_text() {
+        let (mut app, commands) = typing("Look at this ");
+        app.editor.perform(iced::widget::text_editor::Action::Move(
+            iced::widget::text_editor::Motion::DocumentEnd,
+        ));
+        app.live.list.get_mut("!r:h").unwrap().dm = false;
+        let _ = app.mention("@mira:h");
+        app.record_current_draft();
+        let _ = app.stage_files("!r:h".into(), vec![photo()]);
+        let id = app.outbox.rooms["!r:h"][0].id;
+        // As from a file uploaded for the old room, whose send failed.
+        let staged = app.outbox.get_mut("!r:h", id).unwrap();
+        staged.descriptor = Some(serde_json::json!({"msgtype": "m.image"}));
+        staged.error = Some("Transfer failed.".into());
+
+        app.engine_event(joined(upgrade().into()));
+        assert_eq!(app.selected, "!new:h");
+        assert!(app.editor.text().starts_with("Look at this @"));
+        assert_eq!(app.outbox.rooms.keys().collect::<Vec<_>>(), ["!new:h"]);
+        let carried = &app.outbox.rooms["!new:h"][0];
+        assert!(carried.descriptor.is_none(), "uploaded again for this room");
+        assert!(carried.error.is_some() && !carried.busy);
+        let pills = |room: &str| {
+            let field = crate::autocomplete::Field::Composer;
+            app.completion.pills(field, room).len()
+        };
+        assert_eq!((pills("!r:h"), pills("!new:h")), (0, 1));
+        // A thumbnail made for it before the upgrade still arrives.
+        let thumb = iced::widget::image::Handle::from_rgba(1, 1, vec![0; 4]);
+        let _ = app.update(crate::Msg::Thumbnail("!r:h".into(), id, Some(thumb)));
+        assert!(app.outbox.rooms["!new:h"][0].thumbnail.is_some());
+        // Enter sends the file, not its caption alone.
+        let (backend, uploads) = async_channel::bounded(4);
+        app.commands = backend;
+        while commands.try_recv().is_ok() {}
+        let _ = app.update(crate::Msg::Send);
+        assert!(app.batch.as_ref().is_some_and(|b| b.room == "!new:h"));
+        assert!(uploads.try_recv().is_ok());
+        assert!(
+            sent(&commands, |c| matches!(c, Command::Send { .. })
+                .then_some(()))
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn an_upgrade_stops_an_upload_and_stages_its_file_in_the_new_room() {
+        let (mut app, _commands) = typing("caption");
+        let (backend, uploads) = async_channel::bounded(4);
+        app.commands = backend;
+        app.live.list.get_mut("!r:h").unwrap().has_metadata = true;
+        let _ = app.stage_files("!r:h".into(), vec![photo()]);
+        let _ = app.update(crate::Msg::Send);
+        let Ok(crate::backend::Command::Upload { id, cancel, .. }) = uploads.try_recv() else {
+            panic!("an upload");
+        };
+        app.engine_event(joined(upgrade().into()));
+        assert!(cancel.is_closed() && app.batch.is_none());
+        assert!(app.status.contains("upgraded"), "{}", app.status);
+        assert_eq!(app.outbox.rooms["!new:h"][0].status_label(), "Ready");
+        // One that finished all the same isn't sent.
+        app.engine_event(Event::Uploaded {
+            id,
+            result: Ok(serde_json::json!({"msgtype": "m.image", "url": "mxc://h/1"})),
+        });
+        assert!(app.batch.is_none() && app.outbox.rooms["!new:h"].len() == 1);
+        assert_eq!(app.editor.text().trim_end(), "caption");
+    }
+
+    #[test]
+    fn a_message_sent_as_its_room_is_upgraded_is_unsent_only_if_it_failed() {
+        for delivered in [true, false] {
+            let (mut app, commands) = typing("on my way");
+            let _ = app.update(crate::Msg::Send);
+            let id = sent(&commands, |c| match c {
+                Command::Send { id, .. } => Some(id),
+                _ => None,
+            })
+            .expect("the message");
+            app.engine_event(joined(upgrade().into()));
+            assert_eq!(app.selected, "!new:h");
+            assert!(app.editor.text().trim().is_empty(), "not unsent yet");
+            // As a later sync does.
+            app.engine_event(joined(upgrade().into()));
+            assert_eq!(app.drafts.keys().collect::<Vec<_>>(), ["!r:h"]);
+            let result = delivered
+                .then_some(())
+                .ok_or(crate::engine::Failure::Failed);
+            app.engine_event(Event::Done { id, result });
+            let left = if delivered { "" } else { "on my way" };
+            assert_eq!(app.editor.text().trim_end(), left);
+            assert_eq!(app.drafts.len(), usize::from(!delivered));
+            assert!(!app.drafts.contains_key("!r:h"));
+        }
     }
 
     #[test]
@@ -219,23 +350,51 @@ impl crate::App {
         }
     }
 
-    /// Text left in `old`, a joined room that was upgraded, goes on in the
-    /// room that replaced it, below any text already there.
-    pub(crate) fn carry_draft(&mut self, old: &str) {
+    /// What's unsent in `old`, a joined room that was upgraded, goes on in
+    /// the room that replaced it, below what's already there: the text with
+    /// its mentions, the files staged with it, and replies to threads, which
+    /// stay behind. While `old` is still sending, the answer decides what is
+    /// left, so this waits, and runs again then.
+    pub(crate) fn carry_unsent(&mut self, old: &str) {
         let new = self.live.newest(old).to_owned();
         if new == old {
             return;
         }
-        let Some(mut text) = self.drafts.remove(old) else {
-            return;
-        };
-        if let Some(there) = self.drafts.get(&new) {
+        if !self.sending_from(old) {
+            // What it replied to can't be replied to from the new room.
+            self.reply_drafts.remove(old);
+            if self.stop_batch(old) {
+                self.status = "This room was upgraded before your files were sent. \
+                               Send them again in the new room."
+                    .into();
+            }
+            self.outbox.carry(old, &new);
+            self.completion.carry(old, &new);
+            if let Some(text) = self.drafts.remove(old) {
+                self.add_to_draft(&new, text);
+            }
+        }
+        self.carry_thread_drafts(old, &new);
+    }
+
+    /// Whether a message or file is on its way to `room`, with its draft
+    /// kept until the answer.
+    pub(crate) fn sending_from(&self, room: &str) -> bool {
+        use crate::Request::{MediaSend, Send};
+        self.pending
+            .values()
+            .any(|r| matches!(r, Send(to, ..) | MediaSend(to, _) if to == room))
+    }
+
+    /// Put `text` below what's unsent in `room`.
+    pub(crate) fn add_to_draft(&mut self, room: &str, mut text: String) {
+        if let Some(there) = self.drafts.get(room) {
             text = format!("{there}\n{text}");
         }
-        if self.selected == new {
+        if self.selected == room {
             self.editor = iced::widget::text_editor::Content::with_text(&text);
         }
-        self.drafts.insert(new, text);
+        self.drafts.insert(room.to_owned(), text);
         self.drafts_changed();
     }
 

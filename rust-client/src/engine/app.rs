@@ -12,6 +12,7 @@ const POSTING_FAILED: &str =
     "Could not change posting permissions. Check your room role and connection.";
 use iced::{Task, widget::text_editor};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 impl App {
     pub(crate) fn boot_engine() -> (Self, Task<Msg>) {
@@ -344,15 +345,15 @@ impl App {
             Event::SpaceState(change) => self.space_state_synced(change),
             Event::Folders(folders) => self.folders_synced(folders),
             Event::Rooms(list) => {
-                let upgraded: Vec<String> = list
+                let upgraded: BTreeSet<String> = list
                     .rooms
                     .iter()
-                    .filter(|r| r.successor.is_some() && self.drafts.contains_key(&r.id))
+                    .filter(|r| r.successor.is_some())
                     .map(|r| r.id.clone())
                     .collect();
                 let left = self.live.apply_engine(list);
-                for old in upgraded {
-                    self.carry_draft(&old);
+                for old in &upgraded {
+                    self.carry_unsent(old);
                 }
                 crate::perf::rooms(self.live.list.len());
                 self.hide_blocked_invites();
@@ -361,16 +362,23 @@ impl App {
                     self.stored_changed();
                 }
                 for left in left {
+                    self.loaded.remove(&left);
+                    let upgraded = upgraded.contains(&left);
+                    // Its draft is carried once the send is answered.
+                    if upgraded && self.sending_from(&left) {
+                        continue;
+                    }
                     self.reply_drafts.remove(&left);
                     if self.drafts.remove(&left).is_some() {
                         self.drafts_changed();
                     }
-                    self.forget_thread_drafts(&left);
+                    if !upgraded {
+                        self.forget_thread_drafts(&left);
+                    }
                     // Opening another room below would save its text again.
                     if self.selected == left {
                         self.editor = iced::widget::text_editor::Content::new();
                     }
-                    self.loaded.remove(&left);
                 }
                 if self.logged_in {
                     // After signing in, the room open when the app closed.
@@ -635,9 +643,11 @@ impl App {
                     self.reply_drafts.remove(&room);
                 }
                 self.status.clear();
+                self.carry_unsent(&room);
             }
-            (Request::Send(..), Err(_)) => {
+            (Request::Send(room, ..), Err(_)) => {
                 self.status = "Could not send. Your draft has been kept.".into();
+                self.carry_unsent(&room);
             }
             // The timeline snapshot carries the new chips and text.
             (Request::Reaction(_), Ok(())) => {}
@@ -703,13 +713,17 @@ impl App {
                 self.status_saved((choice, message), result.is_ok())
             }
             (Request::MediaSend(room, attachment), Ok(())) => {
-                self.finish_delivery(&room, attachment, true)
+                self.finish_delivery(&room, attachment, true);
+                self.carry_unsent(&room);
             }
-            (Request::MediaSend(room, attachment), Err(_)) => self.fail_file(
-                &room,
-                attachment,
-                "Transfer failed. Retry or remove the attachment.",
-            ),
+            (Request::MediaSend(room, attachment), Err(_)) => {
+                self.fail_file(
+                    &room,
+                    attachment,
+                    "Transfer failed. Retry or remove the attachment.",
+                );
+                self.carry_unsent(&room);
+            }
             (Request::Membership(Flight::Write(c)), Ok(())) => self.membership_written(c),
             (Request::Membership(f), Err(_)) => self.membership_error(f),
             (Request::Setup(Step::Invite), Ok(())) => self.setup_invited(),

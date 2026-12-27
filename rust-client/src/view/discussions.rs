@@ -18,7 +18,7 @@ use iced::{
 };
 
 use crate::engine::rt::Instant;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const REPLIES: &str = "thread-replies";
 const MAX_JUMP_PAGES: u8 = 10;
@@ -33,6 +33,12 @@ pub(crate) struct Drafts {
 
 fn draft_key(room: &str, root: &str) -> String {
     format!("thread:{}:{room}{root}", room.len())
+}
+
+/// The room of a [`draft_key`].
+fn draft_room(key: &str) -> Option<&str> {
+    let (len, rest) = key.strip_prefix("thread:")?.split_once(':')?;
+    rest.get(..len.parse().ok()?)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,6 +150,30 @@ impl App {
         self.drafts.retain(|key, _| !key.starts_with(&prefix));
         if self.drafts.len() != before {
             self.drafts_changed();
+        }
+    }
+
+    /// Unsent replies to threads in `old` go on in the composer of `new`,
+    /// which replaced it: the threads stay behind. One that is being sent
+    /// waits for its answer (`discussion_response`).
+    pub(crate) fn carry_thread_drafts(&mut self, old: &str, new: &str) {
+        let prefix = draft_key(old, "");
+        let drafts = &self.thread_drafts;
+        let keys: BTreeSet<String> = self
+            .drafts
+            .keys()
+            .chain(drafts.photos.keys())
+            .filter(|key| key.starts_with(&prefix))
+            .filter(|key| drafts.sending.values().all(|sending| sending != *key))
+            .cloned()
+            .collect();
+        for key in keys {
+            if let Some(photo) = self.thread_drafts.photos.remove(&key) {
+                self.outbox.stage(new, vec![photo], self.media_limit);
+            }
+            if let Some(text) = self.drafts.remove(&key) {
+                self.add_to_draft(new, text);
+            }
         }
     }
 
@@ -643,6 +673,10 @@ impl App {
                     Some("Couldn’t send your reply. Your draft is still saved.");
             } else if !open {
                 self.status = "Couldn’t send a thread reply. Your draft is still saved.".into();
+            }
+            // The room may have been upgraded meanwhile.
+            if let Some(room) = draft_room(&key) {
+                self.carry_unsent(room);
             }
         }
         let state = &mut self.discussions;
@@ -1433,6 +1467,54 @@ mod tests {
             [&longer, &draft_key(&longer, "$root")]
         );
         assert!(app.thread_drafts.sending.is_empty());
+    }
+
+    #[test]
+    fn unsent_thread_replies_go_on_in_the_room_that_replaced_theirs() {
+        let photo = || LocalFile {
+            name: "photo.png".into(),
+            size: 1,
+            origin: crate::media::NativeSource::Path("unused".into()),
+        };
+        let upgraded = || {
+            let room = |id: &str| crate::engine::RoomSummary {
+                id: id.into(),
+                ..Default::default()
+            };
+            let (mut old, mut new) = (room("!r:h"), room("!new:h"));
+            old.successor = Some(new.id.clone());
+            new.predecessor = Some(old.id.clone());
+            crate::engine::Event::Rooms(crate::engine::RoomList {
+                invites: Vec::new(),
+                rooms: vec![old, new],
+                children: Default::default(),
+            })
+        };
+        for delivered in [true, false] {
+            let (mut app, commands) = open_thread();
+            app.discussions.root = Some(thread_root());
+            app.discussion(paste("Being sent"));
+            app.discussion(Action::Send);
+            let (send, _) = request(&commands).expect("the reply");
+            let other = draft_key("!r:h", "$other");
+            app.drafts.insert(other.clone(), "Half a reply".into());
+            app.thread_drafts.photos.insert(other, photo());
+
+            app.engine_event(upgraded());
+            assert_eq!(app.selected, "!new:h");
+            assert_eq!(app.editor.text().trim_end(), "Half a reply");
+            assert_eq!(app.outbox.rooms["!new:h"].len(), 1, "with its photo");
+            assert!(app.thread_drafts.photos.is_empty());
+            // The one being sent waits for its answer.
+            let key = draft_key("!r:h", "$root");
+            assert!(app.drafts.contains_key(&key));
+            let result = delivered
+                .then(|| Response::Sent("$sent".into()))
+                .ok_or(Failure::Failed);
+            app.discussion_response(send, result);
+            assert_eq!(app.drafts.keys().collect::<Vec<_>>(), ["!new:h"]);
+            assert_eq!(app.editor.text().contains("Being sent"), !delivered);
+        }
     }
 
     #[test]

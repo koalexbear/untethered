@@ -2053,6 +2053,8 @@ impl App {
                 }
             }
             Msg::Thumbnail(room, id, thumb) => {
+                // Its file moved if the room was upgraded since (drafts.rs).
+                let room = self.rooms().newest(&room).to_owned();
                 if let Some(a) = self.outbox.get_mut(&room, id) {
                     a.thumbnail = thumb;
                 }

@@ -80,6 +80,8 @@ impl Target {
                 iced::widget::operation::focus("thread-composer")
             }
             Self::Attachment(room, id) => {
+                // It moved if the room was upgraded meanwhile (drafts.rs).
+                let room = app.rooms().newest(&room).to_owned();
                 if let Some(file) = file
                     && app.batch.is_none()
                     && let Some(a) = app.outbox.get_mut(&room, id)
