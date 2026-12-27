@@ -3,7 +3,13 @@
   "fdroid-repo": {
    "branch": "fdroid-repo",
    "claimed": "2026-12-27T18:58:11Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-27T19:14:03Z",
+     "by": "fdroid-repo",
+     "text": "Branch ready, not pushed. Tested with throwaway keys; real keys, Pages and first publish are the user's."
+    }
+   ],
    "owner": "fdroid-repo",
    "paths": [
     ".gitignore",
@@ -20,7 +26,7 @@
    ],
    "status": "review",
    "title": "Own F-Droid repository: new app ID, split release APKs, store listing, publish script",
-   "updated": "2026-12-27T19:14:00Z",
+   "updated": "2026-12-27T19:14:03Z",
    "worktree": ".claude/worktrees/fdroid-repo"
   }
  },
