@@ -106,10 +106,15 @@ impl State {
 
     pub(crate) fn has_pending_work(&self) -> bool {
         self.writing
-            || self.upload.is_some()
-            || self.picker.is_some()
+            || self.adding_photo()
             || matches!(self.panel, Some(Panel::Replies(_)))
                 && (self.photo.is_some() || !self.draft.text().is_empty())
+    }
+
+    /// Whether a photo for the thread is being picked or uploaded, which
+    /// closing its panel cancels.
+    pub(crate) fn adding_photo(&self) -> bool {
+        self.upload.is_some() || self.picker.is_some()
     }
 
     pub(crate) fn clear_jump(&mut self) {
@@ -1515,6 +1520,34 @@ mod tests {
             assert_eq!(app.drafts.keys().collect::<Vec<_>>(), ["!new:h"]);
             assert_eq!(app.editor.text().contains("Being sent"), !delivered);
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_notice_for_the_open_room_leaves_a_threads_upload_running() {
+        for event in [None, Some("$1".to_owned())] {
+            let (mut app, _commands) = open_thread();
+            let room = app.selected.clone();
+            app.window_size = iced::Size::new(600., 700.);
+            let (lease, upload) = async_channel::bounded(1);
+            app.discussions.upload = Some(lease);
+            let _ = app.open_message_notice(room.clone(), event.clone());
+            assert!(app.discussions.panel.is_some() && !upload.is_closed());
+            assert!(app.status.contains("still being added"), "{}", app.status);
+            // Uploaded, it no longer keeps the timeline away.
+            app.discussions.upload = None;
+            let _ = app.open_message_notice(room, event);
+            assert!(app.discussions.panel.is_none());
+        }
+        // Another room never keeps this one's thread.
+        let (mut app, _commands) = open_thread();
+        app.live.list.entry("!other:h".into()).or_default();
+        app.window_size = iced::Size::new(600., 700.);
+        let (lease, upload) = async_channel::bounded(1);
+        app.discussions.upload = Some(lease);
+        let _ = app.update(Msg::Open("!other:h".into()));
+        assert!(app.discussions.panel.is_none() && upload.is_closed());
+        assert!(!app.status.contains("still being added"));
     }
 
     #[test]

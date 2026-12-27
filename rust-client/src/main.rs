@@ -1125,17 +1125,27 @@ impl App {
                 self.people = false;
                 self.reset_directory();
             }
-            if self.discussions.panel.is_some() {
+            if self.discussions.adding_photo() {
+                // Only you cancel an upload, by closing the thread yourself.
+                self.status = "Your photo is still being added to this thread. \
+                               Close the thread to cancel it."
+                    .into();
+            } else if self.discussions.panel.is_some() {
                 self.discussion(view::discussions::Action::Close);
             }
         }
     }
 
     fn open(&mut self, id: String) {
-        self.show_timeline();
         // A room replaced in an upgrade opens as its newest room (upgrades.rs).
         let id = self.rooms().newest(&id).to_owned();
-        if self.selected == id {
+        let same = self.selected == id;
+        if !same {
+            // An open thread belongs to the room being left.
+            self.discussions = Default::default();
+        }
+        self.show_timeline();
+        if same {
             return;
         }
         #[cfg(target_os = "linux")]
@@ -1144,7 +1154,6 @@ impl App {
         self.close_viewer();
         self.scrolled_away = false;
         self.scrolled_far = false;
-        self.discussions = Default::default();
         self.reset_directory();
         self.leave_permission_panel();
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]

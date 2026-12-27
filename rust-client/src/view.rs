@@ -8,6 +8,7 @@ mod call_stage;
 mod channel_order;
 mod community;
 mod context_menu;
+mod covered;
 mod dms;
 mod drag;
 mod emoji_picker;
@@ -1994,7 +1995,7 @@ impl App {
                 None => self.explore_page(page),
             };
             let side = self.explore_side(page);
-            return beside_navigation(self.no_sidebar(), rail.into(), side, main);
+            return self.page_beside(rail.into(), side, main);
         }
         let section_name = match &self.section {
             Section::All => "All Rooms",
@@ -2223,19 +2224,13 @@ impl App {
                 .width(Fill)
                 .height(Fill)
                 .style(|_| surface(pal().bg_primary, 0.));
-            return beside_navigation(self.no_sidebar(), rail.into(), side.into(), page.into());
+            return self.page_beside(rail.into(), side.into(), page.into());
         }
         if let Some(preview) = &self.room_preview {
-            return beside_navigation(
-                self.no_sidebar(),
-                rail.into(),
-                side.into(),
-                self.preview_card(preview),
-            );
+            return self.page_beside(rail.into(), side.into(), self.preview_card(preview));
         }
         if let Some(invite) = invite {
-            let card = self.invite_card(invite);
-            return beside_navigation(self.no_sidebar(), rail.into(), side.into(), card);
+            return self.page_beside(rail.into(), side.into(), self.invite_card(invite));
         }
         let room = store.list.get(&self.selected);
         #[cfg(target_os = "linux")]
@@ -2822,32 +2817,50 @@ impl App {
             );
         }
         // Where only one fits, the panel lies over the timeline, which stays
-        // mounted below it with its place.
+        // mounted below it with its place (covered.rs).
         let (over, beside) = if self.single_panel() {
             (panel, None)
         } else {
             (None, panel)
         };
         let body = Stack::new()
-            .push(body)
+            .push(covered::covered(body, over.is_some()))
             .extend(over.map(opaque))
             .width(Fill)
             .height(Fill);
         chat = chat.push(Row::new().push(body).extend(beside).height(Fill));
-        // The sidebar's call controls, while it's hidden.
-        #[cfg(target_os = "linux")]
-        if hide_nav && let Some(dock) = self.call_dock_compact() {
-            chat = chat.push(container(dock).padding(Padding {
-                left: 16.,
-                bottom: 12.,
-                ..Padding::ZERO
-            }));
-        }
+        chat = chat.extend(self.call_dock_below(hide_nav));
         let main = container(chat)
             .height(Fill)
             .width(Fill)
             .style(|_| surface(pal().bg_primary, 0.));
         beside_navigation(hide_nav, rail.into(), side.into(), main.into())
+    }
+    /// `main`, a page in the chat's place, beside the rail and sidebar.
+    fn page_beside<'a>(&'a self, rail: El<'a>, side: El<'a>, main: El<'a>) -> El<'a> {
+        let hidden = self.no_sidebar();
+        let main = container(main).width(Fill).height(Fill);
+        let main = Column::new()
+            .push(main)
+            .extend(self.call_dock_below(hidden));
+        let main = container(main).style(|_| surface(pal().bg_primary, 0.));
+        beside_navigation(hidden, rail, side, main.into())
+    }
+    /// The sidebar's call controls at the foot of what shows while it's
+    /// hidden.
+    #[cfg(target_os = "linux")]
+    fn call_dock_below(&self, hidden: bool) -> Option<El<'_>> {
+        let dock = hidden.then(|| self.call_dock_compact()).flatten()?;
+        let padding = Padding {
+            left: 16.,
+            bottom: 12.,
+            ..Padding::ZERO
+        };
+        Some(container(dock).padding(padding).into())
+    }
+    #[cfg(not(target_os = "linux"))]
+    fn call_dock_below(&self, _: bool) -> Option<El<'_>> {
+        None
     }
     /// Room feedback, including send failures, in both full and docked chat.
     fn chat_status(&self) -> Option<El<'_>> {

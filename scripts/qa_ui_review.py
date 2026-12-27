@@ -258,6 +258,19 @@ def narrow_window(page, shot, hs, fixture, headers, endpoint, post):
     assert not at("29", y=(90, 760))
     page.mouse.click(188, 66)
     wait_for("the member list", lambda: shot("members").crop(middle) != before, 12)
+    # The composer under it gets no keys, also once the switcher is closed:
+    # Up there would edit the newest message.
+    page.keyboard.press("Control+k")
+    wait_for("the quick switcher", lambda: at("where") and at("go"), 12)
+    shot("switcher")
+    page.keyboard.press("Control+k")
+    wait_for("the member list again", lambda: not at("where") and at("online"), 12)
+    page.keyboard.press("ArrowUp")
+    page.keyboard.type("unseen")
+    page.keyboard.press("Enter")
+    time.sleep(2)
+    newest = http("GET", endpoint + "/messages?dir=b&limit=10", headers=headers).json()["chunk"]
+    assert "unseen" not in str(newest), "typed under the member list"
     page.mouse.click(188, 66)
     wait_for("the timeline where it was", lambda: shot("back").crop(middle) == before, 12)
     page.mouse.click(108, 66)
@@ -265,7 +278,15 @@ def narrow_window(page, shot, hs, fixture, headers, endpoint, post):
     wait_for("the pinned message", lambda: at("lighthouse", y=(90, 760)) and at("filler", y=(90, 760)), 20)
     shot("jumped")
 
-    # An upgrade opens the new room, with what was typed in the old one.
+    # An upgrade opens the new room, with what was typed and attached in the
+    # old one, and Enter sends both there.
+    picture = io.BytesIO()
+    Image.new("RGB", (64, 48), (40, 120, 200)).save(picture, "PNG")
+    page.mouse.click(36, 792)
+    with page.expect_file_chooser() as chooser:
+        tap("Upload a File", "upload", y=(600, 844))
+    chooser.value.set_files({"name": "map.png", "mimeType": "image/png", "buffer": picture.getvalue()})
+    wait_for("the attached picture", lambda: at("map.png", y=(500, 844)), 12)
     page.mouse.click(150, 792)
     page.keyboard.type("Halfway")
     wait_for("the typed text", lambda: at("halfway", y=(760, 844)), 12)
@@ -274,8 +295,22 @@ def narrow_window(page, shot, hs, fixture, headers, endpoint, post):
          json={"name": "harbour"})
     wait_for("the new room with the text", lambda: at("harbour", y=(0, 50)) and at("halfway", y=(760, 844)), 30)
     shot("upgraded")
+    assert at("map.png", y=(500, 844)), "the picture stayed behind"
     saved = page.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('untethered:drafts')))")
     assert new in saved and fixture["room"] not in saved, saved
+    page.mouse.click(150, 792)
+    page.keyboard.press("Enter")
+
+    def delivered():
+        room = f"{hs}/_matrix/client/v3/rooms/{quote(new, safe='')}/messages?dir=b&limit=10"
+        sent = [e["content"] for e in http("GET", room, headers=headers).json()["chunk"]
+                if e["type"] == "m.room.message"]
+        assert not any(c["msgtype"] == "m.text" for c in sent), sent
+        return any(c["msgtype"] == "m.image" and c["body"].strip() == "Halfway"
+                   and c["filename"] == "map.png" for c in sent)
+
+    wait_for("the picture with its caption", delivered, 30)
+    shot("sent")
 
 
 def check(tmp, stack, dist, shots):

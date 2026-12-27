@@ -79,7 +79,7 @@ fn texts(app: &App, renderer: &mut iced::Renderer) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn a_side_panel_keeps_the_timelines_place_and_the_composers_focus() {
+async fn a_side_panel_keeps_the_timelines_place_and_beside_it_the_composers_focus() {
     let mut renderer = renderer().await;
     for width in [1180., 960., 760., 690., 390.] {
         let (mut app, _commands) =
@@ -119,7 +119,9 @@ async fn a_side_panel_keeps_the_timelines_place_and_the_composers_focus() {
                 ui.operate(renderer, &mut operation::black_box(&mut focus));
                 matches!(focus.finish(), operation::Outcome::Some(true))
             });
-            assert!(focused, "kept its focus at {width}");
+            // Covered, the composer gives the keyboard up.
+            let beside = width >= ONE_PANEL;
+            assert_eq!(focused, beside, "the composer's focus at {width}");
             cache = next;
         }
     }
@@ -154,6 +156,115 @@ async fn a_narrow_window_gives_a_room_preview_the_sidebars_place() {
     let now = texts(&app, &mut renderer);
     assert!(has(&now, "new channel") && has(&now, "Close"));
     assert!(!has(&now, "Back to conversation") && !has(&now, "All Rooms"));
+}
+
+#[tokio::test]
+async fn a_covered_composer_takes_no_keys() {
+    use iced::keyboard::{Event, Key, Location, Modifiers, key};
+    let mut renderer = renderer().await;
+    let press = |named, code| {
+        iced::Event::Keyboard(Event::KeyPressed {
+            key: Key::Named(named),
+            modified_key: Key::Named(named),
+            physical_key: key::Physical::Code(code),
+            location: Location::Standard,
+            modifiers: Modifiers::empty(),
+            text: None,
+            repeat: false,
+        })
+    };
+    let up = press(key::Named::ArrowUp, key::Code::ArrowUp);
+    for (width, covered) in [(690., true), (1180., false)] {
+        let mut mine = picture(1, "@me:h", 1);
+        mine.kind = crate::engine::Kind::Text;
+        mine.media = None;
+        mine.text = true;
+        mine.editable = true;
+        let (mut app, _commands) = room_with(vec![mine]);
+        app.matrix_id = "@me:h".into();
+        app.window_size = Size::new(width, HEIGHT);
+        let _ = app.update(Msg::TogglePeople);
+        assert_eq!(app.single_panel(), covered);
+        // Whether ↑ reaches the composer, focused by `focus`.
+        let mut edits = |app: &App, focus: &mut dyn Operation| {
+            let mut messages = Vec::new();
+            let mut ui =
+                UserInterface::build(app.view(), app.window_size, Cache::new(), &mut renderer);
+            ui.operate(&renderer, focus);
+            let _ = ui.update(
+                std::slice::from_ref(&up),
+                iced::mouse::Cursor::Unavailable,
+                &mut renderer,
+                &mut iced::advanced::clipboard::Null,
+                &mut messages,
+            );
+            messages.iter().any(|m| matches!(m, Msg::Edit(_)))
+        };
+        // As closing the quick switcher does.
+        let mut focus = operation::focusable::focus::<()>("composer".into());
+        assert_eq!(edits(&app, &mut focus), !covered, "at {width}");
+        // Its menu, which floats over the window, doesn't show either.
+        app.composer_menu = true;
+        let menu = texts(&app, &mut renderer)
+            .iter()
+            .any(|t| t == "Upload a File");
+        assert_eq!(menu, !covered, "at {width}");
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn pages_that_hide_the_sidebar_keep_the_calls_controls() {
+    let mut renderer = renderer().await;
+    let (mut app, _backend) = crate::stage::tests::in_call();
+    // Discover needs the engine.
+    let (sdk, _commands) = async_channel::bounded(64);
+    app.sdk = Some(sdk);
+    app.call.as_mut().unwrap().stage_open = false;
+    app.live.invites = vec![crate::engine::Invite {
+        id: "!walk:h".into(),
+        name: "walk".into(),
+        ..Default::default()
+    }];
+    for (page, on_it) in [
+        ("chat", "Earlier messages"),
+        ("mentions", "Mentions inbox"),
+        ("invite", "Accept"),
+        ("preview", "new channel"),
+        ("discover", "Find your community on Matrix"),
+    ] {
+        match page {
+            "mentions" => drop(app.update(Msg::OpenMentions)),
+            "invite" => drop(app.update(Msg::OpenInvite("!walk:h".into()))),
+            "preview" => app.preview_listed(
+                crate::joining::RoomLink {
+                    target: "!new:h".into(),
+                    via: Vec::new(),
+                    event: None,
+                },
+                crate::engine::RoomPreview {
+                    room_id: "!new:h".into(),
+                    alias: None,
+                    name: Some("new channel".into()),
+                    topic: None,
+                    avatar: None,
+                    members: 2,
+                    space: false,
+                    joined: false,
+                    join: crate::engine::JoinRule::Open,
+                },
+            ),
+            "discover" => drop(app.update(Msg::Explore(crate::explore::Input::Open))),
+            _ => {}
+        }
+        for width in [390., 1180.] {
+            app.window_size = Size::new(width, HEIGHT);
+            let texts = texts(&app, &mut renderer);
+            let count = |wanted| texts.iter().filter(|t| *t == wanted).count();
+            assert_eq!(count(on_it), 1, "{page} at {width}");
+            assert_eq!(count("Joining voice…"), 1, "{page} at {width}");
+        }
+    }
 }
 
 /// How wide the text `wanted` is laid out, if the view holds it.
