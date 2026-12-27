@@ -3,7 +3,13 @@
   "december-review-fixes": {
    "branch": "december-review-fixes",
    "claimed": "2026-12-27T10:18:06Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-27T10:40:59Z",
+     "by": "december-review",
+     "text": "Seven fixes in three commits (5cca3af, 70ce323, c253195), not pushed. 650 tests, fmt, clippy, wasm and Windows checks pass, and qa_ui_review.py passes live. Waiting for the user to land it."
+    }
+   ],
    "owner": "december-review",
    "paths": [
     "docs/rooms-and-spaces.md",
@@ -27,7 +33,7 @@
    ],
    "status": "review",
    "title": "Fix seven regressions from the December 22 batch: upgrades, forward, narrow windows",
-   "updated": "2026-12-27T10:40:54Z",
+   "updated": "2026-12-27T10:40:59Z",
    "worktree": ".claude/worktrees/december-review-fixes"
   }
  },
