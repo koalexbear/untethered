@@ -255,7 +255,7 @@ KDE `selenium-webdriver-at-spi-inputsynth` from `.dev/portal-qa/prefix/bin/`.
 
 ### V1 — Video quality and full-screen sharing (Phase 1, S→M)
 
-> **Shipped** in [koalexbear/untethered#4](https://github.com/koalexbear/untethered/pull/4)
+> **Shipped** in [koalexbear/yapwing#4](https://github.com/koalexbear/yapwing/pull/4)
 > (merged as `a5bd692`, 2026-11-25). Shares go out at source size: 1600×928 at
 > 29–30 fps in `--window-share`, decoded at 30 fps by both receivers.
 > `--switch-camera` and the app-audio step of `--dm-window` still fail, because

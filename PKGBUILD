@@ -10,7 +10,7 @@ pkgdesc='Native Rust/Iced Matrix client'
 arch=('x86_64')
 conflicts=('gomuks-native' 'unteathered')
 replaces=('gomuks-native' 'unteathered')
-url='https://github.com/koalexbear/untethered'
+url='https://github.com/koalexbear/yapwing'
 license=('AGPL-3.0-or-later' 'OFL-1.1' 'MIT' 'BSD-3-Clause')
 optdepends=('xdg-desktop-portal: file pickers, file drops, window sharing and camera access'
             'ffmpeg: import WebM clips as animated stickers'

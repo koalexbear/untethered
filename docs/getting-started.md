@@ -75,7 +75,7 @@ preserved the device ID and both public keys. The upgraded app decrypted
 old and new messages from Element without signing in again.
 
 With paru, the repository can be a PKGBUILD repository: an `[untethered]`
-section in `paru.conf` with `Url = https://github.com/koalexbear/untethered.git`
+section in `paru.conf` with `Url = https://github.com/koalexbear/yapwing.git`
 and `GenerateSrcinfo`. The repository commits no `.SRCINFO`, and without
 `GenerateSrcinfo` paru keeps the first one it generated, with that build's
 version. `paru -Syu` then fetches new commits along with the package

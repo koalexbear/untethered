@@ -170,7 +170,7 @@ that compositor.
 - **Browser sign-in** opens `xdg-open` (or `rundll32` on Windows) without a
   shell, and only for http(s) URLs.
 - **OAuth client URI:** client registration uses
-  `https://github.com/koalexbear/untethered` as the client URI. Change it if
+  `https://github.com/koalexbear/yapwing` as the client URI. Change it if
   the project gets a homepage.
 - **MAS accounts:** resetting encryption on an OAuth (MAS) account needs
   approval in the browser. That isn't wired yet, and the screen says so.

@@ -7,7 +7,7 @@ Accept and Decline, Matrix links open in the app, Explore finds the
 homeserver's public spaces, and New message starts DMs and group DMs.
 Ctrl+K switches rooms, every room and server opens where you left it, and
 search covers a whole space with Discord's filters. Rooms have pinned messages
-and [collapsed Matrix threads](https://github.com/koalexbear/untethered/issues/8)
+and [collapsed Matrix threads](https://github.com/koalexbear/yapwing/issues/8)
 in the chat timeline. Sign-in everywhere (J5) completes Phase 2: the sign-in form
 discovers homeserver options automatically, including browser single sign-on and
 account creation on supported homeservers. Calls continue in their own plan

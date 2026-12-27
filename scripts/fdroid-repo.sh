@@ -8,8 +8,8 @@ set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
 dir=${YAPWING_FDROID:-${XDG_DATA_HOME:-$HOME/.local/share}/yapwing-fdroid}
-url=${YAPWING_FDROID_URL:-https://koalexbear.github.io/untethered/fdroid/repo}
-remote=${YAPWING_FDROID_REMOTE:-https://github.com/koalexbear/untethered.git}
+url=${YAPWING_FDROID_URL:-https://koalexbear.github.io/yapwing/fdroid/repo}
+remote=${YAPWING_FDROID_REMOTE:-https://github.com/koalexbear/yapwing.git}
 branch=${YAPWING_FDROID_BRANCH:-gh-pages}
 id=io.github.koalexbear.yapwing
 export ANDROID_HOME=${ANDROID_HOME:-$HOME/Android/Sdk}

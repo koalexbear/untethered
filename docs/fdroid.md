@@ -7,7 +7,7 @@ Yapwing isn't in F-Droid's own catalogue. It has its own repository, which peopl
 ## Install from it
 
 1. In F-Droid, open **Settings → Repositories** and tap **+**.
-2. Enter the address that `scripts/fdroid-repo.sh publish` prints. It starts with `https://koalexbear.github.io/untethered/fdroid/repo?fingerprint=`. The fingerprint lets F-Droid check that updates come from the same place.
+2. Enter the address that `scripts/fdroid-repo.sh publish` prints. It starts with `https://koalexbear.github.io/yapwing/fdroid/repo?fingerprint=`. The fingerprint lets F-Droid check that updates come from the same place.
 3. Search for **Yapwing** and install it.
 
 This is a separate app from a preview build made with `./gradlew installPreview`, which shows up as **Yapwing Preview**. They can be installed together, each with its own sign-in.

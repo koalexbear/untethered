@@ -25,7 +25,7 @@ Calls need a Matrix server with calling enabled.
 
 ## Try it
 
-**Download a build.** Every change to the desktop app is built for [Windows](https://github.com/koalexbear/untethered/actions/workflows/windows.yml?query=branch%3Amain+is%3Asuccess) and [Arch Linux](https://github.com/koalexbear/untethered/actions/workflows/arch-linux.yml?query=branch%3Amain+is%3Asuccess). Sign in to GitHub, open the newest run in the list, and download the file under **Artifacts**.
+**Download a build.** Every change to the desktop app is built for [Windows](https://github.com/koalexbear/yapwing/actions/workflows/windows.yml?query=branch%3Amain+is%3Asuccess) and [Arch Linux](https://github.com/koalexbear/yapwing/actions/workflows/arch-linux.yml?query=branch%3Amain+is%3Asuccess). Sign in to GitHub, open the newest run in the list, and download the file under **Artifacts**.
 
 - **Windows:** unzip it and open `untethered-iced.exe`. The file isn’t signed, so Windows may warn you before it runs.
 - **Arch Linux:** unzip it and install the package inside with `sudo pacman -U`.
@@ -34,7 +34,7 @@ Calls need a Matrix server with calling enabled.
 
 On a computer, Yapwing opens in a local preview. You can explore the sample rooms and try sending a message without an account; nothing leaves your computer. When you’re ready, choose **Sign in to Matrix** and enter the server where your account lives, such as `matrix.org`. On Android, you start by signing in.
 
-Yapwing used to be called Untethered. You’ll still see the old name in this repository’s address and in some file names.
+Yapwing used to be called Untethered. You’ll still see the old name in some file names.
 
 ## Find out more
 

@@ -27,7 +27,7 @@ pub type Opener = Arc<dyn Fn(Url) + Send + Sync>;
 
 /// The project page shown by OAuth 2.0 consent screens.
 #[cfg(not(target_arch = "wasm32"))]
-const CLIENT_URI: &str = "https://github.com/koalexbear/untethered";
+const CLIENT_URI: &str = "https://github.com/koalexbear/yapwing";
 /// How long a browser sign-in may take before it is abandoned.
 const PATIENCE: Duration = Duration::from_secs(15 * 60);
 

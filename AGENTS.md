@@ -6,7 +6,7 @@ through the **work board**: a shared list of who is doing what, on which branch,
 which files. It lives on its own branch, `work-board`, which nobody checks out: every
 worktree sees a change the moment it's made, and the tool syncs it with GitHub on every
 read and change. `scripts/work.py` is the only way to change it; anyone can read it on
-GitHub as [`BOARD.md` on the `work-board` branch](https://github.com/koalexbear/untethered/blob/work-board/BOARD.md).
+GitHub as [`BOARD.md` on the `work-board` branch](https://github.com/koalexbear/yapwing/blob/work-board/BOARD.md).
 
 The project itself: [README.md](README.md) for what exists and how to run it,
 [ROADMAP.md](ROADMAP.md) for what's next (its step IDs, such as `M2`, are task IDs here),

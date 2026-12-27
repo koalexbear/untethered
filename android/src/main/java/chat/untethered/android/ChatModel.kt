@@ -1144,7 +1144,7 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
 
         internal suspend fun oauthLoginUrl(client: Client, create: Boolean = false): String = matrixIo {
             val config = OAuthConfiguration("Yapwing Android", OAUTH_CALLBACK,
-                "https://github.com/koalexbear/untethered", null, null, null, emptyMap())
+                "https://github.com/koalexbear/yapwing", null, null, null, emptyMap())
             client.urlForOauth(config, if (create) OAuthPrompt.Create else null, null, null, null).use { it.loginUrl() }
         }
     }
