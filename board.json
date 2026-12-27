@@ -1,35 +1,5 @@
 {
- "claims": {
-  "fdroid-repo": {
-   "branch": "fdroid-repo",
-   "claimed": "2026-12-27T18:58:11Z",
-   "notes": [
-    {
-     "at": "2026-12-27T19:14:03Z",
-     "by": "fdroid-repo",
-     "text": "Branch ready, not pushed. Tested with throwaway keys; real keys, Pages and first publish are the user's."
-    }
-   ],
-   "owner": "fdroid-repo",
-   "paths": [
-    ".gitignore",
-    "README.md",
-    "android/build.gradle.kts",
-    "android/qa_*.py",
-    "android/settings.gradle.kts",
-    "android/src/androidTest",
-    "android/src/main",
-    "docs/android.md",
-    "docs/fdroid.md",
-    "fastlane",
-    "scripts/fdroid-repo.sh"
-   ],
-   "status": "review",
-   "title": "Own F-Droid repository: new app ID, split release APKs, store listing, publish script",
-   "updated": "2026-12-27T19:14:03Z",
-   "worktree": ".claude/worktrees/fdroid-repo"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -1551,6 +1521,15 @@
    "owner": "december-review",
    "result": "merged as c253195 (5cca3af, 70ce323, c253195) and pushed; origin/main verified on GitHub. Room upgrades now carry staged files, mentions and thread replies; Forward asks when a username is also in a shared name; narrow windows keep keys from the covered composer, thread uploads running and call controls on every page. 650 tests, fmt, Clippy, wasm and Windows checks and the live qa_ui_review.py passed. Call controls checked in rendered pages, not in a live call.",
    "title": "Fix seven regressions from the December 22 batch: upgrades, forward, narrow windows"
+  },
+  {
+   "branch": "fdroid-repo",
+   "claimed": "2026-12-27T18:58:11Z",
+   "finished": "2026-12-27T19:19:04Z",
+   "id": "fdroid-repo",
+   "owner": "fdroid-repo",
+   "result": "merged as bd6a91d and pushed; verified on GitHub. Own F-Droid repository prepared, not published: real signing keys, GitHub Pages (needs a repo admin) and the first publish remain. Tested on an emulator with throwaway keys; not in the F-Droid app or on a phone.",
+   "title": "Own F-Droid repository: new app ID, split release APKs, store listing, publish script"
   }
  ]
 }
