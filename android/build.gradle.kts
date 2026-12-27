@@ -1,3 +1,4 @@
+import com.android.build.api.variant.FilterConfiguration.FilterType.ABI
 import java.util.zip.ZipFile
 
 plugins {
@@ -29,17 +30,27 @@ val generateLoopbackPolicy = tasks.register("generateLoopbackPolicy") {
     }
 }
 
+val abis = listOf("arm64-v8a", "x86_64")
+// One APK per processor, for the F-Droid repository (scripts/fdroid-repo.sh).
+val splitApks = providers.gradleProperty("splitApks").isPresent
+
 android {
     namespace = "chat.untethered.android"
     compileSdk = 35
     defaultConfig {
-        applicationId = "chat.untethered.android"
+        applicationId = "io.github.koalexbear.yapwing"
+        manifestPlaceholders["label"] = "@string/app_name"
         minSdk = 28
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.1-dev.22"
+        versionCode = 23
+        versionName = "0.1-dev.23"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        if (!splitApks) ndk { abiFilters += abis }
+    }
+    if (splitApks) splits.abi {
+        isEnable = true
+        reset()
+        include(*abis.toTypedArray())
     }
     val signingStore = providers.environmentVariable("UNTETHERED_ANDROID_KEYSTORE").orNull
     val distributionKey = signingStore?.let {
@@ -65,6 +76,7 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     for (variant in listOf("debug", "preview")) {
+        buildTypes.getByName(variant).manifestPlaceholders["label"] = "Yapwing Preview"
         sourceSets.getByName(variant).res.srcDir(files(loopbackResources).builtBy(generateLoopbackPolicy))
         val capitalized = variant.replaceFirstChar(Char::uppercase)
         tasks.matching { it.name == "pre${capitalized}Build" }.configureEach { dependsOn(generateLoopbackPolicy) }
@@ -74,6 +86,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+androidComponents.onVariants { variant ->
+    // Local builds keep the ID they always had: they update existing installs, beside a release.
+    if (variant.buildType != "release") variant.applicationId.set("chat.untethered.android")
+    // F-Droid wants each APK of a version to have its own code, ordered by processor.
+    for (output in variant.outputs) {
+        val abi = output.filters.find { it.filterType == ABI }?.identifier ?: continue
+        output.versionCode.set(output.versionCode.get() * 10 + if (abi == "arm64-v8a") 1 else 2)
+    }
 }
 
 dependencies {

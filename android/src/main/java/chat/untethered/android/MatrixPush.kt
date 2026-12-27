@@ -207,7 +207,7 @@ class PushRegistration(context: Context, params: WorkerParameters) : CoroutineWo
     }
 
     companion object {
-        private const val APP_ID = "chat.untethered.android"
+        private const val APP_ID = BuildConfig.APPLICATION_ID
         fun enqueue(context: Context, id: String) {
             val request = OneTimeWorkRequestBuilder<PushRegistration>().setInputData(workDataOf("profile" to id))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()

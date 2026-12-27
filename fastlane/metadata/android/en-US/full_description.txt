@@ -1,0 +1,18 @@
+Yapwing is a chat app for communities and friends. It uses Matrix, an open network, so you can choose which server your account lives on and talk to people who use Element and other Matrix apps.
+
+This is an early test version. Expect rough edges.
+
+<b>What you can do</b>
+
+* Browse your spaces, channels and direct messages
+* Send encrypted messages, photos, files, voice notes, stickers and polls
+* Reply, react, edit and follow threads
+* Search your encrypted messages on your phone
+* Join voice channels, make video calls and share your screen (experimental)
+* Point and draw on a shared screen with others who use Yapwing
+
+<b>What you need</b>
+
+A Matrix account, or a server where you can create one. Calls need a server with calling set up. For notifications while the app is closed, use a UnifiedPush app such as ntfy, or turn on direct alerts in Yapwing. No Google services are used.
+
+Yapwing is free software. Much of its code was written with the help of AI tools.

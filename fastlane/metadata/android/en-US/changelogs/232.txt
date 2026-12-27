@@ -1,0 +1,3 @@
+First release in Yapwing's own F-Droid repository.
+
+This is a separate app from earlier preview builds: sign in again, and use another device or your recovery key to read your encrypted history.

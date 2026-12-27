@@ -1138,9 +1138,9 @@ class ChatModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
-        private const val SSO_CALLBACK = "chat.untethered.android://login/callback"
+        private const val SSO_CALLBACK = "${BuildConfig.APPLICATION_ID}://login/callback"
         // Native OAuth registration requires no authority and a scheme derived from the client URI's host.
-        private const val OAUTH_CALLBACK = "com.github.koalexbear.untethered.android:/oauth/callback"
+        private const val OAUTH_CALLBACK = "com.github.${BuildConfig.APPLICATION_ID}:/oauth/callback"
 
         internal suspend fun oauthLoginUrl(client: Client, create: Boolean = false): String = matrixIo {
             val config = OAuthConfiguration("Yapwing Android", OAUTH_CALLBACK,

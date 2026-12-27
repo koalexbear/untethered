@@ -14,11 +14,11 @@ export ANDROID_HOME="$HOME/Android/Sdk"   # if installed here
 ./gradlew installPreview
 ```
 
-Look for **Yapwing** and the bird icon in the launcher. To sideload instead, `./gradlew assemblePreview` produces `build/outputs/apk/preview/YapwingAndroid-preview.apk`. Preview builds optimize the UI and use the local debug signing key. If you have an earlier Untethered preview signed with the same key, install over it to keep your session and drafts. Use `installDebug` for attaching a debugger, and `installPreview` for measuring scrolling.
+Look for **Yapwing Preview** and the bird icon in the launcher. To sideload instead, `./gradlew assemblePreview` produces `build/outputs/apk/preview/YapwingAndroid-preview.apk`. Preview builds optimize the UI and use the local debug signing key. If you have an earlier Untethered preview signed with the same key, install over it to keep your session and drafts. Use `installDebug` for attaching a debugger, and `installPreview` for measuring scrolling.
 
 To compare scrolling on a phone, open a scrollable room list or conversation and run `python qa_scroll.py DEVICE_SERIAL` from `android/`. It runs the same swipes each time and prints Android’s missed frame deadlines and frame-time percentiles. Use the same content and repeat separately with sync quiet and while another client sends messages.
 
-For a signed release, supply `UNTETHERED_ANDROID_KEYSTORE` (absolute path), `UNTETHERED_ANDROID_KEY_ALIAS`, `UNTETHERED_ANDROID_STORE_PASSWORD` and `UNTETHERED_ANDROID_KEY_PASSWORD` through the build environment, then run `./gradlew assembleRelease` or `bundleRelease`. Without a keystore the release is unsigned. Preview still uses the local debug key. Android can’t install a differently signed APK over an existing verified preview.
+For a signed release, supply `UNTETHERED_ANDROID_KEYSTORE` (absolute path), `UNTETHERED_ANDROID_KEY_ALIAS`, `UNTETHERED_ANDROID_STORE_PASSWORD` and `UNTETHERED_ANDROID_KEY_PASSWORD` through the build environment, then run `./gradlew assembleRelease` or `bundleRelease`. Without a keystore the release is unsigned. A release (`io.github.koalexbear.yapwing`) and a preview (`chat.untethered.android`) are separate apps, each with its own sign-in. To publish releases, see [Yapwing’s F-Droid repository](fdroid.md).
 
 ## Try a conversation
 
