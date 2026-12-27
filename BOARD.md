@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| fdroid-repo | Own F-Droid repository: new app ID, split release APKs, store listing, publish script | fdroid-repo | `fdroid-repo` | working | 2026-12-27T18:58:11Z | `.gitignore`, `README.md`, `android/build.gradle.kts`, `android/qa_*.py`, `android/settings.gradle.kts`, `android/src/androidTest`, `android/src/main`, `docs/android.md`, `docs/fdroid.md`, `fastlane`, `scripts/fdroid-repo.sh` |
 
 ## Done
 
