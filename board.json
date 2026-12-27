@@ -18,9 +18,9 @@
     "fastlane",
     "scripts/fdroid-repo.sh"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Own F-Droid repository: new app ID, split release APKs, store listing, publish script",
-   "updated": "2026-12-27T18:58:11Z",
+   "updated": "2026-12-27T19:14:00Z",
    "worktree": ".claude/worktrees/fdroid-repo"
   }
  },
