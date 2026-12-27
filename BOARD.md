@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| december-review-fixes | Fix seven regressions from the December 22 batch: upgrades, forward, narrow windows | december-review | `december-review-fixes` | working | 2026-12-27T10:18:06Z | `rust-client/src/autocomplete.rs`, `rust-client/src/composer.rs`, `rust-client/src/drafts.rs`, `rust-client/src/engine/app.rs`, `rust-client/src/forward.rs`, `rust-client/src/main.rs`, `rust-client/src/media.rs`, `rust-client/src/notifications.rs`, `rust-client/src/switcher.rs`, `rust-client/src/transfers.rs`, `rust-client/src/view.rs`, `rust-client/src/view/discussions.rs`, `rust-client/src/view/explore.rs`, `rust-client/src/view/layout_tests.rs` |
 
 ## Done
 
