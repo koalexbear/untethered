@@ -26,7 +26,7 @@
    ],
    "status": "working",
    "title": "Fix seven regressions from the December 22 batch: upgrades, forward, narrow windows",
-   "updated": "2026-12-27T10:22:20Z",
+   "updated": "2026-12-27T10:25:52Z",
    "worktree": ".claude/worktrees/december-review-fixes"
   }
  },
