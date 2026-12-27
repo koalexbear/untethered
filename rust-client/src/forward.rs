@@ -110,12 +110,11 @@ impl App {
                     let Some(first) = targets.first() else {
                         return Task::none();
                     };
-                    // A Matrix ID can tell two people with one name apart.
-                    if targets
-                        .iter()
-                        .skip(1)
-                        .any(|t| t.score == first.score && t.name.eq_ignore_ascii_case(first.name))
-                    {
+                    // Someone's whole Matrix ID (0) tells two people with one
+                    // name apart. Part of it doesn't: it can be in the name.
+                    if targets.iter().skip(1).any(|t| {
+                        (first.score > 0 || t.score == 0) && t.name.eq_ignore_ascii_case(first.name)
+                    }) {
                         if let Some(form) = &mut self.forwarding {
                             form.problem = Some(
                                 "Several destinations have this name. Select one from the list."
@@ -456,6 +455,28 @@ mod tests {
             let form = app.forwarding.as_ref().unwrap();
             assert!(form.picked.is_empty() && form.problem.is_some(), "{query}");
         }
+    }
+
+    #[test]
+    fn a_username_that_is_also_in_the_name_picks_nobody() {
+        let (mut app, _rx) = app();
+        for (room, peer) in [("!one:h", "@chen:h"), ("!two:h", "@miraculous:h")] {
+            let r = app.live.list.entry(room.into()).or_default();
+            r.dm = true;
+            r.dm_peer = Some(peer.into());
+            r.name = "Mira Chen".into();
+        }
+        open(&mut app);
+        let mut enter = |query: &str| {
+            let _ = app.update(Msg::Forward(Input::Query(query.into())));
+            let _ = app.update(Msg::Forward(Input::Enter));
+            let form = app.forwarding.as_ref().unwrap();
+            (form.picked.clone(), form.problem.is_some())
+        };
+        // @chen's username, but both are called Chen.
+        assert_eq!(enter("chen"), (vec![], true));
+        // Only one of them matches, by username alone.
+        assert_eq!(enter("miraculous"), (vec!["!two:h".to_owned()], false));
     }
 
     #[test]
