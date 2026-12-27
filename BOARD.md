@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| repo-rename | Point links and the F-Droid address at koalexbear/yapwing | repo-rename | `repo-rename` | working | 2026-12-27T20:08:36Z | `AGENTS.md`, `PKGBUILD`, `README.md`, `ROADMAP.md`, `android/src/main/java/chat/untethered/android/ChatModel.kt`, `docs`, `fastlane`, `rust-client/docs`, `rust-client/src/engine/browser.rs`, `scripts/fdroid-repo.sh` |
+Nothing claimed.
 
 ## Done
 
+- 2026-12-27 **repo-rename** Point links and the F-Droid address at koalexbear/yapwing (repo-rename): merged as 6b907ca and pushed to koalexbear/yapwing; verified on GitHub. Links, sign-in project address and the F-Droid address follow the renamed repository. The unpublished 0.1-dev.23 release was rebuilt; publish and GitHub Pages remain.
 - 2026-12-27 **fdroid-repo** Own F-Droid repository: new app ID, split release APKs, store listing, publish script (fdroid-repo): merged as bd6a91d and pushed; verified on GitHub. Own F-Droid repository prepared, not published: real signing keys, GitHub Pages (needs a repo admin) and the first publish remain. Tested on an emulator with throwaway keys; not in the F-Droid app or on a phone.
 - 2026-12-27 **december-review-fixes** Fix seven regressions from the December 22 batch: upgrades, forward, narrow windows (december-review): merged as c253195 (5cca3af, 70ce323, c253195) and pushed; origin/main verified on GitHub. Room upgrades now carry staged files, mentions and thread replies; Forward asks when a username is also in a shared name; narrow windows keep keys from the covered composer, thread uploads running and call controls on every page. 650 tests, fmt, Clippy, wasm and Windows checks and the live qa_ui_review.py passed. Call controls checked in rendered pages, not in a live call.
 - 2026-12-22 **release-run-script** Run the client from source in release mode (release-run-script): merged as 55f7061 and pushed. scripts/rust-client.sh builds and starts the release version, with both helper programs beside it. Started the script itself in a private KWin; the live call test with Entire system sound (run_element.sh --element-video --dm-window) passed on that release build. No Rust code changed. scripts/rust-client.ps1 still runs a debug build.
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-05 **pixel-call-qa** Verify physical Pixel call routes, camera, lock screen and network recovery (pixel-call-qa): Merged into origin/main as 8ddda32; physical Pixel call QA results in docs/android-roadmap.md.
 - 2026-12-04 **android-parity-finish** Complete Android call, messaging, media, community and annotation follow-ups; exercise release upgrade (android-parity-finish): Merged into origin/main as b45a44d; Android preview 0.1-dev.14.
 - 2026-12-04 **android-share-marks** Android interoperable touch annotations on screen shares (AND-16 follow-up) (android-share-marks): Merged into origin/main as e6a2506; Android preview 0.1-dev.13.
-- 2026-12-04 **AND-16** Android consent-based screen sharing and stream viewing (android-chat-prototype): Merged into origin/main as 5aea778 (Android preview 0.1-dev.12); verified scope and remaining checks are recorded in docs/android-roadmap.md.

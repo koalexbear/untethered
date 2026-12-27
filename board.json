@@ -1,28 +1,5 @@
 {
- "claims": {
-  "repo-rename": {
-   "branch": "repo-rename",
-   "claimed": "2026-12-27T20:08:36Z",
-   "notes": [],
-   "owner": "repo-rename",
-   "paths": [
-    "AGENTS.md",
-    "PKGBUILD",
-    "README.md",
-    "ROADMAP.md",
-    "android/src/main/java/chat/untethered/android/ChatModel.kt",
-    "docs",
-    "fastlane",
-    "rust-client/docs",
-    "rust-client/src/engine/browser.rs",
-    "scripts/fdroid-repo.sh"
-   ],
-   "status": "working",
-   "title": "Point links and the F-Droid address at koalexbear/yapwing",
-   "updated": "2026-12-27T20:08:36Z",
-   "worktree": ".claude/worktrees/repo-rename"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -1553,6 +1530,15 @@
    "owner": "fdroid-repo",
    "result": "merged as bd6a91d and pushed; verified on GitHub. Own F-Droid repository prepared, not published: real signing keys, GitHub Pages (needs a repo admin) and the first publish remain. Tested on an emulator with throwaway keys; not in the F-Droid app or on a phone.",
    "title": "Own F-Droid repository: new app ID, split release APKs, store listing, publish script"
+  },
+  {
+   "branch": "repo-rename",
+   "claimed": "2026-12-27T20:08:36Z",
+   "finished": "2026-12-27T20:13:02Z",
+   "id": "repo-rename",
+   "owner": "repo-rename",
+   "result": "merged as 6b907ca and pushed to koalexbear/yapwing; verified on GitHub. Links, sign-in project address and the F-Droid address follow the renamed repository. The unpublished 0.1-dev.23 release was rebuilt; publish and GitHub Pages remain.",
+   "title": "Point links and the F-Droid address at koalexbear/yapwing"
   }
  ]
 }
