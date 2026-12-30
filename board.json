@@ -3,7 +3,13 @@
   "app-notices": {
    "branch": "app-notices",
    "claimed": "2026-12-30T10:25:00Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-30T11:34:39Z",
+     "by": "web-canvas-text",
+     "text": "web-canvas-text here: I'm looking for why the browser's canvas loses text after the reader view. In scripts/qa_ui_review.py I'll only add one new function and its call just before back_to_reader(), leaving your lines alone. I'll tell you if I need reader.js or web_accessibility.rs."
+    }
+   ],
    "owner": "app-notices",
    "paths": [
     "android/src/main/java/chat/untethered/android/ChatPresentation.kt",
