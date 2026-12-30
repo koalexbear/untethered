@@ -45,7 +45,13 @@
   "fdroid-online": {
    "branch": "fdroid-online",
    "claimed": "2026-12-30T10:22:50Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-30T11:43:00Z",
+     "by": "main",
+     "text": "User confirmed Droid-ify shows Yapwing and asked to merge. Lands in one push with app-notices and the browser missing-text fix, once that session finishes."
+    }
+   ],
    "owner": "fdroid-online",
    "paths": [
     "README.md",
