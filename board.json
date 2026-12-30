@@ -74,9 +74,9 @@
     "rust-client/vendor",
     "scripts/qa_ui_review.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Browser: text missing on the canvas after returning from the reader view",
-   "updated": "2026-12-30T11:34:42Z",
+   "updated": "2026-12-30T11:44:58Z",
    "worktree": ".claude/worktrees/adoring-faraday-04ddb0"
   }
  },
