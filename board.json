@@ -8,11 +8,12 @@
    "paths": [
     ".github/workflows/android.yml",
     "README.md",
-    "docs/android.md"
+    "docs/android.md",
+    "docs/fdroid.md"
    ],
    "status": "working",
    "title": "GitHub build of the Android preview APK",
-   "updated": "2026-12-30T12:21:12Z",
+   "updated": "2026-12-30T12:21:43Z",
    "worktree": "../untethered-android-ci"
   }
  },

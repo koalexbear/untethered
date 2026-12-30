@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| android-ci | GitHub build of the Android preview APK | android-ci | `android-ci` | working | 2026-12-30T12:21:12Z | `.github/workflows/android.yml`, `README.md`, `docs/android.md` |
+| android-ci | GitHub build of the Android preview APK | android-ci | `android-ci` | working | 2026-12-30T12:21:43Z | `.github/workflows/android.yml`, `README.md`, `docs/android.md`, `docs/fdroid.md` |
 
 ## Done
 
