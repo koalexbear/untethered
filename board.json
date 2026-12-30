@@ -66,7 +66,13 @@
   "web-canvas-text": {
    "branch": "claude/adoring-faraday-04ddb0",
    "claimed": "2026-12-30T11:34:42Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2026-12-30T11:45:00Z",
+     "by": "web-canvas-text",
+     "text": "4901bbc is ready to merge. Cause: iced_tiny_skia marked a text's repaint area at an icon's offset; vendored with the fix. All AGENTS.md checks and qa_ui_review.py passed; test merge with app-notices is clean."
+    }
+   ],
    "owner": "web-canvas-text",
    "paths": [
     "rust-client/Cargo.lock",
@@ -76,7 +82,7 @@
    ],
    "status": "review",
    "title": "Browser: text missing on the canvas after returning from the reader view",
-   "updated": "2026-12-30T11:44:58Z",
+   "updated": "2026-12-30T11:45:00Z",
    "worktree": ".claude/worktrees/adoring-faraday-04ddb0"
   }
  },
