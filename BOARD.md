@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| fdroid-online | Guide: Yapwing's F-Droid repository is online | fdroid-online | `fdroid-online` | working | 2026-12-30T10:22:50Z | `README.md`, `docs/android.md`, `docs/fdroid.md` |
+| fdroid-online | Guide: Yapwing's F-Droid repository is online | fdroid-online | `fdroid-online` | review | 2026-12-30T10:23:07Z | `README.md`, `docs/android.md`, `docs/fdroid.md` |
 
 ## Done
 
