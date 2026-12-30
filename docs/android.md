@@ -6,7 +6,9 @@ See the [Android roadmap to desktop parity](android-roadmap.md) for what works o
 
 ## Install
 
-With JDK 17 or 21, the Android SDK (platform 35 and build-tools 35.0.0), and a USB-debugging phone or a running emulator:
+To install a finished release instead of building one, add [Yapwing’s F-Droid repository](fdroid.md#install-from-it).
+
+To build it, you need JDK 17 or 21, the Android SDK (platform 35 and build-tools 35.0.0), and a USB-debugging phone or a running emulator. Then run:
 
 ```sh
 cd android
