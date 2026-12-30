@@ -1,5 +1,21 @@
 {
- "claims": {},
+ "claims": {
+  "android-ci": {
+   "branch": "android-ci",
+   "claimed": "2026-12-30T12:21:12Z",
+   "notes": [],
+   "owner": "android-ci",
+   "paths": [
+    ".github/workflows/android.yml",
+    "README.md",
+    "docs/android.md"
+   ],
+   "status": "working",
+   "title": "GitHub build of the Android preview APK",
+   "updated": "2026-12-30T12:21:12Z",
+   "worktree": "../untethered-android-ci"
+  }
+ },
  "done": [
   {
    "branch": "main",
