@@ -1,0 +1,1 @@
+Messages that can't be decrypted now show a lock and grey italics, so they no longer look like something a person wrote.
