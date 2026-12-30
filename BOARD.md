@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| release-dev24 | Android release 0.1-dev.24 in the F-Droid repository | release-dev24 | `release-dev24` | working | 2026-12-30T13:09:25Z | `android/build.gradle.kts`, `fastlane/metadata/android/en-US/changelogs` |
 
 ## Done
 
