@@ -110,6 +110,8 @@ windows = { version = "0.58", features = ["ApplicationModel", "Storage", "Win32_
 smithay-clipboard = { path = "vendor/smithay-clipboard" }
 # Advertise NVENC's HD H.264 capability and initialize its profile explicitly.
 webrtc-sys = { path = "vendor/webrtc-sys" }
+# Repaint a text where it is when it takes a canvas's place in the draw order.
+iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 ogg = "0.9.2"

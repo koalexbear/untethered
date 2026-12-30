@@ -27,6 +27,7 @@ from unpaddedbase64 import encode_base64
 from qa_matrix_sdk import http
 from qa_matrix_sdk_web import Quiet, VIEWPORT, words, wait_for
 from qa_media_previews import homeserver, interop
+from qa_ui import CHAT_X
 
 
 # Browser sign-in only has to be offered: nothing here follows its link.
@@ -161,6 +162,37 @@ def reader_view(page, button, hs, fixture, headers, endpoint, post):
     button("Close").click()
     prompt.wait_for(state="hidden")
     button("Back to room").click()
+
+
+def drawn_after_reader(page, button, shot):
+    """The canvas repaints only what changed since its last frame. Back from
+    the reader, everything that changed meanwhile has to be on it."""
+    def drawn(name, *expected):
+        button("Return to visual view").click()
+
+        def there():
+            shot(name)
+            found = [word for word, x, _ in words(page) if x > CHAT_X]
+            return all(any(part in word for word in found) for part in expected)
+
+        wait_for(f"{expected} on the canvas", there, 8)
+
+    # The room was opened in the reader: its heading and the day.
+    drawn("room-from-reader", "welcome", "media-proof!", time.strftime("%B").lower())
+    page.keyboard.press("F6")
+    page.keyboard.press("Enter")
+    # A message shows while it's still being sent.
+    held = []
+    page.context.route("**/send/m.room.message/**", held.append)
+    page.get_by_label("Message #media-proof", exact=True).fill("Sent from the keyboard")
+    button("Send message").click()
+    page.get_by_role("log", name="Messages").get_by_text("Sent from the keyboard").wait_for()
+    drawn("sending-from-reader", "keyboard")
+    assert len(held) == 1, "the message was still being sent"
+    held[0].continue_()
+    page.context.unroute("**/send/m.room.message/**")
+    page.keyboard.press("F6")
+    page.keyboard.press("Enter")
 
 
 def back_to_reader(page, button):
@@ -386,8 +418,7 @@ def check(tmp, stack, dist, shots):
     button("#media-proof · Room").click(timeout=60000)
     log = page.get_by_role("log", name="Messages")
     log.get_by_text("Saturday plans", exact=False).wait_for()
-    page.get_by_label("Message #media-proof", exact=True).fill("Sent from the keyboard")
-    button("Send message").click()
+    drawn_after_reader(page, button, shot)
     log.get_by_text("Sent from the keyboard", exact=False).wait_for()
     page.get_by_role("button", name="Open thread").first.click()
     log.get_by_text("The river trail", exact=False).wait_for()
@@ -418,7 +449,8 @@ def check(tmp, stack, dist, shots):
     narrow_window(page, shot, hs, fixture, headers, endpoint, post)
     assert not errors, errors
     print("PASS: accessible sign-in, room, send, thread draft, live updates, device request and way "
-          "back; toolbar; 390px navigation, preview, mentions, invite, Discover, panels and jump; room upgrade")
+          "back; canvas after the reader; toolbar; 390px navigation, preview, mentions, invite, Discover, "
+          "panels and jump; room upgrade")
 
 
 if __name__ == "__main__":
