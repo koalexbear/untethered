@@ -21,9 +21,9 @@
     "rust-client/web/reader.js",
     "scripts/qa_ui_review.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Make the app's own notices (Message removed, can't decrypt, Failed to send) look unlike messages",
-   "updated": "2026-12-30T10:32:03Z",
+   "updated": "2026-12-30T10:47:18Z",
    "worktree": "../untethered-app-notices"
   },
   "fdroid-online": {
