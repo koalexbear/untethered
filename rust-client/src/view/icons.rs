@@ -39,6 +39,8 @@ pub(super) enum Icon {
     Smile,
     Pencil,
     Flag,
+    /// A bin: a removed message (view/rich.rs).
+    Trash,
     Copy,
     ChevronDown,
     ChevronRight,
@@ -299,6 +301,21 @@ fn outline(icon: Icon) -> Path {
             b.bezier_curve_to(p(9., 1.5), p(6., 1.5), p(4., 3.));
             b.close();
             poly(b, &[(4., 22.), (4., 15.)]);
+        }
+        Icon::Trash => {
+            poly(b, &[(3., 6.), (21., 6.)]);
+            b.move_to(p(19., 6.));
+            b.line_to(p(19., 20.));
+            b.quadratic_curve_to(p(19., 22.), p(17., 22.));
+            b.line_to(p(7., 22.));
+            b.quadratic_curve_to(p(5., 22.), p(5., 20.));
+            b.line_to(p(5., 6.));
+            b.move_to(p(8., 6.));
+            b.line_to(p(8., 4.));
+            b.quadratic_curve_to(p(8., 2.), p(10., 2.));
+            b.line_to(p(14., 2.));
+            b.quadratic_curve_to(p(16., 2.), p(16., 4.));
+            b.line_to(p(16., 6.));
         }
         Icon::Copy => {
             b.rounded_rectangle(p(8., 8.), Size::new(14., 14.), 2.0.into());

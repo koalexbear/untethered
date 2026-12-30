@@ -1,18 +1,26 @@
 package chat.untethered.android
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -29,6 +37,14 @@ private val formatting = Safelist.basic().addTags("span", "del", "s", "h1", "h2"
 private data class RichText(val text: AnnotatedString, val images: Map<String,Pair<String,String>>)
 
 @Composable internal fun RichMessage(chat: ChatModel, line: ChatLine, fontSize: Int) {
+    if (line.unreadable) {
+        // Nobody sent these words: a lock and grey italics tell them from a message.
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Lock, "Unreadable message", Modifier.size(16.dp), tint = Muted)
+            Text(line.text, style = MaterialTheme.typography.bodyLarge, fontSize = fontSize.sp, fontStyle = FontStyle.Italic, color = Muted)
+        }
+        return
+    }
     val source = line.html
     if (source == null) {
         Text(line.text, style = MaterialTheme.typography.bodyLarge, fontSize = fontSize.sp, color = Normal)

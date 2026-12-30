@@ -33,7 +33,9 @@ internal data class ChatLine(
     val id: String, val eventId: String?, val canReply: Boolean, val sender: String, val name: String, val avatar: String?,
     val time: Long, val text: String, val media: ReceivedMedia?, val quote: Quote?, val failed: Boolean,
     val editable: Boolean, val edited: Boolean, val forwardable: Boolean, val reactions: List<ReactionCount>,
-    val html: String?, val poll: PollCard?, val threadReplies: ULong, val sourceRoom: String = ""
+    val html: String?, val poll: PollCard?, val threadReplies: ULong, val sourceRoom: String = "",
+    /** [text] is the app's own words, not the sender's. */
+    val unreadable: Boolean = false
 ) {
     val previewText get() = if (html?.contains("data-mx-spoiler", true) == true) "[Spoiler]" else text
 }
@@ -91,7 +93,7 @@ internal fun TimelineItem.line(myId: String): ChatLine? = use {
             message?.richBody(), (like?.kind as? MsgLikeKind.Poll)?.let { p ->
                 PollCard(p.question, p.answers.map { a -> PollOption(a.id, a.text, p.votes[a.id].orEmpty().size, myId in p.votes[a.id].orEmpty()) },
                     p.kind == PollKind.UNDISCLOSED, p.endTime != null, p.maxSelections.toInt())
-            }, like?.threadSummary?.numReplies() ?: 0u)
+            }, like?.threadSummary?.numReplies() ?: 0u, unreadable = like?.kind is MsgLikeKind.UnableToDecrypt)
     } finally { e.destroy() }
 }
 

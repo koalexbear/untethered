@@ -789,6 +789,16 @@ fn message<'a>(app: &App, message: &'a Message) -> El<'a> {
         .unwrap_or_else(|| crate::rooms::short(&message.sender));
     let avatar = room.and_then(|r| r.avatars.get(&message.sender).map(String::as_str));
     let picture = app.avatars.get(avatar.or(message.sender_avatar.as_deref()));
+    let body: El = match crate::rooms::notice(message.kind) {
+        Some((why, says)) => super::rich::notice(why, says, 14.),
+        None => text(crate::rich::preview(
+            &message.body,
+            message.formatted.as_deref(),
+        ))
+        .size(14)
+        .color(pal().text_normal)
+        .into(),
+    };
     row![
         face(name, picture, 32.),
         column![
@@ -796,12 +806,7 @@ fn message<'a>(app: &App, message: &'a Message) -> El<'a> {
                 .size(14)
                 .font(BOLD)
                 .color(pal().text_strong),
-            text(crate::rich::preview(
-                &message.body,
-                message.formatted.as_deref()
-            ))
-            .size(14)
-            .color(pal().text_normal),
+            body,
         ]
         .spacing(4)
         .width(Fill),

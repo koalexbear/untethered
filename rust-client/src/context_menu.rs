@@ -516,7 +516,7 @@ impl App {
                 }),
             ));
         }
-        if (p.reactable || p.from.is_some()) && !p.text().trim().is_empty() {
+        if (p.reactable || p.from.is_some()) && p.notice.is_none() && !p.text().trim().is_empty() {
             items.push(item(
                 Entry::CopyText,
                 Some(act(Event::CopyText(id.clone()))),

@@ -188,11 +188,15 @@ export function renderReader(json) {
     const messages = JSON.stringify(state.messages);
     if (messages !== previousMessages || changed) {
         if (changed) el("messages").replaceChildren();
-        reconcile(el("messages"), state.messages, ([id, sender, body, time, replies]) => {
+        reconcile(el("messages"), state.messages, ([id, sender, body, time, replies, notice, sending]) => {
             const li = document.createElement("li");
             const author = document.createElement("strong");
             author.textContent = sender;
-            li.append(author, " · " + new Date(time).toLocaleString() + "\n" + body);
+            const sent = " · " + new Date(time).toLocaleString();
+            // The app's own words come before the text, or before the name
+            // when nothing else is left: no sender can write there.
+            if (notice) li.append(body + " · ", author, sent);
+            else li.append(author, sent + (sending ? " · " + sending : "") + "\n" + body);
             if (replies) li.append(document.createElement("br"), actionButton(`Open thread · ${replies} replies`, () => {
                 moveToChat = true;
                 dispatch("thread", {...destination(), root: id});

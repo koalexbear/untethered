@@ -2,6 +2,7 @@ use chrono::{DateTime, Local, NaiveDate};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 mod engine;
+pub(crate) use engine::notice;
 pub const VOICE_ROOM: &str = "org.matrix.msc3417.call";
 
 pub fn items(v: &Value) -> impl Iterator<Item = &Value> {
@@ -82,6 +83,8 @@ pub struct Room {
 }
 #[derive(Clone, PartialEq, Eq)]
 pub struct Quote {
+    /// The quoted message shows a notice, which `excerpt` is then.
+    pub notice: Option<Notice>,
     pub id: String,
     pub sender: String,
     pub excerpt: String,
@@ -91,6 +94,13 @@ impl Quote {
         params["relates_to"] = json!({"m.in_reply_to":{"event_id":self.id}});
         params["mentions"] = json!({"user_ids":[self.sender]});
     }
+}
+/// Why a message shows words of the app's own instead of its content. Nobody
+/// sent those, so they never look like a message (view/rich.rs).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Notice {
+    Removed,
+    Unreadable,
 }
 pub struct Post {
     pub reactable: bool,
@@ -113,6 +123,9 @@ pub struct Post {
     pub poll: Option<crate::polls::Poll>,
     /// An action sent with `/me` (`m.emote`): "* Name text" (commands.rs).
     pub emote: bool,
+    /// `body` is the app's words, not the sender's.
+    pub notice: Option<Notice>,
+    pub delivery: crate::engine::Delivery,
     pub sender: String,
     /// Plain text: what search, reply quotes, copying and notifications use.
     pub body: String,
@@ -144,6 +157,7 @@ impl Post {
             id: self.event_id.clone()?,
             sender: self.sender.clone(),
             excerpt,
+            notice: self.notice,
         })
     }
 }
@@ -277,10 +291,12 @@ impl Room {
             }
             return;
         }
+        let mut notice = None;
         let body = match e["type"].as_str() {
-            Some("m.room.encrypted") => e["decrypted"]["body"]
-                .as_str()
-                .unwrap_or("Waiting for encryption keys…"),
+            Some("m.room.encrypted") => e["decrypted"]["body"].as_str().unwrap_or_else(|| {
+                notice = Some(Notice::Unreadable);
+                "Waiting for encryption keys…"
+            }),
             Some("m.room.message" | "m.sticker") => {
                 e["content"]["body"].as_str().unwrap_or("[Attachment]")
             }
@@ -317,6 +333,7 @@ impl Room {
         }
         if redacted {
             body = "Message removed".into();
+            notice = Some(Notice::Removed);
         }
         let media = if redacted {
             None
@@ -327,22 +344,16 @@ impl Room {
             .as_str()
             .filter(|_| content["format"] == "org.matrix.custom.html")
             .map(str::to_owned);
-        let mut rich = (!redacted && media.is_none())
+        let rich = (!redacted && media.is_none())
             .then(|| crate::rich::Doc::message(formatted.as_deref(), &body))
             .flatten();
-        let note = if real_send_error(e) {
-            Some("  ·  Failed to send")
+        let delivery = if real_send_error(e) {
+            crate::engine::Delivery::Failed
         } else if !confirmed && e["send_error"] == "not sent" {
-            Some("  ·  Sending…")
+            crate::engine::Delivery::Sending
         } else {
-            None
+            crate::engine::Delivery::Sent
         };
-        if let Some(note) = note {
-            body.push_str(note);
-            if let Some(doc) = &mut rich {
-                doc.note(note);
-            }
-        }
         let event_id = confirmed.then(|| string(&e["event_id"]));
         if let Some(id) = &event_id {
             self.event_rows.insert(id.clone(), row);
@@ -377,6 +388,8 @@ impl Room {
             media,
             poll: None,
             emote: !redacted && content["msgtype"] == "m.emote",
+            notice,
+            delivery,
             sender: string(&e["sender"]),
             body,
             formatted,

@@ -1,7 +1,7 @@
 //! Typed updates from the matrix-sdk engine (`crate::engine`). The gomuks
 //! path keeps feeding `Rooms::sync` and `Room::insert` with its JSON frames;
 //! both fill the same fields the view reads.
-use super::{Post, Quote, Room, Rooms};
+use super::{Notice, Post, Quote, Room, Rooms};
 use crate::engine::{Delivery, Kind, Message, RoomList};
 use chrono::{DateTime, Local};
 use serde_json::{Value, json};
@@ -196,6 +196,7 @@ impl Room {
                         id,
                         sender,
                         excerpt: excerpt(&body),
+                        notice: None,
                     },
                 );
             }
@@ -227,6 +228,15 @@ fn unreadable(why: crate::engine::Unreadable) -> &'static str {
     }
 }
 
+/// What stands in for a message that can't show, and what it says.
+pub(crate) fn notice(kind: Kind) -> Option<(Notice, &'static str)> {
+    match kind {
+        Kind::Redacted => Some((Notice::Removed, "Message removed")),
+        Kind::Undecryptable(why) => Some((Notice::Unreadable, unreadable(why))),
+        Kind::Text | Kind::Attachment | Kind::Sticker | Kind::Poll => None,
+    }
+}
+
 fn post(m: Message, time: i64, previous: Option<&Post>) -> Post {
     let stamp = DateTime::from_timestamp_millis(m.time)
         .unwrap_or_default()
@@ -236,34 +246,20 @@ fn post(m: Message, time: i64, previous: Option<&Post>) -> Post {
         .as_ref()
         .filter(|_| m.kind == Kind::Attachment)
         .and_then(crate::media::Media::parse);
-    let mut body = match m.kind {
+    let notice = notice(m.kind);
+    let body = match m.kind {
         // A poll's card shows it; the body is its question.
         Kind::Text | Kind::Sticker | Kind::Poll => m.body,
         // The file card shows the attachment; the body is its name or caption.
         Kind::Attachment if media.is_some() => m.body,
         Kind::Attachment => format!("Attachment · {}", m.body),
-        Kind::Redacted => "Message removed".into(),
-        Kind::Undecryptable(why) => unreadable(why).into(),
+        Kind::Redacted | Kind::Undecryptable(_) => notice.map_or("", |(_, says)| says).into(),
     };
-    let content = body.len();
-    let note = match m.delivery {
-        Delivery::Sent => None,
-        Delivery::Sending => Some("  ·  Sending…"),
-        Delivery::Failed => Some("  ·  Failed to send"),
-    };
-    if let Some(note) = note {
-        body.push_str(note);
-    }
     // Every snapshot carries every loaded message; parse each body once.
     let rich = match previous {
         _ if m.kind != Kind::Text => None,
         Some(p) if p.body == body && p.formatted == m.formatted => p.rich.clone(),
-        _ => crate::rich::Doc::message(m.formatted.as_deref(), &body[..content]).map(|mut doc| {
-            if let Some(note) = note {
-                doc.note(note);
-            }
-            std::sync::Arc::new(doc)
-        }),
+        _ => crate::rich::Doc::message(m.formatted.as_deref(), &body).map(std::sync::Arc::new),
     };
     let event_id = m.event_id.filter(|_| m.delivery == Delivery::Sent);
     // Older rooms' messages are read-only: no reactions, edits or replies.
@@ -301,6 +297,8 @@ fn post(m: Message, time: i64, previous: Option<&Post>) -> Post {
         media,
         poll: m.poll.filter(|_| m.kind == Kind::Poll),
         emote: m.emote && m.kind == Kind::Text,
+        notice: notice.map(|(why, _)| why),
+        delivery: m.delivery,
         sender: m.sender,
         body,
         formatted: m.formatted,
@@ -399,6 +397,28 @@ mod tests {
             post(m, 1, None).body,
             "Can't decrypt · sent before you joined"
         );
+    }
+
+    /// "Message removed" typed by someone is a message; the app's own isn't,
+    /// and neither is a quote of it.
+    #[test]
+    fn a_notice_is_told_from_the_same_words_in_a_message() {
+        let mut room = Room::default();
+        let mut removed = message(2, 200, "");
+        removed.kind = Kind::Redacted;
+        let mut locked = message(3, 300, "");
+        locked.kind = Kind::Undecryptable(crate::engine::Unreadable::Waiting);
+        room.apply_engine(
+            vec![message(1, 100, "Message removed"), removed, locked],
+            true,
+        );
+        let texts = ["$1", "$2", "$3"].map(|id| room.by_id(id).unwrap().text().to_owned());
+        assert_eq!(texts[0], texts[1]);
+        let notices = ["$1", "$2", "$3"].map(|id| room.by_id(id).unwrap().notice);
+        let expected = [None, Some(Notice::Removed), Some(Notice::Unreadable)];
+        assert_eq!(notices, expected);
+        let quotes = ["$1", "$2", "$3"].map(|id| room.quote(id).unwrap().notice);
+        assert_eq!(quotes, expected);
     }
 
     /// A read marker on an edit, which has no row, keeps its place: the
@@ -602,7 +622,9 @@ mod tests {
         else {
             panic!("a paragraph");
         };
-        assert_eq!(runs.last().unwrap().text, "  ·  Sending…");
+        // The app's own words stay out of the sender's.
+        assert_eq!(runs.last().unwrap().text, "plain");
+        assert_eq!(room.history[&2].delivery, Delivery::Sending);
         assert!(room.history[&3].rich.is_none());
         // The next snapshot keeps the parsed body; a changed one parses again.
         room.apply_engine(vec![bold(1), message(2, 200, "edited")], true);
@@ -636,20 +658,12 @@ mod tests {
             false,
         );
         let posts: Vec<_> = room.posts().map(|p| p.text().to_owned()).collect();
-        assert_eq!(
-            posts,
-            [
-                "first",
-                "second",
-                "reply",
-                "pending  ·  Sending…",
-                "new text"
-            ]
-        );
+        assert_eq!(posts, ["first", "second", "reply", "pending", "new text"]);
         // The out-of-order timestamp keeps its place and its own clock time.
         assert_eq!(room.position("$3"), Some(2));
         assert_eq!(room.history[&3].time, 200);
         assert!(room.history[&4].event_id.is_none());
+        assert_eq!(room.history[&4].delivery, Delivery::Sending);
         assert!(room.history[&5].revision.is_some());
         assert_eq!(room.quote("$0").unwrap().excerpt, "older message");
         assert_eq!(room.display("@a:example"), "Alice");

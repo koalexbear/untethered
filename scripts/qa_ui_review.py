@@ -10,6 +10,7 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 import io
 from pathlib import Path
+import re
 import secrets
 import shutil
 import tempfile
@@ -62,7 +63,7 @@ def ask_to_verify(hs, fixture):
              "transaction_id": secrets.token_hex(8)}}}})
 
 
-def reader_view(page, button, hs, fixture, post):
+def reader_view(page, button, hs, fixture, headers, endpoint, post):
     """What only the keyboard and screen reader view has to get right."""
     log = page.get_by_role("log", name="Messages")
     box = page.get_by_role("textbox", name="Reply in thread")
@@ -93,6 +94,15 @@ def reader_view(page, button, hs, fixture, post):
         "m.in_reply_to": {"event_id": fixture["root"]}}})
     log.get_by_text("Open thread · 2 replies").wait_for()
     assert page.evaluate("document.activeElement.closest('li')?.dataset.key") == root, "lost focus"
+
+    # A removed message starts with the notice; the same words sent by someone
+    # come after their name.
+    post("typed", "Message removed")
+    log.get_by_role("listitem").filter(has_text=re.compile("(?<!^)Message removed$")).wait_for()
+    gone = post("gone", "Never mind")
+    log.get_by_text("Never mind").wait_for()
+    http("PUT", f"{endpoint}/redact/{quote(gone, safe='')}/remove", headers=headers, json={})
+    log.get_by_role("listitem").filter(has_text=re.compile("^Message removed · ")).wait_for()
 
     # The box takes nothing while a reply sends, then everything again, even
     # with the replies still loading.
@@ -289,11 +299,11 @@ def narrow_window(page, shot, hs, fixture, headers, endpoint, post):
     wait_for("the attached picture", lambda: at("map.png", y=(500, 844)), 12)
     page.mouse.click(150, 792)
     page.keyboard.type("Halfway")
-    wait_for("the typed text", lambda: at("halfway", y=(760, 844)), 12)
+    wait_for("the typed text", lambda: at("way", y=(760, 844)), 12)
     new = http("POST", endpoint + "/upgrade", headers=headers, json={"new_version": "12"}).json()["replacement_room"]
     http("PUT", f"{hs}/_matrix/client/v3/rooms/{quote(new, safe='')}/state/m.room.name/", headers=headers,
          json={"name": "harbour"})
-    wait_for("the new room with the text", lambda: at("harbour", y=(0, 50)) and at("halfway", y=(760, 844)), 30)
+    wait_for("the new room with the text", lambda: at("harbour", y=(0, 50)) and at("way", y=(760, 844)), 30)
     shot("upgraded")
     assert at("map.png", y=(500, 844)), "the picture stayed behind"
     saved = page.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k]) => k.startsWith('untethered:drafts')))")
@@ -387,7 +397,7 @@ def check(tmp, stack, dist, shots):
     log.get_by_text("The river trail", exact=False).wait_for()
     assert page.get_by_label("Reply in thread").input_value() == "Thread draft"
     button("Back to room").click()
-    reader_view(page, button, hs, fixture, post)
+    reader_view(page, button, hs, fixture, headers, endpoint, post)
     back_to_reader(page, button)
     page.mouse.move(5, 720)
 

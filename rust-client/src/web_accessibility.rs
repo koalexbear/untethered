@@ -412,11 +412,17 @@ pub fn sync(app: &App) {
                 if app.blocked.contains(&m.sender) {
                     continue;
                 }
+                let notice = crate::rooms::notice(m.kind);
                 messages.push(json!([
                     m.event_id,
                     room.display(&m.sender),
-                    crate::rich::preview(&m.body, m.formatted.as_deref()),
+                    notice.map_or_else(
+                        || crate::rich::preview(&m.body, m.formatted.as_deref()),
+                        |(_, says)| says
+                    ),
                     m.time,
+                    null,
+                    notice.is_some(),
                     null
                 ]));
             }
@@ -434,7 +440,13 @@ pub fn sync(app: &App) {
                     room.display(&p.sender),
                     crate::rich::preview(p.text(), p.formatted.as_deref()),
                     p.time,
-                    p.thread_replies
+                    p.thread_replies,
+                    p.notice.is_some(),
+                    match p.delivery {
+                        crate::engine::Delivery::Sent => None,
+                        crate::engine::Delivery::Sending => Some("Sending…"),
+                        crate::engine::Delivery::Failed => Some("Failed to send"),
+                    }
                 ]));
             }
         }

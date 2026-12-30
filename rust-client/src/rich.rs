@@ -280,18 +280,6 @@ impl Doc {
         runs.iter().all(|r| r.style == Style::default())
             && runs.iter().map(|r| r.text.as_str()).collect::<String>() == body.trim()
     }
-
-    /// Text after the content, such as "Sending…", unstyled.
-    pub fn note(&mut self, text: &str) {
-        let run = Run {
-            text: text.to_owned(),
-            style: Style::default(),
-        };
-        match self.blocks.last_mut() {
-            Some(Block::Paragraph(runs) | Block::Heading(_, runs)) => runs.push(run),
-            _ => self.blocks.push(Block::Paragraph(vec![run])),
-        }
-    }
 }
 
 /// Open a message's link in the browser or mail client.
@@ -1228,11 +1216,10 @@ mod tests {
     }
 
     #[test]
-    fn colors_and_notes() {
-        let mut doc = Doc::html(
+    fn colors() {
+        let doc = Doc::html(
             "<font color=\"#ff0000\">red</font><span data-mx-bg-color=\"#00ff00\">bg</span>",
         );
-        doc.note("  ·  Sending…");
         assert_eq!(
             doc.blocks,
             [paragraph(vec![
@@ -1250,7 +1237,6 @@ mod tests {
                         ..Style::default()
                     }
                 ),
-                plain("  ·  Sending…"),
             ])]
         );
     }

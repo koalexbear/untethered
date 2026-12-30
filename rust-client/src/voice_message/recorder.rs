@@ -557,6 +557,7 @@ mod tests {
             id: "$parent".into(),
             sender: "@b:s".into(),
             excerpt: "hi".into(),
+            notice: None,
         };
         app.reply_drafts.insert("!a".into(), quote.clone());
         let take = finishing(&mut app, true);

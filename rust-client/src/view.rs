@@ -754,11 +754,14 @@ impl App {
                             .color(names::color(r.role(&q.sender), pal().text_normal))
                             .wrapping(text::Wrapping::None),
                     )
-                    .push(
-                        container(text(q.excerpt).size(14).wrapping(text::Wrapping::None))
+                    .push(match q.notice {
+                        Some(why) => container(rich::notice(why, q.excerpt, 14.))
                             .clip(true)
                             .width(Fill),
-                    )
+                        None => container(text(q.excerpt).size(14).wrapping(text::Wrapping::None))
+                            .clip(true)
+                            .width(Fill),
+                    })
             }
             None => line.push(text("View original · Earlier message").size(14)),
         };
@@ -3113,8 +3116,8 @@ impl App {
             } else if caption {
                 // Formatted or plain, `/me` and jumbo emoji (view/rich.rs).
                 message = message.push(self.message_body(r, p));
-            } else if p.revision.is_some() {
-                message = message.push(text("(edited)").size(11).color(pal().text_muted));
+            } else if let Some(tail) = self.message_tail(p) {
+                message = message.push(tail);
             }
             if let Some(file) = &p.media {
                 message = message.push(self.attachment(p.event_id.as_deref(), file));

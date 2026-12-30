@@ -1,12 +1,17 @@
 //! Message bodies with formatting ([`crate::rich`]): spans for inline styles,
 //! and their own blocks for code, quotes and lists.
-use super::{El, Msg, line_rule, plain, surface};
+use super::{
+    El, Msg,
+    icons::{Icon, icon},
+    line_rule, plain, surface,
+};
 use crate::palette::pal;
 use crate::{
     App,
+    engine::Delivery,
     highlight::Painted,
     rich::{Block, Link, Run},
-    rooms::{Post, Room},
+    rooms::{Notice, Post, Room},
     selection::Swap,
 };
 use iced::{
@@ -19,6 +24,7 @@ const MONO: Font = Font::with_name("Liberation Mono");
 /// The text size of a message of only emoji, as Discord's jumbo emoji
 /// (jumbo.rs); custom emoji draw at 1.375 times it, about 48 px.
 const JUMBO: f32 = 36.;
+const LINE: f32 = 1.375;
 
 struct Context<'a> {
     app: &'a App,
@@ -49,6 +55,9 @@ impl App {
     /// follows "* Name", and a message of only emoji shows them larger
     /// (ROADMAP M13). "(edited)" goes after the last paragraph.
     pub(super) fn message_body<'a>(&'a self, room: &'a Room, p: &'a Post) -> El<'a> {
+        if let Some(why) = p.notice {
+            return notice(why, p.text(), self.font_size());
+        }
         let jumbo = !p.emote && crate::jumbo::emoji_only(p.text(), p.rich.as_deref());
         let scale = self.font_size() / f32::from(crate::settings::FONT_SIZE);
         let c = Context {
@@ -63,9 +72,9 @@ impl App {
             italic: p.emote,
         };
         let lead = p.emote.then(|| lead(room.display(&p.sender)));
-        let edited = p.revision.is_some();
+        let tail = Tail::of(p);
         if let Some(doc) = p.rich.as_deref() {
-            return blocks(&c, &doc.blocks, 0, edited, lead).into();
+            return blocks(&c, &doc.blocks, 0, tail, lead).into();
         }
         let mut spans = lead.unwrap_or_default();
         spans.push(
@@ -74,20 +83,99 @@ impl App {
                 .color(pal().text_normal),
         );
         let mut swaps = Vec::new();
-        if edited {
-            swaps.push((spans.len(), Swap::Whole(String::new())));
-            spans.push(
-                span(" (edited)")
-                    .size(11. * c.scale)
-                    .color(pal().text_muted),
-            );
-        }
+        tail.push(&c, c.size, &mut spans, &mut swaps);
         super::selectable::rich(spans)
             .size(c.size)
-            .line_height(1.375)
+            .line_height(LINE)
             .on_link_click(|m: Msg| m)
             .swaps(swaps)
             .into()
+    }
+    /// What follows a message's text, for an attachment without a caption.
+    pub(super) fn message_tail(&self, p: &Post) -> Option<El<'static>> {
+        let words = Tail::of(p).words();
+        (!words.is_empty()).then(|| {
+            let scale = self.font_size() / f32::from(crate::settings::FONT_SIZE);
+            row(words
+                .into_iter()
+                .map(|(says, size, color)| text(says).size(size * scale).color(color).into()))
+            .spacing(6)
+            .into()
+        })
+    }
+}
+
+/// The app's own words where a message can't show: grey italics after an
+/// icon, which no message can have, whatever its text and formatting.
+pub(super) fn notice<'a>(why: Notice, says: impl text::IntoFragment<'a>, size: f32) -> El<'a> {
+    let glyph = match why {
+        Notice::Removed => Icon::Trash,
+        Notice::Unreadable => Icon::Lock,
+    };
+    row![
+        // Level with the first line, should the words need more.
+        container(icon(glyph, size, pal().text_muted)).padding(Padding {
+            top: size * (LINE - 1.) / 2.,
+            ..Padding::ZERO
+        }),
+        super::selectable::rich(vec![span(says).font(italic(true)).color(pal().text_muted)])
+            .size(size)
+            .line_height(LINE)
+            .on_link_click(|m: Msg| m)
+    ]
+    .spacing(6)
+    .into()
+}
+
+/// The app's words after a message's text: "(edited)", and how sending it
+/// goes. Small and grey (red once it failed), and never part of the text.
+#[derive(Clone, Copy)]
+struct Tail {
+    edited: bool,
+    delivery: Delivery,
+}
+impl Tail {
+    const NONE: Self = Self {
+        edited: false,
+        delivery: Delivery::Sent,
+    };
+    fn of(p: &Post) -> Self {
+        Self {
+            edited: p.revision.is_some(),
+            delivery: p.delivery,
+        }
+    }
+    fn words(self) -> Vec<(&'static str, f32, Color)> {
+        let mut words = Vec::new();
+        if self.edited {
+            words.push(("(edited)", 11., pal().text_muted));
+        }
+        match self.delivery {
+            Delivery::Sent => {}
+            Delivery::Sending => words.push(("Sending…", 12., pal().text_muted)),
+            Delivery::Failed => words.push(("Failed to send", 12., pal().text_danger)),
+        }
+        words
+    }
+    /// Copying leaves them out. `size` is the text's: smaller words would
+    /// otherwise make their line lower, and it would jump once they go.
+    fn push<'a>(
+        self,
+        c: &Context<'_>,
+        size: f32,
+        spans: &mut Vec<Span<'a, Msg, Font>>,
+        swaps: &mut Vec<(usize, Swap)>,
+    ) {
+        let line = text::LineHeight::Absolute((size * LINE).into());
+        for (says, size, color) in self.words() {
+            swaps.push((spans.len(), Swap::Whole(String::new())));
+            spans.push(
+                span(format!("  {says}"))
+                    .size(size * c.scale)
+                    .line_height(line)
+                    .color(color),
+            );
+        }
     }
 }
 
@@ -119,7 +207,7 @@ fn blocks<'a>(
     c: &Context<'a>,
     blocks: &'a [Block],
     depth: usize,
-    edited: bool,
+    tail: Tail,
     lead: Option<Vec<Span<'a, Msg, Font>>>,
 ) -> Column<'a, Msg> {
     let ends_in_text = matches!(
@@ -130,27 +218,33 @@ fn blocks<'a>(
     let mut lead = lead;
     for (i, b) in blocks.iter().enumerate() {
         let last = i + 1 == blocks.len();
-        let edited = edited && last && ends_in_text;
+        let tail = if last && ends_in_text {
+            tail
+        } else {
+            Tail::NONE
+        };
         column = column.push(match (lead.take(), b) {
-            (Some(lead), Block::Paragraph(runs)) => paragraph(c, runs, c.size, false, edited, lead),
+            (Some(lead), Block::Paragraph(runs)) => paragraph(c, runs, c.size, false, tail, lead),
             (Some(lead), b) => column![
-                paragraph(c, &[], c.size, false, false, lead),
-                block(c, b, depth, edited)
+                paragraph(c, &[], c.size, false, Tail::NONE, lead),
+                block(c, b, depth, tail)
             ]
             .spacing(4)
             .into(),
-            (None, b) => block(c, b, depth, edited),
+            (None, b) => block(c, b, depth, tail),
         });
     }
-    if edited && !ends_in_text {
-        column = column.push(text("(edited)").size(11. * c.scale).color(pal().text_muted));
+    if !ends_in_text {
+        for (says, size, color) in tail.words() {
+            column = column.push(text(says).size(size * c.scale).color(color));
+        }
     }
     column
 }
 
-fn block<'a>(c: &Context<'a>, b: &'a Block, depth: usize, edited: bool) -> El<'a> {
+fn block<'a>(c: &Context<'a>, b: &'a Block, depth: usize, tail: Tail) -> El<'a> {
     match b {
-        Block::Paragraph(runs) => paragraph(c, runs, c.size, false, edited, Vec::new()),
+        Block::Paragraph(runs) => paragraph(c, runs, c.size, false, tail, Vec::new()),
         Block::Heading(level, runs) => {
             let size = c.scale
                 * match level {
@@ -159,7 +253,7 @@ fn block<'a>(c: &Context<'a>, b: &'a Block, depth: usize, edited: bool) -> El<'a
                     3 => 18.,
                     _ => 16.,
                 };
-            paragraph(c, runs, size, true, edited, Vec::new())
+            paragraph(c, runs, size, true, tail, Vec::new())
         }
         Block::Code {
             language,
@@ -172,7 +266,7 @@ fn block<'a>(c: &Context<'a>, b: &'a Block, depth: usize, edited: bool) -> El<'a
                 .width(4)
                 .height(Fill)
                 .style(|_| surface(pal().quote_bar, 4.)),
-            blocks(c, inner, depth, false, None)
+            blocks(c, inner, depth, Tail::NONE, None)
         ]
         .spacing(12)
         // The bar fills the quote's height; without this the row takes the
@@ -189,7 +283,7 @@ fn paragraph<'a>(
     runs: &'a [Run],
     size: f32,
     heading: bool,
-    edited: bool,
+    tail: Tail,
     lead: Vec<Span<'a, Msg, Font>>,
 ) -> El<'a> {
     let skip = lead.len();
@@ -220,17 +314,10 @@ fn paragraph<'a>(
             swaps.push((i, Swap::Chars(r.text.clone())));
         }
     }
-    if edited {
-        swaps.push((spans.len(), Swap::Whole(String::new())));
-        spans.push(
-            span(" (edited)")
-                .size(11. * c.scale)
-                .color(pal().text_muted),
-        );
-    }
+    tail.push(c, size, &mut spans, &mut swaps);
     super::selectable::rich(spans)
         .size(size)
-        .line_height(1.375)
+        .line_height(LINE)
         .on_link_click(|m: Msg| m)
         .images(images)
         .swaps(swaps)
@@ -352,7 +439,7 @@ fn code<'a>(
         super::selectable::rich(colored(code, painted))
             .font(MONO)
             .size(14. * c.scale)
-            .line_height(1.375)
+            .line_height(LINE)
             .color(pal().text_normal)
             .wrapping(text::Wrapping::WordOrGlyph)
             .on_link_click(|m: Msg| m),
@@ -427,11 +514,11 @@ fn list<'a>(c: &Context<'a>, start: Option<u64>, items: &'a [Vec<Block>], depth:
             row![
                 text(marker)
                     .size(16. * c.scale)
-                    .line_height(1.375)
+                    .line_height(LINE)
                     .color(pal().text_normal)
                     .width(width)
                     .align_x(text::Alignment::Right),
-                blocks(c, item, depth + 1, false, None)
+                blocks(c, item, depth + 1, Tail::NONE, None)
             ]
             .spacing(6),
         );
