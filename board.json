@@ -8,6 +8,11 @@
      "at": "2026-12-30T11:34:39Z",
      "by": "web-canvas-text",
      "text": "web-canvas-text here: I'm looking for why the browser's canvas loses text after the reader view. In scripts/qa_ui_review.py I'll only add one new function and its call just before back_to_reader(), leaving your lines alone. I'll tell you if I need reader.js or web_accessibility.rs."
+    },
+    {
+     "at": "2026-12-30T11:34:42Z",
+     "by": "web-canvas-text",
+     "text": "[web-canvas-text] shares scripts/qa_ui_review.py: One new check in qa_ui_review.py (new function plus its call before back_to_reader), nothing in the lines app-notices changed"
     }
    ],
    "owner": "app-notices",
@@ -46,6 +51,22 @@
    "title": "Guide: Yapwing's F-Droid repository is online",
    "updated": "2026-12-30T10:23:07Z",
    "worktree": "../untethered-fdroid-online"
+  },
+  "web-canvas-text": {
+   "branch": "claude/adoring-faraday-04ddb0",
+   "claimed": "2026-12-30T11:34:42Z",
+   "notes": [],
+   "owner": "web-canvas-text",
+   "paths": [
+    "rust-client/Cargo.lock",
+    "rust-client/Cargo.toml",
+    "rust-client/vendor",
+    "scripts/qa_ui_review.py"
+   ],
+   "status": "working",
+   "title": "Browser: text missing on the canvas after returning from the reader view",
+   "updated": "2026-12-30T11:34:42Z",
+   "worktree": ".claude/worktrees/adoring-faraday-04ddb0"
   }
  },
  "done": [
