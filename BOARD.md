@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| web-canvas-text | Browser: text missing on the canvas after returning from the reader view | web-canvas-text | `claude/adoring-faraday-04ddb0` | review | 2026-12-30T11:47:16Z | `rust-client/Cargo.lock`, `rust-client/Cargo.toml`, `rust-client/vendor`, `scripts/qa_ui_review.py` |
+Nothing claimed.
 
 ## Done
 
+- 2026-12-30 **web-canvas-text** Browser: text missing on the canvas after returning from the reader view (web-canvas-text): merged as dcf1264, pushed in dd4f608
 - 2026-12-30 **fdroid-online** Guide: Yapwing's F-Droid repository is online (fdroid-online): merged as dd4f608 and pushed. Guide gives the live F-Droid address; user confirmed Droid-ify lists Yapwing. Update through an F-Droid client still untested.
 - 2026-12-30 **app-notices** Make the app's own notices (Message removed, can't decrypt, Failed to send) look unlike messages (app-notices): merged as fdca387 and pushed in dd4f608. Removed and unreadable messages, sending states and their quotes no longer look like messages, on desktop, browser and Android. 651 tests, clippy, wasm, Windows and Android builds, qa_ui_review.py passed; looked at in the Linux app, Chromium and an emulator. Thread and pin notices not seen on screen; Windows only compiled.
 - 2026-12-27 **repo-rename** Point links and the F-Droid address at koalexbear/yapwing (repo-rename): merged as 6b907ca and pushed to koalexbear/yapwing; verified on GitHub. Links, sign-in project address and the F-Droid address follow the renamed repository. The unpublished 0.1-dev.23 release was rebuilt; publish and GitHub Pages remain.
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-07 **sticker-scrub-preview** Browse sticker previews outside the picker during one mouse hold (sticker-scrub-preview): Merged and verified on origin/main as f9dbb81.
 - 2026-12-07 **sticker-hold-preview** Preview a sticker on left-click hold in the composer picker (sticker-hold-preview): Merged and verified on origin/main as a102d21.
 - 2026-12-05 **fix-reaction-popover** Fix reaction picker overlay layout crash (fix-reaction-popover): Merged and verified on origin/main as 82128c7.
-- 2026-12-05 **pixel-call-qa** Verify physical Pixel call routes, camera, lock screen and network recovery (pixel-call-qa): Merged into origin/main as 8ddda32; physical Pixel call QA results in docs/android-roadmap.md.
