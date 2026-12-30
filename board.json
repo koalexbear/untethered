@@ -1,20 +1,5 @@
 {
- "claims": {
-  "release-dev24": {
-   "branch": "release-dev24",
-   "claimed": "2026-12-30T13:09:25Z",
-   "notes": [],
-   "owner": "release-dev24",
-   "paths": [
-    "android/build.gradle.kts",
-    "fastlane/metadata/android/en-US/changelogs"
-   ],
-   "status": "working",
-   "title": "Android release 0.1-dev.24 in the F-Droid repository",
-   "updated": "2026-12-30T13:09:25Z",
-   "worktree": "../untethered-release-dev24"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -1590,6 +1575,15 @@
    "owner": "android-ci",
    "result": "merged as 9fd9c67 and pushed. GitHub builds the release variant for every android/ change, one APK per processor, signed with a throwaway key; the release key stays off GitHub. Passed on the branch in run 52749413608; a local copy of the build opened on an emulator.",
    "title": "GitHub build of the Android preview APK"
+  },
+  {
+   "branch": "release-dev24",
+   "claimed": "2026-12-30T13:09:25Z",
+   "finished": "2026-12-30T13:13:23Z",
+   "id": "release-dev24",
+   "owner": "release-dev24",
+   "result": "merged as 24a8c1a, tagged v0.1-dev.24, pushed, and published to the F-Droid repository on gh-pages. Same signer as dev.23; installed over the published dev.23 on an emulator and opened. Update through an F-Droid client not tested yet.",
+   "title": "Android release 0.1-dev.24 in the F-Droid repository"
   }
  ]
 }

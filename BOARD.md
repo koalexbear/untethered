@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| release-dev24 | Android release 0.1-dev.24 in the F-Droid repository | release-dev24 | `release-dev24` | working | 2026-12-30T13:09:25Z | `android/build.gradle.kts`, `fastlane/metadata/android/en-US/changelogs` |
+Nothing claimed.
 
 ## Done
 
+- 2026-12-30 **release-dev24** Android release 0.1-dev.24 in the F-Droid repository (release-dev24): merged as 24a8c1a, tagged v0.1-dev.24, pushed, and published to the F-Droid repository on gh-pages. Same signer as dev.23; installed over the published dev.23 on an emulator and opened. Update through an F-Droid client not tested yet.
 - 2026-12-30 **android-ci** GitHub build of the Android preview APK (android-ci): merged as 9fd9c67 and pushed. GitHub builds the release variant for every android/ change, one APK per processor, signed with a throwaway key; the release key stays off GitHub. Passed on the branch in run 52749413608; a local copy of the build opened on an emulator.
 - 2026-12-30 **web-canvas-text** Browser: text missing on the canvas after returning from the reader view (web-canvas-text): merged as dcf1264, pushed in dd4f608
 - 2026-12-30 **fdroid-online** Guide: Yapwing's F-Droid repository is online (fdroid-online): merged as dd4f608 and pushed. Guide gives the live F-Droid address; user confirmed Droid-ify lists Yapwing. Update through an F-Droid client still untested.
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-08 **webm-sticker-import** Import WebM videos as animated WebP stickers (webm-sticker-import): Merged and pushed to origin/main as 6ba1c22; verified Linux picker upload/send and Chromium picker upload with transparent animated WebP.
 - 2026-12-07 **text-edit-menu** Right-click editing actions in chat and other text fields (text-edit-menu): Merged and verified on origin/main as b759398 (feature commit 46df305).
 - 2026-12-07 **sticker-scrub-preview** Browse sticker previews outside the picker during one mouse hold (sticker-scrub-preview): Merged and verified on origin/main as f9dbb81.
-- 2026-12-07 **sticker-hold-preview** Preview a sticker on left-click hold in the composer picker (sticker-hold-preview): Merged and verified on origin/main as a102d21.
