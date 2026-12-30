@@ -1,0 +1,67 @@
+name: Yapwing for Android
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/android.yml'
+      - 'android/**'
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/android.yml'
+      - 'android/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Build the release APKs
+        run: |
+          # Android installs only signed apps. This key is gone after the run:
+          # the one for releases stays off GitHub (docs/fdroid.md).
+          export UNTETHERED_ANDROID_KEYSTORE=$RUNNER_TEMP/throwaway.p12
+          export UNTETHERED_ANDROID_KEY_ALIAS=throwaway
+          UNTETHERED_ANDROID_STORE_PASSWORD=$(openssl rand -hex 16)
+          export UNTETHERED_ANDROID_STORE_PASSWORD
+          export UNTETHERED_ANDROID_KEY_PASSWORD=$UNTETHERED_ANDROID_STORE_PASSWORD
+          keytool -genkeypair -keystore "$UNTETHERED_ANDROID_KEYSTORE" -storetype PKCS12 \
+              -alias throwaway -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Yapwing test build' \
+              -storepass:env UNTETHERED_ANDROID_STORE_PASSWORD -keypass:env UNTETHERED_ANDROID_KEY_PASSWORD
+          ./gradlew assembleRelease -PsplitApks
+          for abi in arm64-v8a x86_64; do
+              cp build/outputs/apk/release/*-"$abi"-release.apk "$RUNNER_TEMP/yapwing-android-$abi.apk"
+          done
+
+      # Each as the APK itself, so a phone can install it without unzipping.
+      - name: Upload the APK for phones
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/yapwing-android-arm64-v8a.apk
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the APK for x86-64 emulators
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/yapwing-android-x86_64.apk
+          archive: false
+          if-no-files-found: error

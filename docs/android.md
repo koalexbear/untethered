@@ -8,6 +8,8 @@ See the [Android roadmap to desktop parity](android-roadmap.md) for what works o
 
 To install a finished release instead of building one, add [Yapwing’s F-Droid repository](fdroid.md#install-from-it).
 
+GitHub also [builds every change to the Android app](https://github.com/koalexbear/yapwing/actions/workflows/android.yml?query=branch%3Amain+is%3Asuccess). Sign in to GitHub, open the newest run and download `yapwing-android-arm64-v8a.apk` for a phone. It’s the same app as the release, but each build is signed with a throwaway key. Android therefore won’t install it over a release or over another of these builds: uninstall that first, which signs you out. Use it for testing, and F-Droid for the app you keep.
+
 To build it, you need JDK 17 or 21, the Android SDK (platform 35 and build-tools 35.0.0), and a USB-debugging phone or a running emulator. Then run:
 
 ```sh

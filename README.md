@@ -30,6 +30,8 @@ Calls need a Matrix server with calling enabled.
 - **Windows:** unzip it and open `untethered-iced.exe`. The file isn’t signed, so Windows may warn you before it runs.
 - **Arch Linux:** unzip it and install the package inside with `sudo pacman -U`.
 
+**On Android,** add [Yapwing’s F-Droid repository](docs/fdroid.md#install-from-it) and install it from there, with updates. To try the newest changes first, there’s also a [test build of every change](docs/android.md#install).
+
 **Build it yourself.** Follow the instructions for [Linux](docs/getting-started.md#linux), [Windows](docs/getting-started.md#windows), [Android](docs/android.md#install), or [the browser](docs/getting-started.md#browser). You can also [host the browser version with Docker](docs/getting-started.md#run-the-browser-client-in-docker).
 
 On a computer, Yapwing opens in a local preview. You can explore the sample rooms and try sending a message without an account; nothing leaves your computer. When you’re ready, choose **Sign in to Matrix** and enter the server where your account lives, such as `matrix.org`. On Android, you start by signing in.
