@@ -2,12 +2,11 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-| ID | Title | Agent | Branch | Status | Updated | Paths |
-|---|---|---|---|---|---|---|
-| android-ci | GitHub build of the Android preview APK | android-ci | `android-ci` | working | 2026-12-30T12:21:43Z | `.github/workflows/android.yml`, `README.md`, `docs/android.md`, `docs/fdroid.md` |
+Nothing claimed.
 
 ## Done
 
+- 2026-12-30 **android-ci** GitHub build of the Android preview APK (android-ci): merged as 9fd9c67 and pushed. GitHub builds the release variant for every android/ change, one APK per processor, signed with a throwaway key; the release key stays off GitHub. Passed on the branch in run 52749413608; a local copy of the build opened on an emulator.
 - 2026-12-30 **web-canvas-text** Browser: text missing on the canvas after returning from the reader view (web-canvas-text): merged as dcf1264, pushed in dd4f608
 - 2026-12-30 **fdroid-online** Guide: Yapwing's F-Droid repository is online (fdroid-online): merged as dd4f608 and pushed. Guide gives the live F-Droid address; user confirmed Droid-ify lists Yapwing. Update through an F-Droid client still untested.
 - 2026-12-30 **app-notices** Make the app's own notices (Message removed, can't decrypt, Failed to send) look unlike messages (app-notices): merged as fdca387 and pushed in dd4f608. Removed and unreadable messages, sending states and their quotes no longer look like messages, on desktop, browser and Android. 651 tests, clippy, wasm, Windows and Android builds, qa_ui_review.py passed; looked at in the Linux app, Chromium and an emulator. Thread and pin notices not seen on screen; Windows only compiled.
@@ -37,4 +36,3 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 - 2026-12-07 **text-edit-menu** Right-click editing actions in chat and other text fields (text-edit-menu): Merged and verified on origin/main as b759398 (feature commit 46df305).
 - 2026-12-07 **sticker-scrub-preview** Browse sticker previews outside the picker during one mouse hold (sticker-scrub-preview): Merged and verified on origin/main as f9dbb81.
 - 2026-12-07 **sticker-hold-preview** Preview a sticker on left-click hold in the composer picker (sticker-hold-preview): Merged and verified on origin/main as a102d21.
-- 2026-12-05 **fix-reaction-popover** Fix reaction picker overlay layout crash (fix-reaction-popover): Merged and verified on origin/main as 82128c7.

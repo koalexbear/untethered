@@ -1,22 +1,5 @@
 {
- "claims": {
-  "android-ci": {
-   "branch": "android-ci",
-   "claimed": "2026-12-30T12:21:12Z",
-   "notes": [],
-   "owner": "android-ci",
-   "paths": [
-    ".github/workflows/android.yml",
-    "README.md",
-    "docs/android.md",
-    "docs/fdroid.md"
-   ],
-   "status": "working",
-   "title": "GitHub build of the Android preview APK",
-   "updated": "2026-12-30T12:21:43Z",
-   "worktree": "../untethered-android-ci"
-  }
- },
+ "claims": {},
  "done": [
   {
    "branch": "main",
@@ -1583,6 +1566,15 @@
    "owner": "web-canvas-text",
    "result": "merged as dcf1264, pushed in dd4f608",
    "title": "Browser: text missing on the canvas after returning from the reader view"
+  },
+  {
+   "branch": "android-ci",
+   "claimed": "2026-12-30T12:21:12Z",
+   "finished": "2026-12-30T12:30:57Z",
+   "id": "android-ci",
+   "owner": "android-ci",
+   "result": "merged as 9fd9c67 and pushed. GitHub builds the release variant for every android/ change, one APK per processor, signed with a throwaway key; the release key stays off GitHub. Passed on the branch in run 52749413608; a local copy of the build opened on an emulator.",
+   "title": "GitHub build of the Android preview APK"
   }
  ]
 }
