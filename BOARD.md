@@ -4,7 +4,7 @@ Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
 | ID | Title | Agent | Branch | Status | Updated | Paths |
 |---|---|---|---|---|---|---|
-| app-notices | Make the app's own notices (Message removed, can't decrypt, Failed to send) look unlike messages | app-notices | `app-notices` | working | 2026-12-30T10:25:00Z | `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/RichMessage.kt`, `rust-client/src/context_menu.rs`, `rust-client/src/rich.rs`, `rust-client/src/rooms.rs`, `rust-client/src/rooms/engine.rs`, `rust-client/src/view.rs`, `rust-client/src/view/discussions.rs`, `rust-client/src/view/icons.rs`, `rust-client/src/view/rich.rs`, `rust-client/src/web_accessibility.rs`, `rust-client/web/reader.js` |
+| app-notices | Make the app's own notices (Message removed, can't decrypt, Failed to send) look unlike messages | app-notices | `app-notices` | working | 2026-12-30T10:32:03Z | `android/src/main/java/chat/untethered/android/ChatPresentation.kt`, `android/src/main/java/chat/untethered/android/RichMessage.kt`, `rust-client/src/context_menu.rs`, `rust-client/src/rich.rs`, `rust-client/src/rooms.rs`, `rust-client/src/rooms/engine.rs`, `rust-client/src/view.rs`, `rust-client/src/view/discussions.rs`, `rust-client/src/view/icons.rs`, `rust-client/src/view/rich.rs`, `rust-client/src/voice_message/recorder.rs`, `rust-client/src/web_accessibility.rs`, `rust-client/web/reader.js`, `scripts/qa_ui_review.py` |
 | fdroid-online | Guide: Yapwing's F-Droid repository is online | fdroid-online | `fdroid-online` | review | 2026-12-30T10:23:07Z | `README.md`, `docs/android.md`, `docs/fdroid.md` |
 
 ## Done
