@@ -28,6 +28,11 @@
      "at": "2027-01-02T14:27:52Z",
      "by": "android-colour-game",
      "text": "[android-colour-game] shares docs/calls.md: only the platforms line in docs/calls.md's Play a game section"
+    },
+    {
+     "at": "2027-01-02T16:27:01Z",
+     "by": "calls-windows-web",
+     "text": "Done and pushed at d1e2117, waiting for the user to try it; not merged. Includes main up to 095dcf9. Browser calls tested in Chromium and Firefox; no call made on Windows yet."
     }
    ],
    "owner": "calls-windows-web",
@@ -95,7 +100,7 @@
    ],
    "status": "review",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T16:26:59Z",
+   "updated": "2027-01-02T16:27:01Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   }
  },
