@@ -65,6 +65,7 @@
     "rust-client/src/voice_message.rs",
     "rust-client/src/web_call",
     "rust-client/src/web_call.rs",
+    "rust-client/vendor/wasmtimer",
     "rust-client/vendor/webrtc-sys",
     "rust-client/web",
     "scripts/qa_web_calls.py",
@@ -73,7 +74,7 @@
    ],
    "status": "working",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T13:46:51Z",
+   "updated": "2027-01-02T13:56:59Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   }
  },
