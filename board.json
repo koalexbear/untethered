@@ -73,13 +73,14 @@
     "rust-client/src/view/call_stage.rs",
     "rust-client/src/view/colour_game.rs",
     "rust-client/src/view/icons.rs",
+    "rust-client/src/view/layout_tests.rs",
     "scripts/qa_colour_game.py",
     "scripts/qa_layout.py",
     "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Colour guessing game in calls (Linux first)",
-   "updated": "2027-01-02T12:43:57Z",
+   "updated": "2027-01-02T12:53:12Z",
    "worktree": "../untethered-colour-game"
   }
  },
