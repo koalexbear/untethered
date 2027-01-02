@@ -1347,8 +1347,9 @@ What a platform does its own way sits in a file named for it:
 
 `scripts/qa_windows_calls.py --devices` checks sound in and out, the shortcuts and the
 unit tests under Wine, with a stand-in for libwebrtc. Wine can't record shared sound.
-Not tested: any call, camera or screen share on Windows, and nothing on a real Windows
-computer. Video is encoded in software there. Windows also has no desktop notifications
+GitHub's Windows workflow builds the client with Microsoft's toolchain; it runs no
+tests. Not tested: any call, camera or screen share on Windows, and nothing at all on a
+real Windows computer beyond that build. Video is encoded in software there. Windows also has no desktop notifications
 yet, so a ring shows in the window and flashes the taskbar button, and Do Not Disturb
 isn't offered.
 
@@ -1366,21 +1367,27 @@ against a Linux-hosted Synapse+LiveKit, the `--desktop-dm` tone checks with a
 virtual audio cable, and Element on Linux as the far end. This is the roadmap's
 existing "Windows runtime testing is still open" item.
 
-**P2 Web (L).** *Status 2027-01-02: written, not tried in a call; LiveKit's browser
-library still has to be added.* It's option 2 below, with the desktop's call code:
+**P2 Web (L).** *Status 2027-01-02: works in Chromium and Firefox, tried only with
+local test servers.* It's option 2 below, with the desktop's call code:
 
 - `livekit-web/` gives livekit-client the Rust SDK's names, so `desktop_call`'s
-  membership, keys, recovery and other servers' connections are the same code
+  membership, keys, recovery and other servers' connections are the same code.
+  The library itself is in `vendor/livekit-client`
 - sound stays in the browser's audio graph: `desktop_call/web_audio.rs`,
   `web/call-audio.js` and the voice-activity gate as an AudioWorklet, `web/call-gate.js`
 - cameras, screens and a share's sound: `desktop_call/room_video/web.rs` and
   `web/call-video.js`. Tiles are drawn by the client, not `<video>` overlays
 - the engine runs in a worker and WebRTC only on the page, so the call's Matrix
   requests cross over in `engine/worker/calls.rs`
+- a wait in shared call code goes through `desktop_call/rt.rs`'s `time`: tokio's own
+  timers compile for the browser but panic there
 
-`scripts/qa_web_calls.py --devices` checks the mic test and camera preview in Chromium.
-The library's two files go beside the page as `livekit-client.js` and
-`livekit-client-e2ee-worker.js`.
+`scripts/qa_web_calls.py --devices` checks the mic test and camera preview.
+`experiments/rtc-audio/run_element.sh --web-calls MODE` makes real calls between
+browsers, the Linux client and Element Web: `room`, `dm`, `group`, `stage`, `reconnect`
+and `element`, the last also with `--split-call-servers`. `QA_FIREFOX=1` makes the first
+browser Firefox. Not tested: Safari, phones' browsers, and an Android or Windows client
+at the other end.
 
 The plan it follows: Two options. (1) Embed **Element Call** in an iframe positioned over
 the Iced canvas, as gomuks's web UI does. Interop comes for free, but it is not our
@@ -1414,7 +1421,7 @@ pattern checks.
 | **UI conflicts with the uncommitted restyle** (`view.rs`, `view/*`, `main.rs`) | Phase 2, K1 | Phase 1 avoids view files and keeps `main.rs` edits to a few lines. Rebase after the restyle commit |
 | **OCR-driven fixtures can't find icon-only controls** | Phase 2 | QA control map or tooltip-OCR before U1 |
 | **Discord's free tier is 720p30**, while our default would be 1080p30 | V1, U4 | Bandwidth is the real limit on self-hosted SFUs. Default to 1080p30 with a 2.5 Mbps cap and let users pick 720p. Watch server egress in multi-viewer tests |
-| **Windows and web have no automated call harness** | P1, P2 | Budget harness work into each project. Neither should claim parity from Linux results |
+| **Windows has no automated call harness** (the browser's is `--web-calls`) | P1 | Budget harness work into the project. It shouldn't claim parity from Linux results |
 
 ---
 

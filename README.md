@@ -8,7 +8,7 @@ Matrix lets people use different apps in the same conversation. If you already u
 
 Press **Ctrl+K** to jump to a room or a direct message. If you leave halfway through a conversation, Yapwing remembers where you were reading. You can reply in a thread, run a poll, send a voice message, or drop a photo into chat and crop it before you send it.
 
-On Linux and Android you can also join a voice channel, turn on your camera, or share your screen. Friends using Yapwing can point at things on a shared screen or draw on it. You can call people who use Element, too.
+On Linux, on Android and in a browser you can also join a voice channel, turn on your camera, or share your screen. Friends using Yapwing can point at things on a shared screen or draw on it. You can call people who use Element, too.
 
 ## What works where
 
@@ -19,7 +19,7 @@ Yapwing is still in development, and some platforms are further along than other
 | **Linux** | Yes | Experimental | Yes |
 | **Android** 9 or later | Yes | Experimental | Yes |
 | **Windows** (64-bit) | Yes | [New, not tried on Windows yet](docs/calls.md#calls-on-windows) | Not yet |
-| **Browser** | Yes | [Not yet](docs/calls.md#calls-in-the-browser) | Yes, tested in Chromium |
+| **Browser** | Yes | [New, tested in Chromium and Firefox](docs/calls.md#calls-in-the-browser) | Yes, tested in Chromium |
 
 Calls need a Matrix server with calling enabled.
 

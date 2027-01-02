@@ -313,7 +313,18 @@ Only builds made with Microsoft's toolchain have calls, such as
 ## Calls in the browser
 
 **New.** The browser client has the same call screens and the same call code as Linux,
-with LiveKit's own library for browsers underneath. @@TESTED@@
+with LiveKit's own library for browsers underneath.
+
+It has been tried only on test servers of our own, with pretend cameras and microphones:
+
+- **In Chromium:** voice channels, DMs and group DMs with the Linux client and with other
+  browsers, and DMs with Element Web, also where each side's homeserver has a call server
+  of its own. Voice, cameras, screen sharing with sound, drawing on a share, the colour
+  game and push to talk worked, and calls came back after the network was cut.
+- **In Firefox:** the same kinds of calls, with voice, cameras and watching shares. Sharing
+  Firefox's own screen, drawing and the game weren't tried there.
+- **Not tried:** Safari, phones' browsers, calls with the Android client, real microphones
+  and cameras, and a public homeserver.
 
 Calls need a secure (`https`) address, or `localhost`, and a browser that can encrypt
 call media: a current Chrome, Edge, Firefox or Safari. Your browser asks before the
@@ -333,6 +344,8 @@ What's different in a browser:
 - An incoming call rings once you've clicked somewhere in the page, as browsers keep a
   page silent until then. With notifications allowed, it also shows one while the tab is
   in the background. It can't ring with Yapwing closed.
+- Firefox downloads its H.264 decoder by itself soon after it's installed. Until then it
+  can't show video from a computer that encodes on its graphics card.
 - Large video uses more of your processor than on Linux, because the browser client
   draws its window without the graphics card.
 

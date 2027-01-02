@@ -410,8 +410,8 @@ def voice_room(tmp, hs, name, root, backend, seed, http, secret):
             clara.press("join")
             wait_for("Clara back, with push to talk", lambda: members() == sorted(users)
                      and clara.hears_only(TONES[0], TONES[1]), 25)
-            time.sleep(1.5)
-            assert alice.hears({TONES[1]}) and bruno.hears_only(TONES[0]), "Clara is heard without her key"
+            time.sleep(1.5)  # Joining plays a sound, then it's quiet.
+            wait_for("Clara silent without her key", lambda: alice.hears({TONES[1]}) and bruno.hears_only(TONES[0]), 8)
             clara.page.keyboard.down("ControlRight")
             wait_for("Clara heard while she holds her key", lambda: alice.hears({TONES[1], TONES[2]}), 8)
             clara.page.keyboard.up("ControlRight")
