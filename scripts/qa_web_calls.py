@@ -268,6 +268,7 @@ def voice_room(tmp, hs, name, root, backend, seed, http, secret):
             clara.click("deafen")
             wait_for("Clara undeafened", lambda: clara.hears_only(TONES[0], TONES[1]), 10)
             print("PASS: mute and deafen in Chromium", flush=True)
+            video(alice, bruno, clara, users, tracks)
             clara.click("disconnect")
             wait_for("Clara gone", lambda: members() == sorted(users[:2]) and clara.live("audio") == 0
                      and alice.hears({TONES[1]}), 15)
@@ -283,6 +284,58 @@ def voice_room(tmp, hs, name, root, backend, seed, http, secret):
                 alice.image().save(Path(folder) / "web-calls-alice-failed.png")
             print("In the call:", members(), "tracks:", sorted(tracks()), flush=True)
             raise
+
+
+def green(picture):
+    """How much of it is the green of Chromium's pretend camera and screen."""
+    small = picture.resize((120, 68))
+    return sum(n for n, (r, g, b) in small.getcolors(1 << 14) if g > 90 and g > 2 * max(r, b)) / (120 * 68)
+
+
+def video(alice, bruno, clara, users, tracks):
+    """Clara's camera, then Bruno's screen, on the other two's tiles."""
+    def tile(client, name):
+        """What `client` shows in that tile."""
+        if isinstance(client, Client):
+            c = client.get(name)
+            return c and client.shot("tile").crop((c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]))
+        c = client.layout.get(name)
+        return c and client.image().crop(client.layout.box(c))
+
+    def shows(client, name):
+        picture = tile(client, name)
+        return picture and green(picture) > .5 and picture
+
+    clara.click("camera")
+    wait_for("Clara's camera at the SFU", lambda: (users[2], "CAMERA") in tracks(), 20)
+    alice.open_stage()
+    bruno.click("call-room")
+    clara.click("call-room")
+    for who, client in (("Alice's Linux client", alice), ("Bruno's browser", bruno), ("Clara's own tile", clara)):
+        first = wait_for(f"Clara's camera on {who}", lambda: shows(client, f"stage-tile:{users[2]}"), 25)
+        wait_for(f"it moving on {who}",
+                 lambda: (now := shows(client, f"stage-tile:{users[2]}")) and now.tobytes() != first.tobytes(), 8)
+    bruno.shot("camera-in-chromium")
+    print("PASS: Chromium's camera moves on Linux, on another Chromium and on its own tile", flush=True)
+    clara.click("bar-camera", "live")
+    wait_for("Clara's camera gone", lambda: (users[2], "CAMERA") not in tracks() and clara.live("video") == 0, 10)
+
+    bruno.click("bar-screen")
+    bruno.click("go-live-confirm")
+    wait_for("Bruno's screen at the SFU", lambda: (users[1], "SCREEN_SHARE") in tracks(), 20)
+    bruno.shot("sharing-in-chromium")
+    for client in (alice, clara):
+        name = f"watch-stream:{users[1]}"
+        if client is alice:
+            alice.press(*alice.layout.wait(name, timeout=20))
+        else:
+            clara.click(name)
+    for who, client in (("Alice's Linux client", alice), ("Clara's browser", clara)):
+        wait_for(f"Bruno's screen on {who}", lambda: shows(client, f"stage-screen:{users[1]}"), 25)
+    clara.shot("screen-in-chromium")
+    print("PASS: Chromium's screen share shows on Linux and on another Chromium", flush=True)
+    bruno.click("bar-screen", "live")
+    wait_for("Bruno's share gone", lambda: (users[1], "SCREEN_SHARE") not in tracks() and bruno.live("video") == 0, 10)
 
 
 def devices(tmp):
