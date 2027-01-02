@@ -21,6 +21,8 @@ mod call_devices;
 #[cfg(calls)]
 mod call_settings;
 mod channel_order;
+#[cfg(calls)]
+mod colour_game;
 mod commands;
 mod community;
 mod composer;
@@ -275,6 +277,9 @@ enum Msg {
     /// without video (calls plan U6, stage.rs).
     #[cfg(calls)]
     Stage(stage::StageMsg),
+    /// The colour game in this call (colour_game.rs).
+    #[cfg(calls)]
+    Game(uuid::Uuid, colour_game::GameMsg),
     /// A stream popped out into a window of its own (calls plan C5).
     #[cfg(calls)]
     Popout(popout::PopoutMsg),
@@ -1922,6 +1927,8 @@ impl App {
             }
             #[cfg(calls)]
             Msg::Stage(msg) => return self.stage(msg),
+            #[cfg(calls)]
+            Msg::Game(id, msg) => return self.play(id, msg),
             #[cfg(calls)]
             Msg::Popout(msg) => return self.popout(msg),
             #[cfg(calls)]

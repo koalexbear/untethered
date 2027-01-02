@@ -240,35 +240,12 @@ pub(super) async fn publish(
     (at, packet): (Instant, Packet),
     to: Vec<ParticipantIdentity>,
 ) {
-    if to.is_empty()
-        || (!packet.mark.is_clear() && at.elapsed() > Duration::from_millis(400))
+    if (!packet.mark.is_clear() && at.elapsed() > Duration::from_millis(400))
         || !previews.can_send(&packet)
     {
         return;
     }
-    // The SDK uses the index of the last key installed, possibly a peer's.
-    // Select our index before sending, without reinstalling a key per point.
-    let manager = room.e2ee_manager();
-    let Some(provider) = manager.key_provider() else {
-        return;
-    };
-    let local = room.local_participant();
-    let index = i32::from(key.index);
-    #[cfg(not(target_arch = "wasm32"))]
-    let current = provider.get_latest_key_index() == index;
-    // The browser's library keeps one per participant.
-    #[cfg(target_arch = "wasm32")]
-    let current = provider.selected(&local.identity()) == index;
-    if !manager.is_dc_encryption_enabled()
-        || (!current && !provider.set_key(&local.identity(), index, key.bytes.to_vec()))
-    {
-        return;
-    }
-    let data = DataPacket {
-        reliable: !matches!(packet.mark, Mark::Laser(..)),
-        payload: serde_json::to_vec(&packet).expect("serializable mark"),
-        topic: Some(TOPIC.into()),
-        destination_identities: to,
-    };
-    let _ = super::time::timeout(super::SECOND, local.publish_data(data)).await;
+    let payload = serde_json::to_vec(&packet).expect("serializable mark");
+    let reliable = !matches!(packet.mark, Mark::Laser(..));
+    super::data::send(room, key, TOPIC, payload, reliable, to).await;
 }

@@ -76,9 +76,19 @@ The call's controls (calls plan U1, U2, U3, U4, U6):
                     to grid, in a voice room's focus view)
   control bar       (U6) stage-bar, under the tiles (over them in full
                     screen): bar-camera and bar-screen (off/starting/live;
-                    screen opens Go Live while off), bar-mute
+                    screen opens Go Live while off), bar-game, bar-mute
                     (off/on/deafened), bar-deafen (off/on), bar-disconnect,
                     bar-fullscreen (off/on)
+  colour game       bar-game (off; waiting while a game goes on unseen; on);
+                    over the tiles game-invitation (text) with game-look and
+                    game-not-now; in their place game-join, game-leave,
+                    game-hide, game-player:<user ID> (text: sign, name and
+                    points; state gives/placed/gained/next/away), game-join-in,
+                    game-start-1 and -2, game-prompt (text: what happens
+                    now), game-board (state "pick" while a click picks),
+                    game-card-0 to -3 (tip: the colour's name; on/off),
+                    game-clue, game-tell, game-aloud, game-place, game-skip,
+                    game-next, game-standings, game-again, game-close
   right-click menu  context-menu (the open menu), each entry as menu-<label>
    (M4, U3)         ("menu-copy-user-id"; ticked ones state on/off); in a
                     call, menu-user-volume (text: "User Volume" and the

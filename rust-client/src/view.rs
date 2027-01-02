@@ -6,6 +6,8 @@ mod autocomplete;
 #[cfg(calls)]
 mod call_stage;
 mod channel_order;
+#[cfg(calls)]
+mod colour_game;
 mod community;
 mod context_menu;
 mod covered;
@@ -1648,6 +1650,7 @@ impl App {
             deafened,
             hide_no_video: hide,
             fullscreen,
+            low: self.window_size.height < 680.,
             popouts: &self.stage.popouts,
         };
         let popout = call_stage::focused_stream(c, r, &self.matrix_id, &ctx);

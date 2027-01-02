@@ -13,7 +13,7 @@
 //! toolbar's Pop Out, or the header's for the focused tile; the stage then
 //! shows "Popped out" in its place, with Bring back.
 use super::icons::{Icon, hover_icon, icon, with_tip};
-use super::{BOLD, El, Msg, Room, face, nav, primary, surface, video_frame};
+use super::{BOLD, El, Msg, Room, colour_game, face, nav, primary, surface, video_frame};
 use crate::avatars::Avatars;
 use crate::desktop_call::{
     ActiveCall, Feed, GoLiveMsg, Layer, Peer, Scroll, Scrolled, StageScroll, VideoInput, can_share,
@@ -563,6 +563,8 @@ pub(super) struct Context<'a> {
     pub deafened: bool,
     pub hide_no_video: bool,
     pub fullscreen: bool,
+    /// The window is low: a game's board needs the strip's height.
+    pub low: bool,
     /// The streams popped out into windows of their own (calls plan C5).
     pub popouts: &'a [Popout],
 }
@@ -743,7 +745,8 @@ pub(super) type Menu<'m, 'a> = &'m dyn Fn(El<'static>, &str, String) -> El<'a>;
 
 /// The stage: its tiles, then `bar` (the control bar, which the caller may
 /// wrap in the Go Live sheet's popover) under them, or over their foot in
-/// full screen.
+/// full screen. While the colour game is open it has the tiles' place, and
+/// everyone is in the strip under it, if the window has the height for both.
 pub(super) fn view<'a>(
     call: &ActiveCall,
     room: &Room,
@@ -767,7 +770,50 @@ pub(super) fn view<'a>(
         menu(card(c, call, small, selectable, tools), &c.user, place(c))
     };
     let (pinned, selected) = select(call, &cards, focus.as_ref());
-    let content: El = if cards.is_empty() {
+    // The tiles in a row, but for the one shown big.
+    let strip = |big: Option<usize>| -> El {
+        let thumbs: Vec<&Card> = cards
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| Some(*i) != big)
+            .map(|(_, c)| c)
+            .collect();
+        let scrolls = thumbs.len() > 3;
+        let shown = call.stage_scroll[StageScroll::Thumbnails as usize];
+        for (i, c) in thumbs.iter().enumerate() {
+            if let Some(f) = &c.feed
+                && (!scrolls || in_view(shown, (i, thumbs.len()), THUMB_W, THUMB_GAP))
+            {
+                call.previews.draws(&f.sid, Layer::Low);
+            }
+        }
+        let strip = Row::with_children(thumbs.into_iter().map(|c| {
+            container(card(c, true, true, None))
+                .width(THUMB_W)
+                .height(94)
+                .into()
+        }))
+        .spacing(THUMB_GAP);
+        let strip: El = if scrolls {
+            scroller(strip, call.id, StageScroll::Thumbnails)
+        } else {
+            strip.into()
+        };
+        container(strip)
+            .width(Fill)
+            .height(102)
+            .align_x(Center)
+            .into()
+    };
+    let game = colour_game::stage(call, room);
+    let playing = game.is_some();
+    let content: El = if let Some(game) = game {
+        let mut stage = column![container(game).width(Fill).height(Fill)].spacing(8);
+        if !cards.is_empty() && !full && !ctx.low {
+            stage = stage.push(strip(None));
+        }
+        stage.into()
+    } else if cards.is_empty() {
         container(
             text("Nobody here has their video on")
                 .size(14)
@@ -829,34 +875,7 @@ pub(super) fn view<'a>(
                 .height(Fill),
         );
         if cards.len() > 1 && !full {
-            let thumbs: Vec<&Card> = cards
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| *i != index)
-                .map(|(_, c)| c)
-                .collect();
-            let scrolls = thumbs.len() > 3;
-            let shown = call.stage_scroll[StageScroll::Thumbnails as usize];
-            for (i, c) in thumbs.iter().enumerate() {
-                if let Some(f) = &c.feed
-                    && (!scrolls || in_view(shown, (i, thumbs.len()), THUMB_W, THUMB_GAP))
-                {
-                    call.previews.draws(&f.sid, Layer::Low);
-                }
-            }
-            let strip = Row::with_children(thumbs.into_iter().map(|c| {
-                container(card(c, true, true, None))
-                    .width(THUMB_W)
-                    .height(94)
-                    .into()
-            }))
-            .spacing(THUMB_GAP);
-            let strip: El = if scrolls {
-                scroller(strip, call.id, StageScroll::Thumbnails)
-            } else {
-                strip.into()
-            };
-            stage = stage.push(container(strip).width(Fill).height(102).align_x(Center));
+            stage = stage.push(strip(Some(index)));
         }
         stage.into()
     } else {
@@ -888,7 +907,7 @@ pub(super) fn view<'a>(
             grid.height(Fill).into()
         }
     };
-    if full {
+    if full && !playing {
         // The bar floats over the tiles' foot.
         let bar = container(bar)
             .width(Fill)
@@ -898,7 +917,18 @@ pub(super) fn view<'a>(
             .align_y(iced::alignment::Vertical::Bottom);
         return stack![container(content).width(Fill).height(Fill), bar].into();
     }
+    // An invitation comes and goes without moving the tiles' place in the
+    // tree, which holds how far they are scrolled.
+    let invitation: El = colour_game::invitation(call, room).map_or_else(
+        || Space::new().into(),
+        |card| {
+            container(card)
+                .padding(iced::Padding::from([0, 12]).top(6))
+                .into()
+        },
+    );
     column![
+        invitation,
         container(content).width(Fill).height(Fill).padding([6, 12]),
         container(bar).center_x(Fill).padding([6, 12]),
     ]
@@ -908,9 +938,9 @@ pub(super) fn view<'a>(
 const BAR: f32 = 44.;
 
 /// The stage's control bar (calls plan U6), at its bottom centre: Camera,
-/// Screen (Go Live while off), Mute, Deafen, Disconnect and Full screen,
-/// all icons. Tagged `stage-bar`, and `bar-camera`, `bar-screen`
-/// (off/starting/live), `bar-mute` (off/on/deafened), `bar-deafen`
+/// Screen (Go Live while off), the colour game, Mute, Deafen, Disconnect and
+/// Full screen, all icons. Tagged `stage-bar`, and `bar-camera`, `bar-screen`
+/// (off/starting/live), `bar-game` (off/waiting/on), `bar-mute` (off/on/deafened), `bar-deafen`
 /// (off/on), `bar-disconnect` and `bar-fullscreen` (off/on).
 pub(super) fn control_bar(
     call: &ActiveCall,
@@ -948,6 +978,20 @@ pub(super) fn control_bar(
             (active && (input == VideoInput::Camera || can_share())).then_some(action),
         ));
     }
+    let (state, tip, action) = colour_game::control(call);
+    let fill = match state {
+        "waiting" => pal().accent,
+        "on" => pal().selected,
+        _ => pal().stage_button,
+    };
+    bar = bar.push(tool(
+        "bar-game".into(),
+        state,
+        tip,
+        Icon::Dice,
+        (fill, pal().text_strong, BAR),
+        action.filter(|_| active),
+    ));
     let mic_off = muted || deafened;
     bar = bar
         .push(tool(
@@ -1168,6 +1212,7 @@ mod tests {
             deafened: false,
             hide_no_video: false,
             fullscreen: false,
+            low: false,
             popouts: &[],
         };
         let share = |app: &crate::App| {
@@ -1255,6 +1300,7 @@ mod tests {
             deafened: true,
             hide_no_video: false,
             fullscreen: false,
+            low: false,
             popouts: &[],
         };
         let call = app.call.as_ref().unwrap();

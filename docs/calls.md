@@ -38,7 +38,7 @@ Connected** panel above your profile: its status with a signal icon, the
 call's room (click it, or **Open call view**, to expand the call to the
 stage), **Voice Settings**, **Disconnect**, and the **Camera** and **Screen**
 buttons, green while live. On the stage, a control bar at the bottom centre
-has **Camera**, **Screen**, **Mute**, **Deafen**, **Disconnect** and **Full
+has **Camera**, **Screen**, [**Play Tint Hint**](#play-a-game), **Mute**, **Deafen**, **Disconnect** and **Full
 Screen**, and each tile's name shows a red muted microphone (and crossed
 headphones for a deafened Yapwing user). Click a participant tile to
 focus it, or hover it for its toolbar: **Focus**/**Unfocus**, **Full
@@ -121,6 +121,19 @@ system** and an app in **Stream settings** while you stream; Go Live starts
 with **Entire system** again if your last stream had it.
 
 ![Yapwing showing the user's own shared playtest board during a call](../experiments/rtc-audio/evidence/own-share-stage.png)
+
+## Play a game
+
+Tint Hint is a colour guessing game for 2 to 10 people in a call. In the call view, click the die in the control bar to invite everyone. The others see an invitation above the tiles. Once someone has joined, any player can start.
+
+1. One player secretly picks one of four colours and gives a clue of one word, written or said out loud.
+2. Everyone else clicks the colour on the board they think it is, then **Guess**. Nobody sees the others' guesses until all are in.
+3. A second clue of one or two words follows, and a second guess on another colour.
+4. The colour is shown. The very colour is worth 3 points, one right next to it 2, and one a step further 1. The clue giver gets a point for every guess that is at most a step away. The board's left and right edges meet.
+
+Then the next player gives the clues, until everyone has had their turns. You can join or leave at any time. If someone is taking too long, **Don't wait** or **Skip this round** goes on without them. The close button only hides the board: the die brings it back.
+
+Everyone who plays needs Yapwing on a computer. It has been played on Linux; the Windows client has it too, but nobody has tried it there. People on other clients stay in the call but don't see the game. It uses the call's own encrypted connection and no other server. The secret colour stays on the clue giver's computer until it is shown.
 
 ## Devices and call quality
 
