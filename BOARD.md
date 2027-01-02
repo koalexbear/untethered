@@ -2,7 +2,9 @@
 
 Written by `scripts/work.py`; see AGENTS.md. Don't edit by hand.
 
-Nothing claimed.
+| ID | Title | Agent | Branch | Status | Updated | Paths |
+|---|---|---|---|---|---|---|
+| call-colour-game | Colour guessing game in calls (Linux first) | call-colour-game | `call-colour-game` | working | 2027-01-02T12:32:26Z | `docs/calls.md`, `rust-client/src/colour_game.rs`, `rust-client/src/desktop_call`, `rust-client/src/desktop_call.rs`, `rust-client/src/main.rs`, `rust-client/src/stage.rs`, `rust-client/src/view.rs`, `rust-client/src/view/call_stage.rs`, `rust-client/src/view/colour_game.rs`, `rust-client/src/view/icons.rs`, `scripts/qa_colour_game.py` |
 
 ## Done
 
