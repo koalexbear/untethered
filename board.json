@@ -106,7 +106,13 @@
   "android-ring-new-dm": {
    "branch": "claude/intelligent-liskov-300171",
    "claimed": "2027-01-02T16:46:02Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2027-01-02T17:09:05Z",
+     "by": "claude/intelligent-liskov-300171",
+     "text": "Fixed in 61fe9f6, not pushed or merged. Causes: phone clock more than 5 s behind dropped rings; a new DM arriving with its first call had no ring listener yet. Tested on an emulator with the Linux client; not on a physical phone."
+    }
+   ],
    "owner": "android-ring",
    "paths": [
     "android/src/androidTest/java/chat/untethered/android/CallInvitationTest.kt",
