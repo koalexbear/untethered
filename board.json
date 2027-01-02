@@ -23,9 +23,11 @@
    "owner": "calls-windows-web",
    "paths": [
     ".github/workflows/windows.yml",
+    ".gitignore",
     "AGENTS.md",
     "README.md",
     "docs/calls.md",
+    "experiments/rtc-audio/run_element.sh",
     "rust-client/Cargo.lock",
     "rust-client/Cargo.toml",
     "rust-client/build.rs",
@@ -70,16 +72,19 @@
     "rust-client/src/voice_message.rs",
     "rust-client/src/web_call",
     "rust-client/src/web_call.rs",
+    "rust-client/vendor/livekit-client",
     "rust-client/vendor/wasmtimer",
     "rust-client/vendor/webrtc-sys",
     "rust-client/web",
     "scripts/qa_web_calls.py",
+    "scripts/qa_web_login.py",
     "scripts/qa_windows_calls.py",
-    "scripts/rust-client-web"
+    "scripts/rust-client-web",
+    "scripts/test-media-interop.py"
    ],
-   "status": "blocked",
+   "status": "working",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T14:10:51Z",
+   "updated": "2027-01-02T14:25:53Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   }
  },
