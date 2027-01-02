@@ -49,7 +49,7 @@ from types import SimpleNamespace
 from urllib.parse import quote, urlsplit
 
 from PIL import Image
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 from qa_matrix_sdk_web import Quiet, VIEWPORT, wait_for, words
 from qa_media_previews import homeserver, interop
@@ -784,9 +784,11 @@ def reconnect(tmp, hs, name, root, backend, seed, http, secret, jwt):
             wait_for("Bruno gone", lambda: members() == users[:1] and not bruno.live("audio"), 15)
 
 
-def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_service=None):
+def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_service=None, native=None):
     """Alice's browser and Bruno's Element Web ring each other in a DM; with
-    `element_service`, Element sends through a LiveKit service of its own."""
+    `element_service`, Element sends through a LiveKit service of its own.
+    `native(stack, room)` makes another client for Alice, without a camera
+    (qa_windows_calls.py)."""
     import base64
     import hashlib
     import re
@@ -810,7 +812,8 @@ def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_servi
         web = stack.enter_context(element_server(hs, server_name=name, rtc_service=element_service or jwt))
         browsers, url = stack.enter_context(chromium(
             tmp, TONES[:2], ["--ignore-certificate-errors-spki-list=" + pin]))
-        alice = Client(browsers[0], url)
+        alice = native(stack, room) if native else Client(browsers[0], url)
+        client = "Windows, under Wine," if native else WEB
 
         def tracks():
             return encrypted_tracks(secret) | (encrypted_tracks(element_secret, port) if element_service else {})
@@ -832,22 +835,24 @@ def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_servi
             wait_for("both in the call", lambda: members() == sorted(users), 25)
             w = wait_for("Element Call", widget, 10)
             element_microphone(page, users[1], element_secret, port=port)
-            wait_for("Element hears Chromium", lambda: w.evaluate(
+            wait_for("Element hears Alice", lambda: w.evaluate(
                 "(window.qaAudioMix?.() ?? []).some(m => m.run410 >= 10)"), 30)
-            wait_for("Chromium hears Element", lambda: alice.hears_only(TONES[1]), 25)
+            wait_for("Alice hears Element", lambda: alice.hears_only(TONES[1]), 25)
             return w
 
         idle = lambda: not members() and not alice.get("call-status") and not alice.live("audio")
-        with reported(room, {"alice": alice}, tracks):
-            alice.sign_in(room.fixtures[0], room.room)
+        with reported(room, {} if native else {"alice": alice}, tracks, native and alice):
+            if not native:
+                alice.sign_in(room.fixtures[0], room.room)
             alice.click("dial-voice")
             toast = page.locator(".mx_IncomingCallToast_content")
             toast.get_by_text("Incoming voice call", exact=True).wait_for(timeout=25000)
             toast.get_by_role("button", name="Join", exact=True).click()
             w = both_hear()
-            print(f"PASS: {WEB} rings Element, which answers; each hears the other", flush=True)
-            alice.click("camera")
-            wait_for("Chromium's camera in Element", lambda: w.evaluate("""() => [...document.querySelectorAll("video")]
+            print(f"PASS: {client} rings Element, which answers; each hears the other", flush=True)
+            if not native:
+                alice.click("camera")
+            wait_for("Chromium's camera in Element", lambda: native or w.evaluate("""() => [...document.querySelectorAll("video")]
                 .some(v => {
                     if (!v.videoWidth) return false;
                     const c = new OffscreenCanvas(1, 1).getContext("2d");
@@ -857,15 +862,17 @@ def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_servi
                 })"""), 25)
             w.get_by_test_id("incall_videomute").click()
             alice.click("call-room")
-            wait_for("Element's camera in Chromium", lambda: shows_green(alice, f"stage-tile:{users[1]}"), 25)
+            wait_for("Element's camera at Alice's", lambda: shows_green(alice, f"stage-tile:{users[1]}"), 25)
             alice.shot("element-camera-in-chromium")
-            print("PASS: each sees the other's camera", flush=True)
+            print(f"PASS: {client} shows Element's camera" if native else "PASS: each sees the other's camera", flush=True)
             if element_service:
                 assert {u for u, _ in encrypted_tracks(secret)} == {users[0]}
                 assert {u for u, _ in encrypted_tracks(element_secret, port)} == {users[1]}
                 print("PASS: each sends through its own LiveKit server", flush=True)
             alice.click("disconnect")
-            w.get_by_role("button", name="End call", exact=True).click(timeout=8000)
+            # Alone in a DM's call, Element may hang up before it's asked to.
+            with contextlib.suppress(PlaywrightError):
+                w.get_by_role("button", name="End call", exact=True).click(timeout=8000)
             wait_for("the call over for both", idle, 20)
 
             page.get_by_role("button", name="Voice call", exact=True).click(timeout=15000)
@@ -877,10 +884,10 @@ def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_servi
                     join.first.click(timeout=2000)
                 return alice.get("incoming-card")
 
-            wait_for("Element ringing Chromium", ringing, 30)
+            wait_for("Element ringing Alice", ringing, 30)
             alice.click("incoming-accept")
             both_hear()
-            print(f"PASS: Element rings {WEB}, which answers; each hears the other", flush=True)
+            print(f"PASS: Element rings {client}{'' if native else ','} which answers; each hears the other", flush=True)
             widget().get_by_role("button", name="End call", exact=True).click(timeout=8000)
             wait_for("Element gone", lambda: users[1] not in members(), 15)
             if alice.get("disconnect"):

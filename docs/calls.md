@@ -133,7 +133,7 @@ Tint Hint is a colour guessing game for 2 to 10 people in a call. In the call vi
 
 Then the next player gives the clues, until everyone has had their turns. You can join or leave at any time. If someone is taking too long, **Don't wait** or **Skip this round** goes on without them. The close button only hides the board: the die brings it back.
 
-Everyone who plays needs Yapwing, on Linux, [Android](android.md#play-a-game) (where the game opens from the call's panel), or in a browser. The Windows client has it too, but nobody has tried it there. People on other clients stay in the call but don't see the game. It uses the call's own encrypted connection and no other server. The secret colour stays on the clue giver's device until it is shown.
+Everyone who plays needs Yapwing, on Linux, [Android](android.md#play-a-game) (where the game opens from the call's panel), or in a browser. The Windows client has it too, tried so far only [under Wine](#calls-on-windows). People on other clients stay in the call but don't see the game. It uses the call's own encrypted connection and no other server. The secret colour stays on the clue giver's device until it is shown.
 
 ## Devices and call quality
 
@@ -286,22 +286,32 @@ own mixes and video.
 
 ## Calls on Windows
 
-**New and untried.** The Windows client has the same calls as Linux, built on the
-same code, and it builds with Microsoft's tools. But nobody has made a call with it
-yet, on a real Windows computer or otherwise. The parts below were written for Windows:
+**New, and not tried on a real Windows computer yet.** The Windows client has the same
+calls as Linux, built on the same code. The build GitHub makes with Microsoft's tools
+has made calls under Wine, which runs Windows programs on Linux but has its own sound,
+cameras and screen capture, so Windows itself may still behave differently.
 
-- **Microphone and speakers** go through WASAPI, Windows' own sound system. Playing
-  a tone and recording it back worked under Wine, which runs Windows programs on
-  Linux.
+- **Worked under Wine**, on test servers of our own: a voice channel with the Linux
+  client and Chromium, and DMs with Linux and with Element Web, also where each side
+  has a call server of its own. Ringing, answering, declining, mute, deafen, sharing the
+  whole screen, drawing on it, watching others' cameras and screens, the colour game and
+  push to talk all worked, and sound came back after the call server stopped for a while.
+- **Not tried anywhere:** turning on a camera, and sound with a share.
+- **Sharing a single window** sent a black picture under Wine, which can't read another
+  program's window. Windows has its own way of capturing one, untried so far.
+
+What's different on Windows:
+
+- **Microphone and speakers** go through WASAPI, Windows' own sound system.
 - **Cameras** are listed on the Voice & Video page and opened through Media
   Foundation.
 - **Screen sharing:** Windows has no picker of its own, so the **Go Live** sheet
-  lists your screens and windows to choose from.
+  lists your screens and windows to choose from. If the window you chose closes first,
+  choose again: Yapwing doesn't share the whole screen in its place.
 - **Sound with a share:** one app's, or **Entire system**, which leaves Yapwing's
   own sound out. It needs Windows 10 version 2004 or later.
 - **Push to talk** and the mute and deafen keys work in any app. Yapwing looks only
-  at the keys you chose, and the app in front still gets them. This worked under
-  Wine.
+  at the keys you chose, and the app in front still gets them.
 
 Video is always encoded on the processor. An incoming call rings, shows its card
 and flashes the taskbar button, but there are no desktop notifications on Windows

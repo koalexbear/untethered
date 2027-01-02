@@ -109,8 +109,8 @@ record. On Linux the icon is a StatusNotifierItem: KDE Plasma and most panels
 show it, GNOME needs the AppIndicator extension. On a desktop without a tray,
 closing the window quits. Yapwing runs once per profile: launching it again
 shows the running window instead of starting a second copy, and a start at
-sign-in leaves a running one alone. Windows has no calls or notifications yet, so there
-the menu's Mute, Deafen and Do Not Disturb stay disabled.
+sign-in leaves a running one alone. Windows has no notifications yet, so there
+the menu's Do Not Disturb stays disabled.
 [Live test on KWin and Plasma](../scripts/tray.md).
 
 **Sounds:** On Linux Yapwing chimes for a message and, brighter, for a

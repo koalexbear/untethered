@@ -182,6 +182,7 @@ def main():
     args.add_argument("--voice-room",action="store_true",help="Join a silent encrypted voice room with three native Linux clients and measure every audio path")
     args.add_argument("--voice-roster",nargs="?",const=4.0,type=float,metavar="MINUTES",help="Switch a Linux client's room list between servers for MINUTES (4 by default) while two others sit in a space's voice channel; their rows under it must never vanish and come back, and a leave must still show promptly")
     args.add_argument("--web-calls",choices=("room","dm","group","stage","reconnect","element"),help="Calls of the browser client in Chromium (qa_web_calls.py): with the native Linux client in a voice channel, a DM or a group DM; drawing, full screen and the colour game on the call's stage, or its network cut; or with Element Web in a DM")
+    args.add_argument("--windows-call",choices=("room","dm","element"),help="Calls of a Windows build (QA_WINDOWS_CLIENT) under Wine (qa_windows_calls.py): with the native Linux client and Chromium in a voice channel, with Linux in a DM, or with Element Web in a DM. Not a native Windows test")
     args.add_argument("--colour-game",nargs="?",const=3,type=int,choices=(2,3),help="Play the colour game in a call of three native Linux clients, or of two in an ordinary DM")
     args.add_argument("--group-dm",nargs="?",const="native",choices=("native","element"),help="Call an encrypted three-person group DM from a native Linux client: both others ring, one declines, the other answers, and the decliner joins later from the header (element: Element Web rings, answers and hangs up)")
     args.add_argument("--text-room-voice",action="store_true",help="Join Element's voice chat in an ordinary encrypted text channel, then start one quietly from the native channel menu")
@@ -198,7 +199,7 @@ def main():
     args.add_argument("--split-call-servers", action="store_true",
                       help="Give Element its own LiveKit server in --text-room-voice, --group-dm element or --web-calls element")
     args=args.parse_args()
-    if args.split_call_servers and not (args.text_room_voice or "element" in (args.group_dm, args.web_calls)):
+    if args.split_call_servers and not (args.text_room_voice or "element" in (args.group_dm, args.web_calls, args.windows_call)):
         raise SystemExit("--split-call-servers requires --text-room-voice, --group-dm element or --web-calls element")
     if args.room_kick and (args.room_ban or args.federated_ban):
         raise SystemExit("Run the kick and ban fixtures separately")
@@ -231,7 +232,7 @@ def main():
     if args.group_dm and (args.voice_room or args.desktop_dm or args.incoming_dm):args.error("run --group-dm separately")
     if args.colour_game and (args.voice_room or args.group_dm or args.voice_roster):args.error("run --colour-game separately")
     if args.voice_roster and (args.voice_room or args.group_dm):args.error("run --voice-roster separately")
-    if args.desktop_dm or args.incoming_dm or args.voice_room or args.group_dm or args.voice_roster or args.text_room_voice or args.colour_game or args.web_calls: args.rtc_audio=True
+    if args.desktop_dm or args.incoming_dm or args.voice_room or args.group_dm or args.voice_roster or args.text_room_voice or args.colour_game or args.web_calls or args.windows_call: args.rtc_audio=True
     assert BACKEND.is_file(), "Run scripts/rust-client.sh once or set UNTETHERED_BACKEND"
     if args.federated_ban:
         from qa_ban_federation import federated_ban
@@ -330,6 +331,16 @@ federation_domain_whitelist: []
                         qa_web_calls.reconnect(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret,rtc_service)
                     else:
                         test=dict(room=qa_web_calls.voice_room,dm=qa_web_calls.dm,group=qa_web_calls.group,stage=qa_web_calls.stage)[args.web_calls]
+                        test(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret)
+                return
+            if args.windows_call:
+                from qa_rtc_audio import call_services
+                import qa_windows_calls
+                with call_services(tmp,server_name,rtc_service,service) as secret:
+                    if args.windows_call=="element":
+                        qa_windows_calls.element(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret,rtc_service,service,element_service)
+                    else:
+                        test=dict(room=qa_windows_calls.voice_room,dm=qa_windows_calls.dm)[args.windows_call]
                         test(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret)
                 return
             if args.colour_game:

@@ -36,7 +36,7 @@ def client_cores(i):
 
 
 class Desktop:
-    def __init__(self,stack,root,env,i,kde=None,*,prefix=(),room="Atrium",log=None,pipe=None):
+    def __init__(self,stack,root,env,i,kde=None,*,prefix=(),room="Atrium",log=None,pipe=None,command=None):
         self.env=env
         self.i=i
         self.kde=kde
@@ -99,16 +99,21 @@ class Desktop:
         # Limit per-client rendering/codec parallelism in this three-GUI fixture.
         # Separate four-core sets, when available, stand in for separate machines.
         cores=client_cores(i)
-        binary=(os.getenv("UNTETHERED_QA_UI_CLIENT") or os.getenv("UNTETHERED_QA_CLIENT")
-                or root/"rust-client/target/debug/untethered-iced")
-        self.client=stack.enter_context(child([*prefix,"taskset","-c",",".join(map(str,cores)),binary],env,stderr=log))
+        # `command` runs the Windows client under Wine instead.
+        wine=command is not None
+        command=command or [os.getenv("UNTETHERED_QA_UI_CLIENT") or os.getenv("UNTETHERED_QA_CLIENT")
+                            or root/"rust-client/target/debug/untethered-iced"]
+        self.client=stack.enter_context(child([*prefix,"taskset","-c",",".join(map(str,cores)),*command],env,stderr=log))
         def window():
             assert self.client.poll() is None,f"client {i+1} exited"
             return self.cmd("xdotool","search","--onlyvisible","--name","Yapwing",check=False).strip()
         self.win=wait_for(f"client {i+1} window",window,35).splitlines()[0]
         self.show(room,f"client {i+1}")
-        self.cmd("xdotool","windowmove",self.win,"0","0")
-        self.cmd("xdotool","windowsize",self.win,"1180","760")
+        # Wine stops painting a window that moves without a window manager;
+        # a `command` client keeps the size it opens at, which is this one.
+        if not wine:
+            self.cmd("xdotool","windowmove",self.win,"0","0")
+            self.cmd("xdotool","windowsize",self.win,"1180","760")
 
     def attach(self,room):
         """Wait for KWin's client window and open `room` in it."""

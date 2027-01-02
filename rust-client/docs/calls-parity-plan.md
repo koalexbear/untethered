@@ -1333,7 +1333,7 @@ restores the earlier geometry.
 
 ### Phase 4 — platforms
 
-**P1 Windows (L).** *Status 2027-01-02: written, not tried in a real call.* The
+**P1 Windows (L).** *Status 2027-01-02: calls work under Wine, not tried on Windows.* The
 shared call code builds wherever `cfg(calls)` is set (`rust-client/build.rs`): Linux,
 and Windows with Microsoft's toolchain, since LiveKit's libwebrtc is built for it.
 What a platform does its own way sits in a file named for it:
@@ -1348,8 +1348,11 @@ What a platform does its own way sits in a file named for it:
 `scripts/qa_windows_calls.py --devices` checks sound in and out, the shortcuts and the
 unit tests under Wine, with a stand-in for libwebrtc. Wine can't record shared sound.
 GitHub's Windows workflow builds the client with Microsoft's toolchain; it runs no
-tests. Not tested: any call, camera or screen share on Windows, and nothing at all on a
-real Windows computer beyond that build. Video is encoded in software there. Windows also has no desktop notifications
+tests. `experiments/rtc-audio/run_element.sh --windows-call room|dm|element` makes calls
+with that build (`QA_WINDOWS_CLIENT`) under Wine: with Linux and Chromium, with Linux in a
+DM, and with Element (`--split-call-servers` too). Not tested: its camera, which would be
+the computer's real one under Wine; shared sound; a single window, black under Wine; and
+anything on a real Windows computer. Video is encoded in software there. Windows also has no desktop notifications
 yet, so a ring shows in the window and flashes the taskbar button, and Do Not Disturb
 isn't offered.
 
