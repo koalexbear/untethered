@@ -185,7 +185,7 @@ impl App {
         // DM's people (a ring, a group DM's call), whether or not the room
         // is open: the room list brings their pictures (engine/rooms.rs).
         for r in rooms.values() {
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             for user in r.voice_users() {
                 wanted.extend(self.member_avatar(r, user));
             }
@@ -196,7 +196,7 @@ impl App {
         // People in the composer's autocomplete popup.
         wanted.extend(self.completion_avatars());
         // The call's people, whichever room is open.
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if let Some(r) = self.call.as_ref().and_then(|c| rooms.get(&c.room)) {
             let mut users = r.voice_users();
             users.extend(r.dm_peer.as_deref());

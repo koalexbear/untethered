@@ -15,7 +15,7 @@ mod alerts;
 pub mod app;
 pub mod arrange;
 pub mod browser;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod calls;
 pub(crate) mod compose;
 mod dms;
@@ -531,12 +531,12 @@ pub enum Command {
         id: i64,
     },
     /// A room's state for checking an incoming call, as [`Event::CallState`].
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     CallState {
         id: i64,
         room: String,
     },
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     DeclineRing {
         id: i64,
         room: String,
@@ -739,17 +739,17 @@ pub enum Event {
     },
     /// A status frame from a running call (`desktop_call`'s own protocol,
     /// the same on both engines).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     CallFrame(serde_json::Value),
     /// A call-related room event, as a (decrypted) Matrix event, for
     /// incoming calls.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     CallActivity {
         room: String,
         event: serde_json::Value,
     },
     /// A room's state as Matrix state events (`Command::CallState`).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     CallState {
         id: i64,
         result: Result<Vec<serde_json::Value>, Failure>,
@@ -946,7 +946,7 @@ pub struct RoomSummary {
     /// A voice room's call member state events from the store, in
     /// client-server format; empty for other rooms. Only the Linux call UI
     /// reads them today.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     pub call_members: Vec<serde_json::Value>,
     pub encrypted: bool,
     /// Client-side counts computed by the SDK from read receipts.
@@ -1382,7 +1382,7 @@ impl Engine {
             controls,
         ));
         tasks.spawn(search::stored_changes(client.clone(), self.events.clone()));
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         calls::watch(&client, self.events.clone());
         alerts::register(&client, self.events.clone()).await;
         tasks.spawn(timeline::resume_after_errors(client.clone()));
@@ -2140,7 +2140,7 @@ impl Engine {
                 })
                 .await
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Command::CallState { id, room } => {
                 let unavailable = Event::CallState {
                     id,
@@ -2152,7 +2152,7 @@ impl Engine {
                 })
                 .await
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Command::DeclineRing { id, room, ring } => {
                 self.job(id, move |client, _, _| async move {
                     calls::decline_ring(&client, &room, &ring).await
@@ -2280,7 +2280,7 @@ impl Engine {
                     let _ = result.send(bytes).await;
                 });
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Transfer::Voice {
                 room,
                 target,

@@ -994,7 +994,7 @@ impl App {
             secondary,
             Some(msg(Input::ChannelPacks(Some(room.to_owned())))),
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let button = crate::qa_layout::tag(format!("channel-emoji:{room}"), "", open, button);
         row![
             column![label("CHANNEL EMOJI"), caption_owned(words)]

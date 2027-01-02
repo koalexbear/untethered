@@ -77,6 +77,7 @@ fn settings(source: VideoInput) -> window::Settings {
         },
         min_size: Some(Size::new(360., 200.)),
         exit_on_close_request: false,
+        #[cfg(target_os = "linux")]
         platform_specific: window::settings::PlatformSpecific {
             application_id: crate::app_id::APP_ID.into(),
             ..Default::default()

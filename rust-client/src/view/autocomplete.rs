@@ -222,7 +222,7 @@ impl App {
             |_| false,
         );
         // Named for the fixtures (scripts/qa_keybinds.py).
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let panel = crate::qa_layout::tag("emoji-picker", "", "", panel);
         Some(opaque(container(panel).width(360)))
     }

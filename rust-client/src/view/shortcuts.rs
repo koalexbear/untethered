@@ -21,7 +21,7 @@ use iced::{
 
 /// `content` as the control `name` of the QA control map, which exists on
 /// Linux.
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 fn tag<'a>(
     name: impl Into<String>,
     state: &'static str,
@@ -30,7 +30,7 @@ fn tag<'a>(
 ) -> El<'a> {
     crate::qa_layout::tag(name, state, tip, content)
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(calls))]
 fn tag<'a>(
     _: impl Into<String>,
     _: &'static str,
@@ -150,11 +150,11 @@ impl App {
                         list = list.push(self.keybind_row(action, row.title, &row.ways));
                     }
                     Kind::Fixed => fixed.push(row),
-                    #[cfg(target_os = "linux")]
+                    #[cfg(calls)]
                     Kind::Talk => {}
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             if heading == "CALLS" {
                 // First, under push to talk.
                 out.insert(0, (heading, list.push(self.global_note()).into()));
@@ -239,7 +239,7 @@ impl App {
     }
 
     /// What the toggles in any app do on this desktop.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn global_note(&self) -> El<'static> {
         let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
         let keys = &self.hotkeys;

@@ -307,7 +307,7 @@ pub enum Event {
     Dnd,
     /// Answer the ringing call, with the click's token as for `Open`.
     /// Windows has no calls yet.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Answer(Option<String>),
     Decline,
     Quit,
@@ -402,9 +402,9 @@ impl App {
                     return self.open_window();
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Event::Mute => return self.update(Msg::ToggleMic),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Event::Deafen => return self.update(Msg::ToggleDeafen),
             #[cfg(target_os = "linux")]
             Event::Dnd => {
@@ -412,7 +412,7 @@ impl App {
                     return self.update(Msg::SetDnd(!on));
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Event::Answer(_) | Event::Decline => {
                 let accept = matches!(event, Event::Answer(_));
                 if let Some((offer, _)) = &self.inbox.ringing {
@@ -431,7 +431,9 @@ impl App {
                 }
             }
             #[cfg(not(target_os = "linux"))]
-            Event::Mute | Event::Deafen | Event::Dnd | Event::Answer(_) | Event::Decline => {}
+            Event::Dnd => {}
+            #[cfg(not(calls))]
+            Event::Mute | Event::Deafen | Event::Answer(_) | Event::Decline => {}
             Event::Quit => return self.leave(),
             Event::Exit => return iced::exit(),
             Event::CloseToTray(on) => return self.save_tray_setting(Change::CloseToTray(on)),
@@ -515,7 +517,7 @@ impl App {
         self.tray.window = None;
         // Playback would go on with nothing on screen; call video pauses.
         self.stop_playback();
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         self.hide_video();
         self.context_menu.open = None;
         // Nobody is reading now: alerts for the open room come back, and
@@ -568,7 +570,7 @@ impl App {
     }
     /// The main window, while it's open: not a popped-out stream's
     /// (popout.rs).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     pub fn main_window_id(&self) -> Option<window::Id> {
         self.tray.window
     }
@@ -600,8 +602,8 @@ impl App {
         Task::batch([show, link.show(now)])
     }
     pub(super) fn tray_snapshot(&self) -> Snapshot {
-        #[cfg(target_os = "linux")]
-        let (call, ringing, dnd) = {
+        #[cfg(calls)]
+        let (call, ringing) = {
             let name = |room: &str| {
                 self.live
                     .list
@@ -621,15 +623,18 @@ impl App {
                 .ringing
                 .as_ref()
                 .map(|(offer, _)| offer.name.clone());
-            let dnd = self
-                .alerts
-                .dnd
-                .filter(|_| self.connected && self.logged_in && self.verified);
-            (call, ringing, dnd)
+            (call, ringing)
         };
-        // Calls and notifications are Linux-only so far.
+        #[cfg(not(calls))]
+        let (call, ringing) = (None, None);
+        #[cfg(target_os = "linux")]
+        let dnd = self
+            .alerts
+            .dnd
+            .filter(|_| self.connected && self.logged_in && self.verified);
+        // The Windows client has no notifications yet.
         #[cfg(not(target_os = "linux"))]
-        let (call, ringing, dnd) = (None, None, None);
+        let dnd = None;
         Snapshot {
             badge: if self.logged_in {
                 Badge::of(self.live.list.values())

@@ -212,7 +212,7 @@ async fn a_covered_composer_takes_no_keys() {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 #[tokio::test]
 async fn pages_that_hide_the_sidebar_keep_the_calls_controls() {
     let mut renderer = renderer().await;
@@ -374,7 +374,7 @@ async fn a_narrow_window_gives_discover_the_sidebars_place() {
     assert!(has(&texts(&app, &mut renderer), "Back to conversation"));
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 #[tokio::test]
 async fn call_controls_stay_on_screen_when_a_panel_hides_the_sidebar() {
     let mut renderer = renderer().await;

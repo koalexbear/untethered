@@ -383,7 +383,7 @@ impl App {
     /// Online turns Idle on its own; a chosen status, Do Not Disturb and a
     /// call don't (someone in a call is there).
     fn goes_idle(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.call.is_some() {
             return false;
         }

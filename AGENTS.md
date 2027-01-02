@@ -69,7 +69,11 @@ cargo clippy --all-targets          # only the existing rooms.rs warning is expe
 cargo test
 cargo check --target wasm32-unknown-unknown
 cargo check --target x86_64-pc-windows-gnu
+cargo check --target x86_64-pc-windows-gnu --features windows-calls-check   # the call code
 ```
+
+Windows builds have calls only with Microsoft's toolchain, as LiveKit's libwebrtc needs it.
+The last line type-checks that code with MinGW; the result can't be run as a client.
 
 For UI changes, also look at the running client; the QA fixtures under `scripts/` drive it
 (see the README's testing notes).

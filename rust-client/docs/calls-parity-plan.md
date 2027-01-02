@@ -1333,7 +1333,26 @@ restores the earlier geometry.
 
 ### Phase 4 — platforms
 
-**P1 Windows (L).** Make `livekit` a dependency on Windows too; the SDK ships
+**P1 Windows (L).** *Status 2027-01-02: written, not tried in a real call.* The
+shared call code builds wherever `cfg(calls)` is set (`rust-client/build.rs`): Linux,
+and Windows with Microsoft's toolchain, since LiveKit's libwebrtc is built for it.
+What a platform does its own way sits in a file named for it:
+
+- sound: WASAPI in `desktop_call/audio/wasapi.rs`, following the default device
+- shared sound: process loopback in `desktop_call/share_audio/windows.rs`
+- cameras: Media Foundation in `desktop_call/room_video/windows/camera.rs`
+- screens and windows: libwebrtc's `DesktopCapturer` in `windows/screen.rs`, chosen
+  from a list in the Go Live sheet
+- shortcuts: `hotkeys/windows.rs` reads only the bound keys' state; no keyboard hook
+
+`scripts/qa_windows_calls.py --devices` checks sound in and out, the shortcuts and the
+unit tests under Wine, with a stand-in for libwebrtc. Wine can't record shared sound.
+Not tested: any call, camera or screen share on Windows, and nothing on a real Windows
+computer. Video is encoded in software there. Windows also has no desktop notifications
+yet, so a ring shows in the window and flashes the taskbar button, and Do Not Disturb
+isn't offered.
+
+The plan it follows: make `livekit` a dependency on Windows too; the SDK ships
 Windows builds of libwebrtc. Behind the A1 `AudioIo` trait, use WASAPI (via `cpal`
 or the `wasapi` crate) for mic and speaker. Cameras: Media Foundation (`nokhwa` or a
 small `windows`-crate reader). Screens: libwebrtc `DesktopCapturer` (WGC/DXGI) or

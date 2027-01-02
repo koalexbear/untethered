@@ -148,7 +148,7 @@ impl App {
         });
         let under = line(&spot).or(last.then_some(true));
         let list = list.push(self.slot(self.channel_row(&c.room, r), lift, spot, under));
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if r.voice {
             return list.push(self.voice_people(&c.room, r));
         }

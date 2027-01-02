@@ -233,7 +233,7 @@ async fn summary(room: &Room) -> RoomSummary {
     // The SDK already tracks active calls in room info. Don't read extra
     // state for every idle text channel on every sync.
     let active_text_call =
-        cfg!(target_os = "linux") && encrypted && !room.is_space() && room.has_active_room_call();
+        cfg!(calls) && encrypted && !room.is_space() && room.has_active_room_call();
     let call_members = if voice || dm || active_text_call {
         call_members(room).await
     } else {

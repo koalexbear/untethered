@@ -46,9 +46,9 @@ pub(super) fn waveform<'a>(heights: &[f32], played: f32, height: f32) -> El<'a> 
     .into()
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 use crate::qa_layout::tag;
-#[cfg(any(windows, target_arch = "wasm32"))]
+#[cfg(all(any(windows, target_arch = "wasm32"), not(calls)))]
 fn tag<'a>(_: &str, _: &str, _: &str, content: impl Into<El<'a>>) -> El<'a> {
     content.into()
 }

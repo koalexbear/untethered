@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 mod capture;
 #[cfg(windows)]
 #[path = "voice_message/windows.rs"]
-mod capture;
+pub(crate) mod capture;
 #[cfg(target_arch = "wasm32")]
 #[path = "voice_message/browser.rs"]
 mod capture;

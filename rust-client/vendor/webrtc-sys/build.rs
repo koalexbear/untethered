@@ -23,6 +23,11 @@ fn main() {
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap();
     let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
+    // Yapwing: LiveKit has no WebRTC library for MinGW. Such a build only
+    // type-checks, so there's nothing to download or compile.
+    if target_os == "windows" && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+        return;
+    }
     let is_desktop = target_os == "linux" || target_os == "windows" || target_os == "macos";
 
     println!("cargo:rerun-if-env-changed=CUDA_HOME");

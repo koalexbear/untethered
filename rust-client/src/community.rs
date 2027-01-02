@@ -121,7 +121,7 @@ impl App {
             {
                 return Task::none();
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             self.minimize_call();
             self.close_mentions();
             self.end_jump();

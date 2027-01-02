@@ -830,6 +830,8 @@ mod tests {
         ];
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         pages.push(Page::Notifications);
+        #[cfg(calls)]
+        pages.push(Page::Voice);
         for page in pages {
             let _ = app.update(Msg::SettingsPage(page));
             assert!(app.account);

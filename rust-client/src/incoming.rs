@@ -11,14 +11,13 @@
 use crate::{
     App, Msg, Request,
     desktop_call::{active_member, check_dm, check_group_dm, now},
-    notifications::{CallAction, CallNotice},
     rooms::items,
 };
 use async_channel::{Receiver, Sender};
 use iced::Task;
 use serde_json::Value;
-use std::{collections::BTreeMap, process::Stdio, time::Duration};
-use tokio::{io::AsyncWriteExt, process::Command, time};
+use std::{collections::BTreeMap, time::Duration};
+use tokio::time;
 use untethered_iced::rtc_membership::EVENT_TYPE;
 
 const RING: &str = "org.matrix.msc4075.rtc.notification";
@@ -366,9 +365,41 @@ impl App {
     pub(super) fn ring_tasks(&mut self) -> Task<Msg> {
         Task::batch([self.start_ringtone(), self.ring_notice()])
     }
+    /// Whether a ring stays silent: Do Not Disturb, on the platforms whose
+    /// client has notifications (Windows doesn't yet).
+    fn ring_quietly(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+        return self.quiet_alerts();
+        #[cfg(not(any(target_os = "linux", target_arch = "wasm32")))]
+        false
+    }
+    /// Once per ring while the window is unfocused: flash it in the taskbar,
+    /// or open it when it's closed to the tray.
+    #[cfg(not(target_os = "linux"))]
+    fn ring_notice(&mut self) -> Task<Msg> {
+        let Some((i, _)) = &self.inbox.ringing else {
+            return Task::none();
+        };
+        if self.focused
+            || self.ring_quietly()
+            || self.closing
+            || self.inbox.noticed.as_ref() == Some(&i.event)
+        {
+            return Task::none();
+        }
+        self.inbox.noticed = Some(i.event.clone());
+        match self.main_window_id() {
+            Some(window) => iced::window::request_user_attention(
+                window,
+                Some(iced::window::UserAttention::Critical),
+            ),
+            None => self.show_window(None),
+        }
+    }
     /// One desktop notification per ring, sent when the window is
     /// unfocused (or closed to the tray), never under Do Not Disturb or
     /// with this device's desktop notifications off (settings.rs).
+    #[cfg(target_os = "linux")]
     fn ring_notice(&mut self) -> Task<Msg> {
         let Some((i, _)) = &self.inbox.ringing else {
             return Task::none();
@@ -390,7 +421,7 @@ impl App {
             .map(|r| r.name.as_str());
         let (id, notice) = (
             i.event.clone(),
-            CallNotice {
+            crate::notifications::CallNotice {
                 caller: match group {
                     Some(group) => format!("{} · {group}", i.name),
                     None => i.name.clone(),
@@ -408,12 +439,14 @@ impl App {
         )
     }
     /// What happened to a ring's desktop notification.
+    #[cfg(target_os = "linux")]
     pub(super) fn ring_notice_action(
         &mut self,
         id: &str,
-        action: CallAction,
+        action: crate::notifications::CallAction,
         token: Option<String>,
     ) -> Task<Msg> {
+        use crate::notifications::CallAction;
         match action {
             CallAction::Answer(answer) => {
                 let room = self
@@ -445,7 +478,7 @@ impl App {
         Task::none()
     }
     pub(super) fn start_ringtone(&mut self) -> Task<Msg> {
-        let quiet = self.quiet_alerts();
+        let quiet = self.ring_quietly();
         let (Some((i, _)), Some(recv)) = (&self.inbox.ringing, self.inbox.playback.take()) else {
             return Task::none();
         };
@@ -518,55 +551,34 @@ impl App {
     }
 }
 async fn ringtone(duration: Duration, stop: Receiver<()>, muted: Receiver<()>) {
-    let sound = async {
-        let mut p = Command::new("pacat")
-            .args([
-                "--playback",
-                "--raw",
-                "--format=s16le",
-                "--rate=16000",
-                "--channels=1",
-                "--latency-msec=50",
-                "--client-name=Untethered",
-                "--stream-name=Incoming call",
-            ])
-            .kill_on_drop(true)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .ok()?;
-        let mut input = p.stdin.take()?;
-        // Soft two-tone chime, followed by silence.
-        static CHIME: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| {
-            (0..32000)
-                .flat_map(|n| {
-                    let i = n % 6400;
-                    let t = i as f32 / 16000.;
-                    let envelope = if n < 12800 && i < 4500 {
-                        (i.min(4500 - i) as f32 / 250.).min(1.)
-                    } else {
-                        0.
-                    };
-                    (((t * std::f32::consts::TAU * 620.)
-                        .sin()
-                        .mul_add(2400., (t * std::f32::consts::TAU * 440.).sin() * 1600.)
-                        * envelope) as i16)
-                        .to_le_bytes()
-                })
-                .collect()
-        });
-        // Pick once per incoming call, then loop the same 16 kHz mono PCM.
-        let cycle: &[u8] = if std::env::var_os("UNTETHERED_QA_STANDARD_RINGTONE").is_none()
-            && getrandom::u64().is_ok_and(|roll| roll < u64::MAX / 10)
-        {
-            include_bytes!("../assets/german-ringtone.s16le")
-        } else {
-            &CHIME
-        };
-        while input.write_all(cycle).await.is_ok() {}
-        Some(())
+    // Soft two-tone chime, followed by silence.
+    static CHIME: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| {
+        (0..32000)
+            .flat_map(|n| {
+                let i = n % 6400;
+                let t = i as f32 / 16000.;
+                let envelope = if n < 12800 && i < 4500 {
+                    (i.min(4500 - i) as f32 / 250.).min(1.)
+                } else {
+                    0.
+                };
+                (((t * std::f32::consts::TAU * 620.)
+                    .sin()
+                    .mul_add(2400., (t * std::f32::consts::TAU * 440.).sin() * 1600.)
+                    * envelope) as i16)
+                    .to_le_bytes()
+            })
+            .collect()
+    });
+    // Pick once per incoming call, then loop the same 16 kHz mono PCM.
+    let cycle: &[u8] = if std::env::var_os("UNTETHERED_QA_STANDARD_RINGTONE").is_none()
+        && getrandom::u64().is_ok_and(|roll| roll < u64::MAX / 10)
+    {
+        include_bytes!("../assets/german-ringtone.s16le")
+    } else {
+        &CHIME
     };
+    let sound = loop_sound(cycle);
     let timeout = time::sleep(duration);
     tokio::pin!(timeout);
     // Drop the sound future (and its pacat process) as soon as DND starts,
@@ -578,382 +590,43 @@ async fn ringtone(duration: Duration, stop: Receiver<()>, muted: Receiver<()>) {
         tokio::select!{_=stop.recv()=>(),_=timeout=>()}
     }}
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-    const ROOM: &str = "!dm:example";
-    const ME: &str = "@me:example";
-    const PEER: &str = "@caller:example";
-    fn ring(t: u64) -> Value {
-        json!({"room_id":ROOM,"event_id":"$ring","sender":PEER,"origin_server_ts":t,"type":RING,"content":{
-            "m.call.intent":"audio","slot_id":"m.call#ROOM","notification_type":"ring",
-            "m.relates_to":{"rel_type":"m.reference","event_id":"$join"},
-            "m.mentions":{"room":true},"sender_ts":t,"lifetime":30_000}})
-    }
-    /// An App whose engine commands land in the returned channel.
-    fn app(rooms: &[&str]) -> (App, async_channel::Receiver<crate::engine::Command>) {
-        let (tx, _) = async_channel::bounded(8);
-        let mut a = App::new(tx);
-        let (sdk, commands) = async_channel::bounded(8);
-        a.sdk = Some(sdk);
-        a.connected = true;
-        a.verified = true;
-        a.matrix_id = ME.into();
-        for room in rooms {
-            a.live.list.insert(
-                (*room).into(),
-                crate::rooms::Room {
-                    encrypted: true,
-                    dm_peer: Some(PEER.into()),
-                    ..Default::default()
-                },
-            );
-        }
-        (a, commands)
-    }
-    fn members(t: u64) -> Vec<Value> {
-        vec![
-            json!({"type":"m.room.encryption","content":{"algorithm":"m.megolm.v1.aes-sha2"}}),
-            json!({"type":"m.room.member","state_key":ME,"content":{"membership":"join"}}),
-            json!({"type":"m.room.member","state_key":PEER,"content":{"membership":"join"}}),
-            json!({"type":EVENT_TYPE,"event_id":"$join","sender":PEER,"state_key":"caller_session","origin_server_ts":t,
-                "content":{"application":"m.call","call_id":"","scope":"m.room","device_id":"D","created_ts":t,"expires":90000}}),
-        ]
-    }
-    #[test]
-    fn only_fresh_targeted_dm_rings_with_live_referenced_membership() {
-        let t = now();
-        let mut e = ring(t);
-        assert!(Offer::parse(&e, ROOM, PEER, ME, t + 30_000).is_none());
-        let mut s = members(t);
-        let i = Offer::parse(&e, ROOM, PEER, ME, t).unwrap();
-        assert!(!i.valid_state(&s, ME), "unauthorized room mention");
-        s.push(json!({"type":"m.room.power_levels","content":{"notifications":{"room":0}}}));
-        assert!(i.valid_state(&s, ME));
-        e["content"]["m.mentions"] = json!({"user_ids":["@elsewhere:example"]});
-        assert!(Offer::parse(&e, ROOM, PEER, ME, t).is_none());
-        e["content"]["m.mentions"] = json!({"user_ids":[ME]});
-        let direct = Offer::parse(&e, ROOM, PEER, ME, t).unwrap();
-        s.pop();
-        assert!(direct.valid_state(&s, ME));
-        s[3]["event_id"] = json!("$new-session");
-        assert!(!direct.valid_state(&s, ME));
-    }
-    #[test]
-    fn sibling_decline_can_decrypt_before_the_invite_and_is_scoped_to_its_room_and_reference() {
-        let (mut a, commands) = app(&[ROOM, "!other"]);
-        let t = now();
-        let mut invite = ring(t);
-        invite["content"]["m.mentions"] = json!({"user_ids":[ME]});
-        // Another of our devices declined, and its decline decrypted first.
-        let decline = json!({"event_id":"$decline","room_id":ROOM,"sender":ME,"type":DECLINE,
-            "origin_server_ts":t,"content":{"m.relates_to":{"rel_type":"m.reference","event_id":"$ring"}}});
-        a.call_activity(ROOM, &decline);
-        a.call_activity(ROOM, &invite);
-        assert!(commands.is_empty() && a.inbox.checking.is_none() && a.inbox.ringing.is_none());
-
-        let mut other = invite;
-        other["room_id"] = "!other".into();
-        a.call_activity("!other", &other);
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(crate::engine::Command::CallState { .. })
-        ));
-        let pending = a.inbox.checking.clone().unwrap();
-        let mut wrong = decline;
-        wrong["room_id"] = "!other".into();
-        wrong["content"]["m.relates_to"]["rel_type"] = "m.annotation".into();
-        a.call_activity("!other", &wrong);
-        assert!(a.inbox.checking.is_some());
-        wrong["content"]["m.relates_to"]["rel_type"] = "m.reference".into();
-        a.call_activity("!other", &wrong);
-        a.present_ring(pending, &json!(members(t)));
-        assert!(
-            a.inbox.checking.is_none() && a.inbox.ringing.is_none() && a.inbox.playback.is_none()
-        );
-    }
-    #[test]
-    fn caller_cancelling_stops_only_its_own_ring_and_replay_does_not_restart_it() {
-        let (mut a, commands) = app(&[ROOM]);
-        let t = now();
-        let mut e = ring(t);
-        e["content"]["m.mentions"] = json!({"user_ids":[ME]});
-        a.call_activity(ROOM, &e);
-        let invite = a.inbox.checking.clone().unwrap();
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(crate::engine::Command::CallState { .. })
-        ));
-        a.present_ring(invite.clone(), &json!(members(t)));
-        let sound = a.inbox.playback.clone().unwrap();
-        let leave = |key: &str| {
-            json!({"type":EVENT_TYPE,"event_id":"$leave","state_key":key,"sender":PEER,
-                "room_id":ROOM,"content":{}})
-        };
-        a.call_activity(ROOM, &leave("other_device"));
-        assert!(a.inbox.ringing.is_some() && !sound.is_closed());
-        a.call_activity(ROOM, &leave("caller_session"));
-        assert!(a.inbox.ringing.is_none() && sound.is_closed());
-        a.decide_ring(&invite.event, Answer::Accept);
-        a.call_activity(ROOM, &e);
-        assert!(a.inbox.ringing.is_none() && a.inbox.checking.is_none() && commands.is_empty());
-    }
-    /// A presented ring for `invite` (direct), with the caller's member
-    /// event changed by `member`.
-    fn presented(a: &mut App, member: impl FnOnce(&mut Value)) -> Offer {
-        let t = now();
-        let mut e = ring(t);
-        e["content"]["m.mentions"] = json!({"user_ids":[ME]});
-        a.call_activity(ROOM, &e);
-        let invite = a.inbox.checking.clone().unwrap();
-        let mut state = members(t);
-        member(&mut state[2]);
-        a.present_ring(invite.clone(), &json!(state));
-        a.inbox.ringing.as_ref().unwrap().0.clone()
-    }
-    #[test]
-    fn the_card_names_the_caller_from_room_state() {
-        let (mut a, _commands) = app(&[ROOM]);
-        let shown = presented(&mut a, |m| {
-            m["content"]["displayname"] = json!(" Ada\nLovelace ");
-        });
-        assert_eq!(shown.name, "Ada Lovelace");
-        a.clear_ring();
-        a.inbox.seen.clear();
-        // Without one in the state, the room list's name for them (here
-        // their MXID's localpart, as the list has no members).
-        let shown = presented(&mut a, |_| {});
-        assert_eq!(shown.name, "caller");
-    }
-    #[test]
-    fn a_ring_stops_read_receipts_but_not_a_message_you_are_writing() {
-        let (mut a, _commands) = app(&[ROOM]);
-        a.logged_in = true;
-        a.selected = ROOM.into();
-        presented(&mut a, |_| {});
-        assert!(a.inbox.ringing.is_some());
-        assert!(!a.conversation_visible() && a.room_editor_visible() && a.chat_reachable());
-        a.editor = iced::widget::text_editor::Content::with_text("on my way");
-        let _ = a.update(crate::Msg::Send);
-        assert!(
-            a.pending
-                .values()
-                .any(|p| matches!(p, crate::Request::Send(room, ..) if room == ROOM))
-        );
-    }
-    #[test]
-    fn one_notification_per_ring_only_unfocused_and_outside_dnd_closed_with_the_ring() {
-        let (mut a, _commands) = app(&[ROOM]);
-        // A notification's receiver lives in its task: keep them all.
-        let mut tasks = vec![];
-        a.focused = true;
-        let shown = presented(&mut a, |_| {});
-        tasks.push(a.ring_tasks());
-        assert!(a.inbox.notice.is_none(), "the card is enough while focused");
-        a.focused = false;
-        tasks.push(a.ring_tasks());
-        let notice = a.inbox.notice.clone().expect("unfocused: a notification");
-        tasks.push(a.ring_tasks());
-        assert!(!notice.is_closed() && a.inbox.notice.as_ref().unwrap().same_channel(&notice));
-        // Do Not Disturb from another device takes it down; the card stays,
-        // and the ring gets no second notification once DND is off again.
-        a.engine_push_rules(&json!({"global":{"override":[{"rule_id":".m.rule.master",
-            "default":true,"conditions":[],"actions":[],"enabled":true}]}}));
-        assert!(notice.is_closed() && a.inbox.ringing.is_some());
-        a.engine_push_rules(&json!({"global":{"override":[{"rule_id":".m.rule.master",
-            "default":true,"conditions":[],"actions":[],"enabled":false}]}}));
-        tasks.push(a.ring_tasks());
-        assert!(a.inbox.notice.is_none());
-        // Answered on another device: the ring, card and notification close.
-        a.clear_ring();
-        a.inbox.seen.clear();
-        presented(&mut a, |_| {});
-        tasks.push(a.ring_tasks());
-        let notice = a.inbox.notice.clone().unwrap();
-        let mut answered = members(now())[3].clone();
-        answered["sender"] = ME.into();
-        answered["state_key"] = "my_device".into();
-        answered["event_id"] = "$mine".into();
-        a.call_activity(ROOM, &answered);
-        assert!(notice.is_closed() && a.inbox.ringing.is_none());
-        assert_eq!(
-            a.inbox.handled,
-            Some((ROOM.into(), "Call answered on another device."))
-        );
-        let _ = shown;
-    }
-    #[test]
-    fn clicking_a_live_ring_opens_its_room_without_answering() {
-        let (mut a, _commands) = app(&[ROOM, "!elsewhere:example"]);
-        a.logged_in = true;
-        a.selected = "!elsewhere:example".into();
-        let shown = presented(&mut a, |_| {});
-        let _ = a.ring_notice_action("$stale", CallAction::Open, None);
-        assert_eq!(a.selected, "!elsewhere:example");
-        let _ = a.ring_notice_action(&shown.event, CallAction::Open, None);
-        assert_eq!(a.selected, ROOM);
-        assert!(a.inbox.ringing.is_some() && a.call.is_none());
-    }
-
-    #[test]
-    fn decline_from_the_notification_sends_the_decline_and_accept_with_video_starts_the_camera() {
-        use crate::desktop_call::{Target, VideoInput::Camera};
-        let (mut a, commands) = app(&[ROOM]);
-        let shown = presented(&mut a, |_| {});
-        let _ = commands.try_recv();
-        let _task = a.ring_tasks();
-        let notice = a.inbox.notice.clone().unwrap();
-        let _ = a.ring_notice_action(&shown.event, CallAction::Answer(Answer::Decline), None);
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(crate::engine::Command::DeclineRing { ring, .. }) if ring == shown.event
-        ));
-        assert!(notice.is_closed() && a.inbox.ringing.is_none() && a.call.is_none());
-
-        // A video invite, accepted with video: the call starts publishing
-        // the camera; Accept alone leaves it off.
-        for (answer, camera) in [(Answer::AcceptVideo, true), (Answer::Accept, false)] {
-            let (backend, calls) = async_channel::bounded(2);
-            a.commands = backend;
-            a.call = None;
-            a.inbox.seen.clear();
-            let t = now();
-            let mut e = ring(t);
-            e["content"]["m.mentions"] = json!({"user_ids":[ME]});
-            e["content"]["m.call.intent"] = "video".into();
-            a.call_activity(ROOM, &e);
-            let invite = a.inbox.checking.clone().unwrap();
-            let _ = commands.try_recv();
-            a.present_ring(invite.clone(), &json!(members(t)));
-            a.decide_ring(&invite.event, answer);
-            assert!(matches!(
-                calls.try_recv(),
-                Ok(crate::backend::Command::Voice {
-                    target: Target::Dm {
-                        video: true,
-                        incoming: Some(_),
-                        ..
-                    },
-                    ..
-                })
-            ));
-            let call = a.call.as_ref().unwrap();
-            assert_eq!(call.audio.borrow().video[Camera as usize].is_some(), camera);
-        }
-    }
-
-    const GROUP: &str = "!group:example";
-    /// A group DM's state: us, the caller and a third member, the caller's
-    /// call membership, and room-mention power for `caller_power`.
-    fn group_state(t: u64, caller_power: i64) -> Vec<Value> {
-        let mut state = members(t);
-        state[0]["state_key"] = "".into();
-        state.push(json!({"type":"m.room.member","state_key":"@third:example",
-            "content":{"membership":"join"}}));
-        state.push(json!({"type":"m.room.power_levels","state_key":"",
-            "content":{"users":{PEER:caller_power},"notifications":{"room":50}}}));
-        state
-    }
-    #[test]
-    fn a_group_dm_rings_from_any_member_with_room_mention_power_and_answers_join_its_call() {
-        use crate::desktop_call::Target;
-        let (mut a, commands) = app(&[]);
-        a.live.list.insert(
-            GROUP.into(),
-            crate::rooms::Room {
-                encrypted: true,
-                dm: true,
-                name: "Huddle".into(),
-                ..Default::default()
-            },
-        );
-        let t = now();
-        // Element Web's ring for a group DM: the room mentioned, no users.
-        let mut e = ring(t);
-        e["room_id"] = GROUP.into();
-        // Our own ring (from another device) is no ring here.
-        let mut own = e.clone();
-        own["sender"] = ME.into();
-        a.call_activity(GROUP, &own);
-        assert!(a.inbox.checking.is_none() && commands.is_empty());
-
-        a.call_activity(GROUP, &e);
-        let invite = a.inbox.checking.clone().unwrap();
-        assert!(invite.group && invite.peer == PEER);
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(crate::engine::Command::CallState { .. })
-        ));
-        // Without the power to mention the room, it doesn't ring.
-        assert!(!invite.valid_state(&group_state(t, 0), ME));
-        // Nor once the caller has left the group.
-        let mut left = group_state(t, 100);
-        left[2]["content"]["membership"] = "leave".into();
-        assert!(!invite.valid_state(&left, ME));
-        a.present_ring(invite.clone(), &json!(group_state(t, 100)));
-        assert!(a.inbox.ringing.is_some());
-
-        // Declining stops this ring and sends the decline; no call starts.
-        a.decide_ring(&invite.event, Answer::Decline);
-        assert!(matches!(
-            commands.try_recv(),
-            Ok(crate::engine::Command::DeclineRing { ring, .. }) if ring == invite.event
-        ));
-        assert!(a.inbox.ringing.is_none() && a.call.is_none());
-
-        // Accepting joins the group's call on the voice-room path.
-        let (backend, calls) = async_channel::bounded(2);
-        a.commands = backend;
-        a.inbox.seen.clear();
-        a.call_activity(GROUP, &e);
-        let invite = a.inbox.checking.clone().unwrap();
-        let _ = commands.try_recv();
-        a.present_ring(invite.clone(), &json!(group_state(t, 100)));
-        a.decide_ring(&invite.event, Answer::Accept);
-        assert!(matches!(
-            calls.try_recv(),
-            Ok(crate::backend::Command::Voice {
-                target: Target::Group {
-                    video: false,
-                    incoming: Some(_)
-                },
-                ..
-            })
-        ));
-        let call = a.call.as_ref().unwrap();
-        assert!(call.group && call.peer.is_none());
-    }
-    #[test]
-    fn another_member_joining_a_group_call_leaves_the_ring_but_the_callers_leaving_ends_it() {
-        let (mut a, commands) = app(&[]);
-        a.live.list.insert(
-            GROUP.into(),
-            crate::rooms::Room {
-                encrypted: true,
-                dm: true,
-                ..Default::default()
-            },
-        );
-        let t = now();
-        let mut e = ring(t);
-        e["room_id"] = GROUP.into();
-        a.call_activity(GROUP, &e);
-        let invite = a.inbox.checking.clone().unwrap();
-        let _ = commands.try_recv();
-        a.present_ring(invite, &json!(group_state(t, 100)));
-        // The third member answers: we keep ringing.
-        let third = json!({"type":EVENT_TYPE,"event_id":"$third","sender":"@third:example",
-            "state_key":"third_session","room_id":GROUP,"origin_server_ts":t,
-            "content":{"application":"m.call","call_id":"","scope":"m.room","device_id":"T",
-            "created_ts":t,"expires":90000}});
-        a.call_activity(GROUP, &third);
-        assert!(a.inbox.ringing.is_some());
-        // The caller hangs up: the ring ends.
-        let leave = json!({"type":EVENT_TYPE,"event_id":"$leave","state_key":"caller_session",
-            "sender":PEER,"room_id":GROUP,"content":{}});
-        a.call_activity(GROUP, &leave);
-        assert!(a.inbox.ringing.is_none());
-    }
+/// Play 16 kHz mono sound over and over, until this is dropped or the
+/// speaker fails.
+#[cfg(target_os = "linux")]
+async fn loop_sound(cycle: &[u8]) {
+    use std::process::Stdio;
+    use tokio::io::AsyncWriteExt;
+    let Ok(mut player) = tokio::process::Command::new("pacat")
+        .args([
+            "--playback",
+            "--raw",
+            "--format=s16le",
+            "--rate=16000",
+            "--channels=1",
+            "--latency-msec=50",
+            "--client-name=Untethered",
+            "--stream-name=Incoming call",
+        ])
+        .kill_on_drop(true)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return;
+    };
+    let Some(mut input) = player.stdin.take() else {
+        return;
+    };
+    while input.write_all(cycle).await.is_ok() {}
+}
+#[cfg(windows)]
+async fn loop_sound(cycle: &[u8]) {
+    use crate::player::convert::{Resampler, pcm16};
+    let samples: Vec<i16> = Resampler::new(16_000, crate::sounds::RATE, 1)
+        .process(&pcm16(cycle))
+        .into_iter()
+        .map(|s| (s * 32767.) as i16)
+        .collect();
+    crate::desktop_call::wasapi::loop_sound(&samples).await;
 }

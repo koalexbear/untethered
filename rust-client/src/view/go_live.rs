@@ -1,6 +1,6 @@
 //! The Go Live sheet (calls plan U4), from the Voice Connected panel's
-//! Screen button: where the share comes from (the desktop's picker, or
-//! the screen or window shared last), its resolution and frame rate, and
+//! Screen button: where the share comes from (the desktop's picker or the
+//! screen or window shared last; on Windows, a list of them), its resolution and frame rate, and
 //! which application's sound goes with it; then Go Live. While sharing,
 //! the same sheet is Stream settings, from your own tile on the stage or
 //! the panel's link: it applies a new size, rate, codec or sound to the
@@ -14,7 +14,8 @@
 //! surface as the device menus. Its state and actions are
 //! `desktop_call/go_live.rs`. Every control is tagged for the QA control
 //! map: `go-live` (the sheet; state "live" while it's Stream settings),
-//! `go-live-pick-picker` and `go-live-pick-last`, `go-live-res-720p`,
+//! `go-live-pick-picker` and `go-live-pick-last` (`go-live-source-N` on
+//! Windows; text: its title), `go-live-res-720p`,
 //! `-1080p`, `-source`, `go-live-fps-15`, `-30`, `-60` (state "selected"),
 //! `go-live-fps-warning`, `go-live-codec-auto`, `-h264`, `-vp9`, `-vp8`
 //! (state "selected"), `go-live-codec-note` (state "hardware" or
@@ -26,11 +27,13 @@ use super::{
     BOLD, El, Msg, label, nav, primary, surface,
     voice_panel::{choice_item, menu_item},
 };
+#[cfg(target_os = "linux")]
+use crate::desktop_call::Pick;
 use crate::palette::pal;
 use crate::{
     App,
     desktop_call::{
-        Codec, Encoder, GoLiveMsg, Pick, Resolution, ShareSettings, ShareSound, VideoInput,
+        Codec, Encoder, GoLiveMsg, Resolution, ShareSettings, ShareSound, VideoInput,
         encoding::{self, Choice},
     },
     qa_layout::tag,
@@ -91,6 +94,18 @@ impl App {
         ]
         .spacing(14)
         .width(Fill);
+        #[cfg(windows)]
+        if !sharing {
+            body = body.push(section(
+                "SCREEN OR WINDOW",
+                source_list(
+                    &self.local_audio.devices.sources,
+                    draft.source.as_deref(),
+                    self.local_audio.loading,
+                ),
+            ));
+        }
+        #[cfg(target_os = "linux")]
         if !sharing {
             let mut sources = column![
                 label("SOURCE"),
@@ -320,8 +335,49 @@ fn section<'a>(title: &'a str, content: impl Into<El<'a>>) -> El<'a> {
     column![label(title), content.into()].spacing(6).into()
 }
 
+/// The screens and windows to choose from, where the desktop has no picker
+/// of its own to ask (Windows).
+#[cfg(windows)]
+fn source_list<'a>(
+    sources: &[crate::desktop_call::ShareSource],
+    chosen: Option<&str>,
+    loading: bool,
+) -> El<'a> {
+    if sources.is_empty() {
+        return text(if loading {
+            "Looking for screens and windows…"
+        } else {
+            "No screen or window to share was found."
+        })
+        .size(12)
+        .color(pal().text_secondary)
+        .into();
+    }
+    let rows = sources.iter().enumerate().map(|(i, source)| {
+        let picked = chosen == Some(source.id.as_str());
+        tag(
+            format!("go-live-source-{i}"),
+            if picked { "selected" } else { "" },
+            source.to_string(),
+            choice_item(
+                source.to_string(),
+                picked,
+                Some(Msg::GoLive(GoLiveMsg::Source(source.id.clone()))),
+            ),
+        )
+    });
+    // Tall enough for a handful; the rest scroll.
+    container(scrollable(Column::with_children(rows).spacing(2)).width(Fill))
+        .max_height(170)
+        .padding(4)
+        .width(Fill)
+        .style(|_| surface(pal().bg_input, 6.))
+        .into()
+}
+
 /// Where the share comes from: a card with its icon and a line about it,
 /// outlined in blurple while chosen.
+#[cfg(target_os = "linux")]
 fn source_card<'a>(
     name: &'static str,
     glyph: Icon,

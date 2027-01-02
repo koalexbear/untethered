@@ -1,4 +1,4 @@
-//! The Windows default recording endpoint in shared mode (WASAPI). One
+//! The chosen or default Windows recording endpoint in shared mode (WASAPI). One
 //! thread owns COM, the microphone and the encoder. Dropping the sender
 //! discards the take; only an explicit finish produces a clip.
 use super::{Clip, recorder::LONGEST, waveform};
@@ -30,18 +30,19 @@ pub struct Capture {
 }
 
 impl Capture {
-    pub fn start(_: Option<&str>) -> Result<Self> {
+    pub fn start(device: Option<&str>) -> Result<Self> {
         let (finish, stop) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let progress = Arc::new(Mutex::new(Progress::default()));
         let state = progress.clone();
+        let device = device.map(str::to_owned);
         let worker = thread::Builder::new()
             .name("voice-message".into())
             .stack_size(8 << 20)
             .spawn(move || {
                 unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok() }
                     .map_err(|e| e.to_string())?;
-                let result = record(ready, stop, &state);
+                let result = record(device.as_deref(), ready, stop, &state);
                 unsafe { CoUninitialize() };
                 if let Err(error) = &result {
                     state.lock().unwrap().error = Some(error.clone());
@@ -81,12 +82,15 @@ impl Capture {
     }
 }
 
-fn microphone() -> windows::core::Result<(IAudioClient, convert::Output)> {
+fn microphone(id: Option<&str>) -> windows::core::Result<(IAudioClient, convert::Output)> {
     // COM interfaces and their buffers never leave the capture thread.
     unsafe {
         let enumerator: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-        let device = enumerator.GetDefaultAudioEndpoint(eCapture, eConsole)?;
+        let device = match id {
+            Some(id) => enumerator.GetDevice(&windows::core::HSTRING::from(id))?,
+            None => enumerator.GetDefaultAudioEndpoint(eCapture, eConsole)?,
+        };
         let client: IAudioClient = device.Activate(CLSCTX_ALL, None)?;
         let mono = convert::float_format(RATE, 1);
         let flags = AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
@@ -124,12 +128,13 @@ fn microphone() -> windows::core::Result<(IAudioClient, convert::Output)> {
 }
 
 fn record(
+    device: Option<&str>,
     ready: mpsc::Sender<()>,
     stop: mpsc::Receiver<()>,
     progress: &Mutex<Progress>,
 ) -> Result<Clip> {
     let (client, format) =
-        microphone().map_err(|e| format!("Can't open the Windows microphone: {e}"))?;
+        microphone(device).map_err(|e| format!("Can't open the Windows microphone: {e}"))?;
     let capture: IAudioCaptureClient = unsafe { client.GetService() }.map_err(|e| e.to_string())?;
     let mut resampler = Resampler::new(format.rate, RATE, 1);
     let mut encoder =
@@ -215,7 +220,8 @@ fn record(
     })
 }
 
-fn read_packet(
+/// The next packet of a WASAPI recording, mixed down to one channel.
+pub(crate) fn read_packet(
     input: &IAudioCaptureClient,
     format: convert::Output,
 ) -> windows::core::Result<Vec<f32>> {

@@ -3,7 +3,7 @@ use crate::palette::{DARK, Palette, pal};
 mod animated;
 mod appearance;
 mod autocomplete;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod call_stage;
 mod channel_order;
 mod community;
@@ -16,11 +16,11 @@ mod emotes;
 mod explore;
 mod forward;
 mod gallery;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod go_live;
 mod hover;
 mod icons;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod incoming;
 mod invites;
 mod joining;
@@ -32,9 +32,9 @@ mod link_preview;
 mod players;
 mod polls;
 /// A popped-out stream's window (calls plan C5).
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod popout;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod share_annotations;
 mod switcher;
 pub(crate) mod text_field;
@@ -60,7 +60,7 @@ mod server_rail;
 mod server_settings;
 mod settings_pages;
 mod shortcuts;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod sounds;
 #[cfg(not(target_arch = "wasm32"))]
 mod tray;
@@ -71,11 +71,11 @@ pub(crate) mod user_settings;
 mod video_frame;
 mod viewer;
 mod voice_message;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod voice_panel;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod voice_roster;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod voice_settings;
 use crate::view::text_field::edit_input;
 use iced::{
@@ -729,7 +729,7 @@ impl App {
                     .is_some_and(|picker| &picker.target == id);
             let control = tool(glyph, hint, open, item.msg);
             // Named for fixtures as the menu's entries are ("toolbar-edit").
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             let control = crate::qa_layout::tag(
                 format!("toolbar-{}", hint.to_lowercase().replace(' ', "-")),
                 "",
@@ -953,7 +953,7 @@ impl App {
     }
     /// Push-to-talk beside Join voice, armed before joining: the Voice &
     /// Video page's input mode (user_settings.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn ptt_control(&self) -> El<'_> {
         crate::qa_layout::tag(
             "ptt-header",
@@ -968,7 +968,7 @@ impl App {
     }
     /// The call's video, above the Voice Connected panel while its stage
     /// is closed.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn call_preview(&self) -> Option<El<'_>> {
         let call = self.call.as_ref()?;
         let room = self
@@ -1060,9 +1060,9 @@ impl App {
             _ => none(),
         };
         // An incoming call's card goes over everything (calls plan U5).
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let incoming = self.incoming_card().unwrap_or_else(none);
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         let incoming = none();
         stack![
             self.screen(),
@@ -1267,7 +1267,7 @@ impl App {
         let mut entry = row![leading, container(label).clip(true).width(Fill)]
             .spacing(if r.dm { 12 } else { 6 })
             .align_y(Center);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if r.text_voice() {
             let users = r.voice_users();
             if !users.is_empty() {
@@ -1351,7 +1351,7 @@ impl App {
                 Some(Msg::Open(id.clone())),
                 tooltip::Position::Right,
             );
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             let chat =
                 crate::qa_layout::tag(format!("voice-chat:{id}"), "", "Open Text Chat", chat);
             channel = channel.push(chat);
@@ -1486,7 +1486,7 @@ impl App {
                 }
                 list = list.push(self.channel_row(id, r));
                 // Who's in a voice room's call, or a group DM's (C3).
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if r.voice || r.group_dm() {
                     list = list.push(self.voice_people(id, r));
                 }
@@ -1593,7 +1593,7 @@ impl App {
         );
         let controls = row![who].spacing(2).align_y(Center);
         // Mute and Deafen, with or without a call (view/voice_panel.rs).
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let controls = controls.push(self.voice_buttons());
         let gear = icon_button(
             Icon::Gear,
@@ -1602,7 +1602,7 @@ impl App {
             Some(Msg::Account),
             tooltip::Position::Top,
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let gear = crate::qa_layout::tag("user-settings", "", "User Settings", gear);
         container(controls.push(gear))
             .width(Fill)
@@ -1616,7 +1616,7 @@ impl App {
     /// Theater drops the server rail and sidebar; full screen (stage.rs)
     /// drops the header too, and the window fills the screen. Without the
     /// sidebar, the Go Live sheet opens from the control bar.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn call_screen<'a>(
         &'a self,
         c: &'a crate::desktop_call::ActiveCall,
@@ -1843,7 +1843,7 @@ impl App {
     }
 
     pub(crate) fn room_editor_visible(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.stage_shown()
             && (self.discussions.panel.is_some()
                 || !self.call.as_ref().is_some_and(|c| c.chat_docked))
@@ -2188,11 +2188,11 @@ impl App {
                 .style(scroll_style(None))
                 .height(Fill),
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let sidebar = sidebar
             .extend(self.call_preview())
             .push(self.call_corner(self.user_panel()));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         let sidebar = sidebar.push(self.user_panel());
         let side = container(sidebar)
             .width(if self.show_rooms {
@@ -2236,7 +2236,7 @@ impl App {
             return self.page_beside(rail.into(), side.into(), self.invite_card(invite));
         }
         let room = store.list.get(&self.selected);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if let Some(c) = &self.call
             && c.stage_open
             && c.room == self.selected
@@ -2303,7 +2303,7 @@ impl App {
         }
         let full = self.logged_in && self.verified && room.is_some();
         let mut tools = Row::new().spacing(8).align_y(Center);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.call.is_none()
             && self.verified
             && self.connected
@@ -2545,9 +2545,9 @@ impl App {
             None
         };
         // The DM's "Calling…" strip, in a slot of its own (calls plan U5).
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let strip = self.call_strip(room);
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         let strip: El = Space::new().width(Fill).height(0).into();
         let mut chat = column![header, line_rule(pal().divider_header), strip];
         if let Some(banner) = banner {
@@ -2851,7 +2851,7 @@ impl App {
     }
     /// The sidebar's call controls at the foot of what shows while it's
     /// hidden.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn call_dock_below(&self, hidden: bool) -> Option<El<'_>> {
         let dock = hidden.then(|| self.call_dock_compact()).flatten()?;
         let padding = Padding {
@@ -2861,7 +2861,7 @@ impl App {
         };
         Some(container(dock).padding(padding).into())
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(calls))]
     fn call_dock_below(&self, _: bool) -> Option<El<'_>> {
         None
     }
@@ -3780,7 +3780,7 @@ impl App {
         }
         let caption = |s: &'static str| text(s).size(12).font(BOLD).color(DARK.text_secondary);
         let mut form = column![].spacing(18).width(Fill);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if let Some(dock) = self.call_dock_compact() {
             form = form.push(dock);
         }
@@ -3988,7 +3988,7 @@ impl App {
                 .color(pal().text_strong)
         ]
         .spacing(20);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if let Some(dock) = self.call_dock_compact() {
             page = page.push(dock);
         }

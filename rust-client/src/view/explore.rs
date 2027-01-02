@@ -116,11 +116,11 @@ impl App {
             kinds,
             Space::new().height(Fill)
         ];
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let sidebar = sidebar
             .extend(self.call_preview())
             .push(self.call_corner(self.user_panel()));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         let sidebar = sidebar.push(self.user_panel());
         container(sidebar)
             .width(240)

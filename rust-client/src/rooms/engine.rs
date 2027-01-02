@@ -71,7 +71,7 @@ impl Rooms {
             room.dm_peer = s.dm_peer;
             room.me = s.me;
             room.learn_people(&s.people);
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             room.replace_voice_members(&s.call_members);
             room.posting.store_snapshot(s.create, s.power);
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
@@ -525,7 +525,7 @@ mod tests {
         assert_eq!(rooms.ordered_spaces["!s"], ["!b"]);
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     #[test]
     fn voice_room_members_follow_store_snapshots() {
         let now = crate::desktop_call::now();

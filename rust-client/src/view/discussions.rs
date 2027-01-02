@@ -135,7 +135,7 @@ impl App {
     /// Whether the member list, or search in a narrow window, shows in place
     /// of an open thread. Neither does in a call's docked chat.
     fn thread_covered(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.stage_shown() {
             return false;
         }
@@ -1384,7 +1384,7 @@ mod tests {
         assert!(app.thread_read_target().is_none(), "nothing counts as read");
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     #[test]
     fn a_calls_docked_thread_ignores_the_member_list_behind_it() {
         let (mut app, _backend) = crate::stage::tests::in_call();

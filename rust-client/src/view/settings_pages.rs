@@ -13,7 +13,7 @@ use crate::{
     search::index,
     settings::{Input, Receipts},
 };
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(calls, target_arch = "wasm32"))]
 use iced::Color;
 use iced::{
     Alignment::Center,
@@ -24,23 +24,23 @@ use iced::{
     },
 };
 
-/// `content` as a control of the QA control map, which exists on Linux.
-#[cfg(target_os = "linux")]
+/// `content` as a control of the QA control map, in builds with calls.
+#[cfg(calls)]
 fn tagged<'a>(name: impl Into<String>, state: &'static str, content: impl Into<El<'a>>) -> El<'a> {
     crate::qa_layout::tag(name, state, "", content)
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(calls))]
 fn tagged<'a>(_: impl Into<String>, _: &'static str, content: impl Into<El<'a>>) -> El<'a> {
     content.into()
 }
 
 /// `content` as a control of the QA control map with a tooltip, such as a
 /// slider's value.
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 fn tagged_tip<'a>(name: &'static str, tip: String, content: impl Into<El<'a>>) -> El<'a> {
     crate::qa_layout::tag(name, "", tip, content)
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(calls))]
 fn tagged_tip<'a>(_: &'static str, _: String, content: impl Into<El<'a>>) -> El<'a> {
     content.into()
 }
@@ -92,7 +92,7 @@ fn switch(name: &'static str, on: bool, change: Option<fn(bool) -> Msg>) -> El<'
 }
 
 /// A grey button, as Discord's secondary buttons.
-#[cfg(any(target_os = "linux", target_arch = "wasm32"))]
+#[cfg(any(calls, target_arch = "wasm32"))]
 fn secondary(_: &iced::Theme, s: button::Status) -> button::Style {
     button::Style {
         background: Some(
@@ -189,10 +189,10 @@ impl App {
     /// The page User Settings shows, unless it's My Account (view.rs).
     pub(super) fn settings_page_view(&self) -> Option<Column<'_, Msg>> {
         Some(match self.settings_page {
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Page::Voice => self.voice_video_page(),
             // Voice & Video exists only where calls do.
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(calls))]
             Page::Voice => return None,
             Page::Account => return None,
             Page::Appearance => self.appearance_page(),
@@ -514,7 +514,7 @@ impl App {
             group("KEYWORDS", vec![keyword_rows.into()]),
         ]
         .spacing(20);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let page = page.push(group("SOUNDS", self.sound_settings(&setting)));
         page.push(group("DO NOT DISTURB", vec![dnd_row]))
     }
@@ -529,9 +529,9 @@ impl App {
             None => Space::new().into(),
         };
         let heading = column![title("Keybinds"), tagged("kb-page-note", "", why)].spacing(spacing);
-        #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+        #[cfg_attr(not(calls), allow(unused_mut))]
         let mut page = column![heading].spacing(20);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         {
             let mut rows = vec![self.talk_key_settings()];
             rows.push(if self.voice.push_to_talk {

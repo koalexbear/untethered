@@ -49,18 +49,18 @@ pub(super) enum Icon {
     Refresh,
     Pin,
     Threads,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Play,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Pause,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Muted,
     /// Four corners: open in the media viewer.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Expand,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Phone,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Video,
     Shield,
     Download,
@@ -74,57 +74,57 @@ pub(super) enum Icon {
     Compass,
     // The call controls: the Voice Connected panel and the user panel's
     // Mute and Deafen (view/voice_panel.rs).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Mic,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     MicOff,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Headphones,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     HeadphonesOff,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     ScreenShare,
     /// A handset laid down: leave the call.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     PhoneOff,
     /// A sound wave, struck through when off: the panel's noise
     /// suppression toggle (calls plan C4).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Waveform,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     WaveformOff,
     /// Rising bars: the call's connection.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Signal,
     // The call stage (calls plan U6, view/call_stage.rs): its header, the
     // tiles' hover toolbar and the control bar.
     /// A camera struck through: Hide members without video.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     VideoOff,
     /// A screen struck through: Stop watching, Stop streaming.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     ScreenShareOff,
     /// A speech bubble: the call's chat.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Chat,
     /// A wide screen over a strip: Theater.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Theater,
     /// A frame round a smaller one: focus a tile.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Focus,
     /// Four squares: back to the grid.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Grid,
     /// Four corners turned inward: leave full screen.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     Shrink,
     /// An arrow out of a box's corner: pop a stream out into its own
     /// window (calls plan C5).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     PopOut,
     /// An arrow into a box's corner: return a popped-out stream to the stage.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     PopIn,
 }
 

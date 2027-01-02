@@ -174,15 +174,15 @@ pub enum Entry {
     Message,
     /// A call participant's entries (calls plan U3): their volume as a
     /// slider, mute for yourself only, and not receiving their camera.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     UserVolume,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     NoiseSuppression,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     AutomaticGain,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     LocalMute,
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(not(calls), allow(dead_code))]
     DisableVideo,
     Kick,
     Ban,
@@ -190,9 +190,9 @@ pub enum Entry {
     Unblock,
     CopyUserId,
     MarkRead,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     StartVoiceChat,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     JoinVoiceChat,
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     Notifications,
@@ -229,9 +229,9 @@ impl Entry {
             Self::Mention => "Mention",
             Self::Message => "Message",
             Self::UserVolume => "User Volume",
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Self::NoiseSuppression => "Noise Suppression",
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Self::AutomaticGain => "Automatic Gain",
             Self::LocalMute => "Mute",
             Self::DisableVideo => "Disable Video",
@@ -242,9 +242,9 @@ impl Entry {
             Self::Unblock => "Unblock",
             Self::CopyUserId => "Copy User ID",
             Self::MarkRead => "Mark as Read",
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Self::StartVoiceChat => "Start voice chat",
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Self::JoinVoiceChat => "Join voice chat",
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             Self::Notifications => "Notification Settings",
@@ -275,7 +275,7 @@ impl Entry {
             | Self::Mention
             | Self::Message
             | Self::MarkRead => 0,
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Self::StartVoiceChat | Self::JoinVoiceChat => 0,
             Self::Reply
             | Self::Forward
@@ -296,7 +296,7 @@ impl Entry {
             Self::Notifications => 1,
             Self::ShowLinkPreviews | Self::HideLinkPreviews => 1,
             Self::UserVolume | Self::LocalMute | Self::DisableVideo => 4,
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Self::NoiseSuppression | Self::AutomaticGain => 4,
             Self::Block | Self::Unblock => 2,
             Self::Report | Self::CopyUserId | Self::CopyLink => 2,
@@ -632,7 +632,7 @@ impl App {
         if !me && let Some(dm) = self.direct_with(user) {
             items.push(item(Entry::Message, Some(act(Event::Direct(dm.clone())))));
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if !me {
             items.extend(self.call_items(user));
         }
@@ -679,7 +679,7 @@ impl App {
     /// A call participant's entries, wherever their menu opens: their
     /// voice row, a stage tile, their messages or the member list. None
     /// unless they're in your running call.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn call_items(&self, user: &str) -> Vec<Item> {
         use crate::call_settings::{Noise, PeerVoiceChange};
         use crate::desktop_call::Peer;
@@ -771,7 +771,7 @@ impl App {
                 None => act(Event::MarkLatestRead(room.to_owned())),
             }),
         ));
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if r.text_voice() && self.call.is_none() {
             let join_only = !r.voice_users().is_empty();
             items.push(item(
@@ -806,7 +806,7 @@ impl App {
         ));
         // A direct call has no participant rows underneath its DM in the
         // sidebar. The conversation row is where people right-click instead.
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if let Some(peer) = self
             .call
             .as_ref()

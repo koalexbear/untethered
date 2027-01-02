@@ -177,7 +177,7 @@ impl App {
             },
             Msg::Readers(None),
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let content = crate::qa_layout::tag(
             format!("receipts-{key}"),
             if open { "open" } else { "" },
@@ -218,7 +218,7 @@ impl App {
             .padding([4, 8])
             .width(Fill)
             .into();
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             let line = crate::qa_layout::tag(format!("reader-{_i}"), "", "", line);
             list = list.push(line);
         }
@@ -245,7 +245,7 @@ impl App {
             ..surface(pal().bg_floating, 6.)
         })
         .into();
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let card = crate::qa_layout::tag("readers", "", "", card);
         card
     }

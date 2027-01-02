@@ -106,9 +106,9 @@ impl App {
         let Some(rec) = &self.voice_recorder.current else {
             return;
         };
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let in_call = self.call.as_ref().is_some_and(|c| !c.cancel.is_closed());
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         let in_call = false;
         if !matches!(rec.stage, Stage::Sending { .. })
             && (closed_window
@@ -214,7 +214,7 @@ impl App {
         if !postable {
             Mic::Hidden
         } else {
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             if self.call.as_ref().is_some_and(|c| !c.cancel.is_closed()) {
                 return Mic::Off("Leave the call to record a voice message");
             }
@@ -332,9 +332,9 @@ impl App {
         self.voice_recorder.takes += 1;
         let take = self.voice_recorder.takes;
         // The input device the voice settings chose, or the default.
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let device = self.local_audio.mic.clone();
-        #[cfg(windows)]
+        #[cfg(all(windows, not(calls)))]
         let device: Option<String> = None;
         #[cfg(any(target_os = "linux", windows))]
         let start = async move {

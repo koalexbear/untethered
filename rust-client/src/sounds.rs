@@ -5,8 +5,8 @@
 //! directory), like the tray's settings.
 //!
 //! The tones are generated here, so there are no sound files to license.
-//! They play through `pacat` like the ringtone (incoming.rs), on the call's
-//! speaker while in a call.
+//! They play like the ringtone (incoming.rs: `pacat` on Linux, WASAPI on
+//! Windows), on the call's speaker while in a call.
 //!
 //! Message and mention sounds follow the alerts' rules (notifications.rs):
 //! never for your own messages, the room you're reading with the window
@@ -20,10 +20,8 @@ use iced::Task;
 use serde::{Deserialize, Serialize};
 use std::{
     path::PathBuf,
-    process::Stdio,
     time::{Duration, Instant},
 };
-use tokio::{io::AsyncWriteExt, process::Command};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Sound {
@@ -48,8 +46,12 @@ pub enum Switch {
     Deafen,
 }
 impl Switch {
-    pub const ALL: [Self; 6] = [
+    /// The switches that have a sound here: messages' come with desktop
+    /// notifications, which Windows doesn't have yet.
+    pub const ALL: &[Self] = &[
+        #[cfg(not(windows))]
         Self::Messages,
+        #[cfg(not(windows))]
         Self::Mentions,
         Self::Join,
         Self::Leave,
@@ -322,7 +324,7 @@ pub struct Sounds {
 }
 
 impl Sounds {
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "linux"))]
     pub fn queued(&self) -> &[Sound] {
         &self.queued
     }
@@ -336,6 +338,7 @@ pub enum Event {
 
 impl App {
     /// A notification the alert rules let through (notifications.rs).
+    #[cfg_attr(windows, allow(dead_code))]
     pub(crate) fn notice_sound(&mut self, highlight: bool, sound: bool) {
         if let Some(sound) = for_message(highlight, sound, self.sounds.settings) {
             self.sounds.queued.push(sound);
@@ -428,6 +431,15 @@ impl App {
 async fn play(sound: Sound, device: Option<String>) {
     #[cfg(debug_assertions)]
     crate::engine::qa::sound(sound.name());
+    #[cfg(windows)]
+    crate::desktop_call::wasapi::play_sound(device, &sound.pcm()).await;
+    #[cfg(target_os = "linux")]
+    pacat(sound, device).await;
+}
+#[cfg(target_os = "linux")]
+async fn pacat(sound: Sound, device: Option<String>) {
+    use std::process::Stdio;
+    use tokio::{io::AsyncWriteExt, process::Command};
     let bytes: Vec<u8> = sound.pcm().iter().flat_map(|s| s.to_le_bytes()).collect();
     let mut p = Command::new("pacat");
     p.args([
@@ -558,6 +570,7 @@ mod tests {
     }
 
     /// An App signed in with a room, `!r`, open.
+    #[cfg(target_os = "linux")]
     fn app() -> App {
         let (tx, _) = async_channel::bounded(1);
         let mut app = App::new(tx);
@@ -571,6 +584,7 @@ mod tests {
         app.sounds.settings = Settings::default();
         app
     }
+    #[cfg(target_os = "linux")]
     fn notice(app: &mut App, event: &str, room: &str, sender: &str, highlight: bool) {
         app.engine_notice(crate::engine::Alert {
             room: room.into(),
@@ -583,6 +597,7 @@ mod tests {
         });
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn messages_chime_except_ours_the_room_being_read_and_under_dnd() {
         let mut app = app();

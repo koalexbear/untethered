@@ -3,7 +3,8 @@
 //!
 //! The Screen button opens the sheet: where the share comes from (the
 //! desktop's picker, or the screen or window shared last, through the
-//! portal's restore token), its resolution, frame rate and codec (calls
+//! portal's restore token; on Windows, one from the sheet's list), its
+//! resolution, frame rate and codec (calls
 //! plan C1, `encoding.rs`), and the sound that goes with it: one
 //! application's, or the entire system's except Untethered's (calls plan
 //! C2). Go Live starts the share with them. While sharing, the same sheet
@@ -14,6 +15,7 @@ use super::{Codec, Resolution, ShareSettings, ShareSound, VideoInput, VoiceMenu}
 use uuid::Uuid;
 
 /// Where the next share comes from.
+#[cfg(target_os = "linux")]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pick {
     /// The desktop's picker: any screen or window.
@@ -26,7 +28,12 @@ pub enum Pick {
 /// The sheet's choices while it's open.
 #[derive(Clone, Default)]
 pub struct Draft {
+    #[cfg(target_os = "linux")]
     pub pick: Pick,
+    /// The screen or window chosen in the sheet, where the desktop has no
+    /// picker (Windows).
+    #[cfg(windows)]
+    pub source: Option<String>,
     pub settings: ShareSettings,
     pub audio: Option<ShareSound>,
 }
@@ -48,7 +55,11 @@ pub struct GoLive {
 pub enum GoLiveMsg {
     /// Open the sheet: Go Live, or Stream settings while sharing.
     Open,
+    #[cfg(target_os = "linux")]
     Pick(Pick),
+    /// A screen or window from the sheet's list.
+    #[cfg(windows)]
+    Source(String),
     Resolution(Resolution),
     Fps(u32),
     Codec(Codec),
@@ -78,9 +89,9 @@ impl crate::App {
                 let mode = call.audio.borrow();
                 let draft = if mode.video[screen].is_some() {
                     Draft {
-                        pick: Pick::Picker,
                         settings: mode.share,
                         audio: mode.send_app.as_ref().map(|(_, sound)| sound.clone()),
+                        ..Draft::default()
                     }
                 } else {
                     let state = &self.local_audio.go_live;
@@ -95,11 +106,14 @@ impl crate::App {
                 // Opening it reads the apps playing again.
                 return self.voice_menu(Some(VoiceMenu::GoLive));
             }
+            #[cfg(target_os = "linux")]
             GoLiveMsg::Pick(pick) => {
                 if pick == Pick::Picker || state.token.is_some() {
                     state.draft.pick = pick;
                 }
             }
+            #[cfg(windows)]
+            GoLiveMsg::Source(id) => state.draft.source = Some(id),
             GoLiveMsg::Resolution(resolution) => state.draft.settings.resolution = resolution,
             GoLiveMsg::Fps(fps) => {
                 if ShareSettings::RATES.contains(&fps) {
@@ -125,12 +139,28 @@ impl crate::App {
         iced::Task::none()
     }
 
+    /// The list was read: keep the choice if it's still there, else take
+    /// the one shared last, else the first screen.
+    #[cfg(windows)]
+    pub(super) fn choose_source(&mut self) {
+        let sources = &self.local_audio.devices.sources;
+        let state = &mut self.local_audio.go_live;
+        state.draft.source = [state.draft.source.take(), state.token.clone()]
+            .into_iter()
+            .flatten()
+            .find(|id| sources.iter().any(|s| s.id == *id))
+            .or_else(|| sources.first().map(|s| s.id.clone()));
+    }
+
     /// Go Live, or apply Stream settings to the share.
     fn confirm_go_live(&mut self) {
         let screen = VideoInput::Window as usize;
         let state = &self.local_audio.go_live;
         let draft = state.draft.clone();
+        #[cfg(target_os = "linux")]
         let token = state.token.clone().filter(|_| draft.pick == Pick::Last);
+        #[cfg(windows)]
+        let token = draft.source.clone();
         // An app that stopped playing since the list was read isn't sent.
         let audio = draft
             .audio
@@ -165,7 +195,7 @@ impl crate::App {
                 m.video[screen] = Some(Uuid::new_v4());
             });
             call.video_status[screen].live = false;
-            call.video_status[screen].label = if token.is_some() {
+            call.video_status[screen].label = if cfg!(target_os = "linux") && token.is_some() {
                 "Sharing your last selection…".into()
             } else {
                 VideoInput::Window.starting().into()
@@ -241,8 +271,11 @@ mod tests {
         let draft = |app: &crate::App| app.local_audio.go_live.draft.clone();
         assert_eq!(draft(&app).settings, ShareSettings::default());
         // No token yet: there's no last selection to share.
-        go(&mut app, GoLiveMsg::Pick(Pick::Last));
-        assert_eq!(draft(&app).pick, Pick::Picker);
+        #[cfg(target_os = "linux")]
+        {
+            go(&mut app, GoLiveMsg::Pick(Pick::Last));
+            assert_eq!(draft(&app).pick, Pick::Picker);
+        }
         go(&mut app, GoLiveMsg::Resolution(Resolution::P720));
         go(&mut app, GoLiveMsg::Fps(60));
         go(&mut app, GoLiveMsg::Fps(24));
@@ -315,17 +348,49 @@ mod tests {
         // Go Live again: the last settings, and Share last selection.
         go(&mut app, GoLiveMsg::Open);
         assert_eq!(draft(&app).settings.fps, 15);
-        assert_eq!(draft(&app).pick, Pick::Picker);
         assert!(draft(&app).audio.is_none());
-        go(&mut app, GoLiveMsg::Pick(Pick::Last));
-        go(&mut app, GoLiveMsg::Confirm);
-        let again = mode(&app);
-        assert!(again.video[screen].is_some_and(|id| id != request));
-        assert_eq!(again.restore.as_deref(), Some("token-1"));
-        assert_eq!(
-            app.call.as_ref().unwrap().video_status[screen].label,
-            "Sharing your last selection…"
-        );
+        #[cfg(target_os = "linux")]
+        {
+            assert_eq!(draft(&app).pick, Pick::Picker);
+            go(&mut app, GoLiveMsg::Pick(Pick::Last));
+            go(&mut app, GoLiveMsg::Confirm);
+            let again = mode(&app);
+            assert!(again.video[screen].is_some_and(|id| id != request));
+            assert_eq!(again.restore.as_deref(), Some("token-1"));
+            assert_eq!(
+                app.call.as_ref().unwrap().video_status[screen].label,
+                "Sharing your last selection…"
+            );
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_sheet_lists_screens_and_windows_and_keeps_the_choice_while_its_there() {
+        use crate::desktop_call::ShareSource;
+        let (mut app, _controls) = call();
+        let screen = VideoInput::Window as usize;
+        let source = |id: &str| ShareSource::for_test(id, id);
+        let listed = |app: &mut crate::App, ids: &[&str]| {
+            app.local_audio.devices.sources = ids.iter().map(|id| source(id)).collect();
+            app.choose_source();
+            app.local_audio.go_live.draft.source.clone()
+        };
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Open));
+        let (one, two) = ("screen:0", "window:7");
+        // The first screen until something else is chosen.
+        assert_eq!(listed(&mut app, &[one, two]).as_deref(), Some(one));
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Source(two.into())));
+        assert_eq!(listed(&mut app, &[one, two]).as_deref(), Some(two));
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Confirm));
+        let started = mode(&app);
+        assert!(started.video[screen].is_some());
+        assert_eq!(started.restore.as_deref(), Some(two));
+        // The next share starts on the last one, unless its window closed.
+        app.local_audio.go_live.token = Some(two.into());
+        app.local_audio.go_live.draft = Draft::default();
+        assert_eq!(listed(&mut app, &[one, two]).as_deref(), Some(two));
+        assert_eq!(listed(&mut app, &[one]).as_deref(), Some(one));
     }
 
     #[test]

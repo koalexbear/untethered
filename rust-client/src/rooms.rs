@@ -48,7 +48,7 @@ pub struct Room {
     pub space: bool,
     pub dm: bool,
     pub voice: bool,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     pub voice_members: BTreeMap<String, (String, u64)>,
     pub dm_peer: Option<String>,
     pub unread: bool,
@@ -205,18 +205,18 @@ impl Room {
     }
     /// A DM with several other people (`m.direct` lists more than one),
     /// which has no one peer. Its calls ring everyone (calls plan C3).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     pub fn group_dm(&self) -> bool {
         self.dm && self.dm_peer.is_none() && !self.voice && !self.space
     }
-    /// An ordinary text channel where the Linux client supports room calls.
-    #[cfg(target_os = "linux")]
+    /// An ordinary text channel where a client with calls supports room calls.
+    #[cfg(calls)]
     pub fn text_voice(&self) -> bool {
         self.encrypted && !self.space && !self.voice && !self.dm
     }
 
     /// Who is in the room's call, counting a person on two devices once.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     pub fn voice_users(&self) -> BTreeSet<&str> {
         let now = crate::desktop_call::now();
         self.voice_members
@@ -226,7 +226,7 @@ impl Room {
             .collect()
     }
     /// `e` is a call member state event in client-server format.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     pub fn voice_state(&mut self, e: &Value) {
         if e["type"] != untethered_iced::rtc_membership::EVENT_TYPE {
             return;
@@ -248,7 +248,7 @@ impl Room {
         }
     }
     /// All of a room's call memberships, as the engine's store holds them.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     pub fn replace_voice_members(&mut self, events: &[Value]) {
         self.voice_members.clear();
         for e in events {

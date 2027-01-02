@@ -1,5 +1,8 @@
-//! Linux MatrixRTC voice. Matrix state/Olm stay in the existing gomuks device;
-//! only the media and audio streams live here, for the lifetime of a call.
+//! MatrixRTC calls on the desktop: Linux and Windows (`cfg(calls)`, build.rs).
+//! Matrix state and Olm stay in the engine; only the media and audio streams
+//! live here, for the lifetime of a call. What a platform does its own way
+//! is in a file named for it: audio devices (`audio/`), cameras and screens
+//! (`room_video/`, `cameras/`) and a share's sound (`share_audio/`).
 use crate::call_devices::{Catalog, Port, Route};
 use async_channel::{Receiver, Sender};
 use futures_util::StreamExt;
@@ -14,13 +17,10 @@ use livekit::{
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
-    process::Stdio,
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::{
-    io::AsyncReadExt,
-    process::Command,
     sync::watch,
     task::JoinSet,
     time::{self, Instant},
@@ -42,15 +42,21 @@ mod room_video;
 mod roster;
 mod share_audio;
 mod voice;
+#[cfg(windows)]
+pub(crate) use audio::wasapi;
 use audio::{AudioIo, Kind, Mixer};
 pub(crate) use cameras::{CameraChoice, list_cameras};
 pub(crate) use connection::{Connection, Encoder, FAIR_PING, POOR_PING, Quality, WINDOW};
 pub(crate) use device_test::mic_test;
 pub(crate) use encoding::Codec;
-pub(super) use go_live::{GoLive, GoLiveMsg, Pick};
+#[cfg(target_os = "linux")]
+pub(super) use go_live::Pick;
+pub(super) use go_live::{GoLive, GoLiveMsg};
 use recovery::{LeaseWatch, Lost, Rejoin, Step, close, encrypted_tracks, select_key, select_one};
 pub(super) use room_video::{Feed, Layer, Previews, VideoInput};
 pub(crate) use room_video::{Preview, Resolution, ShareSettings, Watching, preview};
+#[cfg(windows)]
+pub(crate) use room_video::{ShareSource, list_sources};
 pub(crate) use roster::{Participant, Peer, Roster};
 pub(crate) use share_audio::ShareSound;
 pub(crate) use voice::InputLevel;
@@ -58,7 +64,15 @@ use voice::Voice;
 
 /// The microphones, speakers and shareable app streams of this platform.
 pub(super) fn list_devices() -> futures_util::future::BoxFuture<'static, Result<Catalog>> {
-    audio::platform().list_devices()
+    let audio = audio::platform().list_devices();
+    #[cfg(windows)]
+    let audio = Box::pin(async {
+        let sources = tokio::task::spawn_blocking(list_sources);
+        let mut catalog = audio.await?;
+        catalog.sources = sources.await.unwrap_or_default();
+        Ok(catalog)
+    });
+    audio
 }
 
 pub enum Target {
@@ -644,6 +658,8 @@ impl crate::App {
             Ok(devices) => {
                 local.devices = devices;
                 local.list_error = None;
+                #[cfg(windows)]
+                self.choose_source();
             }
             Err(e) => local.list_error = Some(e),
         }

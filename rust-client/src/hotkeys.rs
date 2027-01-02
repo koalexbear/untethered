@@ -3,7 +3,7 @@
 //!
 //! Every backend turns key presses into the same [`Event`]s: the XDG
 //! GlobalShortcuts portal on Wayland ([`portal`]) and XInput2 raw key events on
-//! X11 ([`x11`]). Windows' low-level keyboard hook (plan step P1) will be a third.
+//! X11 ([`x11`]), and the bound keys' state on Windows (`windows.rs`).
 //! The in-window key ([`window`]) stays as the fallback. Both sources feed one
 //! talk key here, so a focus change only ends an in-window hold.
 //!
@@ -12,10 +12,14 @@
 //! [`name`] and [`combine`] (keybinds.rs). Toggle mute and Toggle deafen in
 //! any app are bound on the Keybinds page (keybinds.rs); they start unset,
 //! as on Discord, and are listened for only once bound.
+#[cfg(target_os = "linux")]
 mod portal;
+#[cfg(windows)]
+mod windows;
+#[cfg(target_os = "linux")]
 mod x11;
 
-pub(crate) use crate::keybinds::{NAMED, combine, is_modifier, label, name};
+pub(crate) use crate::keybinds::{combine, is_modifier, label, name};
 use crate::{Msg, keybinds::Action};
 use iced::{Subscription, Task, futures::Stream};
 
@@ -28,17 +32,20 @@ const DEAFEN: &str = "toggle-deafen";
 /// "Control_R").
 struct Shortcut {
     id: &'static str,
+    #[cfg(target_os = "linux")]
     description: &'static str,
     /// Suggested to the portal; the compositor's dialog has the final say.
+    #[cfg(target_os = "linux")]
     portal: String,
-    /// Listened for on X11. Raw events don't take the key from other
+    /// Listened for on X11 and Windows, without taking the key from other
     /// applications.
-    x11: String,
+    trigger: String,
 }
 
 /// KWin's kglobalaccel fires a modifier-only shortcut (Right Ctrl alone) when
 /// the modifier is released, which can't hold a microphone open, so the
 /// portal is offered a plain key.
+#[cfg(target_os = "linux")]
 const PORTAL_TALK: &str = "Pause";
 
 /// The push-to-talk key in the window when none is chosen: Right Ctrl, as
@@ -86,21 +93,25 @@ fn shortcuts(global: &Global) -> Vec<Shortcut> {
         let talk = chosen(global.talk_key.as_deref());
         list.push(Shortcut {
             id: TALK,
+            #[cfg(target_os = "linux")]
             description: "Push to talk",
+            #[cfg(target_os = "linux")]
             portal: talk.clone().unwrap_or_else(|| PORTAL_TALK.into()),
-            x11: talk.unwrap_or_else(|| WINDOW_TALK.into()),
+            trigger: talk.unwrap_or_else(|| WINDOW_TALK.into()),
         });
     }
-    for (id, description, trigger) in [
+    for (id, _description, trigger) in [
         (MUTE, "Toggle mute", &global.mute),
         (DEAFEN, "Toggle deafen", &global.deafen),
     ] {
         if let Some(trigger) = trigger {
             list.push(Shortcut {
                 id,
-                description,
+                #[cfg(target_os = "linux")]
+                description: _description,
+                #[cfg(target_os = "linux")]
                 portal: trigger.clone(),
-                x11: trigger.clone(),
+                trigger: trigger.clone(),
             });
         }
     }
@@ -175,8 +186,11 @@ fn listen(global: Global) -> impl Stream<Item = Event> {
     iced::stream::channel(8, async move |mut out| {
         use iced::futures::SinkExt;
         let shortcuts = shortcuts(&global);
+        #[cfg(windows)]
+        let result = windows::run(&shortcuts, &mut out).await;
         // On Wayland, X11 clients (XWayland) see no keys while a Wayland
         // window has focus, so only the portal can listen desktop-wide.
+        #[cfg(target_os = "linux")]
         let result = if std::env::var_os("WAYLAND_DISPLAY").is_some() {
             portal::run(&shortcuts, &mut out).await
         } else if std::env::var_os("DISPLAY").is_some() {
@@ -516,11 +530,10 @@ mod tests {
         assert!(toggles.any());
         assert_eq!(ids(&toggles), [MUTE, DEAFEN]);
         let list = shortcuts(&toggles);
-        assert_eq!(
-            (list[0].portal.as_str(), list[0].x11.as_str()),
-            ("F7", "F7")
-        );
-        assert_eq!(list[1].x11, "CTRL+ALT+d");
+        assert_eq!(list[0].trigger, "F7");
+        #[cfg(target_os = "linux")]
+        assert_eq!(list[0].portal, "F7");
+        assert_eq!(list[1].trigger, "CTRL+ALT+d");
         // The App asks for what the Keybinds page bound, and push to talk's
         // key only while it's the input mode.
         let (commands, _backend) = async_channel::bounded(8);

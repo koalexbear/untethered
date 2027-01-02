@@ -123,7 +123,7 @@ fn recorder() -> Subscription<Msg> {
 }
 
 /// Push to talk's row, which the views show with the key it's set to.
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 pub const PUSH_TO_TALK: &str = "Push to talk, in this window";
 
 /// What a row of the list is.
@@ -132,7 +132,7 @@ pub enum Kind {
     /// A shortcut the Keybinds page can change.
     Action(Action),
     /// Push to talk, which has its own recorder.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Talk,
     /// A key the app keeps.
     Fixed,
@@ -176,21 +176,21 @@ pub const GROUPS: &[(&str, Option<Group>)] = &[
     ("NAVIGATION", Some(Group::Navigation)),
     ("MESSAGES", Some(Group::Messages)),
     ("MEDIA VIEWER", None),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     ("CALLS", Some(Group::Calls)),
 ];
 
 impl App {
     /// Push to talk's key, which no other shortcut may have.
     pub fn talk_combo(&self) -> Option<Combo> {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         return Combo::parse(&crate::hotkeys::window_key(self.voice.talk_key.as_deref()));
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         None
     }
 
     /// Why push to talk can't have `trigger`: another shortcut has it.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     pub fn talk_clash(&self, trigger: &str) -> Option<String> {
         let combo = Combo::parse(trigger)?;
         if self.talk_combo().as_ref() == Some(&combo) {
@@ -225,7 +225,7 @@ impl App {
 
     /// A binding dialog listens: shortcuts wait.
     pub fn recording_shortcut(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.voice.recording && self.key_binding_open() {
             return true;
         }
@@ -240,7 +240,7 @@ impl App {
             .iter()
             .map(|(heading, group)| {
                 let mut rows = Vec::new();
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if *group == Some(Group::Calls) {
                     rows.push(Row {
                         title: PUSH_TO_TALK,
@@ -296,7 +296,7 @@ impl App {
                 self.shortcuts.note = None;
                 self.shortcuts.recording = action.filter(|a| a.available()).map(Recording::new);
                 // One binding dialog at a time.
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if self.shortcuts.recording.is_some() {
                     self.voice.recording = false;
                 }
@@ -337,7 +337,7 @@ impl App {
         // While the desktop-wide backend listens, the toggles in any app
         // are its own (X11 hears them here too); without one, they still
         // work while Untethered has focus.
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if action.global() && self.hotkeys.live {
             return Task::none();
         }
@@ -423,9 +423,9 @@ impl App {
                 return self.update(Msg::Autocomplete(crate::autocomplete::Input::TogglePicker));
             }
             Action::Upload => return self.update(Msg::PickFiles),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Action::ToggleMute | Action::GlobalMute => return self.update(Msg::ToggleMic),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Action::ToggleDeafen | Action::GlobalDeafen => {
                 return self.update(Msg::ToggleDeafen);
             }
@@ -472,17 +472,17 @@ impl App {
         action: Action,
         change: impl FnOnce(&mut crate::keybinds::Keybinds),
     ) {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let before = self.global_shortcuts();
         change(&mut self.shortcuts.keys);
         if let Err(why) = self.shortcuts.keys.save() {
             self.shortcuts.note = Some(why.into());
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if action.global() && self.global_shortcuts() != before {
             self.restart_hotkeys();
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         let _ = action;
     }
 
@@ -897,7 +897,7 @@ mod tests {
         let _ = app.update(key("CTRL+ALT+q"));
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     #[test]
     fn ctrl_shift_m_and_d_toggle_mute_and_deafen_before_and_in_a_call() {
         let mut app = app();
@@ -914,7 +914,7 @@ mod tests {
         assert!(!app.local_audio.deafened);
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     #[test]
     fn a_toggle_in_any_app_works_in_the_window_only_without_a_desktop_backend() {
         let mut app = app();
@@ -1012,7 +1012,7 @@ mod tests {
         assert!(note(&app).contains("Ctrl, Alt or Super"), "{}", note(&app));
         heard(&mut app, "Tab", Modifiers::empty());
         assert!(app.shortcut_recording().is_some());
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         {
             // Push to talk's key (Right Ctrl here: F9 once recorded).
             app.voice.talk_key = Some("F9".into());

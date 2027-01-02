@@ -11,9 +11,9 @@ mod avatars;
 mod backend;
 #[cfg(target_arch = "wasm32")]
 mod browser_verification;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod call_devices;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod call_settings;
 mod channel_order;
 mod commands;
@@ -22,7 +22,7 @@ mod composer;
 mod context_menu;
 #[cfg(not(target_arch = "wasm32"))]
 mod copy_image;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod desktop_call;
 mod dms;
 mod drafts;
@@ -35,10 +35,10 @@ mod explore;
 mod fonts;
 mod forward;
 mod highlight;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod hotkeys;
 mod image_editor;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod incoming;
 mod inline;
 #[cfg(any(target_os = "linux", windows))]
@@ -70,12 +70,12 @@ mod places;
 mod player;
 mod polls;
 /// Streams popped out into windows of their own (calls plan C5).
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod popout;
 mod presence;
 mod preview;
 mod profile_fields;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod qa_layout;
 mod rail_order;
 mod reactions;
@@ -93,9 +93,9 @@ mod selection;
 mod server_settings;
 mod settings;
 mod shortcuts;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod sounds;
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod stage;
 mod switcher;
 mod transfers;
@@ -215,100 +215,100 @@ enum Msg {
     #[cfg(not(target_arch = "wasm32"))]
     SaveTo(media::Media, Option<std::path::PathBuf>),
     CheckCalls,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     DialDm(bool),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     JoinVoice,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     JoinGroupCall(String),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     TextVoice {
         room: String,
         join_only: bool,
     },
     /// A voice channel clicked in the room list: open it and join its call.
     OpenVoice(String),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     EndCall,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     ToggleMic,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     ToggleDeafen,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     SetShareSound(uuid::Uuid, bool),
     /// The Go Live sheet (calls plan U4).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     GoLive(desktop_call::GoLiveMsg),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     RoomPtt(bool),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     TalkKey(bool),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Hotkey(hotkeys::Event),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     TalkRelease(tokio::time::Instant),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     ToggleVideo(desktop_call::VideoInput),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     FocusVideo(uuid::Uuid, Option<String>),
     /// The call stage's thumbnail strip or grid scrolled (desktop_call.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     StageScroll(
         uuid::Uuid,
         desktop_call::StageScroll,
         desktop_call::Scrolled,
     ),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     ReturnToCall(uuid::Uuid),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     CallLayout(uuid::Uuid, bool),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     HideCallPreview(uuid::Uuid, bool),
     /// The call stage's header and tiles: full screen, Hide members
     /// without video (calls plan U6, stage.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Stage(stage::StageMsg),
     /// A stream popped out into a window of its own (calls plan C5).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Popout(popout::PopoutMsg),
     /// A call video frame is on the GPU, or couldn't be put there.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     VideoUploaded(
         String,
         Result<iced::advanced::image::Allocation, iced::advanced::image::Error>,
     ),
     /// Open or close a device menu or the voice settings popup.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     VoiceMenu(Option<desktop_call::VoiceMenu>),
     /// Write the QA control map (`None`: walk the window for it).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     QaLayout(Option<Vec<qa_layout::Found>>),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     ListCameras,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     CamerasListed(Result<Vec<desktop_call::CameraChoice>, &'static str>),
     /// The camera chosen on the Voice & Video page (call_settings.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     SelectCamera(desktop_call::CameraChoice),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     PeerVolume(uuid::Uuid, String, u8),
     /// A call participant's menu or row: local mute, Disable Video, LIVE.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Participant(uuid::Uuid, String, desktop_call::Peer),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     RefreshDevices,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     DevicesListed(Result<call_devices::Catalog, &'static str>),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     SelectDevice(call_devices::Port, call_devices::Choice),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     DecideRing(String, incoming::Answer),
     /// What became of a ring's desktop notification (calls plan U5).
     #[cfg(target_os = "linux")]
     RingNotice(String, notifications::CallAction, Option<String>),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     DismissCallNotice,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     RingExpired(String),
     Engine(engine::Event),
     Sdk(engine::account_ui::Action),
@@ -458,13 +458,13 @@ enum Msg {
     /// (shortcuts.rs, keybinds.rs).
     Shortcut(shortcuts::Input),
     /// The sounds' switches (sounds.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Sound(sounds::Event),
     /// Voice processing and input sensitivity (call_settings.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Voice(call_settings::Event),
     /// Redraw the input sensitivity meter.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     VoiceMeter,
     /// Right-click menus and what their entries do.
     ContextMenu(context_menu::Event),
@@ -574,9 +574,9 @@ enum Request {
     SpaceRule(notifications::spaces::Write),
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     Dnd(bool, u64),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     RingState(incoming::Offer),
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     DeclineSent,
     Upload(String, u64),
     MediaSend(String, u64),
@@ -685,23 +685,23 @@ struct App {
     focused: bool,
     #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
     alerts: notifications::Alerts,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     inbox: incoming::Inbox,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     call: Option<desktop_call::ActiveCall>,
     /// A voice channel to join once the call that's ending has ended.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     join_after: Option<String>,
     /// Mute, deafen and the chosen devices, in and between calls.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     local_audio: desktop_call::LocalAudio,
     /// The open device menu or voice settings popup.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     voice_popup: Option<desktop_call::VoiceMenu>,
     /// The call stage's full screen and filter (stage.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     stage: stage::StageView,
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     hotkeys: hotkeys::State,
     #[cfg(target_os = "linux")]
     drop_epoch: u64,
@@ -759,10 +759,10 @@ struct App {
     /// Ctrl+/'s list of shortcuts (shortcuts.rs).
     shortcuts: shortcuts::Shortcuts,
     /// Message and call sounds, and their switches (sounds.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     sounds: sounds::Sounds,
     /// The Voice & Video settings and the page's tests (call_settings.rs).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     voice: call_settings::Settings,
     /// The page User Settings shows (view/user_settings.rs).
     settings_page: view::user_settings::Page,
@@ -871,7 +871,7 @@ impl App {
         // Portal users await this too; starting it here keeps it off their path.
         #[cfg(target_os = "linux")]
         let task = Task::batch([Task::future(app_id::portal_ready()).discard(), task]);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         {
             app.sounds.settings = sounds::Settings::load();
             app.load_voice();
@@ -913,19 +913,19 @@ impl App {
             focused: false,
             #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
             alerts: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             call: None,
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             join_after: None,
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             local_audio: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             voice_popup: None,
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             stage: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             hotkeys: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             inbox: Default::default(),
             #[cfg(target_os = "linux")]
             drop_epoch: 0,
@@ -960,9 +960,9 @@ impl App {
             started_dm: None,
             switcher: None,
             shortcuts: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             sounds: Default::default(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             voice: Default::default(),
             settings_page: Default::default(),
             copy_note: None,
@@ -1101,13 +1101,13 @@ impl App {
     }
     /// Escape leaves the call stage's full screen (stage.rs).
     fn escape_stage(&mut self) -> Option<Task<Msg>> {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.stage.fullscreen.is_some() {
             return Some(self.leave_fullscreen());
         }
         None
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn minimize_call(&mut self) {
         if let Some(call) = &mut self.call {
             call.stage_open = false;
@@ -1148,7 +1148,7 @@ impl App {
         if same {
             return;
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         self.minimize_call();
         self.end_jump();
         self.close_viewer();
@@ -1258,11 +1258,11 @@ impl App {
         }
     }
     /// Status frames from a running desktop call (`desktop_call.rs`).
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     fn frame(&mut self, f: Value) {
         let data = &f["data"];
         match f["command"].as_str().unwrap_or("") {
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             "share_audio_status" => {
                 if let Some(c) = &mut self.call
                     && data["room"] == c.room
@@ -1278,7 +1278,7 @@ impl App {
                     }
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             "room_video" => {
                 let Some(input) = desktop_call::VideoInput::from_name(data["source"].as_str())
                 else {
@@ -1310,9 +1310,9 @@ impl App {
                 }
             }
             // A call's participants changed (desktop_call/roster.rs).
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             "voice_redraw" => self.roster_changed(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             "call_device_status" => {
                 if let Some(call) = &mut self.call
                     && data["room"] == call.room
@@ -1327,7 +1327,7 @@ impl App {
                     }
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             "desktop_call" => {
                 if let Some(call) = &mut self.call
                     && data["room"] == call.room
@@ -1352,10 +1352,10 @@ impl App {
     #[cfg(not(target_arch = "wasm32"))]
     fn step(&mut self, msg: Msg) -> Task<Msg> {
         let task = self.update(msg);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let task = self.fit_window(task);
         // Popped-out streams that ended close (popout.rs).
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let task = self.keep_popouts(task);
         Task::batch([task, self.sync_tray()])
     }
@@ -1497,7 +1497,7 @@ impl App {
             #[cfg(not(target_arch = "wasm32"))]
             Msg::WindowFocus(focused) => {
                 self.focused = focused;
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if !focused {
                     return self.talk_key(hotkeys::Source::Window, false);
                 }
@@ -1648,7 +1648,7 @@ impl App {
                 #[cfg(target_arch = "wasm32")]
                 let was_verified = self.verified;
                 let was_connected = self.connected;
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 let video =
                     matches!(&event, engine::Event::CallFrame(f) if f["command"] == "video_redraw");
                 self.engine_event(event);
@@ -1666,7 +1666,7 @@ impl App {
                     return focus;
                 }
                 // A call video tile has a new frame to upload (desktop_call.rs).
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if video {
                     return self.upload_video();
                 }
@@ -1675,7 +1675,7 @@ impl App {
             #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
             Msg::VoiceMessage(input) => return self.voice_message(input),
             Msg::Stopped(s) => {
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 {
                     self.call = None;
                     self.join_after = None;
@@ -1711,7 +1711,7 @@ impl App {
                 #[cfg(any(target_os = "linux", windows))]
                 let _ = self.voice_message(voice_message::Input::Cancel);
                 // Nor does full screen, whose window closes (stage.rs).
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 {
                     self.stage.fullscreen = None;
                 }
@@ -1721,7 +1721,7 @@ impl App {
             Msg::Close => return self.quit(),
             #[cfg(not(target_arch = "wasm32"))]
             Msg::CloseWindow(window) => {
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if self.popout_in(window).is_some() {
                     return self.popout(popout::PopoutMsg::Close(window));
                 }
@@ -1730,7 +1730,7 @@ impl App {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Msg::InWindow(window, msg) => {
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if self.popout_in(window).is_some() {
                     return self.popout_window_event(window, *msg);
                 }
@@ -1739,15 +1739,15 @@ impl App {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Msg::Tray(event) => return self.tray_event(event),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::DecideRing(id, answer) => self.decide_ring(&id, answer),
             #[cfg(target_os = "linux")]
             Msg::RingNotice(id, action, token) => {
                 return self.ring_notice_action(&id, action, token);
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::DismissCallNotice => self.inbox.handled = None,
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::RingExpired(id) => {
                 if self
                     .inbox
@@ -1758,7 +1758,7 @@ impl App {
                     self.clear_ring();
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::JoinGroupCall(room)
                 if self.call.is_none()
                     && self.inbox.ringing.is_none()
@@ -1773,7 +1773,7 @@ impl App {
             {
                 self.start_voice(room, desktop_call::Target::ActiveGroup);
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::DialDm(video)
                 if self.call.is_none()
                     && self.inbox.ringing.is_none()
@@ -1803,7 +1803,7 @@ impl App {
                     self.start_voice(self.selected.clone(), target);
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::JoinVoice
                 if self.call.is_none()
                     && self.verified
@@ -1817,7 +1817,7 @@ impl App {
             {
                 self.start_voice(self.selected.clone(), desktop_call::Target::Channel);
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::TextVoice { room, join_only }
                 if self.call.is_none()
                     && self.inbox.ringing.is_none()
@@ -1841,7 +1841,7 @@ impl App {
                 );
                 return task;
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::EndCall => {
                 self.join_after = None;
                 if let Some(call) = &mut self.call {
@@ -1849,9 +1849,9 @@ impl App {
                     call.label = "Ending call…".into();
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::ToggleMic => self.toggle_mute(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::SetShareSound(id, enabled) => {
                 if let Some(c) = &self.call
                     && c.id == id
@@ -1860,20 +1860,20 @@ impl App {
                     c.audio.send_modify(|m| m.share_silent = !enabled);
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::ToggleDeafen => self.toggle_deafen(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::RoomPtt(enabled) => {
                 self.set_push_to_talk(enabled);
                 return self.save_voice();
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::TalkKey(down) => return self.talk_key(hotkeys::Source::Window, down),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Hotkey(event) => return self.hotkey(event),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::TalkRelease(until) => self.talk_release(until),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::ReturnToCall(id) => {
                 if let Some(c) = &self.call
                     && c.id == id
@@ -1895,7 +1895,7 @@ impl App {
                     }
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::CallLayout(id, chat) => {
                 if let Some(c) = &mut self.call
                     && c.id == id
@@ -1908,11 +1908,11 @@ impl App {
                     }
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Stage(msg) => return self.stage(msg),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Popout(msg) => return self.popout(msg),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::HideCallPreview(id, hidden) => {
                 if let Some(c) = &mut self.call
                     && c.id == id
@@ -1920,11 +1920,11 @@ impl App {
                     c.preview_hidden = hidden;
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::VideoUploaded(sid, frame) => return self.video_uploaded(sid, frame),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::StageScroll(id, area, report) => self.stage_scrolled(id, area, report),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::FocusVideo(id, sid) => {
                 if let Some(call) = &self.call
                     && call.id == id
@@ -1932,9 +1932,9 @@ impl App {
                     call.previews.focus(sid);
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::GoLive(msg) => return self.go_live(msg),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::ToggleVideo(input) => {
                 if let Some(call) = &mut self.call
                     && !call.cancel.is_closed()
@@ -1962,27 +1962,27 @@ impl App {
                     };
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::PeerVolume(id, user, percent) => self.peer_volume(id, user, percent),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Participant(id, user, action) => return self.participant(id, user, action),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::ListCameras => return self.list_cameras(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::CamerasListed(list) => self.cameras_listed(list),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::SelectCamera(choice) => return self.select_camera(choice),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::VoiceMenu(menu) => return self.voice_menu(menu),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::RefreshDevices => return self.refresh_devices(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::DevicesListed(result) => self.devices_listed(result),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::SelectDevice(port, device) => return self.select_device(port, device),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::QaLayout(None) => return qa_layout::collect().map(|f| Msg::QaLayout(Some(f))),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::QaLayout(Some(found)) => qa_layout::write(&found),
             Msg::CheckCalls
                 if self.logged_in
@@ -2176,7 +2176,7 @@ impl App {
                 self.note_open();
             }
             Msg::Open(id) => {
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 self.minimize_call();
                 self.cancel_setup_if_idle();
                 self.close_mentions();
@@ -2186,13 +2186,13 @@ impl App {
             }
             Msg::OpenVoice(id) => {
                 let task = self.update(Msg::Open(id.clone()));
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 self.join_channel(id);
                 return task;
             }
             Msg::OpenMentions => {
                 self.show_rooms = false;
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 self.minimize_call();
                 self.cancel_setup_if_idle();
                 self.open_mentions();
@@ -2227,11 +2227,11 @@ impl App {
             Msg::Switcher(input) => return self.switcher(input),
             Msg::Escape if self.shortcuts.open => self.shortcuts.open = false,
             Msg::Shortcut(input) => return self.shortcut(input),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Sound(event) => return self.sound_event(event),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Voice(event) => return self.voice_event(event),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::VoiceMeter => {}
             Msg::NotePlace => return self.note_place(),
             Msg::PlaceNoted(room, hit) => self.place_noted(room, hit),
@@ -2293,13 +2293,13 @@ impl App {
                 return self.profile_action(engine::profile::Action::Close);
             }
             Msg::ContextMenu(e) => return self.context_menu_event(e),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Escape if self.voice.recording && self.key_binding_open() => {
                 return self.voice_event(call_settings::Event::RecordKey(false));
             }
             // The Keybinds page's binding dialog (shortcuts.rs).
             Msg::Escape if self.shortcut_recording().is_some() => self.shortcuts.recording = None,
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Msg::Escape if self.voice_popup.is_some() => self.voice_popup = None,
             Msg::FreeEscape => return self.free_escape(),
             Msg::Escape => {
@@ -2373,7 +2373,7 @@ impl App {
             }
             Msg::Moderate(c) => self.moderate(c),
             Msg::Account => {
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 {
                     self.minimize_call();
                     self.reset_voice_page();
@@ -2398,7 +2398,7 @@ impl App {
                 );
                 // The Emoji page reads your personal pack (server_settings.rs).
                 let top = Task::batch([top, self.schedule_settings_pictures()]);
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 {
                     self.voice_popup = None;
                     if page == view::user_settings::Page::Voice {
@@ -2744,7 +2744,7 @@ impl App {
             self.schedule_settings_pictures(),
             self.schedule_banners(),
         ]);
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let task = Task::batch([task, self.ring_tasks(), self.play_sounds()]);
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         let task = Task::batch([task, self.send_alerts()]);
@@ -2757,9 +2757,9 @@ impl App {
         self.persist_drafts();
         self.persist_places();
         self.closing = true;
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         self.clear_ring();
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if let Some(call) = &self.call {
             call.cancel.close();
             return Task::none();
@@ -2821,7 +2821,7 @@ impl App {
     /// a popped-out stream's (popout.rs).
     #[cfg(not(target_arch = "wasm32"))]
     fn window_view(&self, window: iced::window::Id) -> iced::Element<'_, Msg> {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         {
             if self.popout_in(window).is_some() {
                 return self.popout_view(window);
@@ -2834,7 +2834,7 @@ impl App {
             // Call video plays only for the tiles this view draws.
             self.watch_video(|| self.view())
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         {
             let _ = window;
             self.view()
@@ -2842,7 +2842,7 @@ impl App {
     }
     #[cfg(not(target_arch = "wasm32"))]
     fn window_title(&self, window: iced::window::Id) -> String {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if let Some(p) = self.popout_in(window) {
             return self.popout_title(p);
         }
@@ -3036,12 +3036,12 @@ fn main() -> iced::Result {
                 #[cfg(target_arch = "wasm32")]
                 iced::window::close_requests().map(|_| Msg::Close),
                 // A popout window the desktop closed itself.
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 app.popout_subscription(),
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 hotkeys::subscription(app.global_shortcuts()).map(Msg::Hotkey),
                 // The push-to-talk key while Untethered has focus.
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 hotkeys::window(
                     app.push_to_talk(),
                     hotkeys::window_key(app.voice.talk_key.as_deref()),
@@ -3069,13 +3069,13 @@ fn main() -> iced::Result {
                 },
                 // The Voice & Video page's meter, mic test, camera
                 // preview and key binding (call_settings.rs).
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 app.voice_subscription(),
                 // The voice recorder's timer, levels and Enter (voice_message.rs).
                 #[cfg(any(target_os = "linux", windows, target_arch = "wasm32"))]
                 app.recorder_subscription(),
                 // The QA control map, when a fixture asked for it.
-                #[cfg(target_os = "linux")]
+                #[cfg(calls)]
                 if qa_layout::enabled() {
                     iced::time::every(std::time::Duration::from_millis(300))
                         .map(|_| Msg::QaLayout(None))

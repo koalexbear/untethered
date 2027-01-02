@@ -1,5 +1,6 @@
-//! User Settings' sound switches (sounds.rs), on the Notifications page:
-//! one per sound, kept on this computer.
+//! User Settings' sound switches (sounds.rs), on the Notifications page, or
+//! Voice & Video on Windows, which has no notifications yet: one per sound,
+//! kept on this computer.
 use super::{El, Msg};
 use crate::palette::pal;
 use crate::{
@@ -14,8 +15,8 @@ impl App {
     pub(super) fn sound_settings(&self, setting: Setting) -> Vec<El<'static>> {
         let s = &self.sounds;
         let mut rows: Vec<El<'static>> = Switch::ALL
-            .into_iter()
-            .map(|switch| {
+            .iter()
+            .map(|&switch| {
                 let on = s.settings.on(switch);
                 let name = match switch {
                     Switch::Messages => "sound-messages",

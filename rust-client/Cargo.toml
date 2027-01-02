@@ -5,6 +5,11 @@ edition = "2024"
 default-run = "untethered-iced"
 license = "AGPL-3.0-or-later"
 
+[features]
+# Type-checks the Windows call code with MinGW, without Microsoft's SDK
+# (build.rs): cargo check --target x86_64-pc-windows-gnu --features windows-calls-check
+windows-calls-check = ["dep:livekit", "dep:reqwest", "dep:getrandom", "dep:tokio-stream", "dep:nnnoiseless"]
+
 [dependencies]
 base64 = "0.22"
 async-channel = "2"
@@ -95,16 +100,35 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-
 # SDK logs for the opt-in live tests (UNTETHERED_QA_LOG / UNTETHERED_QA_LOG_FILE).
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "std"] }
 
+# Calls on Windows: the same as Linux's, and only with Microsoft's toolchain
+# (build.rs). MinGW builds take them only to check the code.
+[target.'cfg(all(windows, target_env = "msvc"))'.dependencies]
+tokio-stream = { version = "0.1", features = ["sync"] }
+livekit = { version = "=0.12.0", features = ["rustls-tls-native-roots"] }
+getrandom = "0.3"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "json"] }
+nnnoiseless = { version = "0.5.2", default-features = false }
+[target.'cfg(all(windows, not(target_env = "msvc")))'.dependencies]
+tokio-stream = { version = "0.1", features = ["sync"], optional = true }
+livekit = { version = "=0.12.0", features = ["rustls-tls-native-roots"], optional = true }
+getrandom = { version = "0.3", optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "json"], optional = true }
+nnnoiseless = { version = "0.5.2", default-features = false, optional = true }
+
 [target.'cfg(windows)'.dependencies]
 opus-pure = "0.2.4"
 windows-native-keyring-store = "1"
 # The notification-area icon (tray/windows.rs), its thread's message loop and
-# the Run key for starting at sign-in (tray/autostart.rs).
+# the Run key for starting at sign-in (tray/autostart.rs), and the call
+# shortcuts' keys (hotkeys/windows.rs).
 tray-icon = { version = "0.25", default-features = false }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 # Video and audio playback (player/media_foundation.rs): Media Foundation
-# decodes, WASAPI plays the sound. The version wgpu already builds.
-windows = { version = "0.58", features = ["ApplicationModel", "Storage", "Win32_Foundation", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem"] }
+# decodes, WASAPI plays the sound. Calls use both for their devices
+# (desktop_call/audio/wasapi.rs, desktop_call/room_video/windows.rs). The
+# version wgpu already builds; `windows-core` is for its `implement` macro.
+windows-core = "0.58"
+windows = { version = "0.58", features = ["implement", "ApplicationModel", "Storage", "Win32_Foundation", "Win32_Media", "Win32_Media_Audio", "Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
 
 [patch.crates-io]
 smithay-clipboard = { path = "vendor/smithay-clipboard" }

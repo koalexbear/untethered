@@ -216,7 +216,7 @@ impl App {
 
     pub(crate) fn chat_uncovered(&self) -> bool {
         // The incoming call card may lie over the newest messages.
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.inbox.ringing.is_some() {
             return false;
         }
@@ -227,7 +227,7 @@ impl App {
     /// still click and type around an incoming call's card, and in a thread
     /// beside the search results.
     pub(crate) fn chat_reachable(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if self.stage_shown() && !self.call.as_ref().is_some_and(|c| c.chat_docked) {
             return false;
         }

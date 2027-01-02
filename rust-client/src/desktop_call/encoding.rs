@@ -141,6 +141,7 @@ impl Allow {
 /// reconfigures on every SPS of a new size; switching a simulcast camera's
 /// layers that way crashed a receiving client with heap corruption
 /// (`malloc(): invalid size`). `UNTETHERED_NVDEC=1` keeps it, for testing.
+#[cfg(target_os = "linux")]
 pub fn before_threads() {
     if std::env::var_os("LK_DISABLE_NVDEC").is_none()
         && std::env::var_os("UNTETHERED_NVDEC").is_none()

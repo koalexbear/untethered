@@ -164,14 +164,14 @@ pub fn name(key: &iced::keyboard::Key, physical: iced::keyboard::key::Physical) 
 
 /// An ordinary key with the modifiers held, as a trigger: "CTRL+SHIFT+t".
 /// Push to talk's recorder (call_settings.rs) writes its key with it.
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 pub fn combine(name: &str, modifiers: iced::keyboard::Modifiers) -> String {
     Combo::new(name, modifiers).trigger()
 }
 
 /// How the call controls name a trigger, part by part: "Right Ctrl",
 /// "Ctrl+Shift+M".
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 pub fn label(trigger: &str) -> String {
     trigger
         .split('+')
@@ -533,7 +533,7 @@ impl Action {
 
     /// This build has it: calls exist on Linux only.
     pub fn available(self) -> bool {
-        self.group() != Group::Calls || cfg!(target_os = "linux")
+        self.group() != Group::Calls || cfg!(calls)
     }
 
     fn from_id(id: &str) -> Option<Self> {
@@ -636,7 +636,7 @@ impl Keybinds {
     }
 
     /// What already has `combo`, for push to talk's own recorder.
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     pub fn talk_holder(&self, combo: &Combo) -> Option<Holder> {
         fixed_holder(combo).or_else(|| self.action(combo, None).map(Holder::Action))
     }
@@ -775,7 +775,7 @@ mod tests {
         assert!(Combo::parse("CTRL+").is_none());
         assert!(Combo::parse("").is_none());
         // combine() and label() keep push to talk's format.
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         {
             assert_eq!(
                 combine("t", Modifiers::CTRL | Modifiers::SHIFT),
@@ -885,7 +885,7 @@ mod tests {
             keys.action(&combo("CTRL+SHIFT+u"), None),
             Some(Action::Upload)
         );
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         assert_eq!(
             keys.action(&combo("CTRL+SHIFT+m"), None),
             Some(Action::ToggleMute)

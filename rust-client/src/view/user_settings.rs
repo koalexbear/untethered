@@ -17,9 +17,9 @@ use iced::{
 pub(crate) enum Page {
     #[default]
     Account,
-    /// Voice & Video: devices, input mode, processing, camera. Calls exist
-    /// only on Linux so far.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    /// Voice & Video: devices, input mode, processing, camera. Only
+    /// where calls are built (`cfg(calls)`).
+    #[cfg_attr(not(calls), allow(dead_code))]
     Voice,
     /// Read receipts, typing, link previews, background indexing, blocked
     /// people.
@@ -44,12 +44,12 @@ pub(crate) enum Page {
 /// changes.
 pub(crate) const SCROLL: &str = "user-settings-page";
 
-/// `content` as a control of the QA control map (calls only exist on Linux).
-#[cfg(target_os = "linux")]
+/// `content` as a control of the QA control map (in builds with calls).
+#[cfg(calls)]
 fn tagged<'a>(name: &'static str, state: &'static str, content: impl Into<El<'a>>) -> El<'a> {
     crate::qa_layout::tag(name, state, "", content)
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(calls))]
 fn tagged<'a>(_: &'static str, _: &'static str, content: impl Into<El<'a>>) -> El<'a> {
     content.into()
 }
@@ -99,7 +99,7 @@ impl App {
             heading("APP SETTINGS", 18.),
             item("settings-appearance", "Appearance", Page::Appearance),
         ];
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let nav = nav.push(item("settings-voice", "Voice & Video", Page::Voice));
         #[cfg(any(target_os = "linux", target_arch = "wasm32"))]
         let nav = nav.push(item(
@@ -225,9 +225,9 @@ impl App {
         .style(|_| surface(pal().bg_primary, 0.));
         // The dialog's slot is always there, so the page keeps its widgets'
         // state as the dialog comes and goes.
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         let dialog = self.key_dialog();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(calls))]
         let dialog: El<'_> = iced::widget::Space::new().into();
         // The Keybinds page's own (view/shortcuts.rs), the same way.
         let keybind = self.keybind_dialog();
@@ -235,7 +235,7 @@ impl App {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 mod voice {
     use super::super::{
         BOLD, El, Icon, Msg, icon, label, popover, primary, surface, voice_settings,
@@ -849,20 +849,35 @@ mod voice {
             if let Some(why) = self.voice.note {
                 voice_rows = voice_rows.push(note(why));
             }
-            page.push(part(Some(group(
-                "VOICE SETTINGS",
-                container(voice_rows)
-                    .padding(16)
-                    .width(Fill)
-                    .style(|_| surface(pal().bg_secondary, 8.)),
-            ))))
-            .push(part(Some(group(
-                "VIDEO SETTINGS",
-                container(self.camera_settings())
-                    .padding(16)
-                    .width(Fill)
-                    .style(|_| surface(pal().bg_secondary, 8.)),
-            ))))
+            let page = page
+                .push(part(Some(group(
+                    "VOICE SETTINGS",
+                    container(voice_rows)
+                        .padding(16)
+                        .width(Fill)
+                        .style(|_| surface(pal().bg_secondary, 8.)),
+                ))))
+                .push(part(Some(group(
+                    "VIDEO SETTINGS",
+                    container(self.camera_settings())
+                        .padding(16)
+                        .width(Fill)
+                        .style(|_| surface(pal().bg_secondary, 8.)),
+                ))));
+            #[cfg(windows)]
+            let page = page.push(part(Some(group(
+                "SOUNDS",
+                container(
+                    Column::with_children(
+                        self.sound_settings(&crate::view::settings_pages::setting),
+                    )
+                    .spacing(20),
+                )
+                .padding(16)
+                .width(Fill)
+                .style(|_| surface(pal().bg_secondary, 8.)),
+            ))));
+            page
         }
     }
 }

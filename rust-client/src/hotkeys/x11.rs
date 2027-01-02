@@ -5,7 +5,8 @@
 //! grab would take the key from the focused application and, while held,
 //! divert the rest of the keyboard to us too, so a game would stop seeing its
 //! movement keys while you talk. Listening takes nothing away.
-use super::{DEAFEN, Event, MUTE, NAMED, Shortcut, TALK, label};
+use super::{DEAFEN, Event, MUTE, Shortcut, TALK, label};
+use crate::keybinds::NAMED;
 use async_channel::Sender;
 use std::collections::HashSet;
 use std::sync::{
@@ -27,7 +28,10 @@ const ALL_MASTER_DEVICES: xinput::DeviceId = 1;
 
 pub(super) async fn run(shortcuts: &[Shortcut], out: &mut Out) -> Result<(), String> {
     use iced::futures::SinkExt;
-    let bindings: Vec<_> = shortcuts.iter().map(|s| (s.id, s.x11.clone())).collect();
+    let bindings: Vec<_> = shortcuts
+        .iter()
+        .map(|s| (s.id, s.trigger.clone()))
+        .collect();
     let (conn, screen) = x11rb::connect(None).map_err(|e| e.to_string())?;
     let conn = Arc::new(conn);
     let root = conn.setup().roots[screen].root;

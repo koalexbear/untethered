@@ -170,7 +170,7 @@ pub fn alert(alert: &Alert) {
 }
 
 /// Log a sound the App plays (sounds.rs): `{"kind":"sound","sound":name}`.
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 pub fn sound(name: &str) {
     if let Some(path) = sink() {
         append(&path, json!({"kind": "sound", "sound": name}));
@@ -181,7 +181,7 @@ pub fn sound(name: &str) {
 /// plan C1, `desktop_call/connection.rs`): `{"kind":"video_encoder",
 /// "source":"screen"|"camera","codec":"H.264","implementation":"NVIDIA
 /// H264 Encoder","hardware":true}`.
-#[cfg(target_os = "linux")]
+#[cfg(calls)]
 pub fn video_encoder(source: &str, codec: &str, implementation: &str, hardware: bool) {
     if let Some(path) = sink() {
         append(

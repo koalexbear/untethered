@@ -3,7 +3,7 @@
 use async_channel::{Receiver, Sender};
 
 pub enum Command {
-    #[cfg(target_os = "linux")]
+    #[cfg(calls)]
     Voice {
         room: String,
         target: crate::desktop_call::Target,

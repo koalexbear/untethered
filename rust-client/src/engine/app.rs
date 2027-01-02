@@ -495,11 +495,11 @@ impl App {
                     }
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Event::CallFrame(frame) => self.frame(frame),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Event::CallActivity { room, event } => self.call_activity(&room, &event),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             Event::CallState { id, result } => {
                 if let Some(Request::RingState(offer)) = self.pending.remove(&id) {
                     let state = result.map_or(Value::Null, Value::Array);
@@ -752,9 +752,9 @@ impl App {
                 self.status = "Could not save space alerts. Try again.".into()
             }
             (Request::Setup(step), Err(_)) => self.setup_error(step),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             (Request::DeclineSent, Ok(())) => self.status = "Call declined.".into(),
-            #[cfg(target_os = "linux")]
+            #[cfg(calls)]
             (Request::DeclineSent, Err(_)) => {
                 self.status = "Could not notify the caller that you declined.".into()
             }

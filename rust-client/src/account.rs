@@ -26,7 +26,7 @@ impl App {
         self.connected = true;
         self.logged_in = state.logged_in;
         self.verified = state.verified;
-        #[cfg(target_os = "linux")]
+        #[cfg(calls)]
         if !self.verified {
             self.clear_ring();
         }
