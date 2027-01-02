@@ -133,7 +133,7 @@ Tint Hint is a colour guessing game for 2 to 10 people in a call. In the call vi
 
 Then the next player gives the clues, until everyone has had their turns. You can join or leave at any time. If someone is taking too long, **Don't wait** or **Skip this round** goes on without them. The close button only hides the board: the die brings it back.
 
-Everyone who plays needs Yapwing on a computer. It has been played on Linux; the Windows client has it too, but nobody has tried it there. People on other clients stay in the call but don't see the game. It uses the call's own encrypted connection and no other server. The secret colour stays on the clue giver's computer until it is shown.
+Everyone who plays needs Yapwing on a computer. It has been played between Linux and Chromium; the Windows client has it too, but nobody has tried it there. People on other clients stay in the call but don't see the game. It uses the call's own encrypted connection and no other server. The secret colour stays on the clue giver's computer until it is shown.
 
 ## Devices and call quality
 
@@ -287,8 +287,8 @@ own mixes and video.
 ## Calls on Windows
 
 **New and untried.** The Windows client has the same calls as Linux, built on the
-same code, but nobody has made a call with it yet, on a real Windows computer or
-otherwise. The parts below were written for Windows:
+same code, and it builds with Microsoft's tools. But nobody has made a call with it
+yet, on a real Windows computer or otherwise. The parts below were written for Windows:
 
 - **Microphone and speakers** go through WASAPI, Windows' own sound system. Playing
   a tone and recording it back worked under Wine, which runs Windows programs on
@@ -312,10 +312,8 @@ Only builds made with Microsoft's toolchain have calls, such as
 
 ## Calls in the browser
 
-**Not working yet.** The browser client has the same call screens and the same call
-code as Linux, and the browser handles the sound and video. What's missing is LiveKit's
-own library for browsers, which Yapwing doesn't include yet, so a call can't connect and
-none has been made. The rest of this section says how calls will differ here.
+**New.** The browser client has the same call screens and the same call code as Linux,
+with LiveKit's own library for browsers underneath. @@TESTED@@
 
 Calls need a secure (`https`) address, or `localhost`, and a browser that can encrypt
 call media: a current Chrome, Edge, Firefox or Safari. Your browser asks before the

@@ -181,7 +181,7 @@ def main():
     args.add_argument("--call-turn",action="store_true",help="Block direct ICE from both clients and verify selected TURN routes and encrypted audio")
     args.add_argument("--voice-room",action="store_true",help="Join a silent encrypted voice room with three native Linux clients and measure every audio path")
     args.add_argument("--voice-roster",nargs="?",const=4.0,type=float,metavar="MINUTES",help="Switch a Linux client's room list between servers for MINUTES (4 by default) while two others sit in a space's voice channel; their rows under it must never vanish and come back, and a leave must still show promptly")
-    args.add_argument("--web-calls",choices=("room","dm","group","stage","element"),help="Calls of the browser client in Chromium (qa_web_calls.py): with the native Linux client in a voice channel, a DM or a group DM; drawing, full screen and the colour game on the call's stage; or with Element Web in a DM")
+    args.add_argument("--web-calls",choices=("room","dm","group","stage","reconnect","element"),help="Calls of the browser client in Chromium (qa_web_calls.py): with the native Linux client in a voice channel, a DM or a group DM; drawing, full screen and the colour game on the call's stage, or its network cut; or with Element Web in a DM")
     args.add_argument("--colour-game",nargs="?",const=3,type=int,choices=(2,3),help="Play the colour game in a call of three native Linux clients, or of two in an ordinary DM")
     args.add_argument("--group-dm",nargs="?",const="native",choices=("native","element"),help="Call an encrypted three-person group DM from a native Linux client: both others ring, one declines, the other answers, and the decliner joins later from the header (element: Element Web rings, answers and hangs up)")
     args.add_argument("--text-room-voice",action="store_true",help="Join Element's voice chat in an ordinary encrypted text channel, then start one quietly from the native channel menu")
@@ -326,6 +326,8 @@ federation_domain_whitelist: []
                 with call_services(tmp,server_name,rtc_service,service) as secret:
                     if args.web_calls=="element":
                         qa_web_calls.element(tmp,hs,server_name,ROOT,seed,http,secret,rtc_service,service,element_service)
+                    elif args.web_calls=="reconnect":
+                        qa_web_calls.reconnect(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret,rtc_service)
                     else:
                         test=dict(room=qa_web_calls.voice_room,dm=qa_web_calls.dm,group=qa_web_calls.group,stage=qa_web_calls.stage)[args.web_calls]
                         test(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret)

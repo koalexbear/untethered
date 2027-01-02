@@ -22,6 +22,8 @@ extern "C" {
     pub fn encrypted(this: &Link) -> bool;
     #[wasm_bindgen(method)]
     pub fn encrypts_data(this: &Link) -> bool;
+    #[wasm_bindgen(method)]
+    pub fn hush(this: &Link);
     #[wasm_bindgen(method, catch)]
     pub async fn close(this: &Link) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(method, catch)]

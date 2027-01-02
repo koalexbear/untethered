@@ -115,6 +115,7 @@ pub struct Room {
 impl Drop for Room {
     fn drop(&mut self) {
         let link = self.link.clone();
+        link.hush();
         wasm_bindgen_futures::spawn_local(async move {
             let _ = link.close().await;
         });

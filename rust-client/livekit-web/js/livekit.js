@@ -69,6 +69,7 @@ const left = new WeakMap();
 // One connection to an SFU. `tell(what, a, b, c)` gets what happens in it.
 class Link {
     constructor(lk, keys, dynacast, tell) {
+        this.tell = tell;
         this.lk = lk;
         this.keys = keys;
         this.worker = new Worker(new URL("livekit-client-e2ee-worker.js", document.baseURI), {type: "module"});
@@ -82,20 +83,20 @@ class Link {
         });
         this.sent = new WeakMap();
         const on = (name, run) => this.room.on(name, run);
-        for (const name of CHANGES) on(name, () => tell("changed"));
-        on("trackSubscribed", (track, publication, participant) => tell("subscribed", publication, participant));
-        on("participantConnected", p => tell("joined", p));
-        on("participantDisconnected", (p, reason) => { left.set(p, reason); tell("left", p); });
-        on("dataReceived", (payload, participant, _kind, topic) => tell("data", payload, participant, topic));
-        on("reconnecting", () => tell("reconnecting"));
-        on("reconnected", () => tell("reconnected"));
-        on("disconnected", () => { this.end(); tell("disconnected"); });
+        for (const name of CHANGES) on(name, () => this.tell("changed"));
+        on("trackSubscribed", (track, publication, participant) => this.tell("subscribed", publication, participant));
+        on("participantConnected", p => this.tell("joined", p));
+        on("participantDisconnected", (p, reason) => { left.set(p, reason); this.tell("left", p); });
+        on("dataReceived", (payload, participant, _kind, topic) => this.tell("data", payload, participant, topic));
+        on("reconnecting", () => this.tell("reconnecting"));
+        on("reconnected", () => this.tell("reconnected"));
+        on("disconnected", () => { this.end(); this.tell("disconnected"); });
         // A full reconnect publishes our tracks again under new IDs.
         on("localTrackPublished", publication => {
             if (!publication.track) return;
             const before = this.sent.get(publication.track);
             this.sent.set(publication.track, publication.trackSid);
-            if (before && before !== publication.trackSid) tell("republished", publication, before);
+            if (before && before !== publication.trackSid) this.tell("republished", publication, before);
         });
     }
     // Free the worker, which the library leaves running.
@@ -105,6 +106,8 @@ class Link {
         this.worker.terminate();
         this.worker = null;
     }
+    // Rust stops listening: what it was told through is gone.
+    hush() { this.tell = () => {}; }
     async close() {
         try { await this.room.disconnect(true); } finally { this.end(); }
     }
@@ -147,16 +150,21 @@ export async function connect(url, token, keys, autoSubscribe, dynacast, pending
     pending.link = link;
     try {
         await link.room.setE2EEEnabled(true);
-        await link.room.connect(url, token, {autoSubscribe});
+        // As LiveKit's Rust library waits. The 15 s this one would wait for a
+        // server that doesn't answer keep a call silent long after its
+        // network is back.
+        await link.room.connect(url, token, {autoSubscribe, websocketTimeout: 5000});
         if (pending.cancelled) throw new Error("cancelled");
         return link;
     } catch (error) {
+        link.hush();
         await link.close().catch(() => {});
         throw error;
     }
 }
 export function give_up(pending) {
     pending.cancelled = true;
+    pending.link?.hush();
     pending.link?.close().catch(() => {});
 }
 
