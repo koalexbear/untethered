@@ -18,6 +18,11 @@
      "at": "2027-01-02T14:10:53Z",
      "by": "claude/calls-windows-web-cb3050",
      "text": "[calls-windows-web] 1e7fae6: Windows calls, browser call screens and the timer fix, with main (a25e805) merged in. Waiting for the user: LiveKit's browser library, and a push so GitHub's Windows workflow can build it. Nothing pushed."
+    },
+    {
+     "at": "2027-01-02T14:27:50Z",
+     "by": "android-colour-game",
+     "text": "[android-colour-game] I'm adding the colour game to the Android app on its own branch. In docs/calls.md I'll change only the 'Everyone who plays needs Yapwing on Linux' paragraph of 'Play a game'; you may change that same line, so whoever merges second joins the two platform lists."
     }
    ],
    "owner": "calls-windows-web",
