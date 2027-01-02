@@ -97,6 +97,20 @@
    "title": "Calls in the Windows and browser clients",
    "updated": "2027-01-02T14:38:41Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
+  },
+  "release-dev25": {
+   "branch": "release-dev25",
+   "claimed": "2027-01-02T15:11:57Z",
+   "notes": [],
+   "owner": "release-dev25",
+   "paths": [
+    "android/build.gradle.kts",
+    "fastlane/metadata/android/en-US/changelogs"
+   ],
+   "status": "working",
+   "title": "Android release 0.1-dev.25 in the F-Droid repository",
+   "updated": "2027-01-02T15:11:57Z",
+   "worktree": "../untethered-android-game"
   }
  },
  "done": [
