@@ -42,8 +42,8 @@ android {
         manifestPlaceholders["label"] = "@string/app_name"
         minSdk = 28
         targetSdk = 35
-        versionCode = 24
-        versionName = "0.1-dev.24"
+        versionCode = 25
+        versionName = "0.1-dev.25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (!splitApks) ndk { abiFilters += abis }
     }
