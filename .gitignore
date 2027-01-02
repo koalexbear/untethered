@@ -10,3 +10,4 @@
 /rust-client/target/
 /experiments/rtc-audio/target/
 /rust-client/web/dist/
+/rust-client/web/qa-web-failure.png

@@ -31,9 +31,10 @@ def open_sign_in(page):
     page.mouse.click(*point, delay=100)
 
 
-def login_client(page,web,fixture,*,navigate=True):
+def login_client(page,web,fixture,*,navigate=True,room="media-proof"):
     """Sign in on the matrix-sdk engine's sign-in card and verify with the
-    recovery key. With navigate=False the page already shows the preview."""
+    recovery key. With navigate=False the page already shows the preview.
+    `room` opens by itself, as the account's only or first room."""
     if navigate:page.goto(web,wait_until="commit")
     open_sign_in(page)
     for caption,key in [("HOMESERVER","server"),("USERNAME","username"),("PASSWORD","password")]:
@@ -41,7 +42,7 @@ def login_client(page,web,fixture,*,navigate=True):
     page.keyboard.press("Enter")
     secret=page.get_by_label("Recovery key or passphrase")
     secret.fill(fixture["key"],timeout=90000);secret.press("Enter")
-    page.wait_for_function("document.title.includes('media-proof')",timeout=90000)
+    page.wait_for_function("room => document.title.includes(room)",arg=room,timeout=90000)
 
 
 def check_browser_sso(dist, homeserver, user_id):

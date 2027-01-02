@@ -64,6 +64,8 @@ const CHANGES = ["participantActive", "trackPublished", "trackUnpublished", "tra
     "trackMuted", "trackUnmuted", "activeSpeakersChanged", "trackSubscriptionFailed",
     "trackSubscriptionStatusChanged", "participantEncryptionStatusChanged", "trackStreamStateChanged"];
 
+const left = new WeakMap();
+
 // One connection to an SFU. `tell(what, a, b, c)` gets what happens in it.
 class Link {
     constructor(lk, keys, dynacast, tell) {
@@ -83,7 +85,7 @@ class Link {
         for (const name of CHANGES) on(name, () => tell("changed"));
         on("trackSubscribed", (track, publication, participant) => tell("subscribed", publication, participant));
         on("participantConnected", p => tell("joined", p));
-        on("participantDisconnected", p => tell("left", p));
+        on("participantDisconnected", (p, reason) => { left.set(p, reason); tell("left", p); });
         on("dataReceived", (payload, participant, _kind, topic) => tell("data", payload, participant, topic));
         on("reconnecting", () => tell("reconnecting"));
         on("reconnected", () => tell("reconnected"));
@@ -107,7 +109,7 @@ class Link {
         try { await this.room.disconnect(true); } finally { this.end(); }
     }
     encrypted() { return this.room.isE2EEEnabled === true; }
-    encrypts_data() { return this.room.e2eeManager?.isDataChannelEncryptionEnabled === true; }
+    encrypts_data() { return this.room.engine?.e2eeManager?.isDataChannelEncryptionEnabled === true; }
     async publish(media, kind, muted, options) {
         const Track = kind === "audio" ? this.lk.LocalAudioTrack : this.lk.LocalVideoTrack;
         const track = new Track(media, undefined, true);
@@ -161,7 +163,7 @@ export function give_up(pending) {
 export function publications(participant) { return [...participant.trackPublications.values()]; }
 export function others(link) { return [...link.room.remoteParticipants.values()]; }
 // Why a participant left, as LiveKit's protocol numbers it.
-export function why_left(participant) { return participant.participantInfo?.disconnectReason ?? 0; }
+export function why_left(participant) { return left.get(participant) ?? 0; }
 export function mute(publication, muted) {
     const done = muted ? publication.mute() : publication.unmute();
     done?.catch(() => {});

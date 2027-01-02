@@ -17,6 +17,7 @@
 //! (`encoderImplementation`) and whether it's a GPU's
 //! (`powerEfficientEncoder`). Debug builds log each change to the QA event
 //! log.
+use super::time;
 use livekit::{
     Room,
     prelude::{LocalTrack, TrackSource},
@@ -27,7 +28,7 @@ use std::{
     collections::{HashMap, VecDeque},
     time::Duration,
 };
-use tokio::{sync::watch, time};
+use tokio::sync::watch;
 
 /// How often a call reads its stats.
 pub const PERIOD: Duration = Duration::from_secs(2);

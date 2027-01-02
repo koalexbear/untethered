@@ -10,14 +10,13 @@
 //! others, and you can join it later from the DM's header.
 use crate::{
     App, Msg, Request,
-    desktop_call::{active_member, check_dm, check_group_dm, now},
+    desktop_call::{active_member, check_dm, check_group_dm, now, time},
     rooms::items,
 };
 use async_channel::{Receiver, Sender};
 use iced::Task;
 use serde_json::Value;
 use std::{collections::BTreeMap, time::Duration};
-use tokio::time;
 use untethered_iced::rtc_membership::EVENT_TYPE;
 
 const RING: &str = "org.matrix.msc4075.rtc.notification";

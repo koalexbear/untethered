@@ -26,20 +26,25 @@ import subprocess
 import tempfile
 import threading
 import time
+from urllib.parse import quote
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from qa_matrix_sdk_web import Quiet, VIEWPORT, wait_for
+from qa_matrix_sdk_web import Quiet, VIEWPORT, wait_for, words
 from qa_media_previews import homeserver, interop
 from qa_web_login import login_client
 
+# Each client's microphone in a call (qa_voice_room.py's).
+TONES = (410, 670, 1030)
 DIST = Path(__file__).resolve().parents[1] / "rust-client/web/dist"
 # Before the client starts: ask for its control map, and watch what it opens
 # and what reaches the speakers.
 WATCH = """
+Error.stackTraceLimit = 40;
 window.untetheredQaLayout = "{}";
 window.opened = [];
+const taps = new Set();
 for (const name of ["getUserMedia", "getDisplayMedia"]) {
     const open = navigator.mediaDevices?.[name]?.bind(navigator.mediaDevices);
     if (open) navigator.mediaDevices[name] = async constraints => {
@@ -56,20 +61,32 @@ AudioNode.prototype.connect = function (to, ...rest) {
     if (to instanceof AudioDestinationNode) {
         to.context.tap ??= new AnalyserNode(to.context, {fftSize: 8192});
         connect.call(this, to.context.tap);
-        window.heard = to.context.tap;
+        taps.add(to.context.tap);
     }
     return connect.call(this, to, ...rest);
 };
-// The loudest pitch reaching the speakers and its level in dB.
-window.hear = () => {
-    // A closed graph keeps its last sound.
-    if (window.heard?.context.state !== "running") return [0, -200];
-    const bins = new Float32Array(heard.frequencyBinCount);
-    heard.getFloatFrequencyData(bins);
+// What the page's audio graphs play together (the client's own sounds have
+// one of their own): the level in dB at each frequency. A closed graph keeps
+// its last sound.
+const playing = use => [...taps].filter(t => t.context.state === "running").map(tap => {
+    const bins = new Float32Array(tap.frequencyBinCount);
+    tap.getFloatFrequencyData(bins);
+    return use(bins, tap.context.sampleRate / tap.fftSize);
+});
+// The level of each of these pitches.
+window.pitches = all => {
+    const levels = playing((bins, step) => all.map(hz => {
+        const at = Math.round(hz / step);
+        return Math.max(...bins.slice(at - 2, at + 3));
+    }));
+    return all.map((_, i) => Math.max(-200, ...levels.map(l => l[i])));
+};
+// The loudest pitch and its level.
+window.hear = () => playing((bins, step) => {
     let best = 0;
     bins.forEach((v, i) => { if (v > bins[best]) best = i; });
-    return [best * heard.context.sampleRate / heard.fftSize, Math.max(bins[best], -200)];
-};
+    return [best * step, Math.max(bins[best], -200)];
+}).reduce((a, b) => b[1] > a[1] ? b : a, [0, -200]);
 """
 
 
@@ -79,13 +96,13 @@ class Client:
         self.context = browser.new_context(viewport=VIEWPORT, **context)
         self.page = self.context.new_page()
         self.errors = []
-        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.on("pageerror", lambda e: self.errors.append(f"{e}\n{e.stack or ''}"[:9000]))
         self.page.on("console", lambda m: m.type == "error" and self.errors.append(m.text))
         self.page.add_init_script(WATCH)
         self.url = url
 
-    def sign_in(self, fixture):
-        login_client(self.page, self.url, fixture)
+    def sign_in(self, fixture, room="media-proof"):
+        login_client(self.page, self.url, fixture, room=room)
 
     def controls(self):
         text = self.page.evaluate("window.untetheredQaLayout")
@@ -118,6 +135,11 @@ class Client:
                 c = self.get(name) or c
         self.page.mouse.click(c["x"] + c["w"] / 2, c["y"] + c["h"] / 2)
 
+    def press(self, word, where=lambda x, y: True):
+        """Click a button the control map hasn't, by its text."""
+        self.page.mouse.click(*wait_for(f"“{word}”", lambda: next(
+            ((x, y) for w, x, y in words(self.page) if w == word and where(x, y)), None), 20))
+
     def shot(self, name):
         picture = Image.open(io.BytesIO(self.page.screenshot())).convert("RGB")
         if folder := os.getenv("QA_EVIDENCE"):
@@ -128,6 +150,11 @@ class Client:
         return self.page.evaluate(
             "k => opened.filter(t => t.kind === k && t.readyState === 'live').length", kind)
 
+    def hears_only(self, *expected):
+        """Whether the speakers get these of the call's tones and no others."""
+        levels = self.page.evaluate("pitches", list(TONES))
+        return all(level > -60 if hz in expected else level < -75 for hz, level in zip(TONES, levels))
+
     def hears(self, pitch=440):
         """Whether that tone is the loudest thing going to the speakers."""
         hz, level = self.page.evaluate("hear()")
@@ -135,23 +162,127 @@ class Client:
 
 
 @contextlib.contextmanager
-def chromium(tmp):
-    tone = tmp / "mic.wav"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
-                    "-af", "volume=4", "-t", "10", str(tone)], check=True)
+def chromium(tmp, tones=(440,), flags=()):
+    """A Chromium for each tone, which is its microphone, and the client's address."""
     with contextlib.ExitStack() as stack:
         server = stack.enter_context(
             ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=DIST)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         stack.callback(server.shutdown)
         pw = stack.enter_context(sync_playwright())
-        browser = pw.chromium.launch(
-            executable_path=os.getenv("CHROMIUM") or shutil.which("chromium"),
-            args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
-                  f"--use-file-for-fake-audio-capture={tone}", "--mute-audio",
-                  "--autoplay-policy=no-user-gesture-required"])
-        stack.callback(browser.close)
-        yield browser, f"http://127.0.0.1:{server.server_port}/"
+        browsers = []
+        for hz in tones:
+            tone = tmp / f"mic-{hz}.wav"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+                            f"sine=frequency={hz}:sample_rate=48000", "-af", "volume=4", "-t", "10", str(tone)],
+                           check=True)
+            browsers.append(pw.chromium.launch(
+                executable_path=os.getenv("CHROMIUM") or shutil.which("chromium"),
+                args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+                      f"--use-file-for-fake-audio-capture={tone}", "--mute-audio",
+                      "--autoplay-policy=no-user-gesture-required", *flags]))
+            stack.callback(browsers[-1].close)
+        yield browsers, f"http://127.0.0.1:{server.server_port}/"
+
+
+def voice_room(tmp, hs, name, root, backend, seed, http, secret):
+    """Alice's Linux client and two browsers, Bruno's and Clara's, in an
+    encrypted voice channel: everyone must hear the other two."""
+    from qa_desktop_dm import sfu_participants
+    from qa_native_paste import child, isolated_env, start_display
+    from qa_voice_room import MEMBER, Desktop
+
+    names = ("Alice", "Bruno", "Clara")
+    dirs = [tmp / n.lower() for n in names]
+    for d in dirs:
+        d.mkdir()
+    accounts = [seed(d, hs, room=False) for d in dirs]
+    users = [f"@{f['username']}:{name}" for f, _ in accounts]
+    for user, (_, auth), label in zip(users, accounts, names):
+        http("PUT", f"{hs}/_matrix/client/v3/profile/{quote(user, safe='')}/displayname", headers=auth,
+             json={"displayname": label})
+    auth = accounts[0][1]
+    room = http("POST", hs + "/_matrix/client/v3/createRoom", headers=auth, json={
+        "name": "Atrium", "preset": "private_chat", "invite": users[1:],
+        "creation_content": {"type": "org.matrix.msc3417.call"},
+        "power_level_content_override": {"events": {MEMBER: 0, "org.matrix.msc4143.rtc.slot": 0}},
+        "initial_state": [{"type": "m.room.encryption", "state_key": "",
+                           "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]}).json()["room_id"]
+    api = f"{hs}/_matrix/client/v3/rooms/{quote(room, safe='')}"
+    for _, hdr in accounts[1:]:
+        http("POST", api + "/join", headers=hdr, json={})
+
+    def members():
+        return sorted(e["sender"] for e in http("GET", api + "/state", headers=auth).json()
+                      if e["type"] == MEMBER and e["content"].get("application") == "m.call")
+
+    def tracks():
+        """Everyone's tracks at the SFU, which must all be encrypted."""
+        found = {}
+        for p in sfu_participants(secret, allow_empty=True):
+            for t in p.get("tracks", []):
+                assert t.get("encryption") == "GCM", t
+                found[p["identity"].rsplit(":", 1)[0], t["source"]] = t
+        return found
+
+    with contextlib.ExitStack() as stack:
+        env = isolated_env(dirs[0], backend, "x11")
+        start_display(stack, dirs[0], env, "x11")
+        pulse = tmp / "pulse"
+        env.update(PULSE_SERVER=f"unix:{pulse}", PULSE_SOURCE="Mic0.monitor", PULSE_SINK="Out0")
+        stack.enter_context(child(
+            ["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no",
+             f"--load=module-native-protocol-unix socket={pulse} auth-anonymous=1",
+             *(f"--load=module-null-sink sink_name={k}0 channels=1 rate=48000" for k in ("Mic", "Out"))], env))
+        wait_for("private audio devices", lambda: pulse.is_socket() and "Out0" in subprocess.run(
+            ["pactl", "list", "short", "sinks"], env=env, capture_output=True, text=True).stdout)
+        alice = Desktop(stack, root, env, 0)
+        browsers, url = stack.enter_context(chromium(tmp, TONES[1:]))
+        web = [Client(b, url) for b in browsers]
+        try:
+            for client, (fixture, _) in zip(web, accounts[1:]):
+                client.sign_in(fixture, "Atrium")
+            bruno, clara = web
+            alice.click("join")
+            wait_for("Alice in the call", lambda: members() == users[:1], 20)
+            bruno.press("join")
+            wait_for("Bruno in the call", lambda: members() == sorted(users[:2]), 20)
+            wait_for("Linux hears Chromium", lambda: alice.hears({TONES[1]}), 25)
+            wait_for("Chromium hears Linux", lambda: bruno.hears_only(TONES[0]), 25)
+            print("PASS: Linux and Chromium hear each other in an encrypted voice channel", flush=True)
+            clara.press("join")
+            wait_for("Clara in the call", lambda: members() == sorted(users), 20)
+            wait_for("everyone hears the other two", lambda: alice.hears({TONES[1], TONES[2]})
+                     and bruno.hears_only(TONES[0], TONES[2]) and clara.hears_only(TONES[0], TONES[1]), 25)
+            assert set(tracks()) == {(u, "MICROPHONE") for u in users}, tracks()
+            bruno.shot("bruno-joined")
+            print("PASS: with a second Chromium, all three hear the other two; the SFU has three encrypted "
+                  "microphones", flush=True)
+            bruno.click("mute")
+            wait_for("Bruno muted", lambda: alice.hears({TONES[2]}) and clara.hears_only(TONES[0]), 10)
+            bruno.click("mute")
+            wait_for("Bruno unmuted", lambda: alice.hears({TONES[1], TONES[2]})
+                     and clara.hears_only(TONES[0], TONES[1]), 10)
+            clara.click("deafen")
+            wait_for("Clara deafened", lambda: clara.hears_only() and alice.hears({TONES[1]}), 10)
+            clara.click("deafen")
+            wait_for("Clara undeafened", lambda: clara.hears_only(TONES[0], TONES[1]), 10)
+            print("PASS: mute and deafen in Chromium", flush=True)
+            clara.click("disconnect")
+            wait_for("Clara gone", lambda: members() == sorted(users[:2]) and clara.live("audio") == 0
+                     and alice.hears({TONES[1]}), 15)
+            bruno.click("disconnect")
+            wait_for("Bruno gone", lambda: members() == users[:1] and bruno.live("audio") == 0, 15)
+            print("PASS: leaving ends the membership and lets go of the microphone", flush=True)
+        except BaseException:
+            for n, client in zip(names[1:], web):
+                client.shot(n.lower() + "-failed")
+                print(n, "controls:", {k: c["state"] for k, c in client.controls().items()},
+                      "errors:", client.errors[-8:], "levels:", client.page.evaluate("pitches", list(TONES)), flush=True)
+            if folder := os.getenv("QA_EVIDENCE"):
+                alice.image().save(Path(folder) / "web-calls-alice-failed.png")
+            print("In the call:", members(), "tracks:", sorted(tracks()), flush=True)
+            raise
 
 
 def devices(tmp):
@@ -160,7 +291,7 @@ def devices(tmp):
         stack.callback(synapse.wait, timeout=20)
         stack.callback(synapse.terminate)
         fixture, _ = interop().seed(tmp, hs)
-        browser, url = stack.enter_context(chromium(tmp))
+        (browser,), url = stack.enter_context(chromium(tmp))
         c = Client(browser, url)
         c.sign_in(fixture)
         c.click("mute-menu")
