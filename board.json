@@ -56,6 +56,8 @@
    "owner": "call-colour-game",
    "paths": [
     "docs/calls.md",
+    "experiments/rtc-audio/run_element.sh",
+    "rust-client/src/colour_game",
     "rust-client/src/colour_game.rs",
     "rust-client/src/desktop_call",
     "rust-client/src/desktop_call.rs",
@@ -65,11 +67,13 @@
     "rust-client/src/view/call_stage.rs",
     "rust-client/src/view/colour_game.rs",
     "rust-client/src/view/icons.rs",
-    "scripts/qa_colour_game.py"
+    "scripts/qa_colour_game.py",
+    "scripts/qa_layout.py",
+    "scripts/test-media-interop.py"
    ],
    "status": "working",
    "title": "Colour guessing game in calls (Linux first)",
-   "updated": "2027-01-02T12:32:26Z",
+   "updated": "2027-01-02T12:43:57Z",
    "worktree": "../untethered-colour-game"
   }
  },
