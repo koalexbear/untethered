@@ -82,6 +82,7 @@
     "rust-client/src/voice_message.rs",
     "rust-client/src/web_call",
     "rust-client/src/web_call.rs",
+    "rust-client/vendor/iced_tiny_skia",
     "rust-client/vendor/livekit-client",
     "rust-client/vendor/wasmtimer",
     "rust-client/vendor/webrtc-sys",
@@ -94,7 +95,7 @@
    ],
    "status": "working",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T14:25:53Z",
+   "updated": "2027-01-02T14:38:41Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   },
   "android-colour-game": {
