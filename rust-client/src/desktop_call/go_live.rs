@@ -103,6 +103,8 @@ impl crate::App {
                 };
                 drop(mode);
                 self.local_audio.go_live.draft = draft;
+                #[cfg(windows)]
+                self.choose_source();
                 // Opening it reads the apps playing again.
                 return self.voice_menu(Some(VoiceMenu::GoLive));
             }
@@ -126,7 +128,8 @@ impl crate::App {
                     state.draft.audio = sound;
                 }
             }
-            GoLiveMsg::Confirm => self.confirm_go_live(),
+            GoLiveMsg::Confirm if self.can_go_live() => self.confirm_go_live(),
+            GoLiveMsg::Confirm => {}
             GoLiveMsg::Stop => {
                 if self.sharing() {
                     if self.voice_popup == Some(VoiceMenu::GoLive) {
@@ -139,17 +142,33 @@ impl crate::App {
         iced::Task::none()
     }
 
-    /// The list was read: keep the choice if it's still there, else take
-    /// the one shared last, else the first screen.
+    /// The list was read: with nothing chosen yet, take the one shared last,
+    /// else the first screen. A window that has closed stays chosen, and
+    /// can't go live: the screen in its place could show far more than meant.
     #[cfg(windows)]
     pub(super) fn choose_source(&mut self) {
         let sources = &self.local_audio.devices.sources;
         let state = &mut self.local_audio.go_live;
-        state.draft.source = [state.draft.source.take(), state.token.clone()]
-            .into_iter()
-            .flatten()
-            .find(|id| sources.iter().any(|s| s.id == *id))
+        state.draft.source = state
+            .draft
+            .source
+            .take()
+            .or_else(|| state.token.clone())
             .or_else(|| sources.first().map(|s| s.id.clone()));
+    }
+
+    /// Whether the sheet has something to share, or changes to apply.
+    pub(crate) fn can_go_live(&self) -> bool {
+        #[cfg(windows)]
+        return self.sharing()
+            || self
+                .local_audio
+                .devices
+                .sources
+                .iter()
+                .any(|s| self.local_audio.go_live.draft.source.as_ref() == Some(&s.id));
+        #[cfg(not(windows))]
+        true
     }
 
     /// Go Live, or apply Stream settings to the share.
@@ -235,6 +254,14 @@ mod tests {
         app.verified = true;
         app.connected = true;
         app.matrix_id = "@me:x".into();
+        #[cfg(windows)]
+        app.local_audio
+            .devices
+            .sources
+            .push(crate::desktop_call::ShareSource::for_test(
+                "screen:0",
+                "Entire screen",
+            ));
         app.live.list.insert(
             "!lounge".into(),
             crate::rooms::Room {
@@ -296,7 +323,11 @@ mod tests {
         let started = mode(&app);
         let request = started.video[screen].expect("a share request");
         assert_eq!(started.share, chosen);
-        assert_eq!(started.restore, None);
+        // Windows has no picker to ask, so the sheet names the screen itself.
+        assert_eq!(
+            started.restore.as_deref(),
+            cfg!(windows).then_some("screen:0")
+        );
         assert!(started.send_app.as_ref().is_some_and(|(_, a)| *a == prism));
         assert_eq!(app.voice_popup, None);
         assert!(app.sharing());
@@ -389,11 +420,23 @@ mod tests {
         let started = mode(&app);
         assert!(started.video[screen].is_some());
         assert_eq!(started.restore.as_deref(), Some(two));
-        // The next share starts on the last one, unless its window closed.
+        // The next share starts on the last one.
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Stop));
         app.local_audio.go_live.token = Some(two.into());
-        app.local_audio.go_live.draft = Draft::default();
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Open));
         assert_eq!(listed(&mut app, &[one, two]).as_deref(), Some(two));
-        assert_eq!(listed(&mut app, &[one]).as_deref(), Some(one));
+        assert!(app.can_go_live());
+        // Its window closed: the whole screen never takes its place, however
+        // often the list is read.
+        for _ in 0..2 {
+            assert_ne!(listed(&mut app, &[one]).as_deref(), Some(one));
+            assert!(!app.can_go_live());
+        }
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Confirm));
+        assert!(mode(&app).video[screen].is_none());
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Source(one.into())));
+        let _ = app.update(Msg::GoLive(GoLiveMsg::Confirm));
+        assert_eq!(mode(&app).restore.as_deref(), Some(one));
     }
 
     #[test]

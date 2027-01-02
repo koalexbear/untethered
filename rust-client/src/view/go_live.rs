@@ -199,23 +199,29 @@ impl App {
             "go-live",
             if sharing { "live" } else { "" },
             title,
-            container(column![choices, container(footer(sharing)).padding(gutter)].spacing(14))
-                .width(SHEET_WIDTH)
-                .max_height(SHEET_HEIGHT)
-                .padding(Padding {
-                    top: 14.,
-                    bottom: 14.,
-                    left: 16.,
-                    right: 6.,
-                })
-                .style(|_| container::Style {
-                    border: Border {
-                        color: pal().border_card,
-                        width: 1.,
-                        radius: 8.0.into(),
-                    },
-                    ..surface(pal().bg_floating, 8.)
-                }),
+            container(
+                column![
+                    choices,
+                    container(footer(sharing, self.can_go_live())).padding(gutter)
+                ]
+                .spacing(14),
+            )
+            .width(SHEET_WIDTH)
+            .max_height(SHEET_HEIGHT)
+            .padding(Padding {
+                top: 14.,
+                bottom: 14.,
+                left: 16.,
+                right: 6.,
+            })
+            .style(|_| container::Style {
+                border: Border {
+                    color: pal().border_card,
+                    width: 1.,
+                    radius: 8.0.into(),
+                },
+                ..surface(pal().bg_floating, 8.)
+            }),
         ))
     }
 
@@ -508,7 +514,7 @@ fn segmented<'a, const N: usize>(items: [(String, String, bool, GoLiveMsg); N]) 
 
 /// Cancel and Go Live (Apply while sharing), with Stop streaming at the
 /// left while sharing.
-fn footer<'a>(sharing: bool) -> El<'a> {
+fn footer<'a>(sharing: bool, ready: bool) -> El<'a> {
     let mut line = Row::new().spacing(8).align_y(Center);
     if sharing {
         let stop = button(text("Stop streaming").size(13).font(BOLD))
@@ -543,7 +549,7 @@ fn footer<'a>(sharing: bool) -> El<'a> {
     )
     .padding([7, 14])
     .style(primary)
-    .on_press(Msg::GoLive(GoLiveMsg::Confirm));
+    .on_press_maybe(ready.then_some(Msg::GoLive(GoLiveMsg::Confirm)));
     line.push(Space::new().width(Fill))
         .push(tag("go-live-cancel", "", "", cancel))
         .push(tag(
