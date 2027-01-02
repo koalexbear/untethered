@@ -17,6 +17,8 @@ const MAX_PACKET: usize = 12_000;
 /// Ticks without someone's call membership before they are gone: it changes
 /// while they reconnect.
 const GONE: u8 = 2;
+/// Ticks without a word from the keeper, which sends the game with each.
+const SILENT: u8 = 4;
 /// How often a closed game is still announced.
 const FAREWELLS: u8 = 3;
 
@@ -55,6 +57,8 @@ pub struct Table {
     /// Something to send.
     due: bool,
     missing: BTreeMap<String, u8>,
+    /// Ticks since the keeper last sent the game.
+    silent: u8,
     farewells: u8,
 }
 
@@ -86,6 +90,7 @@ impl Table {
             wish: None,
             due: false,
             missing: BTreeMap::new(),
+            silent: 0,
             farewells: 0,
         }
     }
@@ -261,6 +266,9 @@ impl Table {
                 true
             }
             Ok(Packet::Game(game)) if game.keeper == from && game.valid() => {
+                if self.game.as_ref().is_some_and(|g| g.keeper == from) {
+                    self.silent = 0;
+                }
                 let wanted = match &self.game {
                     Some(ours) => ours.yields_to(&game),
                     None => game.phase != Phase::Closed,
@@ -277,6 +285,7 @@ impl Table {
                     self.seated = false;
                 }
                 self.game = Some(game);
+                self.silent = 0;
                 self.fit();
                 self.due |= !self.moves().is_empty();
                 true
@@ -315,9 +324,22 @@ impl Table {
         self.missing = missing;
         let gone = |id: &str| self.missing.get(id).is_some_and(|&t| t >= GONE);
 
-        if game.keeper != identity && gone(&game.keeper) {
+        // A keeper that hangs up and calls back at once never seems to leave,
+        // but it no longer has the game.
+        self.silent = if game.keeper == identity {
+            0
+        } else {
+            self.silent.saturating_add(1)
+        };
+        let mute = self.silent >= SILENT;
+
+        if game.keeper != identity && (gone(&game.keeper) || mute) {
             // The first player still here takes over, on one of their devices.
-            let heir = game.players.iter().find(|p| !p.away && present(&p.user));
+            let former = others.get(&game.keeper).filter(|_| mute);
+            let heir = game
+                .players
+                .iter()
+                .find(|p| !p.away && present(&p.user) && Some(&p.user) != former);
             let Some(heir) = heir.filter(|_| game.phase != Phase::Closed) else {
                 self.game = None;
                 return true;
@@ -591,6 +613,26 @@ mod tests {
         call.act("c", Action::Leave);
         call.tick();
         assert!(call.same().players[2].away);
+    }
+
+    #[test]
+    fn a_keeper_who_calls_back_at_once_finds_the_game_again() {
+        let mut call = Call::playing(&["a", "b", "c"]);
+        // The same device gets the same identity, so nobody sees it leave.
+        call.enter("a");
+        for _ in 0..SILENT {
+            call.tick();
+        }
+        assert_eq!(call.same().keeper, "b");
+        assert!(!call.clients["b"].game().unwrap().players[0].away);
+        call.act("a", Action::Join);
+        call.clue("a");
+        assert_eq!(call.same().phase, Phase::FirstGuess);
+        // A keeper whose packets arrive keeps the game.
+        for _ in 0..3 * SILENT {
+            call.tick();
+        }
+        assert_eq!(call.same().keeper, "b");
     }
 
     #[test]

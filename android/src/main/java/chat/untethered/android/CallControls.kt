@@ -166,7 +166,9 @@ internal fun callControls(chat: ChatModel): ((CallEntry) -> Unit)? {
                 call.visibleCameras(false)
             }
         }
+        GameNotice(call)
         CallBar(call) { expanded = true }
+        GameScreen(call)
         if (expanded && call.live) {
             val hasCamera = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
             val canSwitch = remember(call.cameraOn) {

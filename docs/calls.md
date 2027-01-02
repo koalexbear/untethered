@@ -133,7 +133,7 @@ Tint Hint is a colour guessing game for 2 to 10 people in a call. In the call vi
 
 Then the next player gives the clues, until everyone has had their turns. You can join or leave at any time. If someone is taking too long, **Don't wait** or **Skip this round** goes on without them. The close button only hides the board: the die brings it back.
 
-Everyone who plays needs Yapwing on a computer. It has been played between Linux and Chromium; the Windows client has it too, but nobody has tried it there. People on other clients stay in the call but don't see the game. It uses the call's own encrypted connection and no other server. The secret colour stays on the clue giver's computer until it is shown.
+Everyone who plays needs Yapwing, on Linux, [Android](android.md#play-a-game) (where the game opens from the call's panel), or in a browser. The Windows client has it too, but nobody has tried it there. People on other clients stay in the call but don't see the game. It uses the call's own encrypted connection and no other server. The secret colour stays on the clue giver's device until it is shown.
 
 ## Devices and call quality
 

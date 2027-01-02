@@ -42,8 +42,8 @@ android {
         manifestPlaceholders["label"] = "@string/app_name"
         minSdk = 28
         targetSdk = 35
-        versionCode = 24
-        versionName = "0.1-dev.24"
+        versionCode = 25
+        versionName = "0.1-dev.25"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         if (!splitApks) ndk { abiFilters += abis }
     }
@@ -120,6 +120,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.6.1")
     implementation("com.github.bumptech.glide:gifdecoder:4.16.0")
     implementation("com.squareup:gifencoder:0.10.1")
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

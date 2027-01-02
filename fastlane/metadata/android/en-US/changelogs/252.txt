@@ -1,0 +1,3 @@
+New: Tint Hint, a colour guessing game for 2 to 10 people in a call. One player gives clues for a secret colour, everyone else looks for it on the board. In a call, tap the call name, then Play Tint Hint.
+
+It works with Yapwing on Linux too. Everyone who plays needs the newest version.

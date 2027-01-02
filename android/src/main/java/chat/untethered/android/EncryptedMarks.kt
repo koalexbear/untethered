@@ -9,14 +9,19 @@ import livekit.LivekitModels
 // the original UserPacket if encryption fails. Give the engine only ciphertext
 // and address the *outer* packet, as the Rust client does.
 @Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
-internal suspend fun Room.publishMark(packet: MarkPacket, recipients: List<String>): Boolean {
+internal suspend fun Room.publishSealed(
+    topic: String,
+    data: ByteArray,
+    recipients: List<String>,
+    lossy: Boolean = false,
+): Boolean {
     if (recipients.isEmpty() || state != Room.State.CONNECTED) return false
     val manager = e2eeManager?.takeIf { it.enabled } ?: return false
     val user =
         LivekitModels.UserPacket.newBuilder()
             .setParticipantSid(localParticipant.sid.value)
-            .setTopic(MARK_TOPIC)
-            .setPayload(ByteString.copyFrom(packet.encode()))
+            .setTopic(topic)
+            .setPayload(ByteString.copyFrom(data))
     val payload = LivekitModels.EncryptedPacketPayload.newBuilder().setUser(user).build()
     val encrypted = manager.encrypt(payload.toByteArray()) ?: return false
     val envelope =
@@ -25,7 +30,6 @@ internal suspend fun Room.publishMark(packet: MarkPacket, recipients: List<Strin
             .setKeyIndex(encrypted.keyIndex)
             .setIv(ByteString.copyFrom(encrypted.iv))
             .setEncryptedValue(ByteString.copyFrom(encrypted.payload))
-    val lossy = (packet.mark as? ShareMark.Line)?.laser == true
     val kind =
         if (lossy) LivekitModels.DataPacket.Kind.LOSSY else LivekitModels.DataPacket.Kind.RELIABLE
     return engine

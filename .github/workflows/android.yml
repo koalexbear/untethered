@@ -5,11 +5,15 @@ on:
     paths:
       - '.github/workflows/android.yml'
       - 'android/**'
+      # The Android app plays by the same rules as the desktop's.
+      - 'rust-client/src/colour_game/replay.jsonl'
   push:
     branches: ['**']
     paths:
       - '.github/workflows/android.yml'
       - 'android/**'
+      # The Android app plays by the same rules as the desktop's.
+      - 'rust-client/src/colour_game/replay.jsonl'
   workflow_dispatch:
 
 permissions:
@@ -33,6 +37,9 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+
+      - name: Test
+        run: ./gradlew testReleaseUnitTest
 
       - name: Build the release APKs
         run: |
