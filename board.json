@@ -111,9 +111,9 @@
     "rust-client/src/colour_game",
     "scripts/qa_colour_game.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Colour guessing game in calls on Android",
-   "updated": "2027-01-02T14:31:48Z",
+   "updated": "2027-01-02T15:08:58Z",
    "worktree": "../untethered-android-game"
   }
  },
