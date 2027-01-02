@@ -26,7 +26,8 @@ import subprocess
 import tempfile
 import threading
 import time
-from urllib.parse import quote
+from types import SimpleNamespace
+from urllib.parse import quote, urlsplit
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -155,6 +156,10 @@ class Client:
         levels = self.page.evaluate("pitches", list(TONES))
         return all(level > -60 if hz in expected else level < -75 for hz, level in zip(TONES, levels))
 
+    def loud(self):
+        """Whether the page plays anything."""
+        return self.page.evaluate("hear()")[1] > -65
+
     def hears(self, pitch=440):
         """Whether that tone is the loudest thing going to the speakers."""
         hz, level = self.page.evaluate("hear()")
@@ -185,64 +190,114 @@ def chromium(tmp, tones=(440,), flags=()):
         yield browsers, f"http://127.0.0.1:{server.server_port}/"
 
 
-def voice_room(tmp, hs, name, root, backend, seed, http, secret):
-    """Alice's Linux client and two browsers, Bruno's and Clara's, in an
-    encrypted voice channel: everyone must hear the other two."""
-    from qa_desktop_dm import sfu_participants
-    from qa_native_paste import child, isolated_env, start_display
-    from qa_voice_room import MEMBER, Desktop
+NAMES = ("Alice", "Bruno", "Clara")
 
-    names = ("Alice", "Bruno", "Clara")
-    dirs = [tmp / n.lower() for n in names]
+
+def people(tmp, hs, name, seed, http, kind, count, room="Atrium", named=True):
+    """That many accounts in an encrypted `kind` of room: "voice" (a voice
+    channel) or "dm" (for two, or a group's)."""
+    from qa_voice_room import MEMBER
+
+    dirs = [tmp / n.lower() for n in NAMES[:count]]
     for d in dirs:
         d.mkdir()
     accounts = [seed(d, hs, room=False) for d in dirs]
     users = [f"@{f['username']}:{name}" for f, _ in accounts]
-    for user, (_, auth), label in zip(users, accounts, names):
-        http("PUT", f"{hs}/_matrix/client/v3/profile/{quote(user, safe='')}/displayname", headers=auth,
-             json={"displayname": label})
+    if named:
+        for user, (_, auth), label in zip(users, accounts, NAMES):
+            http("PUT", f"{hs}/_matrix/client/v3/profile/{quote(user, safe='')}/displayname", headers=auth,
+                 json={"displayname": label})
     auth = accounts[0][1]
-    room = http("POST", hs + "/_matrix/client/v3/createRoom", headers=auth, json={
-        "name": "Atrium", "preset": "private_chat", "invite": users[1:],
-        "creation_content": {"type": "org.matrix.msc3417.call"},
-        "power_level_content_override": {"events": {MEMBER: 0, "org.matrix.msc4143.rtc.slot": 0}},
+    events = {e: 0 for e in (MEMBER, "org.matrix.msc4143.rtc.slot", "org.matrix.msc4075.rtc.notification")}
+    room_id = http("POST", hs + "/_matrix/client/v3/createRoom", headers=auth, json={
+        "name": room, "preset": "private_chat", "invite": users[1:], "is_direct": kind == "dm",
+        **({"creation_content": {"type": "org.matrix.msc3417.call"}} if kind == "voice" else {}),
+        "power_level_content_override": {"events": events, "notifications": {"room": 0}},
         "initial_state": [{"type": "m.room.encryption", "state_key": "",
                            "content": {"algorithm": "m.megolm.v1.aes-sha2"}}]}).json()["room_id"]
-    api = f"{hs}/_matrix/client/v3/rooms/{quote(room, safe='')}"
+    api = f"{hs}/_matrix/client/v3/rooms/{quote(room_id, safe='')}"
     for _, hdr in accounts[1:]:
         http("POST", api + "/join", headers=hdr, json={})
+    if kind == "dm":
+        for me, (_, hdr) in zip(users, accounts):
+            http("PUT", f"{hs}/_matrix/client/v3/user/{quote(me, safe='')}/account_data/m.direct", headers=hdr,
+                 json={u: [room_id] for u in users if u != me})
 
     def members():
         return sorted(e["sender"] for e in http("GET", api + "/state", headers=auth).json()
                       if e["type"] == MEMBER and e["content"].get("application") == "m.call")
 
-    def tracks():
-        """Everyone's tracks at the SFU, which must all be encrypted."""
-        found = {}
-        for p in sfu_participants(secret, allow_empty=True):
-            for t in p.get("tracks", []):
-                assert t.get("encryption") == "GCM", t
-                found[p["identity"].rsplit(":", 1)[0], t["source"]] = t
-        return found
+    return SimpleNamespace(dirs=dirs, fixtures=[f for f, _ in accounts], users=users, id=room_id, room=room,
+                           members=members)
 
+
+def encrypted_tracks(secret, port=18820):
+    """Everyone's tracks at the SFU, which must all be encrypted."""
+    from qa_desktop_dm import sfu_participants
+
+    found = {}
+    for p in sfu_participants(secret, allow_empty=True, port=port):
+        for t in p.get("tracks", []):
+            assert t.get("encryption") == "GCM", t
+            found[p["identity"].rsplit(":", 1)[0], t["source"]] = t
+    return found
+
+
+def linux_client(stack, tmp, folder, root, backend, room, screens=False):
+    """A native client with a private display and sound; with `screens`, in
+    KWin, whose portals lend it a camera and windows."""
+    from qa_native_paste import child, isolated_env, start_display
+    from qa_voice_room import Desktop
+
+    env = isolated_env(folder, backend, "wayland" if screens else "x11")
+    if not screens:
+        start_display(stack, folder, env, "x11")
+    pulse = tmp / "pulse"
+    env.update(PULSE_SERVER=f"unix:{pulse}", PULSE_SOURCE="Mic0.monitor", PULSE_SINK="Out0",
+               RAYON_NUM_THREADS="2", TOKIO_WORKER_THREADS="2")
+    stack.enter_context(child(
+        ["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no",
+         f"--load=module-native-protocol-unix socket={pulse} auth-anonymous=1",
+         *(f"--load=module-null-sink sink_name={k}0 channels=1 rate=48000" for k in ("Mic", "Out"))], env))
+    wait_for("private audio devices", lambda: pulse.is_socket() and "Out0" in subprocess.run(
+        ["pactl", "list", "short", "sinks"], env=env, capture_output=True, text=True).stdout)
+    kde = None
+    if screens:
+        from qa_kwin import KWin
+        kde = KWin(stack, folder, root, backend, env=env, screencast=True)
+    return Desktop(stack, root, env, 0, kde, room=room)
+
+
+@contextlib.contextmanager
+def reported(people, web, tracks, alice=None):
+    """On a failure, say what each client showed."""
+    try:
+        yield
+    except BaseException:
+        for n, client in web.items():
+            client.shot(n + "-failed")
+            print(n, "controls:", {k: c["state"] for k, c in client.controls().items()},
+                  "errors:", client.errors[-8:], "levels:", client.page.evaluate("pitches", list(TONES)), flush=True)
+        if alice:
+            if folder := os.getenv("QA_EVIDENCE"):
+                alice.image().save(Path(folder) / "web-calls-alice-failed.png")
+            print("alice controls:", {k: c["state"] for k, c in alice.layout.controls().items()}, flush=True)
+        print("In the call:", people.members(), "tracks:", sorted(tracks()), flush=True)
+        raise
+
+
+def voice_room(tmp, hs, name, root, backend, seed, http, secret):
+    """Alice's Linux client and two browsers, Bruno's and Clara's, in an
+    encrypted voice channel: everyone must hear the other two."""
+    room = people(tmp, hs, name, seed, http, "voice", 3)
+    users, members, tracks = room.users, room.members, lambda: encrypted_tracks(secret)
     with contextlib.ExitStack() as stack:
-        env = isolated_env(dirs[0], backend, "x11")
-        start_display(stack, dirs[0], env, "x11")
-        pulse = tmp / "pulse"
-        env.update(PULSE_SERVER=f"unix:{pulse}", PULSE_SOURCE="Mic0.monitor", PULSE_SINK="Out0")
-        stack.enter_context(child(
-            ["pulseaudio", "-n", "--daemonize=no", "--exit-idle-time=-1", "--use-pid-file=no",
-             f"--load=module-native-protocol-unix socket={pulse} auth-anonymous=1",
-             *(f"--load=module-null-sink sink_name={k}0 channels=1 rate=48000" for k in ("Mic", "Out"))], env))
-        wait_for("private audio devices", lambda: pulse.is_socket() and "Out0" in subprocess.run(
-            ["pactl", "list", "short", "sinks"], env=env, capture_output=True, text=True).stdout)
-        alice = Desktop(stack, root, env, 0)
+        alice = linux_client(stack, tmp, room.dirs[0], root, backend, room.room)
         browsers, url = stack.enter_context(chromium(tmp, TONES[1:]))
-        web = [Client(b, url) for b in browsers]
-        try:
-            for client, (fixture, _) in zip(web, accounts[1:]):
-                client.sign_in(fixture, "Atrium")
-            bruno, clara = web
+        bruno, clara = (Client(b, url) for b in browsers)
+        with reported(room, {"bruno": bruno, "clara": clara}, tracks, alice):
+            for client, fixture in zip((bruno, clara), room.fixtures[1:]):
+                client.sign_in(fixture, room.room)
             alice.click("join")
             wait_for("Alice in the call", lambda: members() == users[:1], 20)
             bruno.press("join")
@@ -275,15 +330,21 @@ def voice_room(tmp, hs, name, root, backend, seed, http, secret):
             bruno.click("disconnect")
             wait_for("Bruno gone", lambda: members() == users[:1] and bruno.live("audio") == 0, 15)
             print("PASS: leaving ends the membership and lets go of the microphone", flush=True)
-        except BaseException:
-            for n, client in zip(names[1:], web):
-                client.shot(n.lower() + "-failed")
-                print(n, "controls:", {k: c["state"] for k, c in client.controls().items()},
-                      "errors:", client.errors[-8:], "levels:", client.page.evaluate("pitches", list(TONES)), flush=True)
-            if folder := os.getenv("QA_EVIDENCE"):
-                alice.image().save(Path(folder) / "web-calls-alice-failed.png")
-            print("In the call:", members(), "tracks:", sorted(tracks()), flush=True)
-            raise
+
+
+def shown(client, name):
+    """What `client` shows in that part of its window."""
+    if isinstance(client, Client):
+        c = client.get(name)
+        return c and client.shot("tile").crop((c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]))
+    c = client.layout.get(name)
+    return c and client.image().crop(client.layout.box(c))
+
+
+def shows_green(client, name):
+    """The same, if it's the green of Chromium's pretend camera or screen."""
+    picture = shown(client, name)
+    return picture and green(picture) > .5 and picture
 
 
 def green(picture):
@@ -294,27 +355,15 @@ def green(picture):
 
 def video(alice, bruno, clara, users, tracks):
     """Clara's camera, then Bruno's screen, on the other two's tiles."""
-    def tile(client, name):
-        """What `client` shows in that tile."""
-        if isinstance(client, Client):
-            c = client.get(name)
-            return c and client.shot("tile").crop((c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]))
-        c = client.layout.get(name)
-        return c and client.image().crop(client.layout.box(c))
-
-    def shows(client, name):
-        picture = tile(client, name)
-        return picture and green(picture) > .5 and picture
-
     clara.click("camera")
     wait_for("Clara's camera at the SFU", lambda: (users[2], "CAMERA") in tracks(), 20)
     alice.open_stage()
     bruno.click("call-room")
     clara.click("call-room")
     for who, client in (("Alice's Linux client", alice), ("Bruno's browser", bruno), ("Clara's own tile", clara)):
-        first = wait_for(f"Clara's camera on {who}", lambda: shows(client, f"stage-tile:{users[2]}"), 25)
+        first = wait_for(f"Clara's camera on {who}", lambda: shows_green(client, f"stage-tile:{users[2]}"), 25)
         wait_for(f"it moving on {who}",
-                 lambda: (now := shows(client, f"stage-tile:{users[2]}")) and now.tobytes() != first.tobytes(), 8)
+                 lambda: (now := shows_green(client, f"stage-tile:{users[2]}")) and now.tobytes() != first.tobytes(), 8)
     bruno.shot("camera-in-chromium")
     print("PASS: Chromium's camera moves on Linux, on another Chromium and on its own tile", flush=True)
     clara.click("bar-camera", "live")
@@ -331,11 +380,218 @@ def video(alice, bruno, clara, users, tracks):
         else:
             clara.click(name)
     for who, client in (("Alice's Linux client", alice), ("Clara's browser", clara)):
-        wait_for(f"Bruno's screen on {who}", lambda: shows(client, f"stage-screen:{users[1]}"), 25)
+        wait_for(f"Bruno's screen on {who}", lambda: shows_green(client, f"stage-screen:{users[1]}"), 25)
     clara.shot("screen-in-chromium")
     print("PASS: Chromium's screen share shows on Linux and on another Chromium", flush=True)
     bruno.click("bar-screen", "live")
     wait_for("Bruno's share gone", lambda: (users[1], "SCREEN_SHARE") not in tracks() and bruno.live("video") == 0, 10)
+
+
+def dm(tmp, hs, name, root, backend, seed, http, secret):
+    """Alice's Linux client and Bruno's browser ring each other in a DM."""
+    from qa_room_camera import camera_source, grant_camera
+    from qa_room_layout import pattern_box
+    from qa_window_share import FIRST, choose_window, pattern_window
+
+    room = people(tmp, hs, name, seed, http, "dm", 2)
+    users, members, tracks = room.users, room.members, lambda: encrypted_tracks(secret)
+    camera = (31, 215, 123), (220, 40, 178)
+    with contextlib.ExitStack() as stack:
+        alice = linux_client(stack, tmp, room.dirs[0], root, backend, room.room, screens=True)
+        camera_source(stack, alice.kde, [camera, camera])
+        browsers, url = stack.enter_context(chromium(tmp, TONES[1:2]))
+        bruno = Client(browsers[0], url)
+        with reported(room, {"bruno": bruno}, tracks, alice):
+            bruno.sign_in(room.fixtures[1], room.room)
+            idle = lambda: (not members() and not bruno.get("call-status") and not bruno.get("incoming-card")
+                            and not alice.layout.get("call-status") and not bruno.live("audio")
+                            and not bruno.live("video"))
+
+            def both_hear():
+                wait_for("Linux hears Chromium", lambda: alice.hears({TONES[1]}), 25)
+                wait_for("Chromium hears Linux", lambda: bruno.hears_only(TONES[0]), 25)
+
+            alice.click("voice")
+            bruno.wait("incoming-card", "voice")
+            wait_for("Chromium's ringtone", bruno.loud, 8)
+            assert not bruno.live("audio"), "the microphone opened before the answer"
+            time.sleep(1)  # The card has faded in.
+            bruno.shot("ringing-in-chromium")
+            bruno.click("incoming-decline")
+            wait_for("the call declined", idle, 15)
+            wait_for("the ringtone stopped", lambda: not bruno.loud(), 8)
+            print("PASS: Linux rings Chromium, which declines", flush=True)
+
+            alice.click("video")
+            grant_camera(alice.kde, lambda: (users[0], "CAMERA") in tracks() or bruno.get("incoming-card"))
+            bruno.click("incoming-video")
+            grant_camera(alice.kde, lambda: {(u, k) for u in users for k in ("CAMERA", "MICROPHONE")} <= set(tracks()))
+            both_hear()
+            alice.open_stage()
+            if not bruno.get("stage-theater"):
+                bruno.click("call-room")
+            wait_for("Linux's camera in Chromium", lambda: (p := shown(bruno, f"stage-tile:{users[0]}"))
+                     and pattern_box(p, camera), 25)
+            wait_for("Chromium's camera on Linux", lambda: shows_green(alice, f"stage-tile:{users[1]}"), 25)
+            bruno.shot("dm-video-in-chromium")
+            print("PASS: Linux calls with video, Chromium answers with video, and each sees and hears the other",
+                  flush=True)
+            pattern_window(stack, alice)
+            choose_window(alice)
+            wait_for("Linux's window at the SFU", lambda: (users[0], "SCREEN_SHARE") in tracks(), 20)
+            screen, watch = f"stage-screen:{users[0]}", f"watch-stream:{users[0]}"
+            wait_for("the share's tile in Chromium", lambda: bruno.get(screen) or bruno.get(watch), 15)
+            if bruno.get(watch):
+                bruno.click(watch)
+            wait_for("Linux's window in Chromium", lambda: (p := shown(bruno, screen)) and pattern_box(p, FIRST), 25)
+            bruno.shot("linux-window-in-chromium")
+            print("PASS: Chromium watches a window shared from Linux", flush=True)
+            bruno.click("disconnect")
+            wait_for("the call over for both", idle, 20)
+
+            bruno.click("dial-voice")
+            wait_for("Linux's card", lambda: alice.layout.find("incoming-accept"), 20)
+            wait_for("Chromium says Calling", lambda: bruno.get("call-strip", "calling"), 8)
+            alice.press(*alice.layout.find("incoming-accept"))
+            both_hear()
+            assert set(tracks()) == {(u, "MICROPHONE") for u in users}, tracks()
+            alice.press(*alice.layout.wait("disconnect"))
+            wait_for("the call over for both", idle, 20)
+            print("PASS: Chromium rings Linux, which answers and hangs up", flush=True)
+
+
+def group(tmp, hs, name, root, backend, seed, http, secret):
+    """Bruno's browser rings a group DM: Clara's browser declines and joins
+    later, Alice's Linux client answers."""
+    room = people(tmp, hs, name, seed, http, "dm", 3)
+    users, members, tracks = room.users, room.members, lambda: encrypted_tracks(secret)
+    with contextlib.ExitStack() as stack:
+        alice = linux_client(stack, tmp, room.dirs[0], root, backend, room.room)
+        browsers, url = stack.enter_context(chromium(tmp, TONES[1:]))
+        bruno, clara = (Client(b, url) for b in browsers)
+        with reported(room, {"bruno": bruno, "clara": clara}, tracks, alice):
+            for client, fixture in zip((bruno, clara), room.fixtures[1:]):
+                client.sign_in(fixture, room.room)
+            bruno.click("dial-voice")
+            clara.wait("incoming-card", "voice")
+            wait_for("Linux's card", lambda: alice.layout.find("incoming-accept"), 20)
+            clara.click("incoming-decline")
+            wait_for("Clara's card gone", lambda: not clara.get("incoming-card") and not clara.live("audio"), 8)
+            alice.press(*alice.layout.find("incoming-accept"))
+            wait_for("Linux hears Chromium", lambda: alice.hears({TONES[1]}), 25)
+            wait_for("Chromium hears Linux", lambda: bruno.hears_only(TONES[0]), 25)
+            clara.click("join-call")
+            wait_for("everyone hears the other two", lambda: alice.hears({TONES[1], TONES[2]})
+                     and bruno.hears_only(TONES[0], TONES[2]) and clara.hears_only(TONES[0], TONES[1]), 25)
+            assert set(tracks()) == {(u, "MICROPHONE") for u in users}, tracks()
+            for client in (bruno, clara):
+                client.click("disconnect")
+            wait_for("Alice left alone", lambda: members() == users[:1], 15)
+            print("PASS: a group DM rings Linux and Chromium; one answers, one declines and joins later", flush=True)
+
+
+def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_service=None):
+    """Alice's browser and Bruno's Element Web ring each other in a DM; with
+    `element_service`, Element sends through a LiveKit service of its own."""
+    import base64
+    import hashlib
+    import re
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import serialization
+    from qa_desktop_dm import element_microphone
+    from qa_kwin_element import element_server, login_element
+    from qa_rtc_audio import call_services
+
+    room = people(tmp, hs, name, seed, http, "dm", 2)
+    users, members = room.users, room.members
+    leaf = x509.load_pem_x509_certificate((tmp / "tls.crt").read_bytes())
+    pin = base64.b64encode(hashlib.sha256(leaf.public_key().public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).digest()).decode()
+    with contextlib.ExitStack() as stack:
+        port, element_secret = 18820, secret
+        if element_service:
+            port = 18830
+            element_secret = stack.enter_context(call_services(tmp, name, element_service, service, port=port))
+        web = stack.enter_context(element_server(hs, server_name=name, rtc_service=element_service or jwt))
+        browsers, url = stack.enter_context(chromium(
+            tmp, TONES[:2], ["--ignore-certificate-errors-spki-list=" + pin]))
+        alice = Client(browsers[0], url)
+
+        def tracks():
+            return encrypted_tracks(secret) | (encrypted_tracks(element_secret, port) if element_service else {})
+
+        context = browsers[1].new_context(permissions=["microphone", "camera"])
+        if element_service:
+            transports = [{"type": "livekit", "livekit_service_url": element_service}]
+            context.route("**/.well-known/matrix/client*", lambda route: route.fulfill(json={
+                "m.homeserver": {"base_url": hs}, "org.matrix.msc4143.rtc_foci": transports}))
+            context.route("**/rtc/transports*", lambda route: route.fulfill(json={"rtc_transports": transports}))
+        context.add_init_script(path=root / "scripts/qa_rtc_pcm.js")
+        page = login_element(context, web, room.fixtures[1], room.id)
+
+        def widget():
+            page.title()  # Playwright learns of new frames only while it's asked something.
+            return next((f for f in page.frames if urlsplit(f.url).path.startswith("/widgets/element-call/")), None)
+
+        def both_hear():
+            wait_for("both in the call", lambda: members() == sorted(users), 25)
+            w = wait_for("Element Call", widget, 10)
+            element_microphone(page, users[1], element_secret, port=port)
+            wait_for("Element hears Chromium", lambda: w.evaluate(
+                "(window.qaAudioMix?.() ?? []).some(m => m.run410 >= 10)"), 30)
+            wait_for("Chromium hears Element", lambda: alice.hears_only(TONES[1]), 25)
+            return w
+
+        idle = lambda: not members() and not alice.get("call-status") and not alice.live("audio")
+        with reported(room, {"alice": alice}, tracks):
+            alice.sign_in(room.fixtures[0], room.room)
+            alice.click("dial-voice")
+            toast = page.locator(".mx_IncomingCallToast_content")
+            toast.get_by_text("Incoming voice call", exact=True).wait_for(timeout=25000)
+            toast.get_by_role("button", name="Join", exact=True).click()
+            w = both_hear()
+            print("PASS: Chromium rings Element, which answers; each hears the other", flush=True)
+            alice.click("camera")
+            wait_for("Chromium's camera in Element", lambda: w.evaluate("""() => [...document.querySelectorAll("video")]
+                .some(v => {
+                    if (!v.videoWidth) return false;
+                    const c = new OffscreenCanvas(1, 1).getContext("2d");
+                    c.drawImage(v, v.videoWidth / 4, v.videoHeight / 2, 8, 8, 0, 0, 1, 1);
+                    const [r, g, b] = c.getImageData(0, 0, 1, 1).data;
+                    return g > 90 && g > 2 * Math.max(r, b);
+                })"""), 25)
+            w.get_by_test_id("incall_videomute").click()
+            alice.click("call-room")
+            wait_for("Element's camera in Chromium", lambda: shows_green(alice, f"stage-tile:{users[1]}"), 25)
+            alice.shot("element-camera-in-chromium")
+            print("PASS: each sees the other's camera", flush=True)
+            if element_service:
+                assert {u for u, _ in encrypted_tracks(secret)} == {users[0]}
+                assert {u for u, _ in encrypted_tracks(element_secret, port)} == {users[1]}
+                print("PASS: each sends through its own LiveKit server", flush=True)
+            alice.click("disconnect")
+            w.get_by_role("button", name="End call", exact=True).click(timeout=8000)
+            wait_for("the call over for both", idle, 20)
+
+            page.get_by_role("button", name="Voice call", exact=True).click(timeout=15000)
+
+            def ringing():
+                w = widget()
+                join = w and w.get_by_role("button", name=re.compile(r"^(Start call|Join call|Join)$", re.I))
+                if join and join.count() and join.first.is_visible():
+                    join.first.click(timeout=2000)
+                return alice.get("incoming-card")
+
+            wait_for("Element ringing Chromium", ringing, 30)
+            alice.click("incoming-accept")
+            both_hear()
+            print("PASS: Element rings Chromium, which answers; each hears the other", flush=True)
+            widget().get_by_role("button", name="End call", exact=True).click(timeout=8000)
+            wait_for("Element gone", lambda: users[1] not in members(), 15)
+            if alice.get("disconnect"):
+                alice.click("disconnect")
+            wait_for("the call over for both", idle, 20)
 
 
 def devices(tmp):

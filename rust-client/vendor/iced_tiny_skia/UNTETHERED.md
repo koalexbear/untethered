@@ -8,8 +8,16 @@ transformation. When a message took the index of a canvas (our icons are
 canvases, drawn relative to their own corner), its area was marked at the
 icon's offset, often outside the window, and the message stayed unpainted
 until something else repainted that spot. Now each keeps its own
-transformation. Only `src/layer.rs` differs; its tests run from
-`rust-client/` with
+transformation.
+
+A quad's shadow was painted whole however small the area being repainted, so
+where something moved on top of it (the ring around a caller's picture) it grew
+darker with every frame, over the card itself too. And a quad that changed
+marked only its own area, not its shadow's. Now both keep to, and count, the
+shadow's area.
+
+`src/layer.rs` and `src/engine.rs` differ; their tests run from `rust-client/`
+with
 
     cargo test -p iced_tiny_skia
 

@@ -16,6 +16,18 @@ pub struct Engine {
     pub(crate) vector_pipeline: crate::vector::Pipeline,
 }
 
+/// Yapwing: where a quad's shadow falls, if it has one.
+pub(crate) fn shadow_bounds(quad: &Quad) -> Option<Rectangle> {
+    let shadow = quad.shadow;
+
+    (shadow.color.a > 0.0).then(|| Rectangle {
+        x: quad.bounds.x + shadow.offset.x - shadow.blur_radius,
+        y: quad.bounds.y + shadow.offset.y - shadow.blur_radius,
+        width: quad.bounds.width + shadow.blur_radius * 2.0,
+        height: quad.bounds.height + shadow.blur_radius * 2.0,
+    })
+}
+
 impl Engine {
     pub fn new() -> Self {
         Self {
@@ -38,12 +50,23 @@ impl Engine {
     ) {
         let physical_bounds = quad.bounds * transformation;
 
-        if !clip_bounds.intersects(&physical_bounds) {
+        // Yapwing: a shadow reaches beyond its quad. Draw it whenever its own
+        // area is repainted, and only there; painted whole each time, it
+        // would grow darker with every frame.
+        let shadow_bounds = shadow_bounds(quad).map(|b| b * transformation);
+
+        if !clip_bounds.intersects(&physical_bounds)
+            && !shadow_bounds.is_some_and(|b| clip_bounds.intersects(&b))
+        {
             return;
         }
 
+        let shadow_mask = shadow_bounds
+            .is_some_and(|b| !b.is_within(&clip_bounds))
+            .then_some(&*clip_mask);
+
         let clip_mask = (!physical_bounds.is_within(&clip_bounds))
-            .then_some(clip_mask as &_);
+            .then_some(&*clip_mask);
 
         let transform = into_transform(transformation);
 
@@ -66,14 +89,7 @@ impl Engine {
 
         let shadow = quad.shadow;
 
-        if shadow.color.a > 0.0 {
-            let shadow_bounds = Rectangle {
-                x: quad.bounds.x + shadow.offset.x - shadow.blur_radius,
-                y: quad.bounds.y + shadow.offset.y - shadow.blur_radius,
-                width: quad.bounds.width + shadow.blur_radius * 2.0,
-                height: quad.bounds.height + shadow.blur_radius * 2.0,
-            } * transformation;
-
+        if let Some(shadow_bounds) = shadow_bounds {
             let radii = fill_border_radius
                 .into_iter()
                 .map(|radius| radius * transformation.scale_factor())
@@ -139,7 +155,7 @@ impl Engine {
                     pixmap.as_ref(),
                     &tiny_skia::PixmapPaint::default(),
                     tiny_skia::Transform::default(),
-                    None,
+                    shadow_mask,
                 );
             }
         }
@@ -857,4 +873,59 @@ pub fn adjust_clip_mask(clip_mask: &mut tiny_skia::Mask, bounds: Rectangle) {
         false,
         tiny_skia::Transform::default(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::{Border, Shadow, Size};
+
+    #[test]
+    fn a_repaint_inside_a_quad_leaves_its_shadow_alone() {
+        let quad = Quad {
+            bounds: Rectangle::new(
+                crate::core::Point::new(30.0, 30.0),
+                Size::new(40.0, 40.0),
+            ),
+            border: Border::default(),
+            shadow: Shadow {
+                color: Color::BLACK,
+                offset: Vector::new(0.0, 0.0),
+                blur_radius: 20.0,
+            },
+            snap: false,
+        };
+        let mut pixmap = tiny_skia::Pixmap::new(100, 100).expect("a pixmap");
+        let mut mask = tiny_skia::Mask::new(100, 100).expect("a mask");
+        let mut draw = |clip: Rectangle| {
+            adjust_clip_mask(&mut mask, clip);
+            Engine::new().draw_quad(
+                &quad,
+                &Background::Color(Color::WHITE),
+                Transformation::IDENTITY,
+                &mut pixmap.as_mut(),
+                &mut mask,
+                clip,
+            );
+            pixmap.data().to_vec()
+        };
+
+        let whole = draw(Rectangle::with_size(Size::new(100.0, 100.0)));
+        let inside = Rectangle {
+            x: 40.0,
+            y: 40.0,
+            width: 10.0,
+            height: 10.0,
+        };
+        assert!(draw(inside) == whole, "the shadow was painted twice");
+
+        // The shadow alone repainted: only there does it change.
+        let corner = draw(Rectangle::with_size(Size::new(25.0, 25.0)));
+        let changed = |x: usize, y: usize| {
+            let at = (y * 100 + x) * 4;
+            corner[at..at + 4] != whole[at..at + 4]
+        };
+        assert!(changed(24, 24));
+        assert!(!changed(26, 50) && !changed(75, 75));
+    }
 }

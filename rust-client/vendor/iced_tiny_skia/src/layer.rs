@@ -218,8 +218,10 @@ impl Layer {
             &previous.quads,
             &current.quads,
             |(quad, _)| {
-                quad.bounds
-                    .expand(1.0)
+                // Yapwing: with its shadow, which reaches beyond it.
+                let bounds = quad.bounds.expand(1.0);
+                crate::engine::shadow_bounds(quad)
+                    .map_or(bounds, |shadow| bounds.union(&shadow))
                     .intersection(&current.bounds)
                     .into_iter()
                     .collect()

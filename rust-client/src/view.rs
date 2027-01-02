@@ -1654,6 +1654,24 @@ impl App {
             popouts: &self.stage.popouts,
         };
         let popout = call_stage::focused_stream(c, r, &self.matrix_id, &ctx);
+        // The stream shown big, into a window of its own (calls plan C5), which
+        // a browser tab hasn't.
+        let pop_out = cfg!(not(target_arch = "wasm32")).then(|| {
+            crate::qa_layout::tag(
+                "stage-popout",
+                if popout.is_some() { "off" } else { "disabled" },
+                "Pop Out",
+                icon_button(
+                    Icon::PopOut,
+                    "Pop Out",
+                    false,
+                    popout.map(|(user, source)| {
+                        Msg::Popout(crate::popout::PopoutMsg::Open(c.id, user, source))
+                    }),
+                    tooltip::Position::Bottom,
+                ),
+            )
+        });
         let header = row![
             column![
                 text(match (c.group, r.dm) {
@@ -1713,32 +1731,18 @@ impl App {
                 c.theater,
                 Msg::CallLayout(c.id, false),
             ),
-            // The stream shown big, into a window of its own (calls plan C5).
-            crate::qa_layout::tag(
-                "stage-popout",
-                if popout.is_some() { "off" } else { "disabled" },
-                "Pop Out",
-                icon_button(
-                    Icon::PopOut,
-                    "Pop Out",
-                    false,
-                    popout.map(|(user, source)| {
-                        Msg::Popout(crate::popout::PopoutMsg::Open(c.id, user, source))
-                    }),
-                    tooltip::Position::Bottom,
-                ),
-            ),
-            header_button(
-                "stage-fullscreen",
-                "off",
-                Icon::Expand,
-                "Full Screen",
-                false,
-                Msg::Stage(StageMsg::Fullscreen(true, None)),
-            ),
         ]
         .align_y(Center)
-        .spacing(10);
+        .spacing(10)
+        .extend(pop_out)
+        .push(header_button(
+            "stage-fullscreen",
+            "off",
+            Icon::Expand,
+            "Full Screen",
+            false,
+            Msg::Stage(StageMsg::Fullscreen(true, None)),
+        ));
         // Each tile has its person's menu (calls plan U3).
         let menu = |tile, user: &str, place| {
             self.menu_area(
@@ -2378,19 +2382,29 @@ impl App {
                 );
             } else if r.dm {
                 tools = tools
-                    .push(icon_button(
-                        Icon::Phone,
+                    .push(crate::qa_layout::tag(
+                        "dial-voice",
+                        "",
                         "Start Voice Call",
-                        false,
-                        Some(Msg::DialDm(false)),
-                        tooltip::Position::Bottom,
+                        icon_button(
+                            Icon::Phone,
+                            "Start Voice Call",
+                            false,
+                            Some(Msg::DialDm(false)),
+                            tooltip::Position::Bottom,
+                        ),
                     ))
-                    .push(icon_button(
-                        Icon::Video,
+                    .push(crate::qa_layout::tag(
+                        "dial-video",
+                        "",
                         "Start Video Call",
-                        false,
-                        Some(Msg::DialDm(true)),
-                        tooltip::Position::Bottom,
+                        icon_button(
+                            Icon::Video,
+                            "Start Video Call",
+                            false,
+                            Some(Msg::DialDm(true)),
+                            tooltip::Position::Bottom,
+                        ),
                     ));
             }
         }
