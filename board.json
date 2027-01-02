@@ -1,9 +1,53 @@
 {
  "claims": {
+  "P1-P2-calls-windows-web": {
+   "branch": "claude/calls-windows-web-cb3050",
+   "claimed": "2027-01-02T12:34:59Z",
+   "notes": [],
+   "owner": "calls-windows-web",
+   "paths": [
+    ".github/workflows/windows.yml",
+    "README.md",
+    "docs/calls.md",
+    "rust-client/Cargo.lock",
+    "rust-client/Cargo.toml",
+    "rust-client/docs/calls-parity-plan.md",
+    "rust-client/src/call_devices.rs",
+    "rust-client/src/call_settings.rs",
+    "rust-client/src/desktop_call",
+    "rust-client/src/desktop_call.rs",
+    "rust-client/src/hotkeys",
+    "rust-client/src/hotkeys.rs",
+    "rust-client/src/incoming.rs",
+    "rust-client/src/main.rs",
+    "rust-client/src/popout.rs",
+    "rust-client/src/sounds.rs",
+    "rust-client/src/stage.rs",
+    "rust-client/src/view",
+    "rust-client/src/view.rs",
+    "rust-client/src/web_call",
+    "rust-client/src/web_call.rs",
+    "rust-client/vendor/webrtc-sys",
+    "rust-client/web",
+    "scripts/qa_web_calls.py",
+    "scripts/qa_windows_calls.py",
+    "scripts/rust-client-web"
+   ],
+   "status": "working",
+   "title": "Calls in the Windows and browser clients",
+   "updated": "2027-01-02T12:34:59Z",
+   "worktree": ".claude/worktrees/calls-windows-web-cb3050"
+  },
   "call-colour-game": {
    "branch": "call-colour-game",
    "claimed": "2027-01-02T12:32:26Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2027-01-02T12:34:59Z",
+     "by": "calls-windows-web",
+     "text": "[P1-P2-calls-windows-web] shares docs/calls.md, rust-client/src/desktop_call, rust-client/src/desktop_call.rs, rust-client/src/main.rs, rust-client/src/stage.rs, rust-client/src/view, rust-client/src/view.rs: Calls on Windows and in the browser: I'll widen cfg(target_os = \"linux\") gates around the call code, split Linux-only audio/camera/screen capture behind platform modules, and add Windows and browser versions. I won't move or reformat the data-topic code, ActiveCall, control_bar or the stage's view slots where the game goes; I'll note here first if I must."
+    }
+   ],
    "owner": "call-colour-game",
    "paths": [
     "docs/calls.md",
