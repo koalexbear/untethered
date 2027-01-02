@@ -12,14 +12,13 @@
 //! gate's decision is also the local Speaking state, without waiting for the
 //! SFU's audio levels to come back.
 use super::audio::{Frame, RATE, SAMPLES};
+use super::input_level::{InputLevel, QUIET};
 use crate::call_settings::{Noise, PeerVoice, Sensitivity, Voice as Settings};
 use livekit::webrtc::native::apm::AudioProcessingModule;
 use nnnoiseless::DenoiseState;
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::watch;
 
-/// The quietest level reported, in dBFS; digital silence reads as this.
-pub(super) const QUIET: f32 = -100.0;
 /// How long the gate stays open after the last frame above it, so word ends
 /// and short pauses aren't cut.
 const HANGOVER: u32 = 20;
@@ -47,23 +46,6 @@ const STREAM_DELAY_MS: i32 = 80;
 
 // RNNoise's frame is ours: 10 ms at 48 kHz.
 const _: () = assert!(nnnoiseless::FRAME_SIZE == SAMPLES && RATE == 48_000);
-
-/// The microphone's level after processing, for the sensitivity meter.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub struct InputLevel {
-    /// dBFS, from [`QUIET`] to 0, with a meter's fall-back.
-    pub db: f32,
-    /// The gate hears voice: above the threshold or in its hangover.
-    pub voice: bool,
-}
-impl Default for InputLevel {
-    fn default() -> Self {
-        Self {
-            db: QUIET,
-            voice: false,
-        }
-    }
-}
 
 /// The processing settings one chain was built with.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

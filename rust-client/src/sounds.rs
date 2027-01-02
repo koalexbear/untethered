@@ -18,12 +18,12 @@
 use crate::{App, Msg};
 use iced::Task;
 use serde::{Deserialize, Serialize};
-use std::{
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use std::time::Duration;
+use web_time::Instant;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+// The browser's own notifications bring their sound.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub enum Sound {
     Message,
     Mention,
@@ -49,9 +49,9 @@ impl Switch {
     /// The switches that have a sound here: messages' come with desktop
     /// notifications, which Windows doesn't have yet.
     pub const ALL: &[Self] = &[
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
         Self::Messages,
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
         Self::Mentions,
         Self::Join,
         Self::Leave,
@@ -198,25 +198,11 @@ impl Settings {
             Switch::Deafen => &mut self.deafen,
         } = on;
     }
-    fn path() -> Option<PathBuf> {
-        Some(crate::engine::profile_root().ok()?.join("sounds.json"))
-    }
     pub fn load() -> Self {
-        Self::path()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+        crate::local_store::load("sounds").unwrap_or_default()
     }
     fn save(self) -> Result<(), &'static str> {
-        const FAILED: &str = "Couldn’t save the setting in the profile directory.";
-        let path = Self::path().ok_or(FAILED)?;
-        let dir = path.parent().ok_or(FAILED)?;
-        std::fs::create_dir_all(dir).map_err(|_| FAILED)?;
-        // Replace the file whole, so a crash never leaves half a file.
-        let next = path.with_extension("json.new");
-        std::fs::write(&next, serde_json::to_vec_pretty(&self).map_err(|_| FAILED)?)
-            .map_err(|_| FAILED)?;
-        std::fs::rename(&next, &path).map_err(|_| FAILED)
+        crate::local_store::save("sounds", &self, "Couldn’t save the setting.")
     }
 }
 
@@ -338,7 +324,7 @@ pub enum Event {
 
 impl App {
     /// A notification the alert rules let through (notifications.rs).
-    #[cfg_attr(windows, allow(dead_code))]
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn notice_sound(&mut self, highlight: bool, sound: bool) {
         if let Some(sound) = for_message(highlight, sound, self.sounds.settings) {
             self.sounds.queued.push(sound);
@@ -408,7 +394,7 @@ impl App {
                 next.set(switch, on);
                 return Task::perform(
                     async move {
-                        tokio::task::spawn_blocking(move || next.save())
+                        crate::engine::rt::blocking(move || next.save())
                             .await
                             .unwrap_or(Err("Couldn’t save the setting."))
                     },
@@ -435,6 +421,8 @@ async fn play(sound: Sound, device: Option<String>) {
     crate::desktop_call::wasapi::play_sound(device, &sound.pcm()).await;
     #[cfg(target_os = "linux")]
     pacat(sound, device).await;
+    #[cfg(target_arch = "wasm32")]
+    crate::desktop_call::play_sound(device, &sound.pcm()).await;
 }
 #[cfg(target_os = "linux")]
 async fn pacat(sound: Sound, device: Option<String>) {

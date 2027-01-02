@@ -7,20 +7,28 @@
 //! with clipping and writes the result to a single output, reopened only when
 //! the speaker route changes. The frame that reached the speaker is handed to
 //! the far-end tap, the echo canceller's reference.
-use super::{AudioMode, DeviceNotices, Port, Result};
+use super::{
+    AudioMode, DeviceNotices, Port, Result, Route, TalkGate,
+    rt::{AbortHandle, spawn, time},
+    voice::Voice,
+};
 use crate::{call_devices::Catalog, call_settings::PeerVoice};
 use futures_util::{StreamExt, future::BoxFuture};
-use livekit::{prelude::*, webrtc::audio_stream::native::NativeAudioStream};
+use livekit::{
+    prelude::*,
+    webrtc::{
+        audio_source::native::NativeAudioSource,
+        audio_stream::native::NativeAudioStream,
+        prelude::{AudioFrame, AudioSourceOptions, RtcAudioSource},
+    },
+};
 use std::{
     collections::VecDeque,
     future::Future,
     sync::{Arc, Mutex, PoisonError},
     time::Duration,
 };
-use tokio::{
-    sync::{Notify, watch},
-    time,
-};
+use tokio::sync::{Notify, watch};
 
 pub(super) const RATE: u32 = 48_000;
 /// 10 ms of mono audio.
@@ -50,6 +58,7 @@ pub(super) trait AudioIo: Send + Sync {
     fn open_output(&self, device: Option<&str>) -> Result<Box<dyn Output>>;
     fn list_devices(&self) -> BoxFuture<'static, Result<Catalog>>;
 }
+pub(super) type Io = Arc<dyn AudioIo>;
 pub(super) trait Input: Send {
     /// Fill `frame` with the next 10 ms; false once the device stopped.
     fn read<'a>(&'a mut self, frame: &'a mut Frame) -> BoxFuture<'a, bool>;
@@ -57,6 +66,69 @@ pub(super) trait Input: Send {
 pub(super) trait Output: Send {
     /// Queue 10 ms for playback; false once the device stopped.
     fn write<'a>(&'a mut self, frame: &'a Frame) -> BoxFuture<'a, bool>;
+}
+
+/// What the call's microphone is published from; it outlives the devices
+/// that feed it.
+#[derive(Clone)]
+pub(super) struct MicSource(NativeAudioSource);
+pub(super) async fn mic_source() -> Result<MicSource> {
+    Ok(MicSource(NativeAudioSource::new(
+        AudioSourceOptions::default(),
+        RATE,
+        1,
+        50,
+    )))
+}
+impl MicSource {
+    pub(super) fn rtc(&self) -> RtcAudioSource {
+        RtcAudioSource::Native(self.0.clone())
+    }
+    pub(super) fn clear_buffer(&self) {
+        self.0.clear_buffer();
+    }
+}
+
+// A local device failure is recoverable by choosing another input. An error
+// submitting PCM to the network source remains a call-level error.
+pub(super) async fn capture(
+    io: &Io,
+    src: &MicSource,
+    publication: &LocalTrackPublication,
+    route: &Route,
+    notices: &DeviceNotices,
+    settings: &watch::Receiver<AudioMode>,
+    voice: &Voice,
+) -> Result<()> {
+    let Ok(mut input) = io.open_input(route.name.as_deref()) else {
+        return Ok(());
+    };
+    let mut frame = [0; SAMPLES];
+    let mut first = true;
+    let mut processing = voice.capture();
+    while input.read(&mut frame).await {
+        if first {
+            first = false;
+            if publication.is_muted() {
+                publication.unmute();
+            }
+            notices.report(Port::Mic, route.revision, false).await;
+        }
+        {
+            let mode = settings.borrow();
+            processing.frame(&mut frame, &mode.voice, mode.talk != TalkGate::Open);
+        }
+        src.0
+            .capture_frame(&AudioFrame {
+                data: frame.as_slice().into(),
+                sample_rate: RATE,
+                num_channels: 1,
+                samples_per_channel: SAMPLES as u32,
+            })
+            .await
+            .map_err(|_| "Microphone capture failed.")?;
+    }
+    Ok(())
 }
 
 /// What a remote track carries, for the listener's settings.
@@ -176,7 +248,7 @@ impl Shared {
 pub(super) struct Mixer {
     shared: Arc<Shared>,
     mode: watch::Receiver<AudioMode>,
-    task: tokio::task::AbortHandle,
+    task: AbortHandle,
 }
 impl Drop for Mixer {
     fn drop(&mut self) {
@@ -194,7 +266,7 @@ impl Mixer {
             added: Notify::new(),
             far_end: Mutex::default(),
         });
-        let task = tokio::spawn(run(shared.clone(), io, mode.clone(), notices)).abort_handle();
+        let task = spawn(run(shared.clone(), io, mode.clone(), notices)).abort_handle();
         Self { shared, mode, task }
     }
     /// Register a source now; it plays until the returned handle is dropped.

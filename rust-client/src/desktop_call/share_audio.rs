@@ -1,7 +1,7 @@
 //! The screen share's sound: one explicitly chosen application's playback
 //! stream, or everything the desktop plays except Untethered (calls plan C2),
 //! never the plain output mix, which has the call in it.
-use super::*;
+use super::{room_video::Extra, *};
 use crate::call_devices::AppStream;
 use std::fmt;
 use uuid::Uuid;
@@ -14,9 +14,15 @@ use linux::{record_app, record_system};
 mod windows;
 #[cfg(windows)]
 use self::windows::{record_app, record_system};
+#[cfg(not(target_arch = "wasm32"))]
+use livekit::webrtc::{
+    audio_source::native::NativeAudioSource,
+    prelude::{AudioFrame, AudioSourceOptions, RtcAudioSource},
+};
 
 /// The sound that goes with a screen share (Go Live's Audio).
 #[derive(Clone, PartialEq, Eq)]
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub enum ShareSound {
     /// One application's playback stream.
     App(AppStream),
@@ -24,13 +30,15 @@ pub enum ShareSound {
     /// ringing and notification sounds never reach it. On Linux the
     /// `untethered-system-audio` helper links each app to a virtual sink
     /// of its own and records that; on Windows, WASAPI's process loopback
-    /// leaves this process out.
+    /// leaves this process out. In the browser it's the sound of what you
+    /// share, when its picker gives any.
     System,
 }
 impl fmt::Display for ShareSound {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::App(app) => app.fmt(f),
+            Self::System if cfg!(target_arch = "wasm32") => f.write_str("What you share"),
             Self::System => f.write_str("Entire system"),
         }
     }
@@ -45,6 +53,7 @@ impl ShareSound {
     pub fn starting(&self) -> &'static str {
         match self {
             Self::App(_) => "Starting application audio…",
+            Self::System if cfg!(target_arch = "wasm32") => "Starting the share’s sound…",
             Self::System => "Starting system audio…",
         }
     }
@@ -71,7 +80,7 @@ impl Publisher {
     }
     pub(super) async fn sync(
         &mut self,
-        capture: Option<(Uuid, watch::Receiver<()>)>,
+        capture: Option<(Uuid, watch::Receiver<Extra>)>,
         lk: &Room,
         key: u8,
         mode: &watch::Receiver<AudioMode>,
@@ -124,7 +133,7 @@ impl Publisher {
         lk: &Room,
         key: u8,
         mode: watch::Receiver<AudioMode>,
-        window: (Uuid, watch::Receiver<()>),
+        window: (Uuid, watch::Receiver<Extra>),
         id: Uuid,
         sound: ShareSound,
     ) -> Result<()> {
@@ -133,11 +142,18 @@ impl Publisher {
         {
             return Err("Playback stream disappeared. Refresh and choose again.");
         }
+        #[cfg(not(target_arch = "wasm32"))]
         let src = NativeAudioSource::new(AudioSourceOptions::default(), 48000, 1, 50);
-        let track = LocalAudioTrack::create_audio_track(
-            "Application audio",
-            RtcAudioSource::Native(src.clone()),
-        );
+        #[cfg(not(target_arch = "wasm32"))]
+        let sent = RtcAudioSource::Native(src.clone());
+        #[cfg(target_arch = "wasm32")]
+        let src = window.1.borrow().clone().ok_or(
+            "Your browser gave no sound with this share. To send sound, go live again and \
+             choose a tab, or a screen with its sound.",
+        )?;
+        #[cfg(target_arch = "wasm32")]
+        let sent = audio::source(src.clone());
+        let track = LocalAudioTrack::create_audio_track("Application audio", sent);
         let p = lk
             .local_participant()
             .publish_track(
@@ -197,16 +213,24 @@ impl Publisher {
     }
 }
 async fn record(
-    src: NativeAudioSource,
+    #[cfg(not(target_arch = "wasm32"))] src: NativeAudioSource,
+    #[cfg(target_arch = "wasm32")] src: web_sys::MediaStreamTrack,
     sound: ShareSound,
     mut mode: watch::Receiver<AudioMode>,
-    (window, mut capture_lifetime): (Uuid, watch::Receiver<()>),
+    (window, mut capture_lifetime): (Uuid, watch::Receiver<Extra>),
     id: Uuid,
 ) -> Result<()> {
     let stop = |m: &AudioMode| {
         m.video[VideoInput::Window as usize] != Some(window)
             || m.send_app.as_ref().is_none_or(|r| r.0 != id)
     };
+    #[cfg(target_arch = "wasm32")]
+    let capture = async {
+        let _ = sound;
+        audio::ended(&src).await;
+        Ok(())
+    };
+    #[cfg(not(target_arch = "wasm32"))]
     let capture = async {
         match sound {
             ShareSound::App(app) => record_app(&src, app).await,

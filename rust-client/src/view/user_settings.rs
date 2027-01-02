@@ -525,6 +525,11 @@ mod voice {
                 ));
             }
             let mut body = column![label("SHORTCUT"), controls].spacing(8);
+            if cfg!(target_arch = "wasm32") {
+                body = body.push(note(
+                    "Works while this tab is in front: a browser hears no keys for a tab behind other windows.",
+                ));
+            }
             // On Wayland the compositor owns desktop-wide keys: it confirms
             // the key the first time and keeps the one confirmed.
             if std::env::var_os("WAYLAND_DISPLAY").is_some() {
@@ -864,7 +869,7 @@ mod voice {
                         .width(Fill)
                         .style(|_| surface(pal().bg_secondary, 8.)),
                 ))));
-            #[cfg(windows)]
+            #[cfg(not(target_os = "linux"))]
             let page = page.push(part(Some(group(
                 "SOUNDS",
                 container(

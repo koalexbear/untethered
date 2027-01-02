@@ -47,6 +47,17 @@ export function show(user, room, event, title, body, silent) {
     })().catch(() => deliveryFailed?.());
 }
 
+// An incoming call, until the returned notice is closed.
+export function ring(user, room, event, title, body) {
+    const n = new Notification(title, {body, silent: true, requireInteraction: true, tag: `untethered-ring:${event}`});
+    n.onclick = () => {
+        window.focus();
+        openRoom?.(user, room, undefined);
+        n.close();
+    };
+    return n;
+}
+
 const appId = "io.github.koalexbear.untethered.web";
 function scope() { return new URL("./", document.baseURI).href; }
 function storageKey() { return "untethered-push:" + scope(); }

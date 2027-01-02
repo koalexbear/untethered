@@ -3,6 +3,7 @@ use super::*;
 use iced::advanced::image::{self, Allocation};
 use iced::widget::image::Handle;
 use livekit::options::{VideoEncoding, VideoPreset};
+#[cfg(not(target_arch = "wasm32"))]
 use livekit::webrtc::{
     prelude::{
         I420Buffer, RtcVideoSource, VideoBuffer, VideoFormatType, VideoFrame, VideoResolution,
@@ -31,8 +32,25 @@ use self::windows::Reader;
 pub(crate) use self::windows::list_cameras;
 #[cfg(windows)]
 pub(crate) use self::windows::{ShareSource, list_sources};
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+pub(super) use web::display;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use web::{can_share, list_cameras, preview};
+#[cfg(target_arch = "wasm32")]
+use {livekit::track::VideoSource, web::Reader};
+
+/// What a share's picker gave besides the picture: in the browser its sound,
+/// which the desktop takes from elsewhere (`share_audio.rs`).
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Default)]
+pub(super) struct Extra;
+#[cfg(target_arch = "wasm32")]
+pub(super) type Extra = Option<web_sys::MediaStreamTrack>;
 
 /// A camera or screen that stopped sending pictures.
+#[cfg(not(target_arch = "wasm32"))]
 const TIMED_OUT: &str = "Video capture timed out.";
 
 /// Upper bounds for one published video track. A capture never upscales its
@@ -60,6 +78,7 @@ impl Quality {
     }
     /// Fit a source into these bounds, keeping its aspect ratio. I420 needs
     /// even sides. An unknown source size uses the full bounds (letterboxed).
+    #[cfg(not(target_arch = "wasm32"))]
     fn fit(self, source: Option<(i32, i32)>) -> (u32, u32) {
         let (w, h) = source
             .filter(|&(w, h)| w > 0 && h > 0)
@@ -199,7 +218,9 @@ const CAMERA_LAYERS: [VideoPreset; 2] = [
 ];
 /// Largest frame a receiver converts for display, and its fastest redraw:
 /// cameras send 30 fps, a share up to 60 (Go Live).
+#[cfg(not(target_arch = "wasm32"))]
 const SHOW_W: u32 = 1920;
+#[cfg(not(target_arch = "wasm32"))]
 const SHOW_H: u32 = 1080;
 const SHOW_EVERY: Duration = Duration::from_millis(33);
 const SHOW_SHARE: Duration = Duration::from_millis(16);
@@ -263,6 +284,7 @@ impl VideoInput {
         match self {
             // Go Live has asked already where the desktop has no picker.
             Self::Window if cfg!(windows) => "Starting your stream…",
+            Self::Window if cfg!(target_arch = "wasm32") => "Choose what to share in your browser…",
             Self::Window => "Choose a screen or window in the desktop picker…",
             Self::Camera => "Opening camera…",
         }
@@ -447,6 +469,7 @@ impl Previews {
         }
         wall.local_screen = Some(sid);
     }
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn sheet(&self, feed: &str) -> Option<super::annotations::Sheet> {
         self.wall.lock().unwrap().feeds.get(feed)?.sheet.clone()
     }
@@ -487,6 +510,7 @@ impl Previews {
     }
     /// Nothing is on screen: the window closed to the tray. Popped-out
     /// feeds play on in their windows.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn hide_all(&self) {
         let mut wall = self.wall.lock().unwrap();
         wall.closed = true;
@@ -496,6 +520,7 @@ impl Previews {
         self.show(sight);
     }
     /// The feeds popped out into windows of their own now (popout.rs).
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn pop_out(&self, sids: BTreeSet<String>) {
         let mut wall = self.wall.lock().unwrap();
         if wall.popped == sids {
@@ -677,6 +702,7 @@ impl Drop for Tile {
         let _ = self.events.try_send(json!({"command":"video_redraw"}));
     }
 }
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) async fn display(
     track: RemoteVideoTrack,
     user: String,
@@ -822,14 +848,14 @@ impl Viewer {
 
 /// Frames handed to the UI per remote track, and the CPU conversion cost of
 /// each (I420 copy, scale, RGBA and the new `image::Handle`).
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 struct RenderProbe {
     sid: String,
     since: Instant,
     frames: u32,
     busy: Duration,
 }
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 impl RenderProbe {
     fn new(sid: &str) -> Self {
         Self {
@@ -869,6 +895,7 @@ impl RenderProbe {
 }
 
 /// Convert to an RGBA image no larger than `max_w`×`max_h`, never upscaling.
+#[cfg(not(target_arch = "wasm32"))]
 fn rgba(buf: &mut I420Buffer, max_w: u32, max_h: u32) -> Handle {
     use livekit::webrtc::video_frame::native::VideoFrameBufferExt;
     let (w, h) = (buf.width(), buf.height());
@@ -907,15 +934,53 @@ fn rgba(buf: &mut I420Buffer, max_w: u32, max_h: u32) -> Handle {
 pub(super) struct Source {
     pub route: CameraChoice,
     pub share: ShareSettings,
+    #[cfg(not(target_arch = "wasm32"))]
     pub restore: Option<String>,
+    /// Ask the browser for the share's sound with its picture.
+    #[cfg(target_arch = "wasm32")]
+    pub sound: bool,
 }
 impl Source {
     pub(super) fn of(mode: &AudioMode) -> Self {
         Self {
             route: mode.camera.clone(),
             share: mode.share,
+            #[cfg(not(target_arch = "wasm32"))]
             restore: mode.restore.clone(),
+            #[cfg(target_arch = "wasm32")]
+            sound: mode.send_app.is_some(),
         }
+    }
+}
+/// What's sent of a camera or share; another camera's pictures can take over.
+#[cfg(not(target_arch = "wasm32"))]
+type VideoSource = NativeVideoSource;
+impl Reader {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn publish(&self, input: VideoInput) -> (VideoSource, LocalVideoTrack) {
+        let (width, height) = self.size();
+        let src = NativeVideoSource::new(
+            VideoResolution { width, height },
+            input == VideoInput::Window,
+        );
+        let sent = RtcVideoSource::Native(src.clone());
+        (src, LocalVideoTrack::create_video_track(input.name(), sent))
+    }
+    #[cfg(target_arch = "wasm32")]
+    fn publish(&self, input: VideoInput) -> (VideoSource, LocalVideoTrack) {
+        let src = VideoSource::new(self.track());
+        (
+            src.clone(),
+            LocalVideoTrack::create_video_track(input.name(), src),
+        )
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    fn extra(&self) -> Extra {
+        Extra
+    }
+    #[cfg(target_arch = "wasm32")]
+    fn extra(&self) -> Extra {
+        self.sound()
     }
 }
 /// An open camera or share: the platform's reader and what it was opened
@@ -928,7 +993,7 @@ pub(super) struct Capture {
     reader: Reader,
     /// Lives as long as the source (a share's session with the desktop,
     /// across Stream settings): the share's application audio stops with it.
-    alive: watch::Sender<()>,
+    alive: watch::Sender<Extra>,
     /// The desktop's token for sharing this screen or window again without
     /// the picker, when it gave one.
     restore: Option<String>,
@@ -937,7 +1002,10 @@ impl Capture {
     async fn open(input: VideoInput, source: Source) -> Result<Self> {
         let (settings, reader, restore) = match input {
             VideoInput::Window => {
+                #[cfg(not(target_arch = "wasm32"))]
                 let (reader, restore) = Reader::screen(source.share, source.restore).await?;
+                #[cfg(target_arch = "wasm32")]
+                let (reader, restore) = Reader::screen(source.share, source.sound).await?;
                 (Some(source.share), reader, restore)
             }
             VideoInput::Camera => (
@@ -949,8 +1017,8 @@ impl Capture {
         Ok(Self {
             route: source.route,
             settings,
+            alive: watch::channel(reader.extra()).0,
             reader,
-            alive: watch::channel(()).0,
             restore,
         })
     }
@@ -967,7 +1035,7 @@ impl Capture {
     /// change comes back to be reopened ([`Capture::reopen`]).
     async fn feed(
         mut self,
-        src: NativeVideoSource,
+        src: VideoSource,
         mut mode: watch::Receiver<AudioMode>,
         id: Uuid,
         input: VideoInput,
@@ -1016,14 +1084,15 @@ impl Capture {
                 };
                 tokio::select! {biased;
                     r=mode.wait_for(|m|input.request(m)!=Some(id) || m.camera!=next)=>{if r.is_err(){return Ok(None)}}
-                    cap=Self::open(input,source)=>{let alive=std::mem::replace(&mut self.alive,watch::channel(()).0);self=cap?;self.alive=alive;break;}
+                    cap=Self::open(input,source)=>{let alive=std::mem::replace(&mut self.alive,watch::channel(Default::default()).0);self=cap?;self.alive=alive;break;}
                 }
             }
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     async fn pump(
         &mut self,
-        src: NativeVideoSource,
+        src: VideoSource,
         input: VideoInput,
         preview: Option<&Tile>,
     ) -> Result<()> {
@@ -1093,6 +1162,7 @@ const PREVIEW: Quality = Quality {
 /// system default) for the Voice & Video page, through the same portal and
 /// reader as a call's camera but without LiveKit: nothing is published.
 /// The reader stops when the stream is dropped.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn preview(target: Option<String>) -> impl futures_util::Stream<Item = Preview> {
     iced::stream::channel(1, async move |mut out| {
         use iced::futures::SinkExt;
@@ -1129,7 +1199,7 @@ pub(super) struct Publisher {
     picker: JoinSet<Result<Capture>>,
     frames: JoinSet<Result<Option<Box<Capture>>>>,
     published: Option<TrackSid>,
-    capture_lifetime: Option<watch::Receiver<()>>,
+    capture_lifetime: Option<watch::Receiver<Extra>>,
 }
 pub(super) enum Update {
     Chosen(Result<Box<Capture>>),
@@ -1138,7 +1208,7 @@ pub(super) enum Update {
     Ended(&'static str),
 }
 impl Publisher {
-    pub(super) fn live_capture(&self) -> Option<(Uuid, watch::Receiver<()>)> {
+    pub(super) fn live_capture(&self) -> Option<(Uuid, watch::Receiver<Extra>)> {
         let alive = self.capture_lifetime.as_ref()?;
         (alive.has_changed().is_ok()).then_some((self.request?, alive.clone()))
     }
@@ -1243,18 +1313,10 @@ impl Publisher {
                 // hasn't finished (calls plan C1).
                 let input = self.input;
                 let codec = settings.map_or(Codec::Auto, |s| s.codec);
-                let choice = tokio::task::spawn_blocking(move || encoding::choose(input, codec))
+                let choice = crate::engine::rt::blocking(move || encoding::choose(input, codec))
                     .await
-                    .unwrap_or_else(|_| encoding::plan(input, codec, None));
-                let (width, height) = cap.reader.size();
-                let src = NativeVideoSource::new(
-                    VideoResolution { width, height },
-                    self.input == VideoInput::Window,
-                );
-                let video = LocalVideoTrack::create_video_track(
-                    self.input.name(),
-                    RtcVideoSource::Native(src.clone()),
-                );
+                    .unwrap_or_else(|| encoding::plan(input, codec, None));
+                let (src, video) = cap.reader.publish(input);
                 match lk
                     .local_participant()
                     .publish_track(
@@ -1349,7 +1411,7 @@ pub(super) fn trace_video_enabled() -> bool {
 /// Opt-in acceptance diagnostics, one line per sent or received video track:
 /// direction, source, frame size, frame rate and byte count. Never log the
 /// stats report itself: it carries candidate addresses, ICE and certificates.
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 pub(super) async fn trace_video_stats(lk: &Room) {
     use livekit::webrtc::stats::RtcStats;
     let Ok(Ok(stats)) = time::timeout(SECOND * 3, lk.get_stats()).await else {

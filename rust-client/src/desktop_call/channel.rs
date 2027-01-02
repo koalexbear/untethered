@@ -7,9 +7,9 @@
 //! "Ringing", and it ends when the ring runs out or everyone it rang
 //! declined. After that it's a voice room's call.
 use super::roster::{self, Deafened, Roster};
+use super::rt::AbortHandle;
 use super::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use tokio::task::AbortHandle;
 
 #[derive(Clone, PartialEq)]
 struct Recipient {
@@ -526,7 +526,7 @@ async fn live<S: CallSignal>(
     link: (
         &Room,
         tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,
-        NativeAudioSource,
+        MicSource,
         LocalTrackPublication,
     ),
     keys: &mut GroupKeys,
@@ -756,7 +756,7 @@ async fn live<S: CallSignal>(
             _=time::sleep_until(ring_ends.unwrap_or_else(Instant::now)),if ring_ends.is_some()=>(),
             _=stats.due()=>stats.sample(lk,online,events).await,
             _=video_stats.tick(),if trace_video && online=>{
-                #[cfg(debug_assertions)]
+                #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                 room_video::trace_video_stats(lk).await;
             }
             _=heartbeat.tick()=>{

@@ -18,6 +18,8 @@
 //! share or camera stopping, or Stop watching. A popout follows the person
 //! and the kind of stream, not one track, so a share that starts over on a
 //! new track (Stream settings) keeps its window.
+// A browser tab has only its own window: nothing opens one there.
+#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
 use crate::desktop_call::{ActiveCall, VideoInput};
 use crate::stage::{Restore, measure, restore};
 use crate::{App, Msg};
@@ -254,6 +256,7 @@ impl App {
 
     /// After each update: close the popouts whose stream ended, and tell
     /// the call which feeds are popped out, to keep them on screen.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn keep_popouts(&mut self, task: Task<Msg>) -> Task<Msg> {
         let ended: Vec<window::Id> = self
             .stage

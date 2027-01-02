@@ -30,6 +30,8 @@ const DEAFEN: &str = "toggle-deafen";
 
 /// A shortcut and its triggers in the XDG shortcuts format ("CTRL+SHIFT+m",
 /// "Control_R").
+// A browser tab has none of its own.
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 struct Shortcut {
     id: &'static str,
     #[cfg(target_os = "linux")]
@@ -127,6 +129,7 @@ pub struct Bound {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub enum Event {
     /// Desktop-wide shortcuts are live, on these triggers.
     Ready(Bound),
@@ -197,6 +200,11 @@ fn listen(global: Global) -> impl Stream<Item = Event> {
             x11::run(&shortcuts, &mut out).await
         } else {
             Err("no Wayland or X11 display".into())
+        };
+        #[cfg(target_arch = "wasm32")]
+        let result: Result<(), String> = {
+            drop(shortcuts);
+            Err("a browser tab hears keys only while it’s in front".into())
         };
         if let Err(reason) = result {
             eprintln!("Desktop-wide call shortcuts are off: {reason}");
@@ -342,14 +350,14 @@ impl crate::App {
         match call.audio.borrow().release_due() {
             // The timer starts on the executor, not in `update`.
             Some(until) => Task::perform(
-                async move { tokio::time::sleep_until(until).await },
+                async move { crate::desktop_call::time::sleep_until(until).await },
                 move |()| Msg::TalkRelease(until),
             ),
             None => Task::none(),
         }
     }
 
-    pub(crate) fn talk_release(&mut self, until: tokio::time::Instant) {
+    pub(crate) fn talk_release(&mut self, until: crate::desktop_call::time::Instant) {
         if let Some(call) = &self.call {
             call.audio.send_if_modified(|s| s.finish_release(until));
         }

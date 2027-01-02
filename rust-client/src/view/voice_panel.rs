@@ -28,6 +28,7 @@ use crate::{
     call_settings::{Change, Event, Noise, PeerVoiceChange},
     desktop_call::{
         ActiveCall, Connection, Encoder, GoLiveMsg, Peer, Quality, TalkGate, VideoInput, VoiceMenu,
+        can_share,
     },
     qa_layout::tag,
 };
@@ -254,7 +255,9 @@ impl App {
                     ..Default::default()
                 }
             })
-            .on_press_maybe(active.then_some(action));
+            .on_press_maybe(
+                (active && (input == VideoInput::Camera || can_share())).then_some(action),
+            );
             let state = match (requested, live) {
                 (true, true) => "live",
                 (true, false) => "starting",

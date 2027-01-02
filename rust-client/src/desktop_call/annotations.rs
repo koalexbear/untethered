@@ -6,8 +6,9 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
+use web_time::Instant;
 
 pub(super) const TOPIC: &str = "io.untethered.screen.annotations.v1";
 const MAX_MARKS: usize = 1024;
@@ -253,9 +254,13 @@ pub(super) async fn publish(
     };
     let local = room.local_participant();
     let index = i32::from(key.index);
+    #[cfg(not(target_arch = "wasm32"))]
+    let current = provider.get_latest_key_index() == index;
+    // The browser's library keeps one per participant.
+    #[cfg(target_arch = "wasm32")]
+    let current = provider.selected(&local.identity()) == index;
     if !manager.is_dc_encryption_enabled()
-        || (provider.get_latest_key_index() != index
-            && !provider.set_key(&local.identity(), index, key.bytes.to_vec()))
+        || (!current && !provider.set_key(&local.identity(), index, key.bytes.to_vec()))
     {
         return;
     }
@@ -265,5 +270,5 @@ pub(super) async fn publish(
         topic: Some(TOPIC.into()),
         destination_identities: to,
     };
-    let _ = tokio::time::timeout(super::SECOND, local.publish_data(data)).await;
+    let _ = super::time::timeout(super::SECOND, local.publish_data(data)).await;
 }

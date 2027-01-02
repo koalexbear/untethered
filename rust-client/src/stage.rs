@@ -122,7 +122,7 @@ impl App {
                     let clear = packet.mark.is_clear();
                     if let Err(async_channel::TrySendError::Full(queued)) = call
                         .annotation_tx
-                        .try_send((std::time::Instant::now(), packet))
+                        .try_send((web_time::Instant::now(), packet))
                         && clear
                     {
                         // Drawing samples may be dropped under load; make room
@@ -154,9 +154,13 @@ impl App {
                 self.voice_popup = None;
                 self.stage.fullscreen = Some(Fullscreen::Entering);
                 // The main window's, not a popout's (the latest opened).
-                self.main_window_id().map_or_else(Task::none, |id| {
-                    measure(id).map(|restore| Msg::Stage(StageMsg::Measured(restore)))
-                })
+                #[cfg(not(target_arch = "wasm32"))]
+                let window = Task::done(self.main_window_id());
+                #[cfg(target_arch = "wasm32")]
+                let window = window::oldest();
+                window
+                    .and_then(measure)
+                    .map(|restore| Msg::Stage(StageMsg::Measured(restore)))
             }
             StageMsg::Fullscreen(false, _) => self.leave_fullscreen(),
             StageMsg::Measured(restore) => {

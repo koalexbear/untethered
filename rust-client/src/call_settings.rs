@@ -12,7 +12,6 @@
 use crate::{App, Msg, call_devices::Port, desktop_call};
 use iced::{Subscription, Task};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 
 /// The manual threshold's range, in dBFS. At the bottom the gate never
 /// closes, as Discord's slider at −100 dB sends everything.
@@ -143,6 +142,7 @@ impl Voice {
     }
     /// Whether the audio processing module runs at all: with everything off
     /// the microphone is sent as captured.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn processing(&self) -> bool {
         self.echo_cancellation || self.noise_suppression || self.gain_control
     }
@@ -223,27 +223,13 @@ pub struct Saved {
     pub choices: Choices,
 }
 impl Saved {
-    fn path() -> Option<PathBuf> {
-        Some(crate::engine::profile_root().ok()?.join("voice.json"))
-    }
     pub fn load() -> Self {
-        let mut saved: Self = Self::path()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
+        let mut saved: Self = crate::local_store::load("voice").unwrap_or_default();
         saved.voice = saved.voice.clamped();
         saved
     }
     fn save(&self) -> Result<(), &'static str> {
-        const FAILED: &str = "Couldn’t save the voice setting in the profile directory.";
-        let path = Self::path().ok_or(FAILED)?;
-        let dir = path.parent().ok_or(FAILED)?;
-        std::fs::create_dir_all(dir).map_err(|_| FAILED)?;
-        // Replace the file whole, so a crash never leaves half a file.
-        let next = path.with_extension("json.new");
-        std::fs::write(&next, serde_json::to_vec_pretty(self).map_err(|_| FAILED)?)
-            .map_err(|_| FAILED)?;
-        std::fs::rename(&next, &path).map_err(|_| FAILED)
+        crate::local_store::save("voice", self, "Couldn’t save the voice setting.")
     }
 }
 
@@ -458,7 +444,7 @@ impl App {
         let write = next.clone();
         Task::perform(
             async move {
-                tokio::task::spawn_blocking(move || write.save())
+                crate::engine::rt::blocking(move || write.save())
                     .await
                     .unwrap_or(Err("Couldn’t save the voice setting."))
             },

@@ -375,7 +375,7 @@ impl App {
     }
     /// Once per ring while the window is unfocused: flash it in the taskbar,
     /// or open it when it's closed to the tray.
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
     fn ring_notice(&mut self) -> Task<Msg> {
         let Some((i, _)) = &self.inbox.ringing else {
             return Task::none();
@@ -395,6 +395,34 @@ impl App {
             ),
             None => self.show_window(None),
         }
+    }
+    /// One notification per ring while the tab is in the background, if this
+    /// browser may show them.
+    #[cfg(target_arch = "wasm32")]
+    fn ring_notice(&mut self) -> Task<Msg> {
+        let Some((offer, _)) = &self.inbox.ringing else {
+            return Task::none();
+        };
+        if self.reading_focused()
+            || self.quiet_alerts()
+            || !self.desktop_notifications()
+            || self.closing
+            || self.inbox.noticed.as_ref() == Some(&offer.event)
+        {
+            return Task::none();
+        }
+        let group = self.live.list.get(&offer.room).filter(|_| offer.group);
+        let caller = match group {
+            Some(group) => format!("{} · {}", offer.name, group.name),
+            None => offer.name.clone(),
+        };
+        let (close, closed) = async_channel::bounded(1);
+        crate::notifications::browser::call_notice(&self.matrix_id, offer, &caller, closed);
+        let event = offer.event.clone();
+        self.inbox.close_notice();
+        self.inbox.noticed = Some(event);
+        self.inbox.notice = Some(close);
+        Task::none()
     }
     /// One desktop notification per ring, sent when the window is
     /// unfocused (or closed to the tray), never under Do Not Disturb or
@@ -620,6 +648,8 @@ async fn loop_sound(cycle: &[u8]) {
     };
     while input.write_all(cycle).await.is_ok() {}
 }
+#[cfg(target_arch = "wasm32")]
+use crate::desktop_call::loop_sound;
 #[cfg(windows)]
 async fn loop_sound(cycle: &[u8]) {
     use crate::player::convert::{Resampler, pcm16};

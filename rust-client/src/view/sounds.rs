@@ -1,5 +1,6 @@
 //! User Settings' sound switches (sounds.rs), on the Notifications page, or
-//! Voice & Video on Windows, which has no notifications yet: one per sound,
+//! Voice & Video on Windows, which has no notifications yet, and in the
+//! browser, whose notifications bring their own: one per sound,
 //! kept on this computer.
 use super::{El, Msg};
 use crate::palette::pal;

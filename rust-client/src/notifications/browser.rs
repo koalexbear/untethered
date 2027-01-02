@@ -16,6 +16,12 @@ extern "C" {
         body: &str,
         silent: bool,
     ) -> Result<(), JsValue>;
+    /// The notice of an incoming call.
+    type Ring;
+    #[wasm_bindgen(catch)]
+    fn ring(user: &str, room: &str, event: &str, title: &str, body: &str) -> Result<Ring, JsValue>;
+    #[wasm_bindgen(method)]
+    fn close(this: &Ring);
     fn install_alerts(open: JsValue, failed: JsValue);
     pub fn push_available() -> bool;
     pub fn push_enabled(user: &str) -> bool;
@@ -26,6 +32,28 @@ extern "C" {
     pub fn forget_push();
     #[wasm_bindgen(catch)]
     async fn configure_push(user: &str, enable: bool, register: &JsValue) -> Result<(), JsValue>;
+}
+/// Show an incoming call until `closed` says it's over. Its sound is the
+/// ring's own (incoming.rs).
+pub fn call_notice(
+    user: &str,
+    offer: &crate::incoming::Offer,
+    caller: &str,
+    closed: async_channel::Receiver<()>,
+) {
+    let body = if offer.video {
+        "Incoming video call"
+    } else {
+        "Incoming call"
+    };
+    if permission() == "granted"
+        && let Ok(notice) = ring(user, &offer.room, &offer.event, caller, body)
+    {
+        wasm_bindgen_futures::spawn_local(async move {
+            let _ = closed.recv().await;
+            notice.close();
+        });
+    }
 }
 pub fn ask() -> Task<Msg> {
     // Initiate the permission request during the button action, not on startup

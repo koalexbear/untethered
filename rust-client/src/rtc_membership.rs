@@ -7,6 +7,7 @@
 //! (`type`, `state_key`, `sender`, `event_id`, `origin_server_ts`, `content`), and call
 //! contents stay MatrixRTC JSON. [`Signal`] is gomuks's JSON RPC; anything implementing
 //! it can run a [`Membership`] through [`StateSignal`].
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::ops::AsyncFnMut;
 
@@ -27,7 +28,7 @@ impl<F: AsyncFnMut(&'static str, Value) -> Result<Value, String>> Signal for F {
 }
 
 /// What to do with a scheduled (MSC4140 delayed) event.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Delayed {
     Cancel,
     Restart,
@@ -113,7 +114,7 @@ impl<T: Signal> StateSignal for T {
 }
 
 /// The account and device a call runs as.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Identity {
     pub user: String,
     pub device: String,
@@ -123,7 +124,7 @@ pub struct Identity {
 }
 
 /// An Olm-encrypted `io.element.call.encryption_keys` to-device message.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CallKey {
     /// The Olm-authenticated sender.
     pub sender: String,
@@ -131,7 +132,7 @@ pub struct CallKey {
 }
 
 /// Something a running call watches for.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum CallUpdate {
     /// Call memberships or room membership changed, or we left the room.
     Roster,
@@ -208,7 +209,7 @@ pub struct Membership {
     pub event_id: String,
     join_content: Value,
     delay_ms: u32,
-    started: std::time::Instant,
+    started: web_time::Instant,
 }
 
 impl Membership {
@@ -240,7 +241,7 @@ impl Membership {
         let join = json!({
             "application":"m.call", "scope":"m.room", "call_id":"", "m.call.intent":if video{"video"}else{"audio"},
             "device_id":device, "membershipID":format!("{user}:{device}"),
-            "created_ts":std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
+            "created_ts":web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
             "focus_active":{"type":"livekit","focus_selection":"multi_sfu"},
             "foci_preferred":[{"type":"livekit","livekit_service_url":livekit_service.as_str().trim_end_matches('/')}]
         });
@@ -251,7 +252,7 @@ impl Membership {
             event_id: String::new(),
             join_content: join,
             delay_ms,
-            started: std::time::Instant::now(),
+            started: web_time::Instant::now(),
         };
         this.renew(rpc).await?;
         Ok(this)

@@ -11,7 +11,11 @@ extern "C" {
     pub fn supported() -> bool;
     fn create_take() -> JsValue;
     #[wasm_bindgen(catch)]
-    async fn start_take(take: &JsValue, limit_ms: u32) -> Result<(), JsValue>;
+    async fn start_take(
+        take: &JsValue,
+        limit_ms: u32,
+        device: Option<String>,
+    ) -> Result<(), JsValue>;
     fn failure(take: &JsValue) -> Option<String>;
     fn elapsed(take: &JsValue) -> f64;
     fn peaks(take: &JsValue, last: usize) -> js_sys::Float32Array;
@@ -23,9 +27,10 @@ extern "C" {
 pub struct Capture(JsValue);
 
 impl Capture {
-    pub async fn start(limit: Duration) -> Result<Self, String> {
+    /// Record from `device`, or the browser's default microphone.
+    pub async fn start(limit: Duration, device: Option<String>) -> Result<Self, String> {
         let capture = Self(create_take());
-        start_take(&capture.0, limit.as_millis() as u32)
+        start_take(&capture.0, limit.as_millis() as u32, device)
             .await
             .map_err(|_| "Couldn't start recording. Check your browser's microphone permission.")?;
         Ok(capture)

@@ -31,8 +31,10 @@ export function create_take() {
     return take;
 }
 
-export async function start_take(take, limitMs) {
-    const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}});
+export async function start_take(take, limitMs, device) {
+    const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {channelCount: 1, ...(device ? {deviceId: {ideal: device}} : {})},
+    });
     take.stream = stream;
     if (take.cancelled) {
         release(take);

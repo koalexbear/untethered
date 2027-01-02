@@ -3931,6 +3931,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "livekit-web"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "serde_json",
+ "tokio",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8003,6 +8015,7 @@ dependencies = [
  "ksni",
  "libc",
  "livekit",
+ "livekit-web",
  "matrix-sdk",
  "matrix-sdk-crypto",
  "matrix-sdk-ui",
@@ -8016,10 +8029,10 @@ dependencies = [
  "reqwest 0.12.28",
  "reqwest 0.13.5",
  "rfd",
- "ring",
  "rustls",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "smithay-clipboard",
  "tempfile",
  "tokio",

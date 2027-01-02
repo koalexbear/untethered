@@ -2,6 +2,11 @@
 // matrix-sdk futures nest deeply enough to exceed the default limit when
 // rustc proves they are Send.
 #![recursion_limit = "256"]
+
+/// Calls in the browser run on its own LiveKit library, under the same names.
+#[cfg(target_arch = "wasm32")]
+extern crate livekit_web as livekit;
+
 mod account;
 #[cfg(target_os = "linux")]
 mod app_id;
@@ -52,6 +57,8 @@ mod keybinds;
 mod link_previews;
 #[cfg(target_os = "linux")]
 mod local_control;
+#[cfg(calls)]
+mod local_store;
 mod media;
 mod mentions;
 mod moderation;
@@ -246,7 +253,7 @@ enum Msg {
     #[cfg(calls)]
     Hotkey(hotkeys::Event),
     #[cfg(calls)]
-    TalkRelease(tokio::time::Instant),
+    TalkRelease(desktop_call::time::Instant),
     #[cfg(calls)]
     ToggleVideo(desktop_call::VideoInput),
     #[cfg(calls)]
@@ -1349,6 +1356,11 @@ impl App {
     }
     /// The runtime's update: [`Self::update`], then what the window needs
     /// after it (stage.rs: full screen ends with the stage it showed).
+    #[cfg(target_arch = "wasm32")]
+    fn step(&mut self, msg: Msg) -> Task<Msg> {
+        let task = self.update(msg);
+        self.fit_window(task)
+    }
     #[cfg(not(target_arch = "wasm32"))]
     fn step(&mut self, msg: Msg) -> Task<Msg> {
         let task = self.update(msg);
@@ -2819,6 +2831,11 @@ impl App {
     }
     /// The daemon's view and title for each window: the main window's, or
     /// a popped-out stream's (popout.rs).
+    #[cfg(target_arch = "wasm32")]
+    fn window_view(&self) -> iced::Element<'_, Msg> {
+        // Call video plays only for the tiles this view draws.
+        self.watch_video(|| self.view())
+    }
     #[cfg(not(target_arch = "wasm32"))]
     fn window_view(&self, window: iced::window::Id) -> iced::Element<'_, Msg> {
         #[cfg(calls)]
@@ -2919,7 +2936,7 @@ fn main() -> iced::Result {
     .theme(|app: &App, _| app.theme())
     .executor::<runtime::Runtime>();
     #[cfg(target_arch = "wasm32")]
-    let app = iced::application(App::boot, App::update, App::view)
+    let app = iced::application(App::boot, App::step, App::window_view)
         .title(App::title)
         .theme(App::theme)
         .window(main_window());

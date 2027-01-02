@@ -162,7 +162,9 @@ impl App {
         let hardware = running
             .as_ref()
             .map_or(planned.hardware.is_some(), |e| e.hardware);
-        if settings.fps == 60 && !hardware {
+        // A browser doesn't say what it will encode with before it does.
+        let unknown = cfg!(target_arch = "wasm32") && running.is_none();
+        if settings.fps == 60 && !hardware && !unknown {
             rate = rate.push(tag(
                 "go-live-fps-warning",
                 "",
@@ -234,6 +236,8 @@ impl App {
                 pick(chosen.is_none(), GoLiveMsg::Audio(None)),
             ),
         ));
+        // In the browser a share's sound comes with what its picker gives.
+        let web = cfg!(target_arch = "wasm32");
         let system = chosen == Some(&ShareSound::System);
         list = list.push(tag(
             "go-live-audio-system",
@@ -245,6 +249,7 @@ impl App {
                 pick(system, GoLiveMsg::Audio(Some(ShareSound::System))),
             ),
         ));
+        #[cfg(not(target_arch = "wasm32"))]
         for (i, stream) in local.devices.streams.iter().enumerate() {
             let sound = ShareSound::App(stream.clone());
             let selected = chosen == Some(&sound);
@@ -259,7 +264,11 @@ impl App {
                 ),
             ));
         }
-        let hint = if system {
+        let hint = if web && system {
+            "Tick the sound box in your browser’s picker. It’s offered for a tab, and for a whole screen on some systems."
+        } else if web {
+            "Only the picture is sent."
+        } else if system {
             "Everything you hear, except this call and Yapwing’s own sounds."
         } else if local.devices.streams.is_empty() {
             "No app is playing sound. Play something, then refresh."
@@ -281,7 +290,7 @@ impl App {
             list,
             row![
                 text(hint).size(12).color(pal().text_secondary).width(Fill),
-                tag("go-live-apps-refresh", "", "", refresh),
+                (!web).then(|| tag("go-live-apps-refresh", "", "", refresh)),
             ]
             .spacing(8)
             .align_y(Center),
@@ -295,6 +304,12 @@ impl App {
 /// chosen one. While sharing, show the encoder reported by WebRTC.
 fn codec_choice<'a>(codec: Codec, planned: Choice, running: Option<&Encoder>) -> El<'a> {
     let note = match (running, codec, planned.hardware) {
+        (None, Codec::Auto, _) if cfg!(target_arch = "wasm32") => {
+            "Your browser’s VP8 encoder.".to_owned()
+        }
+        (None, ..) if cfg!(target_arch = "wasm32") => {
+            "Your browser encodes it, on the graphics card if it can.".to_owned()
+        }
         (Some(e), _, Some(_)) if !e.hardware => {
             format!(
                 "Now {}: the graphics card's encoder didn't start.",

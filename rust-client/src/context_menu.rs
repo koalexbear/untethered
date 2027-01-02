@@ -710,7 +710,7 @@ impl App {
         };
         let who = user.to_owned();
         let peer = |action| Some(Msg::Participant(id, user.to_owned(), action));
-        vec![
+        let mut items = vec![
             Item {
                 slider: Some(Slider {
                     value: volume,
@@ -720,30 +720,6 @@ impl App {
                 ..item(Entry::UserVolume, None)
             },
             Item {
-                choices: Noise::CHOICES
-                    .into_iter()
-                    .map(|(label, noise)| Choice {
-                        label,
-                        selected: voice.noise == noise,
-                        msg: Msg::Participant(
-                            id,
-                            user.to_owned(),
-                            Peer::Voice(PeerVoiceChange::Noise(noise)),
-                        ),
-                    })
-                    .collect(),
-                ..item(Entry::NoiseSuppression, None)
-            },
-            Item {
-                check: Some(voice.automatic_gain),
-                ..item(
-                    Entry::AutomaticGain,
-                    peer(Peer::Voice(PeerVoiceChange::AutomaticGain(
-                        !voice.automatic_gain,
-                    ))),
-                )
-            },
-            Item {
                 check: Some(volume == 0),
                 ..item(Entry::LocalMute, peer(Peer::Mute(volume > 0)))
             },
@@ -751,7 +727,40 @@ impl App {
                 check: Some(camera_off),
                 ..item(Entry::DisableVideo, peer(Peer::Video(camera_off)))
             },
-        ]
+        ];
+        // In the browser a voice goes from its decoder to the speakers as it is.
+        if cfg!(not(target_arch = "wasm32")) {
+            items.splice(
+                1..1,
+                [
+                    Item {
+                        choices: Noise::CHOICES
+                            .into_iter()
+                            .map(|(label, noise)| Choice {
+                                label,
+                                selected: voice.noise == noise,
+                                msg: Msg::Participant(
+                                    id,
+                                    user.to_owned(),
+                                    Peer::Voice(PeerVoiceChange::Noise(noise)),
+                                ),
+                            })
+                            .collect(),
+                        ..item(Entry::NoiseSuppression, None)
+                    },
+                    Item {
+                        check: Some(voice.automatic_gain),
+                        ..item(
+                            Entry::AutomaticGain,
+                            peer(Peer::Voice(PeerVoiceChange::AutomaticGain(
+                                !voice.automatic_gain,
+                            ))),
+                        )
+                    },
+                ],
+            );
+        }
+        items
     }
 
     /// What a channel's (or DM's) menu in the sidebar offers.

@@ -1,4 +1,9 @@
-# Calls and screen sharing on Linux
+# Calls and screen sharing
+
+Calls work the same way in every Yapwing client for computers, so most of this
+guide, written for Linux, applies to [Windows](#calls-on-windows) and
+[the browser](#calls-in-the-browser) too. Those two sections say what's different
+there and what hasn't been tried yet. Android has [its own guide](android.md).
 
 ## Start or answer a call
 
@@ -265,6 +270,60 @@ the slider for **100%**, or move it with Left and Right. **Mute** silences them 
 only, and unticking it gives back the volume they had. **Disable Video**
 stops receiving their camera until you untick it. Other listeners keep their
 own mixes and video.
+
+## Calls on Windows
+
+**New and untried.** The Windows client has the same calls as Linux, built on the
+same code, but nobody has made a call with it yet, on a real Windows computer or
+otherwise. The parts below were written for Windows:
+
+- **Microphone and speakers** go through WASAPI, Windows' own sound system. Playing
+  a tone and recording it back worked under Wine, which runs Windows programs on
+  Linux.
+- **Cameras** are listed on the Voice & Video page and opened through Media
+  Foundation.
+- **Screen sharing:** Windows has no picker of its own, so the **Go Live** sheet
+  lists your screens and windows to choose from.
+- **Sound with a share:** one app's, or **Entire system**, which leaves Yapwing's
+  own sound out. It needs Windows 10 version 2004 or later.
+- **Push to talk** and the mute and deafen keys work in any app. Yapwing looks only
+  at the keys you chose, and the app in front still gets them. This worked under
+  Wine.
+
+Video is always encoded on the processor. An incoming call rings, shows its card
+and flashes the taskbar button, but there are no desktop notifications on Windows
+yet.
+
+Only builds made with Microsoft's toolchain have calls, such as
+[the ones GitHub makes](getting-started.md#windows).
+
+## Calls in the browser
+
+**Not working yet.** The browser client has the same call screens and the same call
+code as Linux, and the browser handles the sound and video. What's missing is LiveKit's
+own library for browsers, which Yapwing doesn't include yet, so a call can't connect and
+none has been made. The rest of this section says how calls will differ here.
+
+Calls need a secure (`https`) address, or `localhost`, and a browser that can encrypt
+call media: a current Chrome, Edge, Firefox or Safari. Your browser asks before the
+microphone or camera is used for the first time, and lists devices by name after that.
+
+What's different in a browser:
+
+- **Sharing a screen** opens your browser's own picker, every time. For sound, choose
+  **What you share** under **Audio** in the Go Live sheet and tick the sound box in the
+  picker. Browsers offer it for a tab, and some for a whole screen. Phones' browsers
+  mostly can't share a screen.
+- **Push to talk** works while the Yapwing tab is in front. A browser doesn't hear keys
+  meant for other windows.
+- Echo cancellation, noise suppression and gain control are the browser's. There's no
+  **Strong** noise suppression, and no noise suppression for other people's voices.
+- Streams can't pop out into windows of their own.
+- An incoming call rings once you've clicked somewhere in the page, as browsers keep a
+  page silent until then. With notifications allowed, it also shows one while the tab is
+  in the background. It can't ring with Yapwing closed.
+- Large video uses more of your processor than on Linux, because the browser client
+  draws its window without the graphics card.
 
 ## Push to talk
 

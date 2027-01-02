@@ -3,6 +3,7 @@
 //! call code doesn't spell them out at every use.
 //!
 //! - Linux.
+//! - The browser, on LiveKit's own library for it (`livekit-web/`).
 //! - Windows, built with Microsoft's toolchain: LiveKit's WebRTC library for
 //!   Windows only links there. A MinGW build (`x86_64-pc-windows-gnu`, used
 //!   for quick checks from Linux) leaves calls out, unless the
@@ -18,7 +19,7 @@ fn main() {
             target("TARGET_ENV") == "msvc"
                 || std::env::var_os("CARGO_FEATURE_WINDOWS_CALLS_CHECK").is_some()
         }
-        _ => false,
+        _ => target("TARGET_ARCH") == "wasm32",
     };
     if calls {
         println!("cargo:rustc-cfg=calls");

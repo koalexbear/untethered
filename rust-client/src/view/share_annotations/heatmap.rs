@@ -3,12 +3,9 @@
 //! translucent circles. Fixed colour levels keep a cooling hotspot cooling
 //! even when it is the only one on screen.
 use crate::desktop_call::annotations::{Click, History};
-use iced::{
-    Size,
-    time::{Duration, Instant},
-    widget::image::Handle,
-};
+use iced::{Size, time::Duration, widget::image::Handle};
 use std::collections::VecDeque;
+use web_time::Instant;
 
 pub(super) const TICK: Duration = Duration::from_millis(120);
 const LONG_EDGE: f32 = 160.;

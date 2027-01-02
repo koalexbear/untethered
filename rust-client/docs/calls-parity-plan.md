@@ -1366,7 +1366,23 @@ against a Linux-hosted Synapse+LiveKit, the `--desktop-dm` tone checks with a
 virtual audio cable, and Element on Linux as the far end. This is the roadmap's
 existing "Windows runtime testing is still open" item.
 
-**P2 Web (L).** Two options. (1) Embed **Element Call** in an iframe positioned over
+**P2 Web (L).** *Status 2027-01-02: written, not tried in a call; LiveKit's browser
+library still has to be added.* It's option 2 below, with the desktop's call code:
+
+- `livekit-web/` gives livekit-client the Rust SDK's names, so `desktop_call`'s
+  membership, keys, recovery and other servers' connections are the same code
+- sound stays in the browser's audio graph: `desktop_call/web_audio.rs`,
+  `web/call-audio.js` and the voice-activity gate as an AudioWorklet, `web/call-gate.js`
+- cameras, screens and a share's sound: `desktop_call/room_video/web.rs` and
+  `web/call-video.js`. Tiles are drawn by the client, not `<video>` overlays
+- the engine runs in a worker and WebRTC only on the page, so the call's Matrix
+  requests cross over in `engine/worker/calls.rs`
+
+`scripts/qa_web_calls.py --devices` checks the mic test and camera preview in Chromium.
+The library's two files go beside the page as `livekit-client.js` and
+`livekit-client-e2ee-worker.js`.
+
+The plan it follows: Two options. (1) Embed **Element Call** in an iframe positioned over
 the Iced canvas, as gomuks's web UI does. Interop comes for free, but it is not our
 UI. (2) Use **livekit-client** through `wasm-bindgen` with its E2EE worker
 (insertable streams, or `RTCRtpScriptTransform` on Firefox), `getDisplayMedia`

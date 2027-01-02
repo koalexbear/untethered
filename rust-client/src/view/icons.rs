@@ -51,9 +51,9 @@ pub(super) enum Icon {
     Threads,
     #[cfg_attr(not(calls), allow(dead_code))]
     Play,
-    #[cfg_attr(not(calls), allow(dead_code))]
+    #[cfg_attr(any(not(calls), target_arch = "wasm32"), allow(dead_code))]
     Pause,
-    #[cfg_attr(not(calls), allow(dead_code))]
+    #[cfg_attr(any(not(calls), target_arch = "wasm32"), allow(dead_code))]
     Muted,
     /// Four corners: open in the media viewer.
     #[cfg_attr(not(calls), allow(dead_code))]
@@ -124,7 +124,7 @@ pub(super) enum Icon {
     #[cfg_attr(not(calls), allow(dead_code))]
     PopOut,
     /// An arrow into a box's corner: return a popped-out stream to the stage.
-    #[cfg_attr(not(calls), allow(dead_code))]
+    #[cfg_attr(any(not(calls), target_arch = "wasm32"), allow(dead_code))]
     PopIn,
 }
 

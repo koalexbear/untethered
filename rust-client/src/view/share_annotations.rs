@@ -13,7 +13,7 @@ use crate::{
 };
 use iced::{
     Color, ContentFit, Event, Fill, Point, Rectangle, Renderer, Size, Theme, mouse,
-    time::{Duration, Instant},
+    time::Duration,
     widget::{
         canvas,
         canvas::{Path, Stroke},
@@ -24,6 +24,7 @@ use iced::{
 };
 use std::cell::RefCell;
 use uuid::Uuid;
+use web_time::Instant;
 
 pub(super) fn overlay(
     video: El<'static>,

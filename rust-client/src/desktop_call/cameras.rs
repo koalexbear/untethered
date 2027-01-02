@@ -2,7 +2,7 @@ use std::fmt;
 
 #[cfg(target_os = "linux")]
 mod linux;
-#[cfg(windows)]
+#[cfg(any(windows, target_arch = "wasm32"))]
 pub(crate) use super::room_video::list_cameras;
 #[cfg(target_os = "linux")]
 pub(super) use linux::helper;
@@ -15,7 +15,8 @@ pub(crate) enum CameraChoice {
     Default,
     /// `target` is what the platform opens it by, saved in call_settings.rs.
     /// With PipeWire that's the node's name, which survives restarts, else
-    /// its serial; with Media Foundation its symbolic link.
+    /// its serial; with Media Foundation its symbolic link; the
+    /// browser's own ID for it, which changes if you clear its site data.
     Source { target: String, label: String },
 }
 impl fmt::Display for CameraChoice {
@@ -35,7 +36,7 @@ fn plain(target: &str) -> bool {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || "._-:".contains(c))
 }
-#[cfg(windows)]
+#[cfg(not(target_os = "linux"))]
 fn plain(target: &str) -> bool {
     !target.is_empty()
 }

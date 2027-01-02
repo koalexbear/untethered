@@ -59,7 +59,7 @@ mod verify;
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(target_arch = "wasm32")]
-mod worker;
+pub(crate) mod worker;
 #[cfg(target_arch = "wasm32")]
 mod xhr;
 
@@ -1182,6 +1182,39 @@ pub enum Transfer {
         media: crate::media::Media,
         result: Sender<Result<Vec<u8>, Failure>>,
     },
+    /// A call on the page needs Matrix (`worker/calls.rs`).
+    Call {
+        asks: Receiver<worker::calls::Ask>,
+        tell: Box<dyn Fn(worker::calls::Tell)>,
+    },
+}
+
+/// Run a call to its end, passing its reports (desktop_call's frames) on.
+#[cfg(calls)]
+async fn run_call<S: untethered_iced::rtc_membership::CallSignal>(
+    signal: Result<S, &'static str>,
+    room: String,
+    target: crate::desktop_call::Target,
+    controls: crate::desktop_call::Controls,
+    events: Sender<Event>,
+) {
+    let (frames, from_call) = async_channel::unbounded::<serde_json::Value>();
+    rt::spawn(async move {
+        while let Ok(frame) = from_call.recv().await {
+            if events.send(Event::CallFrame(frame)).await.is_err() {
+                return;
+            }
+        }
+    });
+    let result = match signal {
+        Ok(signal) => crate::desktop_call::run_with(signal, &room, target, controls, &frames).await,
+        Err(why) => Err(why),
+    };
+    let label = result.unwrap_or_else(|e| e);
+    let _ = frames
+        .send(serde_json::json!({"command":"desktop_call","data":{
+            "room":room,"ended":true,"label":label}}))
+        .await;
 }
 
 /// `backend` carries the App's gomuks-shaped transfer commands (uploads,
@@ -2280,41 +2313,20 @@ impl Engine {
                     let _ = result.send(bytes).await;
                 });
             }
-            #[cfg(calls)]
+            #[cfg(all(calls, not(target_arch = "wasm32")))]
             Transfer::Voice {
                 room,
                 target,
                 controls,
             } => {
-                // The call reports in desktop_call's frames; pass them on.
-                let (frames, from_call) = async_channel::unbounded::<serde_json::Value>();
-                let forward = events.clone();
-                rt::spawn(async move {
-                    while let Ok(frame) = from_call.recv().await {
-                        if forward.send(Event::CallFrame(frame)).await.is_err() {
-                            return;
-                        }
-                    }
-                });
-                rt::spawn(async move {
-                    let result = match live {
-                        Some(client) => match calls::SdkSignal::new(client, &room) {
-                            Ok(signal) => {
-                                crate::desktop_call::run_with(
-                                    signal, &room, target, controls, &frames,
-                                )
-                                .await
-                            }
-                            Err(why) => Err(why),
-                        },
-                        None => Err("Sign in before calling."),
-                    };
-                    let label = result.unwrap_or_else(|e| e);
-                    let _ = frames
-                        .send(serde_json::json!({"command":"desktop_call","data":{
-                            "room":room,"ended":true,"label":label}}))
-                        .await;
-                });
+                let signal = live
+                    .ok_or("Sign in before calling.")
+                    .and_then(|client| calls::SdkSignal::new(client, &room));
+                rt::spawn(run_call(signal, room, target, controls, events));
+            }
+            #[cfg(target_arch = "wasm32")]
+            Transfer::Call { asks, tell } => {
+                rt::spawn(worker::calls::serve(live, asks, tell));
             }
         }
     }

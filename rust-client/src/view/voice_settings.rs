@@ -229,6 +229,10 @@ pub(super) fn processing(voice: Voice, enabled: bool) -> El<'static> {
 /// tagged `voice-noise-…` for the fixtures. The voice panel's toggle
 /// (voice_panel.rs) switches between Off and the last of the other two.
 fn noise_suppression(chosen: Noise, enabled: bool) -> El<'static> {
+    let chosen = match chosen {
+        Noise::Strong if cfg!(target_arch = "wasm32") => Noise::Standard,
+        chosen => chosen,
+    };
     let pick = move |noise| {
         if enabled {
             Msg::Voice(Event::Set(Change::Noise(noise)))
@@ -241,12 +245,13 @@ fn noise_suppression(chosen: Noise, enabled: bool) -> El<'static> {
     };
     column![
         text("Noise suppression").size(14),
-        choice(
+        // A browser has only its own (Standard).
+        cfg!(not(target_arch = "wasm32")).then(|| choice(
             "voice-noise-strong",
             "Strong",
             "Removes most background noise, not just steady noise, with RNNoise. Uses a little more processing power.",
             Noise::Strong,
-        ),
+        )),
         choice(
             "voice-noise-standard",
             "Standard",

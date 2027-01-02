@@ -16,7 +16,7 @@ use super::icons::{Icon, hover_icon, icon, with_tip};
 use super::{BOLD, El, Msg, Room, face, nav, primary, surface, video_frame};
 use crate::avatars::Avatars;
 use crate::desktop_call::{
-    ActiveCall, Feed, GoLiveMsg, Layer, Peer, Scroll, Scrolled, StageScroll, VideoInput,
+    ActiveCall, Feed, GoLiveMsg, Layer, Peer, Scroll, Scrolled, StageScroll, VideoInput, can_share,
 };
 use crate::palette::pal;
 use crate::popout::{Popout, PopoutMsg};
@@ -307,7 +307,8 @@ fn toolbar(c: &Card, call: &ActiveCall, tools: &Tools) -> El<'static> {
     if c.popped.is_some() {
         return toolbar_at_corner(c, call, bar);
     }
-    if c.feed.is_some() {
+    // A browser tab has only its own window.
+    if c.feed.is_some() && cfg!(not(target_arch = "wasm32")) {
         bar = bar.push(tool(
             format!("popout-{kind}:{}", c.user),
             "",
@@ -944,7 +945,7 @@ pub(super) fn control_bar(
             input.control(requested, live),
             glyph,
             (fill, pal().text_strong, BAR),
-            active.then_some(action),
+            (active && (input == VideoInput::Camera || can_share())).then_some(action),
         ));
     }
     let mic_off = muted || deafened;

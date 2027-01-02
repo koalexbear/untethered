@@ -161,6 +161,9 @@ impl crate::App {
         let token = state.token.clone().filter(|_| draft.pick == Pick::Last);
         #[cfg(windows)]
         let token = draft.source.clone();
+        // The browser asks each time.
+        #[cfg(target_arch = "wasm32")]
+        let token = None::<String>;
         // An app that stopped playing since the list was read isn't sent.
         let audio = draft
             .audio

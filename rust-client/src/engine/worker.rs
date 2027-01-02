@@ -11,6 +11,8 @@
 //!
 //! The page keeps what a worker can't: the session JSON in `localStorage`,
 //! the one-tab lock, image decoding and download links.
+pub(super) mod calls;
+
 use super::{Command, Event, Failure, Transfer, rt};
 use crate::media::{LocalFile, Media, PreviewRef};
 use async_channel::{Receiver, Sender};
@@ -52,6 +54,11 @@ enum ToWorker {
         media: Media,
         play: bool,
     },
+    /// About one call (`worker/calls.rs`).
+    Call {
+        call: u64,
+        ask: calls::Ask,
+    },
 }
 
 /// The worker to the page.
@@ -71,6 +78,10 @@ enum FromWorker {
         id: i64,
         name: String,
         play: bool,
+    },
+    Call {
+        call: u64,
+        tell: calls::Tell,
     },
     Stopped(String),
     /// Debug builds: an entry of the QA event log (`qa.rs`). The page ignores
@@ -197,6 +208,7 @@ async fn relay(
     let mut previews: HashMap<u64, (Sender<Option<crate::preview::Picture>>, crate::media::Fit)> =
         HashMap::new();
     let mut next = 0;
+    let mut running: HashMap<u64, Sender<calls::Tell>> = HashMap::new();
     loop {
         tokio::select! {
             message = incoming.recv() => {
@@ -237,6 +249,12 @@ async fn relay(
                         };
                         let _ = events.send(event).await;
                     }
+                    Some(FromWorker::Call { call, tell }) => {
+                        // A call that ended has dropped its end.
+                        if running.get(&call).is_some_and(|c| c.try_send(tell).is_err()) {
+                            running.remove(&call);
+                        }
+                    }
                     Some(FromWorker::Stopped(why)) => return Err(why),
                     #[cfg(debug_assertions)]
                     Some(FromWorker::Qa(_)) => {}
@@ -264,6 +282,16 @@ async fn relay(
                 }
                 Ok(crate::backend::Command::Download { id, media, play }) => {
                     post_to(worker, &ToWorker::Download { id, media, play }, None)?;
+                }
+                Ok(crate::backend::Command::Voice { room, target, controls }) => {
+                    next += 1;
+                    let (call, worker) = (next, worker.clone());
+                    let (signal, told) = calls::PageSignal::open(&room, move |ask| {
+                        let _ = post_to(&worker, &ToWorker::Call { call, ask }, None);
+                    });
+                    running.retain(|_, told| !told.is_closed());
+                    running.insert(call, told);
+                    rt::spawn(super::run_call(Ok(signal), room, target, controls, events.clone()));
                 }
                 Err(_) => return Ok(()),
             },
@@ -305,6 +333,7 @@ pub fn untethered_engine_worker() {
     let (events, from_engine) = async_channel::unbounded::<Event>();
     let engine = RefCell::new(Some((commands, transfers, events)));
     let leases: Rc<RefCell<HashMap<i64, Sender<()>>>> = Rc::default();
+    let running: RefCell<HashMap<u64, Sender<calls::Ask>>> = RefCell::default();
     let receive = Closure::<dyn FnMut(MessageEvent)>::new(move |e: MessageEvent| {
         let data = e.data();
         match read::<ToWorker>(&data) {
@@ -387,6 +416,22 @@ pub fn untethered_engine_worker() {
                         ),
                     }
                 });
+            }
+            Some(ToWorker::Call { call, ask }) => {
+                let mut running = running.borrow_mut();
+                if let calls::Ask::Open { .. } = ask {
+                    let (asks, asked) = async_channel::unbounded();
+                    running.insert(call, asks);
+                    let tell = Box::new(move |tell| post(&FromWorker::Call { call, tell }, None));
+                    let _ = to_transfers.try_send(Transfer::Call { asks: asked, tell });
+                }
+                let closed = matches!(ask, calls::Ask::Close);
+                if let Some(asks) = running.get(&call) {
+                    let _ = asks.try_send(ask);
+                }
+                if closed {
+                    running.remove(&call);
+                }
             }
             None => {}
         }

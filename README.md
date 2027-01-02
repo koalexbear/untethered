@@ -18,8 +18,8 @@ Yapwing is still in development, and some platforms are further along than other
 |---|---|---|---|
 | **Linux** | Yes | Experimental | Yes |
 | **Android** 9 or later | Yes | Experimental | Yes |
-| **Windows** (64-bit) | Yes | Not yet | Not yet |
-| **Browser** | Yes | Not yet | Yes, tested in Chromium |
+| **Windows** (64-bit) | Yes | [New, not tried on Windows yet](docs/calls.md#calls-on-windows) | Not yet |
+| **Browser** | Yes | [Not yet](docs/calls.md#calls-in-the-browser) | Yes, tested in Chromium |
 
 Calls need a Matrix server with calling enabled.
 

@@ -343,7 +343,7 @@ impl App {
                 .unwrap_or_else(|| Err("Can't open the microphone.".into()))
         };
         #[cfg(target_arch = "wasm32")]
-        let start = Capture::start(LONGEST);
+        let start = Capture::start(LONGEST, device);
         let (task, handle) = Task::perform(start, move |result| {
             Msg::VoiceMessage(Input::Started(take, Handoff::new(result)))
         })

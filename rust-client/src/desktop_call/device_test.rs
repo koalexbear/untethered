@@ -5,7 +5,8 @@
 use super::{
     AudioMode, DeviceNotices, Result, Route, TalkGate,
     audio::{self, AudioIo, Kind, Mixer, Source},
-    voice::{InputLevel, Voice},
+    input_level::InputLevel,
+    voice::Voice,
 };
 use tokio::sync::watch;
 

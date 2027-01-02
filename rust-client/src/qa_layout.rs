@@ -4,7 +4,8 @@
 //! builds too, as `UNTETHERED_QA_EVENTS`: the KWin fixtures drive release
 //! builds, since debug ones panic under KDE's input synthesizer.
 //! The call fixtures click icon-only controls through it instead of reading
-//! tooltips (`scripts/qa_layout.py`).
+//! tooltips (`scripts/qa_layout.py`). In the browser the map goes to the page's
+//! global `untetheredQaLayout`, if a fixture set that before the client started.
 //!
 //! A view tags a control with [`tag`], which always wraps it in a container
 //! so the widget tree is the same with and without the map. Every 300 ms a
@@ -23,6 +24,7 @@ use std::{
 };
 
 /// Where the map goes, if this run asked for it.
+#[cfg(not(target_arch = "wasm32"))]
 fn path() -> Option<&'static std::path::Path> {
     static PATH: OnceLock<Option<std::path::PathBuf>> = OnceLock::new();
     PATH.get_or_init(|| {
@@ -34,8 +36,32 @@ fn path() -> Option<&'static std::path::Path> {
 }
 
 /// Whether this run writes the map.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn enabled() -> bool {
     path().is_some()
+}
+#[cfg(target_arch = "wasm32")]
+const GLOBAL: &str = "untetheredQaLayout";
+#[cfg(target_arch = "wasm32")]
+pub fn enabled() -> bool {
+    static ASKED: OnceLock<bool> = OnceLock::new();
+    *ASKED.get_or_init(|| {
+        js_sys::Reflect::get(&js_sys::global(), &GLOBAL.into()).is_ok_and(|v| v.is_truthy())
+    })
+}
+
+/// Hand the map over: to a temporary file renamed over it, so a fixture
+/// never reads half of one.
+#[cfg(not(target_arch = "wasm32"))]
+fn put(body: String) -> bool {
+    path().is_some_and(|path| {
+        let temporary = path.with_extension("tmp");
+        std::fs::write(&temporary, body).is_ok() && std::fs::rename(&temporary, path).is_ok()
+    })
+}
+#[cfg(target_arch = "wasm32")]
+fn put(body: String) -> bool {
+    js_sys::Reflect::set(&js_sys::global(), &GLOBAL.into(), &body.into()).is_ok()
 }
 
 /// What a tagged control says about itself besides its bounds.
@@ -178,10 +204,11 @@ fn render(found: &[Found]) -> Value {
 /// The last map written, so an unchanged one isn't written again.
 static WRITTEN: Mutex<Option<Value>> = Mutex::new(None);
 
-/// Write the map if it changed: to a temporary file renamed over it, so a
-/// fixture never reads half of one.
+/// Write the map if it changed.
 pub fn write(found: &[Found]) {
-    let Some(path) = path() else { return };
+    if !enabled() {
+        return;
+    }
     let controls = render(found);
     let Ok(mut written) = WRITTEN.lock() else {
         return;
@@ -190,8 +217,7 @@ pub fn write(found: &[Found]) {
         return;
     }
     let body = json!({ "controls": controls }).to_string();
-    let temporary = path.with_extension("tmp");
-    if std::fs::write(&temporary, body).is_ok() && std::fs::rename(&temporary, path).is_ok() {
+    if put(body) {
         *written = Some(controls);
     }
 }

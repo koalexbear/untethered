@@ -32,7 +32,7 @@ mod link_preview;
 mod players;
 mod polls;
 /// A popped-out stream's window (calls plan C5).
-#[cfg(calls)]
+#[cfg(all(calls, not(target_arch = "wasm32")))]
 mod popout;
 #[cfg(calls)]
 mod share_annotations;
@@ -67,7 +67,7 @@ mod tray;
 mod typing;
 mod upgrades;
 pub(crate) mod user_settings;
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(target_os = "linux", windows, calls))]
 mod video_frame;
 mod viewer;
 mod voice_message;

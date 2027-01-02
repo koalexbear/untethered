@@ -132,7 +132,7 @@ pub struct SdkSignal {
     client: Client,
     room: Room,
     updates: Receiver<CallUpdate>,
-    tasks: Vec<tokio::task::JoinHandle<()>>,
+    tasks: Vec<super::rt::JoinHandle<()>>,
     _declines: EventHandlerDropGuard,
 }
 
@@ -154,11 +154,11 @@ impl SdkSignal {
         let mut tasks = Vec::new();
         let keys =
             client.subscribe_to_custom_to_device_messages(vec![ToDeviceEventType::from(KEY)]);
-        tasks.push(tokio::spawn(forward_keys(keys, sender.clone())));
+        tasks.push(super::rt::spawn(forward_keys(keys, sender.clone())));
         for kind in [StateEventType::from(EVENT_TYPE), StateEventType::RoomMember] {
             let changes = room.subscribe_to_state_events(kind);
             let sender = sender.clone();
-            tasks.push(tokio::spawn(async move {
+            tasks.push(super::rt::spawn(async move {
                 let mut changes = std::pin::pin!(changes);
                 // The first item is the state as it is now.
                 let _ = changes.next().await;

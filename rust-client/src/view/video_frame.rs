@@ -10,7 +10,7 @@
 //! A Linux popout (view/popout.rs) reads its feed's newest frame itself at
 //! each redraw, so its video needs no app update per frame and
 //! no window's view is rebuilt for it.
-#[cfg(calls)]
+#[cfg(all(calls, not(target_arch = "wasm32")))]
 use crate::desktop_call::{Previews, VideoInput};
 use iced::{
     ContentFit, Element, Event, Length, Rectangle, Rotation, Size,
@@ -32,9 +32,9 @@ use std::sync::{Arc, Mutex};
 const PATIENCE: Duration = Duration::from_secs(1);
 /// How often a popout looks for a new frame: a share's fastest rate (60
 /// fps, Go Live), a camera's (30).
-#[cfg(calls)]
+#[cfg(all(calls, not(target_arch = "wasm32")))]
 const POLL_SHARE: Duration = Duration::from_millis(16);
-#[cfg(calls)]
+#[cfg(all(calls, not(target_arch = "wasm32")))]
 const POLL_CAMERA: Duration = Duration::from_millis(33);
 
 enum Source {
@@ -42,7 +42,7 @@ enum Source {
     Frame(Handle),
     /// The feed's newest frame at each redraw: a popout's. `user` is empty
     /// for your own.
-    #[cfg(calls)]
+    #[cfg(all(calls, not(target_arch = "wasm32")))]
     Live {
         previews: Previews,
         user: String,
@@ -70,6 +70,7 @@ pub(super) fn frame(handle: Handle) -> VideoFrame {
 
 /// Inline and viewer playback retain their own last uploaded frame. Keep
 /// the same bounds as the poster, which can still show during the first upload.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn playback(
     player: &crate::player::Player,
     handle: &Handle,
@@ -89,7 +90,7 @@ pub(super) fn playback(
 }
 
 /// `user`'s feed from `input` (your own with an empty `user`), as it plays.
-#[cfg(calls)]
+#[cfg(all(calls, not(target_arch = "wasm32")))]
 pub(super) fn live(previews: Previews, user: String, input: VideoInput) -> VideoFrame {
     VideoFrame {
         source: Source::Live {
@@ -112,20 +113,20 @@ struct Shown {
     /// The frame being uploaded, and since when.
     asked: Option<(Id, Instant)>,
     /// A popout's redraws and new frames, for the call fixtures.
-    #[cfg(all(debug_assertions, calls))]
+    #[cfg(all(debug_assertions, calls, not(target_arch = "wasm32")))]
     probe: Option<Probe>,
 }
 
 /// With `UNTETHERED_QA_VIDEO_STATS=1` (debug builds), a popout logs how
 /// often it redraws and how many new frames it showed, every 4 s.
-#[cfg(all(debug_assertions, calls))]
+#[cfg(all(debug_assertions, calls, not(target_arch = "wasm32")))]
 struct Probe {
     since: Instant,
     redraws: u32,
     asked: u32,
     shown: u32,
 }
-#[cfg(all(debug_assertions, calls))]
+#[cfg(all(debug_assertions, calls, not(target_arch = "wasm32")))]
 impl Probe {
     fn enabled() -> bool {
         std::env::var("UNTETHERED_QA_VIDEO_STATS").as_deref() == Ok("1")
@@ -171,7 +172,7 @@ impl VideoFrame {
     fn wanted(&self) -> Option<Handle> {
         match &self.source {
             Source::Frame(handle) => Some(handle.clone()),
-            #[cfg(calls)]
+            #[cfg(all(calls, not(target_arch = "wasm32")))]
             Source::Live {
                 previews,
                 user,
@@ -201,7 +202,7 @@ fn answer(shown: &mut Shown, id: Id, result: Result<Allocation, iced::advanced::
         && (current || shown.ready.is_none())
     {
         shown.ready = Some(frame);
-        #[cfg(all(debug_assertions, calls))]
+        #[cfg(all(debug_assertions, calls, not(target_arch = "wasm32")))]
         if let Some(p) = &mut shown.probe {
             p.shown += 1;
         }
@@ -258,7 +259,7 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
         let state = &tree.state.downcast_ref::<State>().shown;
         match &self.source {
             // Nothing tells a popout a frame came: it looks again soon.
-            #[cfg(calls)]
+            #[cfg(all(calls, not(target_arch = "wasm32")))]
             Source::Live { input, .. } => {
                 let poll = match input {
                     VideoInput::Window => POLL_SHARE,
@@ -302,7 +303,7 @@ impl<Message, Theme> Widget<Message, Theme, iced::Renderer> for VideoFrame {
                 let ask = should_ask(&shown, id, now);
                 if ask {
                     shown.asked = Some((id, now));
-                    #[cfg(all(debug_assertions, calls))]
+                    #[cfg(all(debug_assertions, calls, not(target_arch = "wasm32")))]
                     if let Some(p) = &mut shown.probe {
                         p.asked += 1;
                     }

@@ -1,8 +1,11 @@
 //! Receive connections for members who publish on a different LiveKit service.
 //! Only the primary room publishes. Each distinct service gets one subscriber,
 //! shared by its members, and goes away with its last membership.
-use super::*;
-use futures_util::{future, stream, stream::BoxStream};
+use super::{
+    rt::{BoxStream, boxed},
+    *,
+};
+use futures_util::{future, stream};
 use std::collections::BTreeMap;
 use tokio_stream::{StreamMap, wrappers::UnboundedReceiverStream};
 
@@ -25,7 +28,7 @@ struct Subscriber(Arc<Room>);
 impl Drop for Subscriber {
     fn drop(&mut self) {
         let room = self.0.clone();
-        tokio::spawn(async move {
+        rt::spawn(async move {
             let _ = room.close().await;
         });
     }
@@ -161,16 +164,17 @@ impl Subscribers {
         };
         let events = stream::once(connect).flat_map(|connected| -> BoxStream<'static, Update> {
             match connected {
-                Ok((room, rx)) => stream::iter([Update::Ready(Subscriber(Arc::new(room)))])
-                    .chain(UnboundedReceiverStream::new(rx).map(Update::Event))
-                    .chain(stream::iter([Update::Ended(
-                        "Participant’s media connection closed".into(),
-                    )]))
-                    .boxed(),
-                Err(why) => stream::iter([Update::Ended(why)]).boxed(),
+                Ok((room, rx)) => boxed(
+                    stream::iter([Update::Ready(Subscriber(Arc::new(room)))])
+                        .chain(UnboundedReceiverStream::new(rx).map(Update::Event))
+                        .chain(stream::iter([Update::Ended(
+                            "Participant’s media connection closed".into(),
+                        )])),
+                ),
+                Err(why) => boxed(stream::iter([Update::Ended(why)])),
             }
         });
-        self.streams.insert(url, events.boxed());
+        self.streams.insert(url, boxed(events));
     }
 
     /// Wake the call loop on room and track changes, including failed joins.

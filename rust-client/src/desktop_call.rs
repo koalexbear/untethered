@@ -1,69 +1,90 @@
-//! MatrixRTC calls on the desktop: Linux and Windows (`cfg(calls)`, build.rs).
-//! Matrix state and Olm stay in the engine; only the media and audio streams
-//! live here, for the lifetime of a call. What a platform does its own way
-//! is in a file named for it: audio devices (`audio/`), cameras and screens
-//! (`room_video/`, `cameras/`) and a share's sound (`share_audio/`).
+//! MatrixRTC calls on Linux, on Windows and in the browser (`cfg(calls)`,
+//! build.rs). Matrix state and Olm stay in the engine; only the media and
+//! audio streams live here, for the lifetime of a call. What a platform does
+//! its own way is in a file named for it: audio devices (`audio/`), cameras
+//! and screens (`room_video/`, `cameras/`) and a share's sound
+//! (`share_audio/`). In the browser `livekit` is `livekit-web/`, and sound
+//! stays in the browser (`web_audio.rs`).
 use crate::call_devices::{Catalog, Port, Route};
 use async_channel::{Receiver, Sender};
 use futures_util::StreamExt;
 use livekit::{
     e2ee::{E2eeOptions, EncryptionType, key_provider::KeyProvider},
     prelude::*,
-    webrtc::{
-        audio_source::native::NativeAudioSource,
-        prelude::{AudioFrame, AudioSourceOptions, RtcAudioSource},
-    },
 };
 use serde_json::{Value, json};
-use std::{
-    collections::VecDeque,
-    sync::Arc,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
-use tokio::{
-    sync::watch,
-    task::JoinSet,
-    time::{self, Instant},
-};
+use std::{collections::VecDeque, sync::Arc, time::Duration};
+use tokio::sync::watch;
 use untethered_iced::rtc_keys::{self, EVENT as KEY, SenderKey};
 use untethered_iced::rtc_membership::{CallKey, CallSignal, CallUpdate, EVENT_TYPE, Membership};
 use url::Url;
+use web_time::{SystemTime, UNIX_EPOCH};
 pub(crate) mod annotations;
+#[cfg(not(target_arch = "wasm32"))]
 mod audio;
 mod cameras;
 mod channel;
 mod connection;
+#[cfg(not(target_arch = "wasm32"))]
 mod device_test;
 pub(crate) mod encoding;
+#[cfg(target_arch = "wasm32")]
+mod fetch;
 mod go_live;
+mod input_level;
 mod recovery;
 mod remote_focus;
 mod room_video;
 mod roster;
+mod rt;
 mod share_audio;
+#[cfg(not(target_arch = "wasm32"))]
 mod voice;
+#[cfg(target_arch = "wasm32")]
+mod web_audio;
+#[cfg(not(target_arch = "wasm32"))]
+use audio::capture;
 #[cfg(windows)]
 pub(crate) use audio::wasapi;
-use audio::{AudioIo, Kind, Mixer};
+use audio::{Kind, MicSource, Mixer};
 pub(crate) use cameras::{CameraChoice, list_cameras};
 pub(crate) use connection::{Connection, Encoder, FAIR_PING, POOR_PING, Quality, WINDOW};
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use device_test::mic_test;
 pub(crate) use encoding::Codec;
 #[cfg(target_os = "linux")]
 pub(super) use go_live::Pick;
 pub(super) use go_live::{GoLive, GoLiveMsg};
+pub(crate) use input_level::InputLevel;
 use recovery::{LeaseWatch, Lost, Rejoin, Step, close, encrypted_tracks, select_key, select_one};
 pub(super) use room_video::{Feed, Layer, Previews, VideoInput};
 pub(crate) use room_video::{Preview, Resolution, ShareSettings, Watching, preview};
 #[cfg(windows)]
 pub(crate) use room_video::{ShareSource, list_sources};
 pub(crate) use roster::{Participant, Peer, Roster};
+pub(crate) use rt::time;
+use rt::{JoinSet, time::Instant};
 pub(crate) use share_audio::ShareSound;
-pub(crate) use voice::InputLevel;
+#[cfg(not(target_arch = "wasm32"))]
 use voice::Voice;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use web_audio::{loop_sound, mic_test, play_sound, supported};
+#[cfg(target_arch = "wasm32")]
+use {
+    fetch as reqwest,
+    web_audio::{self as audio, Voice, capture},
+};
+
+/// Whether a screen can be shared here. Phones' browsers mostly can't.
+pub(crate) fn can_share() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    return room_video::can_share();
+    #[cfg(not(target_arch = "wasm32"))]
+    true
+}
 
 /// The microphones, speakers and shareable app streams of this platform.
-pub(super) fn list_devices() -> futures_util::future::BoxFuture<'static, Result<Catalog>> {
+pub(super) fn list_devices() -> rt::BoxFuture<'static, Result<Catalog>> {
     let audio = audio::platform().list_devices();
     #[cfg(windows)]
     let audio = Box::pin(async {
@@ -294,7 +315,7 @@ pub struct ActiveCall {
     pub speaker_error: bool,
     pub video_status: [room_video::Status; 2],
     pub previews: Previews,
-    pub(crate) annotation_tx: Sender<(std::time::Instant, annotations::Packet)>,
+    pub(crate) annotation_tx: Sender<(web_time::Instant, annotations::Packet)>,
     pub(crate) annotation_appearance: annotations::Appearance,
     /// Publication whose annotation palette is open, including in a pop-out.
     pub(crate) annotation_panel: Option<String>,
@@ -346,7 +367,7 @@ pub(crate) type IncomingAudio = std::collections::BTreeMap<(String, String), &'s
 
 struct GroupViews {
     previews: Previews,
-    annotation_rx: Receiver<(std::time::Instant, annotations::Packet)>,
+    annotation_rx: Receiver<(web_time::Instant, annotations::Packet)>,
     roster: watch::Sender<Roster>,
     incoming_audio: watch::Sender<IncomingAudio>,
     level: watch::Sender<InputLevel>,
@@ -378,6 +399,7 @@ impl crate::App {
         view
     }
     /// The window closed to the tray: no video is on screen.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn hide_video(&self) {
         if let Some(call) = &self.call {
             call.previews.hide_all();
@@ -442,6 +464,13 @@ impl crate::App {
         }
     }
     pub(super) fn start_voice(&mut self, room: String, target: Target) {
+        #[cfg(target_arch = "wasm32")]
+        if !supported() {
+            self.status = "This browser can’t make encrypted calls. They need a secure (https) \
+                           address and a current Chrome, Edge, Firefox or Safari."
+                .into();
+            return;
+        }
         self.inbox.handled = None;
         // The last call's connection info doesn't open over the next one.
         if self.voice_popup == Some(VoiceMenu::Connection) {
@@ -1018,6 +1047,9 @@ async fn prepare<S: CallSignal>(
     }
     let hs = Url::parse(&identity.homeserver).map_err(|_| "Unknown homeserver.")?;
     let local = matches!(hs.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
+    #[cfg(target_arch = "wasm32")]
+    let http = reqwest::Client;
+    #[cfg(not(target_arch = "wasm32"))]
     let http = reqwest::Client::builder()
         .timeout(SECOND * 7)
         .redirect(reqwest::redirect::Policy::none())
@@ -1201,6 +1233,12 @@ pub async fn run_with<S: CallSignal>(
         roster_dirty: true,
         declines: VecDeque::new(),
     };
+    // Before anyone hears of a call that can't happen.
+    #[cfg(target_arch = "wasm32")]
+    tokio::select! {biased;
+        _=cancel.recv()=>return Ok(ENDED),
+        r=livekit::load()=>r.map_err(|()|"This browser couldn’t load LiveKit, which Yapwing’s calls need.")?,
+    }
     let (mut s, ring) = tokio::select! {biased; _=cancel.recv()=>return Ok(ENDED),s=prepare(&mut w,place,incoming)=>s?};
     if cancel.is_closed() {
         return Ok(ENDED);
@@ -1278,7 +1316,7 @@ struct DmMedia<'a> {
     mode: watch::Receiver<AudioMode>,
     video: bool,
     previews: Previews,
-    annotation_rx: Receiver<(std::time::Instant, annotations::Packet)>,
+    annotation_rx: Receiver<(web_time::Instant, annotations::Packet)>,
     /// The other person's camera and screen share, for the stage's
     /// Watch Stream tile once you stop watching.
     roster: watch::Sender<Roster>,
@@ -1586,7 +1624,7 @@ async fn talk<S: CallSignal>(
     share.local_preview = Some(previews.clone());
     camera.local_preview = Some(previews.clone());
     let mut media_jobs = JoinSet::new();
-    let mut subscriptions = std::collections::BTreeMap::<String, tokio::task::AbortHandle>::new();
+    let mut subscriptions = std::collections::BTreeMap::<String, rt::AbortHandle>::new();
     // What the window shows: hidden video pauses, each tile gets its layer.
     let mut viewer = room_video::Viewer::default();
     let mut sight = previews.watch();
@@ -1603,9 +1641,9 @@ async fn talk<S: CallSignal>(
     let mut hung_up = false;
     // Our key, for a peer that rejoined with a new membership.
     let mut owed = false;
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     let trace_ice = std::env::var("UNTETHERED_QA_ICE_STATS").as_deref() == Ok("1");
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
     let trace_video = room_video::trace_video_enabled();
     loop {
         install(w, &keys.provider, peer)?;
@@ -1851,11 +1889,11 @@ async fn talk<S: CallSignal>(
                             let sent=matches!(time::timeout(SECOND*5,w.signal.send_to_device(KEY,content,&target)).await,Ok(Ok(())));
                             owed = !sent;
                         }
-                        #[cfg(debug_assertions)]
+                        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                         if trace_ice && participant.is_some() && recovering.is_none() {
                             trace_selected_ice(lk).await;
                         }
-                        #[cfg(debug_assertions)]
+                        #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
                         if trace_video && recovering.is_none() {
                             room_video::trace_video_stats(lk).await;
                         }
@@ -1978,7 +2016,7 @@ async fn check_peer<S: CallSignal>(
 
 /// Opt-in acceptance diagnostics. Never log the entire stats report: candidate
 /// addresses, TURN URLs, ICE fragments and certificates do not belong in logs.
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
 async fn trace_selected_ice(lk: &Room) {
     use livekit::webrtc::stats::{IceCandidatePairState, RtcStats};
     let Ok(Ok(stats)) = time::timeout(SECOND, lk.get_stats()).await else {
@@ -2049,7 +2087,7 @@ async fn publish_mic<'a>(
 ) -> Result<(
     &'a Room,
     tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,
-    NativeAudioSource,
+    MicSource,
     LocalTrackPublication,
 )> {
     let options = room_options(provider, auto_subscribe);
@@ -2061,9 +2099,8 @@ async fn publish_mic<'a>(
     if lk.local_participant().identity().0 != format!("{}:{}", s.user, s.device) {
         return Err("SFU assigned an unexpected identity.");
     }
-    let src = NativeAudioSource::new(AudioSourceOptions::default(), 48000, 1, 50);
-    let mic =
-        LocalAudioTrack::create_audio_track("Microphone", RtcAudioSource::Native(src.clone()));
+    let src = audio::mic_source().await?;
+    let mic = LocalAudioTrack::create_audio_track("Microphone", src.rtc());
     // Muted before joining: the SFU learns of the microphone as muted, and
     // nobody gets a frame of it until it's unmuted.
     if muted {
@@ -2108,11 +2145,9 @@ impl PeerSession {
     /// identity, even when the client announces it through legacy room state.
     fn hashed_identity(&self, sender: &str) -> String {
         use base64::{Engine as _, engine::general_purpose::STANDARD_NO_PAD};
+        use sha2::Digest as _;
         let identity = json!([sender, self.device, self.member]).to_string();
-        STANDARD_NO_PAD.encode(ring::digest::digest(
-            &ring::digest::SHA256,
-            identity.as_bytes(),
-        ))
+        STANDARD_NO_PAD.encode(sha2::Sha256::digest(identity.as_bytes()))
     }
 
     fn remote_focus(&self, s: &Session) -> Option<&Url> {
@@ -2168,8 +2203,8 @@ impl DeviceNotices {
 }
 
 async fn controlled_capture(
-    io: Arc<dyn AudioIo>,
-    src: NativeAudioSource,
+    io: audio::Io,
+    src: MicSource,
     publication: LocalTrackPublication,
     mut mode: watch::Receiver<AudioMode>,
     notices: DeviceNotices,
@@ -2194,7 +2229,7 @@ async fn controlled_capture(
         tokio::select! {
             biased;
             change=mode.wait_for(changed)=>{change.map_err(|_| ENDED)?;continue;}
-            result=capture(&*io,&src,&publication,&route,&notices,&settings,&voice)=>result?,
+            result=capture(&io,&src,&publication,&route,&notices,&settings,&voice)=>result?,
         }
         voice.closed();
         if !publication.is_muted() {
@@ -2203,47 +2238,6 @@ async fn controlled_capture(
         notices.report(Port::Mic, route.revision, true).await;
         mode.wait_for(changed).await.map_err(|_| ENDED)?;
     }
-}
-
-// A local device failure is recoverable by choosing another input. An error
-// submitting PCM to the network source remains a call-level error.
-async fn capture(
-    io: &dyn AudioIo,
-    src: &NativeAudioSource,
-    publication: &LocalTrackPublication,
-    route: &Route,
-    notices: &DeviceNotices,
-    settings: &watch::Receiver<AudioMode>,
-    voice: &Voice,
-) -> Result<()> {
-    let Ok(mut input) = io.open_input(route.name.as_deref()) else {
-        return Ok(());
-    };
-    let mut frame = [0; audio::SAMPLES];
-    let mut first = true;
-    let mut processing = voice.capture();
-    while input.read(&mut frame).await {
-        if first {
-            first = false;
-            if publication.is_muted() {
-                publication.unmute();
-            }
-            notices.report(Port::Mic, route.revision, false).await;
-        }
-        {
-            let mode = settings.borrow();
-            processing.frame(&mut frame, &mode.voice, mode.talk != TalkGate::Open);
-        }
-        src.capture_frame(&AudioFrame {
-            data: frame.as_slice().into(),
-            sample_rate: audio::RATE,
-            num_channels: 1,
-            samples_per_channel: audio::SAMPLES as u32,
-        })
-        .await
-        .map_err(|_| "Microphone capture failed.")?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
