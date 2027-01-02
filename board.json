@@ -120,9 +120,9 @@
     "android/src/main/java/chat/untethered/android/CallSignal.kt",
     "android/src/main/java/chat/untethered/android/ChatModel.kt"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Android shows no incoming-call dialog in a new encrypted DM",
-   "updated": "2027-01-02T16:46:02Z",
+   "updated": "2027-01-02T17:09:28Z",
    "worktree": ".claude/worktrees/intelligent-liskov-300171"
   }
  },
