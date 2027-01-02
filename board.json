@@ -97,20 +97,6 @@
    "title": "Calls in the Windows and browser clients",
    "updated": "2027-01-02T14:38:41Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
-  },
-  "release-dev25": {
-   "branch": "release-dev25",
-   "claimed": "2027-01-02T15:11:57Z",
-   "notes": [],
-   "owner": "release-dev25",
-   "paths": [
-    "android/build.gradle.kts",
-    "fastlane/metadata/android/en-US/changelogs"
-   ],
-   "status": "working",
-   "title": "Android release 0.1-dev.25 in the F-Droid repository",
-   "updated": "2027-01-02T15:11:57Z",
-   "worktree": "../untethered-android-game"
   }
  },
  "done": [
@@ -1715,6 +1701,15 @@
    "owner": "android-colour-game",
    "result": "merged as f0ddf4f and pushed. Android plays Tint Hint with the Linux client; both replay colour_game/replay.jsonl. Tested on an emulator with two Linux clients, not on a physical phone.",
    "title": "Colour guessing game in calls on Android"
+  },
+  {
+   "branch": "release-dev25",
+   "claimed": "2027-01-02T15:11:57Z",
+   "finished": "2027-01-02T15:16:39Z",
+   "id": "release-dev25",
+   "owner": "release-dev25",
+   "result": "merged as 095dcf9, tagged v0.1-dev.25, pushed, and published to the F-Droid repository on gh-pages (22da907); files online match the local ones. Same signer as dev.24; updated over dev.24 on an emulator and opened.",
+   "title": "Android release 0.1-dev.25 in the F-Droid repository"
   }
  ]
 }
