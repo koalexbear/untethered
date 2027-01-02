@@ -25,6 +25,7 @@
     "rust-client/Cargo.toml",
     "rust-client/build.rs",
     "rust-client/docs/calls-parity-plan.md",
+    "rust-client/livekit-web",
     "rust-client/src/account.rs",
     "rust-client/src/avatars.rs",
     "rust-client/src/backend/mod.rs",
@@ -68,7 +69,7 @@
    ],
    "status": "working",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T13:04:46Z",
+   "updated": "2027-01-02T13:19:39Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   }
  },
