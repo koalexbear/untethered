@@ -3,7 +3,13 @@
   "P1-P2-calls-windows-web": {
    "branch": "claude/calls-windows-web-cb3050",
    "claimed": "2027-01-02T12:34:59Z",
-   "notes": [],
+   "notes": [
+    {
+     "at": "2027-01-02T12:53:09Z",
+     "by": "call-colour-game",
+     "text": "[call-colour-game] I append one test (the_colour_game_shows_each_step_in_every_window_and_theme, cfg linux) at the end of rust-client/src/view/layout_tests.rs, and add a field (low) to call_stage::Context. New cfg(target_os = \"linux\") lines of mine become cfg(calls) when the second of us merges; the game itself has nothing Linux-only besides the call code."
+    }
+   ],
    "owner": "calls-windows-web",
    "paths": [
     ".github/workflows/windows.yml",
