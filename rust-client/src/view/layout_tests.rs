@@ -402,3 +402,42 @@ async fn call_controls_stay_on_screen_when_a_panel_hides_the_sidebar() {
     assert!(app.hide_navigation());
     assert_eq!(count(&app, &mut renderer), 1, "below the chat");
 }
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn the_colour_game_shows_each_step_in_every_window_and_theme() {
+    use crate::colour_game::{GameMsg, rules::Action, tests::Two};
+    let mut renderer = renderer().await;
+    let has = |app: &App, renderer: &mut _, words: &str| {
+        texts(app, renderer).iter().any(|t| t.contains(words))
+    };
+    let sizes = [(1180., 760.), (760., 500.), (390., 844.)];
+    for theme in crate::palette::Theme::ALL {
+        crate::palette::set(theme);
+        for (width, height) in sizes {
+            let size = Size::new(width, height);
+            let mut two = Two::new();
+            two.app.window_size = size;
+            assert!(!has(&two.app, &mut renderer, "Tint Hint"));
+            two.we(GameMsg::Open(true));
+            assert!(has(&two.app, &mut renderer, "How it goes"), "{size:?}");
+            two.bo(Action::Join);
+            two.we(GameMsg::Move(Action::Start { turns: 1 }));
+            let card = two.card();
+            two.we(GameMsg::Choose(card[0]));
+            let colour = crate::colour_game::board::name(card[0]);
+            assert!(has(
+                &two.app,
+                &mut renderer,
+                &format!("Your colour is {colour}")
+            ));
+            two.we(GameMsg::Tell { aloud: true });
+            assert!(has(&two.app, &mut renderer, "Waiting for"), "{size:?}");
+            two.we(GameMsg::Move(Action::Skip));
+            two.we(GameMsg::Move(Action::Skip));
+            two.we(GameMsg::Open(false));
+            assert!(!has(&two.app, &mut renderer, "Round 1 of"), "{size:?}");
+        }
+    }
+    crate::palette::set(Default::default());
+}

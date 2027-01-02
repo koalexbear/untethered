@@ -181,6 +181,7 @@ def main():
     args.add_argument("--call-turn",action="store_true",help="Block direct ICE from both clients and verify selected TURN routes and encrypted audio")
     args.add_argument("--voice-room",action="store_true",help="Join a silent encrypted voice room with three native Linux clients and measure every audio path")
     args.add_argument("--voice-roster",nargs="?",const=4.0,type=float,metavar="MINUTES",help="Switch a Linux client's room list between servers for MINUTES (4 by default) while two others sit in a space's voice channel; their rows under it must never vanish and come back, and a leave must still show promptly")
+    args.add_argument("--colour-game",nargs="?",const=3,type=int,choices=(2,3),help="Play the colour game in a call of three native Linux clients, or of two in an ordinary DM")
     args.add_argument("--group-dm",nargs="?",const="native",choices=("native","element"),help="Call an encrypted three-person group DM from a native Linux client: both others ring, one declines, the other answers, and the decliner joins later from the header (element: Element Web rings, answers and hangs up)")
     args.add_argument("--text-room-voice",action="store_true",help="Join Element's voice chat in an ordinary encrypted text channel, then start one quietly from the native channel menu")
     args.add_argument("--room-reconnect",action="store_true",help="Cut one voice-room client's link (6.5 s, SFU ports only, then 25 s); verify the others' audio, recovery and a rejoin with a fresh membership")
@@ -227,8 +228,9 @@ def main():
     if args.tray:args.incoming_dm=True
     if args.account_dnd or args.read_state or args.space_alerts=="web":args.browser_alerts=True
     if args.group_dm and (args.voice_room or args.desktop_dm or args.incoming_dm):args.error("run --group-dm separately")
+    if args.colour_game and (args.voice_room or args.group_dm or args.voice_roster):args.error("run --colour-game separately")
     if args.voice_roster and (args.voice_room or args.group_dm):args.error("run --voice-roster separately")
-    if args.desktop_dm or args.incoming_dm or args.voice_room or args.group_dm or args.voice_roster or args.text_room_voice: args.rtc_audio=True
+    if args.desktop_dm or args.incoming_dm or args.voice_room or args.group_dm or args.voice_roster or args.text_room_voice or args.colour_game: args.rtc_audio=True
     assert BACKEND.is_file(), "Run scripts/rust-client.sh once or set UNTETHERED_BACKEND"
     if args.federated_ban:
         from qa_ban_federation import federated_ban
@@ -316,6 +318,12 @@ federation_domain_whitelist: []
                 from qa_voice_roster import test_roster
                 with call_services(tmp,server_name,rtc_service,service) as secret:
                     test_roster(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret,args.voice_roster)
+                return
+            if args.colour_game:
+                from qa_rtc_audio import call_services
+                from qa_colour_game import test_colour_game
+                with call_services(tmp,server_name,rtc_service,service) as secret:
+                    test_colour_game(tmp,hs,server_name,ROOT,BACKEND,seed,http,secret,args.colour_game)
                 return
             if args.group_dm:
                 from qa_rtc_audio import call_services

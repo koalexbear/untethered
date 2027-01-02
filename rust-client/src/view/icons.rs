@@ -126,6 +126,9 @@ pub(super) enum Icon {
     /// An arrow into a box's corner: return a popped-out stream to the stage.
     #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     PopIn,
+    /// The colour game in calls.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Dice,
 }
 
 struct Glyph {
@@ -602,6 +605,12 @@ fn outline(icon: Icon) -> Path {
             poly(b, &[(11., 4.), (4., 4.), (4., 20.), (20., 20.), (20., 13.)]);
             poly(b, &[(20., 4.), (11., 13.)]);
             poly(b, &[(11., 7.), (11., 13.), (17., 13.)]);
+        }
+        Icon::Dice => {
+            b.rounded_rectangle(p(3., 3.), Size::new(18., 18.), 4.0.into());
+            for at in [(8., 8.), (16., 8.), (12., 12.), (8., 16.), (16., 16.)] {
+                b.circle(at.into(), 0.8);
+            }
         }
     })
 }

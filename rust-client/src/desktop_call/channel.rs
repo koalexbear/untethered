@@ -164,6 +164,11 @@ impl GroupKeys {
             unsent: false,
         })
     }
+    /// The other members' users, by LiveKit identity.
+    fn users(&self) -> BTreeMap<String, String> {
+        let user = |(id, m): (&String, &Recipient)| (id.clone(), m.user.clone());
+        self.members.iter().map(user).collect()
+    }
     fn next_index(&self) -> u8 {
         (self.outbound.index + 1) % 255
     }
@@ -735,6 +740,9 @@ async fn live<S: CallSignal>(
                 let recipients = keys.members.keys().cloned().map(Into::into).collect();
                 annotations::publish(&views.previews, lk, &keys.outbound, mark, recipients).await;
             },
+            _=views.game.woken(),if online=>{
+                data::play(&views.game, lk, &keys.outbound, &keys.users()).await;
+            }
             update=share.next()=>share.update(update,lk,keys.outbound.index,events,w.room,&mode).await?,
             ended=sound.ended()=>sound.finish(ended,lk,events,w.room).await?,
             update=camera.next()=>camera.update(update,lk,keys.outbound.index,events,w.room,&mode).await?,
@@ -761,7 +769,12 @@ async fn live<S: CallSignal>(
             }
             _=heartbeat.tick()=>{
                 lease.keep(w, m).await;
-                if online {keys.flush(w, s).await;}
+                if online {
+                    keys.flush(w, s).await;
+                    if views.game.tick(lk.local_participant().identity().as_str(), &keys.users()) {
+                        let _ = events.send(json!({"command":"voice_redraw"})).await;
+                    }
+                }
                 w.roster_dirty=true;
                 if told || repeats>0 {
                     repeats=repeats.saturating_sub(1);
@@ -783,6 +796,9 @@ async fn live<S: CallSignal>(
                         } else if online && topic.as_deref()==Some(annotations::TOPIC)
                             && annotations::receive(&views.previews, &member.user, &payload) {
                             let _ = events.try_send(json!({"command":"voice_redraw"}));
+                        } else if online && topic.as_deref()==Some(colour_game::TOPIC)
+                            && views.game.receive(p.identity().as_str(), &member.user, &payload) {
+                            let _ = events.send(json!({"command":"voice_redraw"})).await;
                         }
                     }
                 }

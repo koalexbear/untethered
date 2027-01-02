@@ -16,6 +16,8 @@ mod call_devices;
 #[cfg(target_os = "linux")]
 mod call_settings;
 mod channel_order;
+#[cfg(target_os = "linux")]
+mod colour_game;
 mod commands;
 mod community;
 mod composer;
@@ -268,6 +270,9 @@ enum Msg {
     /// without video (calls plan U6, stage.rs).
     #[cfg(target_os = "linux")]
     Stage(stage::StageMsg),
+    /// The colour game in this call (colour_game.rs).
+    #[cfg(target_os = "linux")]
+    Game(uuid::Uuid, colour_game::GameMsg),
     /// A stream popped out into a window of its own (calls plan C5).
     #[cfg(target_os = "linux")]
     Popout(popout::PopoutMsg),
@@ -1910,6 +1915,8 @@ impl App {
             }
             #[cfg(target_os = "linux")]
             Msg::Stage(msg) => return self.stage(msg),
+            #[cfg(target_os = "linux")]
+            Msg::Game(id, msg) => return self.play(id, msg),
             #[cfg(target_os = "linux")]
             Msg::Popout(msg) => return self.popout(msg),
             #[cfg(target_os = "linux")]

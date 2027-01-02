@@ -1,6 +1,7 @@
 //! Linux MatrixRTC voice. Matrix state/Olm stay in the existing gomuks device;
 //! only the media and audio streams live here, for the lifetime of a call.
 use crate::call_devices::{Catalog, Port, Route};
+use crate::colour_game::{self, Seat};
 use async_channel::{Receiver, Sender};
 use futures_util::StreamExt;
 use livekit::{
@@ -13,7 +14,7 @@ use livekit::{
 };
 use serde_json::{Value, json};
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     process::Stdio,
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -33,6 +34,7 @@ mod audio;
 mod cameras;
 mod channel;
 mod connection;
+mod data;
 mod device_test;
 pub(crate) mod encoding;
 mod go_live;
@@ -284,6 +286,9 @@ pub struct ActiveCall {
     pub(crate) annotation_appearance: annotations::Appearance,
     /// Publication whose annotation palette is open, including in a pop-out.
     pub(crate) annotation_panel: Option<String>,
+    /// The colour game played in this call, and how this window shows it.
+    pub(crate) game: Arc<Seat>,
+    pub(crate) game_view: colour_game::View,
     pub preview_hidden: bool,
     pub app_note: String,
     pub stage_open: bool,
@@ -333,6 +338,7 @@ pub(crate) type IncomingAudio = std::collections::BTreeMap<(String, String), &'s
 struct GroupViews {
     previews: Previews,
     annotation_rx: Receiver<(std::time::Instant, annotations::Packet)>,
+    game: Arc<Seat>,
     roster: watch::Sender<Roster>,
     incoming_audio: watch::Sender<IncomingAudio>,
     level: watch::Sender<InputLevel>,
@@ -509,6 +515,7 @@ impl crate::App {
             previews.set_annotation_mode(annotations::Mode::Off);
         }
         let (annotation_tx, annotation_rx) = async_channel::bounded(12);
+        let game = Arc::new(Seat::new(self.matrix_id.clone()));
         let (people, roster) = watch::channel(Roster::new());
         let (audio_status, incoming_audio) = watch::channel(IncomingAudio::new());
         let (level, input) = watch::channel(InputLevel::default());
@@ -519,6 +526,7 @@ impl crate::App {
             views: GroupViews {
                 previews: previews.clone(),
                 annotation_rx,
+                game: game.clone(),
                 roster: people,
                 incoming_audio: audio_status,
                 level,
@@ -553,6 +561,8 @@ impl crate::App {
                 annotation_tx,
                 annotation_appearance: self.voice.annotation_appearance,
                 annotation_panel: None,
+                game,
+                game_view: Default::default(),
                 preview_hidden: false,
                 app_note: String::new(),
                 stage_open: false,
@@ -1224,6 +1234,7 @@ pub async fn run_with<S: CallSignal>(
                         video,
                         previews: views.previews,
                         annotation_rx: views.annotation_rx,
+                        game: views.game,
                         roster: views.roster,
                         level: views.level,
                         connection: views.connection,
@@ -1263,6 +1274,7 @@ struct DmMedia<'a> {
     video: bool,
     previews: Previews,
     annotation_rx: Receiver<(std::time::Instant, annotations::Packet)>,
+    game: Arc<Seat>,
     /// The other person's camera and screen share, for the stage's
     /// Watch Stream tile once you stop watching.
     roster: watch::Sender<Roster>,
@@ -1764,11 +1776,17 @@ async fn talk<S: CallSignal>(
         }) {
             let _ = events.send(json!({"command":"voice_redraw"})).await;
         }
+        // The colour game's other player.
+        let opponent = BTreeMap::from([(peer_id.clone(), dm_peer.to_owned())]);
         let interrupted = tokio::select! {
             Ok(mark)=dm.annotation_rx.recv()=>{
                 if rtc_up && connected && recovering.is_none() && away.is_none() {
                     annotations::publish(previews, lk, &keys.key, mark, vec![peer_id.clone().into()]).await;
                 }
+                false
+            }
+            _=dm.game.woken(),if rtc_up && connected && recovering.is_none() && away.is_none()=>{
+                data::play(&dm.game, lk, &keys.key, &opponent).await;
                 false
             }
             _=talking.changed()=>false,
@@ -1788,6 +1806,12 @@ async fn talk<S: CallSignal>(
                     Some(RoomEvent::TrackSubscribed {publication,..})=>{
                         if let Some(job)=subscriptions.remove(&publication.sid().to_string()) {job.abort();}
                         viewer.forget(&publication.sid());
+                    }
+                    Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})
+                        if remote.is_some() && topic.as_deref()==Some(colour_game::TOPIC)
+                            && p.identity().0==peer_id && recovering.is_none()
+                            && dm.game.receive(&peer_id, dm_peer, &payload)=>{
+                        let _ = events.send(json!({"command":"voice_redraw"})).await;
                     }
                     _=>(),
                 }
@@ -1827,6 +1851,10 @@ async fn talk<S: CallSignal>(
                     }
                     PeerState::Valid=>{
                         away=None;
+                        if rtc_up && connected && recovering.is_none()
+                            && dm.game.tick(lk.local_participant().identity().as_str(), &opponent) {
+                            let _ = events.send(json!({"command":"voice_redraw"})).await;
+                        }
                         subscribers.reconcile(w, s, &keys.provider, wanted(peer)).await;
                         if owed {
                             // The rejoined device has none of our keys yet.
@@ -1866,6 +1894,13 @@ async fn talk<S: CallSignal>(
                     if remote.is_none() && topic.as_deref()==Some(annotations::TOPIC) && p.identity().0==peer_id && recovering.is_none()=>{
                     if annotations::receive(previews, dm_peer, &payload) {
                         let _ = events.try_send(json!({"command":"voice_redraw"}));
+                    }
+                    false
+                }
+                Some(RoomEvent::DataReceived{payload,topic,participant:Some(p),..})
+                    if remote.is_none() && topic.as_deref()==Some(colour_game::TOPIC) && p.identity().0==peer_id && recovering.is_none()=>{
+                    if dm.game.receive(&peer_id, dm_peer, &payload) {
+                        let _ = events.send(json!({"command":"voice_redraw"})).await;
                     }
                     false
                 }
