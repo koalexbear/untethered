@@ -168,7 +168,8 @@ class Client:
 
 @contextlib.contextmanager
 def chromium(tmp, tones=(440,), flags=()):
-    """A Chromium for each tone, which is its microphone, and the client's address."""
+    """A Chromium for each tone, which is its microphone (and its pretend
+    screen's sound), and the client's address."""
     with contextlib.ExitStack() as stack:
         server = stack.enter_context(
             ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=DIST)))
@@ -243,7 +244,7 @@ def encrypted_tracks(secret, port=18820):
     return found
 
 
-def linux_client(stack, tmp, folder, root, backend, room, screens=False):
+def linux_client(stack, tmp, folder, root, backend, room, screens=False, player=False):
     """A native client with a private display and sound; with `screens`, in
     KWin, whose portals lend it a camera and windows."""
     from qa_native_paste import child, isolated_env, start_display
@@ -265,6 +266,9 @@ def linux_client(stack, tmp, folder, root, backend, room, screens=False):
     if screens:
         from qa_kwin import KWin
         kde = KWin(stack, folder, root, backend, env=env, screencast=True)
+    if player:
+        from qa_colour_game import Player
+        return Player(stack, root, env, 0, kde, room=room)
     return Desktop(stack, root, env, 0, kde, room=room)
 
 
@@ -281,7 +285,8 @@ def reported(people, web, tracks, alice=None):
         if alice:
             if folder := os.getenv("QA_EVIDENCE"):
                 alice.image().save(Path(folder) / "web-calls-alice-failed.png")
-            print("alice controls:", {k: c["state"] for k, c in alice.layout.controls().items()}, flush=True)
+            print("alice controls:", {k: c["state"] for k, c in alice.layout.controls().items()},
+                  "hears:", [[int(a) for a in amps] for amps in list(alice.windows)[-4:]], flush=True)
         print("In the call:", people.members(), "tracks:", sorted(tracks()), flush=True)
         raise
 
@@ -488,6 +493,139 @@ def group(tmp, hs, name, root, backend, seed, http, secret):
                 client.click("disconnect")
             wait_for("Alice left alone", lambda: members() == users[:1], 15)
             print("PASS: a group DM rings Linux and Chromium; one answers, one declines and joins later", flush=True)
+
+
+def stage(tmp, hs, name, root, backend, seed, http, secret):
+    """What a call's view does beside its pictures, between Alice's Linux
+    client and Bruno's browser: a share's sound, drawing on it, full screen
+    and the colour game."""
+    from qa_colour_game import Player, cell, moved
+
+    class Board(Player):
+        """Bruno's side of the game, by the same rules as a native client's."""
+        def __init__(self, client):
+            self.client = client
+            self.layout = SimpleNamespace(
+                get=client.get, wait=lambda name, state=None: client.wait(name, state) and name,
+                box=lambda c: (c["x"], c["y"], c["x"] + c["w"], c["y"] + c["h"]),
+                text=lambda name: (client.get(name) or {}).get("text") or "",
+                state=lambda name: (client.get(name) or {}).get("state"))
+
+        def press(self, *at):
+            self.client.click(*at) if isinstance(at[0], str) else self.client.page.mouse.click(*at)
+
+        def press_on(self, name, state=None):
+            self.client.click(name, state)
+
+        def shot(self):
+            return self.client.shot("board")
+
+        def say(self, words, enter=False):
+            self.client.click("game-clue")
+            self.client.page.keyboard.type(words, delay=20)
+            self.client.page.keyboard.press("Enter")
+
+    room = people(tmp, hs, name, seed, http, "voice", 2)
+    users, members, tracks = room.users, room.members, lambda: encrypted_tracks(secret)
+    share = f"stage-screen:{users[1]}"
+    with contextlib.ExitStack() as stack:
+        alice = linux_client(stack, tmp, room.dirs[0], root, backend, room.room, player=True)
+        browsers, url = stack.enter_context(chromium(tmp, TONES[1:2]))
+        bruno = Client(browsers[0], url)
+        with reported(room, {"bruno": bruno}, tracks, alice):
+            bruno.sign_in(room.fixtures[1], room.room)
+            alice.click("join")
+            bruno.press("join")
+            wait_for("both in the call", lambda: members() == sorted(users), 20)
+            alice.open_stage()
+            bruno.click("call-room")
+            bruno.click("bar-screen")
+            bruno.click("go-live-audio-system")
+            bruno.click("go-live-confirm")
+            wait_for("Bruno's screen and its sound at the SFU", lambda: {
+                (users[1], "SCREEN_SHARE"), (users[1], "SCREEN_SHARE_AUDIO")} <= set(tracks()), 20)
+            alice.press(*alice.layout.wait(f"watch-stream:{users[1]}", timeout=20))
+            wait_for("Bruno's screen on Linux", lambda: shows_green(alice, share), 25)
+            # Chromium's pretend screen hums the microphone's tone: with that
+            # muted, what Linux hears is the screen's.
+            bruno.click("mute")
+            wait_for("the microphone muted", lambda: tracks()[users[1], "MICROPHONE"].get("muted"), 8)
+            alice.windows.clear()
+            wait_for("the screen's sound on Linux", lambda: alice.hears({TONES[1]}), 15)
+            print("PASS: Chromium shares its screen with sound", flush=True)
+
+            def at(client, x, y):
+                left, top, right, bottom = (client.layout.box(client.layout.get(share)) if client is alice
+                                            else Board(bruno).layout.box(bruno.get(share)))
+                return int(left + (right - left) * x), int(top + (bottom - top) * y)
+
+            def marked(client, x, y):
+                """Whether something not green was drawn there."""
+                px, py = at(client, x, y)
+                picture = client.image() if client is alice else client.shot("marked")
+                near = picture.crop((px - 8, py - 8, px + 8, py + 8)).getdata()
+                return sum(r > 90 or b > 90 for r, g, b in near) > 20
+
+            tools = f"annotations:{users[1]}"
+            alice.press(*alice.layout.wait(tools))
+            alice.press(*alice.layout.wait("annotation-draw"))
+            wait_for("the pen in hand", lambda: not alice.layout.get("annotation-panel"), 6)
+            a, b = at(alice, .15, .75), at(alice, .35, .75)
+            assert not marked(bruno, .25, .75)
+            alice.cmd("xdotool", "mousemove", *map(str, a), "mousedown", "1", "sleep", "0.12",
+                      "mousemove", *map(str, b), "sleep", "0.12", "mouseup", "1")
+            wait_for("Chromium shows what Linux drew", lambda: marked(bruno, .25, .75), 8)
+            bruno.click(tools)
+            bruno.wait("annotation-draw")
+            bruno.shot("palette-in-chromium")
+            bruno.click("annotation-draw")
+            wait_for("the pen in hand", lambda: not bruno.get("annotation-panel"), 6)
+            mouse = bruno.page.mouse
+            mouse.move(*at(bruno, .15, .3))
+            mouse.down()
+            mouse.move(*at(bruno, .35, .3), steps=6)
+            mouse.up()
+            wait_for("Linux shows what Chromium drew", lambda: marked(alice, .25, .3), 8)
+            bruno.shot("drawings-in-chromium")
+            print("PASS: each sees what the other draws on the share", flush=True)
+
+            bruno.click("bar-fullscreen", "off")
+            bruno.wait("bar-fullscreen", "on")
+            full = bruno.page.evaluate("!!document.fullscreenElement")
+            bruno.click("bar-fullscreen", "on")
+            bruno.wait("bar-fullscreen", "off")
+            wait_for("the page windowed again", lambda: not bruno.page.evaluate("!!document.fullscreenElement"), 6)
+            assert full, "the page never went full screen"
+            print("PASS: full screen in Chromium", flush=True)
+            bruno.click("bar-screen", "live")
+            wait_for("the share and its sound gone", lambda: {k for _, k in tracks()} == {"MICROPHONE"}
+                     and alice.hears(set()), 10)
+
+            board = Board(bruno)
+            alice.press_on("bar-game")
+            board.press_on("game-look")
+            board.press_on("game-join-in")
+            wait_for("both players on both boards", lambda: all(
+                p.layout.get(f"game-player:{u}") for p in (alice, board) for u in users), 12)
+            for teller, guesser in ((alice, board), (board, alice)):
+                if teller is alice:
+                    alice.press_on("game-start-1")
+                else:
+                    alice.press_on("game-next")
+                teller.layout.wait("game-card-3")
+                teller.press_on("game-card-0")
+                teller.layout.wait("game-clue")
+                target = cell(teller.layout.get("game-card-0")["tip"])
+                for clue, guess in (("ocean", target), ("deep water", moved(target, 0, 2))):
+                    teller.say(clue, enter=True)
+                    wait_for("the clue", lambda: f"“{clue}”" in guesser.prompt(), 12)
+                    guesser.guess(guess)
+                    wait_for("the guess on both boards", lambda: all(p.marked(guess) for p in (alice, board)), 12)
+                wait_for("the same colour shown to both", lambda: all(
+                    "It was" in p.prompt() and cell(p.prompt().split()[2].strip(".")) == target
+                    for p in (alice, board)), 12)
+                bruno.shot("game-in-chromium")
+            print("PASS: the colour game, each giving the other clues", flush=True)
 
 
 def element(tmp, hs, name, root, seed, http, secret, jwt, service, element_service=None):

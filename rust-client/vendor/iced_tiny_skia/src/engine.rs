@@ -664,7 +664,13 @@ impl Engine {
 }
 
 pub fn into_color(color: Color) -> tiny_skia::Color {
-    tiny_skia::Color::from_rgba(color.b, color.g, color.r, color.a)
+    // Yapwing: a colour worked out from others can land just outside 0 to 1,
+    // which tiny-skia doesn't take and a GPU wouldn't mind. `max` also turns
+    // NaN into 0.
+    let [r, g, b, a] =
+        [color.r, color.g, color.b, color.a].map(|v| v.max(0.0).min(1.0));
+
+    tiny_skia::Color::from_rgba(b, g, r, a)
         .expect("Convert color from iced to tiny_skia")
 }
 
@@ -879,6 +885,17 @@ pub fn adjust_clip_mask(clip_mask: &mut tiny_skia::Mask, bounds: Rectangle) {
 mod tests {
     use super::*;
     use crate::core::{Border, Shadow, Size};
+
+    #[test]
+    fn a_colour_just_out_of_range_is_drawn() {
+        let color = into_color(Color {
+            r: 1.0000001,
+            g: -0.0000001,
+            b: f32::NAN,
+            a: 1.5,
+        });
+        assert_eq!(color, tiny_skia::Color::from_rgba8(0, 0, 255, 255));
+    }
 
     #[test]
     fn a_repaint_inside_a_quad_leaves_its_shadow_alone() {

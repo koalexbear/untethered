@@ -16,6 +16,9 @@ darker with every frame, over the card itself too. And a quad that changed
 marked only its own area, not its shadow's. Now both keep to, and count, the
 shadow's area.
 
+A colour a hair outside 0 to 1, as a theme's derived colours can be, ended the
+program. It's now drawn as the nearest one inside.
+
 `src/layer.rs` and `src/engine.rs` differ; their tests run from `rust-client/`
 with
 
