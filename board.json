@@ -93,9 +93,9 @@
     "scripts/rust-client-web",
     "scripts/test-media-interop.py"
    ],
-   "status": "working",
+   "status": "review",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T15:24:54Z",
+   "updated": "2027-01-02T16:26:59Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   }
  },
