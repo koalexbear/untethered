@@ -1386,8 +1386,9 @@ local test servers.* It's option 2 below, with the desktop's call code:
 `experiments/rtc-audio/run_element.sh --web-calls MODE` makes real calls between
 browsers, the Linux client and Element Web: `room`, `dm`, `group`, `stage`, `reconnect`
 and `element`, the last also with `--split-call-servers`. `QA_FIREFOX=1` makes the first
-browser Firefox. Not tested: Safari, phones' browsers, and an Android or Windows client
-at the other end.
+browser Firefox. A call each way with the Android client in an emulator was checked
+once, without sound. Not tested: Safari, phones' browsers, and a Windows client at the
+other end.
 
 The plan it follows: Two options. (1) Embed **Element Call** in an iframe positioned over
 the Iced canvas, as gomuks's web UI does. Interop comes for free, but it is not our

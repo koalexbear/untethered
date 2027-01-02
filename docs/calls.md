@@ -323,8 +323,12 @@ It has been tried only on test servers of our own, with pretend cameras and micr
   game and push to talk worked, and calls came back after the network was cut.
 - **In Firefox:** the same kinds of calls, with voice, cameras and watching shares. Sharing
   Firefox's own screen, drawing and the game weren't tried there.
-- **Not tried:** Safari, phones' browsers, calls with the Android client, real microphones
-  and cameras, and a public homeserver.
+- **With the Android client:** one call each way in a DM, with Chromium and an older
+  preview build in an emulator. They connected and cameras showed both ways; the emulator
+  had no sound to check. The phone didn't ring when the browser called, nor when the Linux
+  client did, so there the call was joined from the DM.
+- **Not tried:** Safari, phones' browsers, real microphones and cameras, and a public
+  homeserver.
 
 Calls need a secure (`https`) address, or `localhost`, and a browser that can encrypt
 call media: a current Chrome, Edge, Firefox or Safari. Your browser asks before the
