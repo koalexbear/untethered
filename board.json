@@ -102,6 +102,22 @@
    "title": "Calls in the Windows and browser clients",
    "updated": "2027-01-02T16:27:01Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
+  },
+  "android-ring-new-dm": {
+   "branch": "claude/intelligent-liskov-300171",
+   "claimed": "2027-01-02T16:46:02Z",
+   "notes": [],
+   "owner": "android-ring",
+   "paths": [
+    "android/src/androidTest/java/chat/untethered/android/CallInvitationTest.kt",
+    "android/src/main/java/chat/untethered/android/CallController.kt",
+    "android/src/main/java/chat/untethered/android/CallSignal.kt",
+    "android/src/main/java/chat/untethered/android/ChatModel.kt"
+   ],
+   "status": "working",
+   "title": "Android shows no incoming-call dialog in a new encrypted DM",
+   "updated": "2027-01-02T16:46:02Z",
+   "worktree": ".claude/worktrees/intelligent-liskov-300171"
   }
  },
  "done": [
