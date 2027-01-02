@@ -72,9 +72,9 @@
     "scripts/qa_windows_calls.py",
     "scripts/rust-client-web"
    ],
-   "status": "working",
+   "status": "blocked",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T13:56:59Z",
+   "updated": "2027-01-02T14:10:51Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   }
  },
