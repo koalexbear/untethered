@@ -33,6 +33,11 @@
      "at": "2027-01-02T16:27:01Z",
      "by": "calls-windows-web",
      "text": "Done and pushed at d1e2117, waiting for the user to try it; not merged. Includes main up to 095dcf9. Browser calls tested in Chromium and Firefox; no call made on Windows yet."
+    },
+    {
+     "at": "2027-01-02T17:14:37Z",
+     "by": "calls-windows-web",
+     "text": "9109499 pushed: Windows calls work under Wine with Linux, Chromium and Element; never tried on real Windows. Waiting for the user to try it; not merged."
     }
    ],
    "owner": "calls-windows-web",
@@ -102,7 +107,7 @@
    ],
    "status": "review",
    "title": "Calls in the Windows and browser clients",
-   "updated": "2027-01-02T17:12:01Z",
+   "updated": "2027-01-02T17:14:37Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
   },
   "android-ring-new-dm": {
