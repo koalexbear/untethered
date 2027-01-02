@@ -578,8 +578,16 @@ mod tests {
         println!("QA outputs {}", names(&devices.speakers));
         println!("QA apps {}", names(&devices.streams));
         let mut input = io.open_input(None).unwrap();
-        let mut output = io.open_output(None).unwrap();
         let began = Instant::now();
+        // The tone waits for the microphone, which may take longer to open.
+        let mut frame = [0; SAMPLES];
+        let read = tokio::time::timeout(Duration::from_secs(5), input.read(&mut frame));
+        assert!(
+            read.await.expect("the microphone gives sound"),
+            "it stopped"
+        );
+        let opened = Instant::now();
+        let mut output = io.open_output(None).unwrap();
         let started = Arc::new(std::sync::OnceLock::new());
         let mark = started.clone();
         let player = tokio::spawn(async move {
@@ -601,15 +609,12 @@ mod tests {
         });
         let mut heard: Vec<i16> = vec![];
         let mut first = None;
-        let mut opened = None;
-        let mut frame = [0; SAMPLES];
-        while opened.is_none_or(|t: Instant| t.elapsed() < Duration::from_secs(3)) {
+        while opened.elapsed() < Duration::from_secs(3) {
             let read = tokio::time::timeout(Duration::from_secs(2), input.read(&mut frame));
             assert!(
                 read.await.expect("the microphone gives sound"),
                 "it stopped"
             );
-            opened.get_or_insert_with(Instant::now);
             if first.is_none() && frame.iter().any(|s| s.unsigned_abs() > 2000) {
                 first = Some((Instant::now(), heard.len()));
             }
@@ -623,7 +628,7 @@ mod tests {
         println!(
             "QA round trip {} ms, opened in {} ms, then {} ms of sound in 3000 ms, tone purity {:.3}",
             delay.as_millis(),
-            opened.unwrap().duration_since(began).as_millis(),
+            opened.duration_since(began).as_millis(),
             heard.len() * 1000 / RATE as usize,
             purity(tone)
         );
