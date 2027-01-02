@@ -97,24 +97,6 @@
    "title": "Calls in the Windows and browser clients",
    "updated": "2027-01-02T14:38:41Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
-  },
-  "android-colour-game": {
-   "branch": "android-colour-game",
-   "claimed": "2027-01-02T14:27:52Z",
-   "notes": [],
-   "owner": "android-colour-game",
-   "paths": [
-    ".github/workflows/android.yml",
-    "android",
-    "docs/android.md",
-    "docs/calls.md",
-    "rust-client/src/colour_game",
-    "scripts/qa_colour_game.py"
-   ],
-   "status": "review",
-   "title": "Colour guessing game in calls on Android",
-   "updated": "2027-01-02T15:08:58Z",
-   "worktree": "../untethered-android-game"
   }
  },
  "done": [
@@ -1710,6 +1692,15 @@
    "owner": "call-colour-game",
    "result": "merged as a25e805 and pushed. Linux only; other platforms and Android to follow with the same messages (rust-client/src/colour_game).",
    "title": "Colour guessing game in calls (Linux first)"
+  },
+  {
+   "branch": "android-colour-game",
+   "claimed": "2027-01-02T14:27:52Z",
+   "finished": "2027-01-02T15:11:55Z",
+   "id": "android-colour-game",
+   "owner": "android-colour-game",
+   "result": "merged as f0ddf4f and pushed. Android plays Tint Hint with the Linux client; both replay colour_game/replay.jsonl. Tested on an emulator with two Linux clients, not on a physical phone.",
+   "title": "Colour guessing game in calls on Android"
   }
  ]
 }
