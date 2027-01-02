@@ -103,13 +103,16 @@
    "notes": [],
    "owner": "android-colour-game",
    "paths": [
+    ".github/workflows/android.yml",
     "android",
     "docs/android.md",
-    "docs/calls.md"
+    "docs/calls.md",
+    "rust-client/src/colour_game",
+    "scripts/qa_colour_game.py"
    ],
    "status": "working",
    "title": "Colour guessing game in calls on Android",
-   "updated": "2027-01-02T14:27:52Z",
+   "updated": "2027-01-02T14:31:48Z",
    "worktree": "../untethered-android-game"
   }
  },
