@@ -286,6 +286,8 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
     var names: Map<String, String> = emptyMap()
         private set
 
+    private var ownName: String? = null
+
     suspend fun roster(): Map<CallPeer, String> {
         if (room.membership() != Membership.JOINED) throw CallFailure("You left the call room.")
         val peers = mutableMapOf<CallPeer, String>()
@@ -321,7 +323,9 @@ internal class CallSignal(val client: Client, val room: Room, private val video:
                 )
             peers[peer] = e.eventId ?: continue
         }
-        names = labels
+        // Ours too: the colour game numbers players whose names start alike.
+        ownName = ownName ?: room.member(user).displayName?.takeIf(String::isNotBlank) ?: user
+        names = labels + (user to checkNotNull(ownName))
         return peers
     }
 

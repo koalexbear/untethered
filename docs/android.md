@@ -68,6 +68,14 @@ To mark a single app you’re sharing from the phone, keep it beside Yapwing in 
 
 **Marks → Appearance** controls this phone’s overlays: recent click density with a 10-, 30- or 60-second history, opacity, point rings and reduced motion. **Clear my view** clears local history without removing anyone else’s marks.
 
+### Play a game
+
+Tint Hint, the [colour guessing game](calls.md#play-a-game), also works between phones and computers. Tap the call name, then **Play Tint Hint** to invite everyone. When someone else starts a game, the invitation shows above the call bar: tap **Have a look**, then **Join**.
+
+Tap the colour you think it is, or slide your finger until the one shown above it is right, then tap **Guess**. On an upright phone the board is turned so that its colours are large enough to tap: the letters run across and the numbers down. The names are the same for everyone. Turn the phone on its side to see the board as on a computer. Closing or going back only hides the board; the call bar says when it’s your turn.
+
+### Check an update
+
 To check an update with two disposable accounts, place a call in each direction and decline one incoming ring before answering the next. Share a single test app with visibly changing content, leave Yapwing in the background, and check the changes on the receiving client. Then reverse the share and check that **Stop watching** removes the picture without ending voice. Use separate test installs when testing on a phone that already holds an account.
 
 ## Notifications when the app is closed

@@ -144,7 +144,14 @@ internal class AndroidCall(
     private var controls: CoroutineScope? = null
     private var subscribers: RemoteFoci? = null
     private var roster = emptyMap<String, CallPeer>()
-    private var names = emptyMap<String, String>()
+    private var names by mutableStateOf(emptyMap<String, String>())
+    private val gameDue =
+        kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    /** The colour game played in this call. */
+    val game = CallGame(client.userId()) { gameDue.trySend(Unit) }
+
+    fun name(user: String) = names[user] ?: user
     private val devices = Mutex()
     private val ready = mutableSetOf<String>()
     var localMarks by mutableStateOf<MarkSheet?>(null)
@@ -334,9 +341,19 @@ internal class AndroidCall(
                     val to = recipients.filter { admitted(lk, it) }
                     if (
                         to.isNotEmpty() &&
-                            withTimeoutOrNull(1000) { lk.publishMark(packet, to) } != true
+                            withTimeoutOrNull(1000) {
+                                val laser = (packet.mark as? ShareMark.Line)?.laser == true
+                                lk.publishSealed(MARK_TOPIC, packet.encode(), to, lossy = laser)
+                            } != true
                     )
                         controlError = "Couldn’t send the screen annotation."
+                }
+            }
+            controls?.launch {
+                for (due in gameDue) for ((only, packet) in game.table.take()) {
+                    val to = (only?.let(::listOf) ?: roster.keys).filter { admitted(lk, it) }
+                    // A lost packet is made up for at the next tick.
+                    withTimeoutOrNull(1000) { lk.publishSealed(GAME_TOPIC, packet, to) }
                 }
             }
             controls?.launch { lk.events.collect { event -> mediaEvent(lk, event) } }
@@ -347,6 +364,7 @@ internal class AndroidCall(
             var sendsRemaining = 0
             var lastKeySend = 0L
             var lastStats = 0L
+            var lastTick = 0L
             val deadline = SystemClock.elapsedRealtime() + 45_000
             while (isActive) {
                 peers = matrixIo { signal.roster() }
@@ -400,13 +418,17 @@ internal class AndroidCall(
                 if (connected) {
                     if (lk.state == MediaRoom.State.DISCONNECTED)
                         throw CallFailure("Media disconnected.")
-                    names = signal.names
+                    names += signal.names
                     if (members != lastRoster) {
                         roster = members.associateBy { it.identity }
                         foci.reconcile(members)
                         lastRoster = members
                     }
                     refreshTracks(lk)
+                    if (now - lastTick >= 4000) {
+                        lastTick = now
+                        game.tick(signal.identity, roster.mapValues { it.value.user })
+                    }
                     if (now - lastStats >= 5000) {
                         lastStats = now
                         val outbound =
@@ -518,8 +540,11 @@ internal class AndroidCall(
         when (event) {
             is RoomEvent.DataReceived -> {
                 val author = event.participantIdentity
-                if (event.topic != MARK_TOPIC || event.encryptionType != LivekitModels.Encryption.Type.GCM ||
+                if (event.encryptionType != LivekitModels.Encryption.Type.GCM ||
                     subscribers?.publisher(author, primary) !== origin || !admitted(origin, author)) return
+                if (event.topic == GAME_TOPIC)
+                    roster[author]?.let { game.receive(author, it.user, event.data) }
+                if (event.topic != MARK_TOPIC) return
                 val packet = MarkPacket.decode(event.data) ?: return
                 val sheet = if (packet.track == localMarks?.sid) localMarks else watchedMarks
                 if (sheet != null && currentSheet(primary, sheet)) sheet.record(packet, author)

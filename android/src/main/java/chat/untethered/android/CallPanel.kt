@@ -98,7 +98,7 @@ private fun CallKey(
 }
 
 @Composable
-private fun Microphone(call: AndroidCall, modifier: Modifier, compact: Boolean = false) {
+internal fun Microphone(call: AndroidCall, modifier: Modifier, compact: Boolean = false) {
     val off = call.muted || call.deafened
     val hold = call.pushToTalk
     CallKey(
@@ -223,6 +223,7 @@ internal fun CallPanel(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (call.controlError.isNotEmpty()) Text(call.controlError, color = MaterialTheme.colorScheme.error)
                 if (canSwitch) ActionRow("Switch camera", Icons.Default.Refresh, onClick = call::flipCamera)
+                GameEntry(call, close)
                 if (call.localMarks != null) ActionRow("Your share", Icons.Default.PlayArrow, opensPage = true, onClick = preview)
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     ActionButton(onClick = { call.audio(deafen = !call.deafened) },

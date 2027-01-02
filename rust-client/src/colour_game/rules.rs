@@ -621,4 +621,91 @@ pub(super) mod tests {
         over.phase = Phase::Closed;
         assert!(over.yields_to(&one) && !one.yields_to(&over));
     }
+
+    /// A long game with sensible and senseless moves, as both apps must play
+    /// it: the Android app replays the same file (ColourGameTest.kt). After a
+    /// change of the rules, write it anew with UPDATE_GAME_REPLAY=1.
+    #[test]
+    fn the_recorded_game_still_goes_the_same_way() {
+        let mut seed = 20_270_102_u32;
+        let mut random = |below: u32| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 16) % below
+        };
+        let users = ["@ann:x", "@bo:x", "@cy:x", "@dee:x"];
+        let words = [
+            "ocean",
+            "deep water",
+            " moss ",
+            "three word clue",
+            "näve",
+            "",
+        ];
+        let mut game = Game::new(7, "@ann:x:DEVICE".into(), users[0].into());
+        let mut seen = vec![game.phase];
+        let mut lines = serde_json::to_string(&game).unwrap() + "\n";
+        for step in 0..150 {
+            let player = random(4) as usize;
+            let sure = random(5) > 0;
+            let giver = game.players.get(usize::from(game.giver));
+            let action = match (random(24), game.phase) {
+                (0, _) => Action::Leave,
+                (1..=3, _) => Action::Join,
+                (4, _) => Action::Skip,
+                (_, Phase::Lobby) => Action::Start {
+                    turns: random(5) as u8,
+                },
+                (5..=8, Phase::FirstClue | Phase::SecondClue) => Action::Clue(None),
+                (_, Phase::FirstClue | Phase::SecondClue) => {
+                    Action::Clue(Some(words[random(6) as usize].into()))
+                }
+                (_, Phase::FirstGuess | Phase::SecondGuess) => {
+                    Action::Place((208 + random(5) + COLUMNS_U32 * random(3)) as Cell)
+                }
+                (_, Phase::Reveal) => Action::Target(240 + random(2) as Cell),
+                (_, Phase::Result) => Action::Next,
+                _ => Action::Again,
+            };
+            let by_giver = matches!(action, Action::Clue(_) | Action::Target(_)) && sure;
+            let user = match giver {
+                Some(giver) if by_giver => giver.user.clone(),
+                _ => users[player].to_owned(),
+            };
+            let sent = Move {
+                game: game.id,
+                round: game.round,
+                phase: if random(30) > 0 {
+                    game.phase
+                } else {
+                    Phase::Reveal
+                },
+                action: if step == 149 { Action::Close } else { action },
+            };
+            let changed = game.apply(&user, &sent);
+            seen.push(game.phase);
+            assert!(game.valid());
+            let after = changed.then_some(&game);
+            let line = serde_json::json!({ "user": user, "move": sent });
+            let after = serde_json::to_string(&after).unwrap();
+            lines.push_str(&format!("{line}\n{after}\n"));
+        }
+        for phase in [
+            Phase::FirstGuess,
+            Phase::SecondGuess,
+            Phase::Result,
+            Phase::Final,
+            Phase::Closed,
+        ] {
+            assert!(seen.contains(&phase), "{phase:?} never came");
+        }
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/colour_game/replay.jsonl");
+        if std::env::var_os("UPDATE_GAME_REPLAY").is_some() {
+            std::fs::write(path, &lines).unwrap();
+        }
+        assert!(
+            std::fs::read_to_string(path).unwrap_or_default() == lines,
+            "the rules play the recorded game differently"
+        );
+    }
+    const COLUMNS_U32: u32 = super::super::board::COLUMNS as u32;
 }
