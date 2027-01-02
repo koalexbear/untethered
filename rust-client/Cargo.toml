@@ -136,6 +136,8 @@ smithay-clipboard = { path = "vendor/smithay-clipboard" }
 webrtc-sys = { path = "vendor/webrtc-sys" }
 # Repaint a text where it is when it takes a canvas's place in the draw order.
 iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+# Keep the browser client's timers going after cleared timeouts pile up.
+wasmtimer = { path = "vendor/wasmtimer" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 ogg = "0.9.2"
