@@ -65,45 +65,6 @@
    "title": "Calls in the Windows and browser clients",
    "updated": "2027-01-02T13:04:46Z",
    "worktree": ".claude/worktrees/calls-windows-web-cb3050"
-  },
-  "call-colour-game": {
-   "branch": "call-colour-game",
-   "claimed": "2027-01-02T12:32:26Z",
-   "notes": [
-    {
-     "at": "2027-01-02T12:34:59Z",
-     "by": "calls-windows-web",
-     "text": "[P1-P2-calls-windows-web] shares docs/calls.md, rust-client/src/desktop_call, rust-client/src/desktop_call.rs, rust-client/src/main.rs, rust-client/src/stage.rs, rust-client/src/view, rust-client/src/view.rs: Calls on Windows and in the browser: I'll widen cfg(target_os = \"linux\") gates around the call code, split Linux-only audio/camera/screen capture behind platform modules, and add Windows and browser versions. I won't move or reformat the data-topic code, ActiveCall, control_bar or the stage's view slots where the game goes; I'll note here first if I must."
-    },
-    {
-     "at": "2027-01-02T12:40:53Z",
-     "by": "claude/calls-windows-web-cb3050",
-     "text": "[P1-P2-calls-windows-web] In my branch, #[cfg(target_os = \"linux\")] on shared call code becomes #[cfg(calls)] (a cfg set by a new rust-client/build.rs for the platforms with calls), in main.rs, view.rs, view/*, desktop_call*. Yours can keep target_os = \"linux\"; whoever merges second changes your new lines to cfg(calls) so the game can come to other platforms. Only the attribute lines change."
-    }
-   ],
-   "owner": "call-colour-game",
-   "paths": [
-    "docs/calls.md",
-    "experiments/rtc-audio/run_element.sh",
-    "rust-client/src/colour_game",
-    "rust-client/src/colour_game.rs",
-    "rust-client/src/desktop_call",
-    "rust-client/src/desktop_call.rs",
-    "rust-client/src/main.rs",
-    "rust-client/src/stage.rs",
-    "rust-client/src/view.rs",
-    "rust-client/src/view/call_stage.rs",
-    "rust-client/src/view/colour_game.rs",
-    "rust-client/src/view/icons.rs",
-    "rust-client/src/view/layout_tests.rs",
-    "scripts/qa_colour_game.py",
-    "scripts/qa_layout.py",
-    "scripts/test-media-interop.py"
-   ],
-   "status": "working",
-   "title": "Colour guessing game in calls (Linux first)",
-   "updated": "2027-01-02T12:55:37Z",
-   "worktree": "../untethered-colour-game"
   }
  },
  "done": [
@@ -1690,6 +1651,15 @@
    "owner": "release-dev24",
    "result": "merged as 24a8c1a, tagged v0.1-dev.24, pushed, and published to the F-Droid repository on gh-pages. Same signer as dev.23; installed over the published dev.23 on an emulator and opened. Update through an F-Droid client not tested yet.",
    "title": "Android release 0.1-dev.24 in the F-Droid repository"
+  },
+  {
+   "branch": "call-colour-game",
+   "claimed": "2027-01-02T12:32:26Z",
+   "finished": "2027-01-02T13:18:35Z",
+   "id": "call-colour-game",
+   "owner": "call-colour-game",
+   "result": "merged as a25e805 and pushed. Linux only; other platforms and Android to follow with the same messages (rust-client/src/colour_game).",
+   "title": "Colour guessing game in calls (Linux first)"
   }
  ]
 }
